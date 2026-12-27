@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CARPETA_ESQUEMAS, archivosEsquemas } from "../src/lib/cableado/archivos";
-import { GPIO, I2C, VARIANTES, buscarBorne, configuracionDe, esVariante, esquema, type Variante } from "../src/lib/cableado/datos";
+import { GPIO, I2C, VARIANTES, VARIANTES_PLANTAS, buscarBorne, configuracionDe, esVariante, esquema, type Variante } from "../src/lib/cableado/datos";
 import { modeloDeFabrica } from "../src/lib/api-estacion/composicion";
 import { COLORES, COLORES_CABLE, esquemaSvg } from "../src/lib/cableado/svg";
 import { conexionesMarkdown, tablaConexiones } from "../src/lib/cableado/tabla";
@@ -14,6 +14,8 @@ import { leerEstilos } from "./hojas";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const IDS = VARIANTES.map((v) => v.id);
+/** Las de la caja de setas: la base con algo más, siempre con sus dos sensores, sus atomizadores y su ventilador. */
+const IDS_BASE = IDS.filter((id) => !(VARIANTES_PLANTAS as readonly Variante[]).includes(id));
 
 /** Constantes `PIN_*` de config.h, leídas del archivo. */
 function pinesDelFirmware(fuente = readFileSync(path.join(RAIZ, "firmware/include/config.h"), "utf8")): Map<string, number> {
@@ -40,7 +42,10 @@ describe("datos del cableado", () => {
     const firmware = pinesDelFirmware();
     const constante = { atomizador_a: "PIN_ATOMIZADOR_A", atomizador_b: "PIN_ATOMIZADOR_B", ventilador: "PIN_VENTILADOR", calentador: "PIN_CALENTADOR" } as const;
     for (const v of IDS) {
-      for (const s of configuracionDe(v).salidas) expect(s.pin, `${v}: ${s.id}`).toBe(firmware.get(constante[s.id as keyof typeof constante]));
+      // Las de siempre (la luz de las cajas de plantas es una salida añadida: no tiene pin de fábrica).
+      const deSiempre = configuracionDe(v).salidas.filter((s) => s.id in constante);
+      expect(deSiempre, v).toHaveLength(4);
+      for (const s of deSiempre) expect(s.pin, `${v}: ${s.id}`).toBe(firmware.get(constante[s.id as keyof typeof constante]));
     }
     const pulso = configuracionDe("atomizador-por-pulso").salidas;
     expect(pulso.slice(0, 2).map((s) => s.pinPulso)).toEqual([firmware.get("PIN_BOTON_ATOMIZADOR_A"), firmware.get("PIN_BOTON_ATOMIZADOR_B")]);
@@ -82,8 +87,12 @@ describe("datos del cableado", () => {
     const salidas = new Set<number>();
     for (const id of IDS) {
       for (const b of esquema(id).componentes.find((c) => c.id === "esp32")!.bornes) {
-        if (b.salida) salidas.add(GPIO[b.pin!]);
+        if (b.salida && b.pin) salidas.add(GPIO[b.pin]);
       }
+    }
+    for (const id of VARIANTES_PLANTAS) {
+      const luz = configuracionDe(id).salidas.find((s) => s.funcion === "luz")!;
+      expect(prohibidos.has(luz.pin), id).toBe(false);
     }
     // Las cuatro puertas y los dos contactos de botón.
     expect([...salidas].sort((a, b) => a - b)).toEqual([18, 19, 25, 26, 27, 33]);
@@ -134,7 +143,7 @@ describe("datos del cableado", () => {
 
   it("las direcciones I²C son 0x44 (SHT45) y 0x62 (SCD40)", () => {
     expect(I2C).toEqual({ sht45: 0x44, scd40: 0x62 });
-    for (const id of IDS) {
+    for (const id of IDS_BASE) {
       const e = esquema(id);
       const sensores = e.componentes.filter((c) => c.tipo === "sensor");
       expect(sensores.map((s) => [s.id, s.i2c, s.detalle])).toEqual([
@@ -180,12 +189,12 @@ describe("datos del cableado", () => {
     expect(esquema("con-calentador").componentes.some((c) => c.tipo === "calentador")).toBe(true);
     expect(esquema("atomizador-por-pulso").componentes.filter((c) => c.tipo === "contacto")).toHaveLength(2);
     // El flotador solo está en su variante: es opcional.
-    for (const id of IDS) {
+    for (const id of IDS_BASE) {
       expect(esquema(id).componentes.filter((c) => c.tipo === "flotador")).toHaveLength(id === "sensor-deposito" ? 1 : 0);
       expect(esquema(id).componentes.filter((c) => c.tipo === "sonda")).toHaveLength(id === "sonda-sustrato" ? 1 : 0);
     }
     // En todas: un MOSFET por salida, fusible, condensador y el diodo del ventilador.
-    for (const id of IDS) {
+    for (const id of IDS_BASE) {
       const e = esquema(id);
       const tipos = e.componentes.map((c) => c.tipo);
       expect(tipos.filter((t) => t === "mosfet")).toHaveLength(id === "con-calentador" ? 4 : id === "con-reles-ky019" ? 0 : 3);
@@ -196,8 +205,32 @@ describe("datos del cableado", () => {
       for (const c of e.conexiones.filter((x) => x.a.endsWith(".vdd"))) expect(c.de).toBe("esp32.v3_sustrato");
     }
     expect(esVariante("base")).toBe(true);
+    expect(esVariante("propagador")).toBe(true);
     expect(esVariante("otra")).toBe(false);
     expect(esVariante(["base"])).toBe(false);
+  });
+});
+
+describe("las cajas de plantas", () => {
+  it("cada una lleva sus piezas y su luz, y ninguna los atomizadores", () => {
+    const instaladas = (id: Variante) => configuracionDe(id).salidas.filter((s) => s.instalada).map((s) => [s.id, s.pin]);
+    expect(instaladas("propagador")).toEqual([["calentador", 33], ["luz", 13]]);
+    expect(instaladas("microgreens")).toEqual([["ventilador", 27], ["luz", 13]]);
+    expect(instaladas("armario-plantas")).toEqual([["ventilador", 27], ["luz", 13]]);
+    const sensores = (id: Variante) => esquema(id).componentes.filter((c) => c.tipo === "sensor").map((c) => c.id);
+    expect(sensores("propagador")).toEqual(["sht45"]);
+    expect(sensores("microgreens")).toEqual(["sht45"]);
+    expect(sensores("armario-plantas")).toEqual(expect.arrayContaining(["sht45", "scd40"]));
+  });
+
+  it("solo se dibuja lo que llevan: sin placas de atomizador y con el diodo solo si hay motor", () => {
+    for (const id of VARIANTES_PLANTAS) {
+      const tipos = esquema(id).componentes.map((c) => c.tipo);
+      expect(tipos.filter((t) => t === "mosfet"), id).toHaveLength(2);
+      expect(tipos.filter((t) => t === "diodo"), id).toHaveLength(id === "propagador" ? 0 : 1);
+      expect(tipos.filter((t) => t === "ventilador"), id).toHaveLength(id === "propagador" ? 0 : 1);
+      expect(esquemaSvg(id), id).not.toMatch(/atomizador A|scd40: /i);
+    }
   });
 });
 
@@ -320,11 +353,14 @@ describe("docs/esquemas/", () => {
     const archivos = archivosEsquemas();
     expect(archivos.map((a) => a.nombre).sort()).toEqual(
       [
+        "armario-plantas.svg",
         "atomizador-por-pulso.svg",
         "base.svg",
         "con-calentador.svg",
         "con-reles-ky019.svg",
         "conexiones.md",
+        "microgreens.svg",
+        "propagador.svg",
         "sensor-deposito.svg",
         "sonda-sustrato.svg",
       ].sort(),
@@ -345,6 +381,7 @@ describe("docs/esquemas/", () => {
     expect(hardware).toContain("(esquemas/atomizador-por-pulso.svg)");
     expect(hardware).toContain("(esquemas/sensor-deposito.svg)");
     expect(hardware).toContain("(esquemas/sonda-sustrato.svg)");
+    for (const id of VARIANTES_PLANTAS) expect(hardware).toContain(`(esquemas/${id}.svg)`);
     expect(hardware).toContain("(esquemas/conexiones.md)");
     expect(hardware).toContain("npm run esquemas");
   });

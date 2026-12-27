@@ -41,22 +41,18 @@ import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
 import { abrirBaseDeDatos } from "../src/lib/db";
 import { PAUSA_MAXIMA_S } from "../src/lib/api-estacion/pausa";
 import { nombreOrigenFallo } from "../src/lib/api-estacion/tipos";
-import { anotar, buscarCultivo, cambiarPlazas, PLAZAS } from "../src/lib/cultivos";
+import { anotar, cambiarPlazas, PLAZAS } from "../src/lib/cultivos";
 import { recalcularEquipo } from "../src/lib/equipo";
 import { guardarEstacion } from "../src/lib/estaciones";
 import { anotarEvento, anotarPausa, anotarServicio } from "../src/lib/eventos";
 import { agregarHoras } from "../src/lib/historico";
 import { guardarDuracionDeposito } from "../src/lib/mantenimiento";
 import { ponerAlDiaMicelio } from "../src/lib/micelio-datos";
-import { buscarPerfil } from "../src/lib/perfiles";
-import type { Programacion } from "../src/lib/programaciones";
-import { crearCultivoConReceta, etiquetaFase } from "../src/lib/recetas";
+import { crearCultivoConReceta } from "../src/lib/recetas";
 import { crearTarea, sumarDias, type NuevaTarea } from "../src/lib/tareas";
-import { tareasAlEntrarEnFase } from "../src/lib/tareas-receta";
-import { continuarRecorrido } from "../src/lib/transiciones";
 import { partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
 import { crearZona, ponerZonaDeEstacion } from "../src/lib/zonas";
-import { anidable, fecharEvento, generarHistorico, sembrarMantenimientoVencido, type Suceso } from "./sembrar";
+import { anidable, aplicarFases, fecharEvento, generarHistorico, sembrarMantenimientoVencido, type Suceso } from "./sembrar";
 
 export const HORAS_POR_DEFECTO = 24;
 /** Con más de una semana, 30 cajas son más de 300 000 lecturas y la siembra tarda minutos. */
@@ -120,38 +116,6 @@ export class BaseOcupada extends Error {
         (escenario === "muchas cajas" ? " o `npm run muchas-cajas`, que trae la suya." : "."),
     );
     this.name = "BaseOcupada";
-  }
-}
-
-/**
- * Lo que haría el planificador (src/lib/programaciones.ts) con los cambios de fase de un
- * cultivo que ya tocan: marcarlos aplicados, anotar la fase en el diario, crear las tareas de
- * la fase y programar el camino por días que sigue. Las consignas no hay que mandarlas: la
- * caja ya las tiene (`consignasDeCaja`).
- */
-export function aplicarFases(cultivoId: number, hasta: number, zona: string, db: DatabaseSync): void {
-  for (;;) {
-    const p = db
-      .prepare("SELECT * FROM programaciones WHERE cultivo_id = ? AND estado = 'pendiente' AND cuando <= ? ORDER BY cuando, id LIMIT 1")
-      .get(cultivoId, hasta) as Programacion | undefined;
-    if (!p) return;
-    const cultivo = buscarCultivo(cultivoId, db)!;
-    const perfil = buscarPerfil(p.perfil, db)!;
-    const fase = p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : "";
-    let detalle = "";
-    let texto = `${fase}${perfil.nombre} (programado)`;
-    if (cultivo.manda !== 1) {
-      const manda = db.prepare("SELECT nombre FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1").get(cultivo.estacion_id) as
-        | { nombre: string }
-        | undefined;
-      const motivo = manda ? `en la caja manda «${manda.nombre}»` : "este cultivo no manda en las consignas de la caja";
-      detalle = `Solo anotada: ${motivo}; las consignas no se han tocado.`;
-      texto = `${fase}${perfil.nombre} (programado, sin cambiar las consignas: ${motivo})`;
-    }
-    db.prepare("UPDATE programaciones SET estado = 'aplicada', detalle = ?, actualizada_en = ? WHERE id = ?").run(detalle, hasta, p.id);
-    anotar(cultivo.id, { tipo: "fase", texto, ts: Math.max(p.cuando, cultivo.inicio) }, db);
-    tareasAlEntrarEnFase(p, zona, hasta, db);
-    continuarRecorrido(p, zona, hasta, db);
   }
 }
 

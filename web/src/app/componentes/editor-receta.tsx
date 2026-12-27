@@ -177,7 +177,7 @@ export function EditorReceta({
             onChange={(e) => cambiar({ ...borrador, nombre: e.target.value }, "nombre")}
             required
             maxLength={60}
-            placeholder="Gírgola de invierno"
+            placeholder={vocabulario(especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo).ejemplos.receta}
             autoComplete="off"
           />
         </Campo>

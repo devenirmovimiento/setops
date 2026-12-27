@@ -55,7 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     // Cada página pone el suyo («Cultivos», el nombre de un cultivo…) y sale «Cultivos · setops».
     title: titulosPestana(pendientes),
-    description: "Estaciones automatizadas de cultivo de setas",
+    description: "Cajas de cultivo de setas y plantas con el clima controlado",
     // Web de una red privada: que ningún buscador la indexe si alguna vez queda a la vista.
     robots: { index: false, follow: false },
   };
@@ -207,7 +207,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <div className="fila fila-continua hueco-4">
               <BotonSalir />
             </div>
-            <span className="lema">estaciones de fructificación</span>
+            <span className="lema">estaciones de cultivo</span>
           </div>
         </header>
         <main id="contenido" tabIndex={-1}>

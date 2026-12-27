@@ -175,7 +175,7 @@ export function EditorRegla({
                 etiqueta="Fase"
                 ayuda="Parte del nombre de la fase, sin importar tildes ni mayúsculas. Vacío: cualquiera."
               >
-                <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación" />
+                <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación, Germinación…" />
               </Campo>
             ) : null}
             {pideDias ? (

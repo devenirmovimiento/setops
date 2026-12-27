@@ -2,7 +2,7 @@
 
 ![Logo de setops](logo.png)
 
-Las estaciones de cultivo de setas [setops](https://github.com/devenirmovimiento/setops) en
+Las cajas de cultivo de setas y plantas [setops](https://github.com/devenirmovimiento/setops) en
 el panel de Home Assistant: cada caja en vivo (humedad, CO₂, temperatura y sus salidas), el
 histórico, los cultivos con su diario, las tareas y las consignas.
 

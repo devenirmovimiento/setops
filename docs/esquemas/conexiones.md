@@ -289,3 +289,100 @@ La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lu
 | Borna GND | Condensador · − | C− (negro) |  |
 | Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
 | ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |
+
+## Propagador
+
+Una bandeja con cúpula: la humedad la guarda la tapa, así que no lleva atomizadores, ventilador ni sensor de CO₂. Un SHT45 dentro de la cúpula, el calentador bajo la bandeja (GPIO 33) y una tira LED de 5 V con horario (GPIO 13). Necesita el firmware 0.31.0 para declarar lo que no lleva.
+
+![Esquema de conexión: propagador con cúpula, para esquejes y plantel](propagador.svg)
+
+| De | A | Cable | Nota |
+|---|---|---|---|
+| ESP32 DevKit · 3V3 | SHT45 · VIN (3,3 V) | 3V3-1 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SHT45 · GND | GND-1 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SHT45 · SDA | SDA-1 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SHT45 · SCL | SCL-1 (amarillo) |  |
+| ESP32 DevKit · GPIO 33 | MOSFET calentador · G | G-C (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET calentador · D | Calentador · − | D-C (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET calentador · S | Borna GND | S-C (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +5 V | Calentador · + | 5V-C (rojo) | Sin el mando de niveles, si lo trae. Es la carga que más consume: cable grueso y corto. |
+| ESP32 DevKit · GPIO 13 | MOSFET luz · G | G-L1 (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET luz · D | Tira LED · − | D-L1 (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET luz · S | Borna GND | S-L1 (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +5 V | Tira LED · + | 5V-L1 (rojo) | Al + de la tira. Mide lo que gasta la tuya (unos 60 mA cada 10 cm) antes de sumarla a la fuente. |
+| Fuente de 5 V · +5 V | Fusible · entra | 5V-F (rojo) | El fusible, justo después de la fuente. |
+| Fusible · sale | Borna +5 V | 5V-E (rojo) |  |
+| Borna +5 V | Condensador · + | C+ (rojo) | Electrolítico, junto a las bornas: respeta la polaridad. |
+| Borna GND | Condensador · − | C− (negro) |  |
+| Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
+| ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |
+
+## Bandejas de microgreens
+
+Bandejas de brotes bajo luz: el ventilador (GPIO 27) renueva el aire para que no salga moho y una tira LED de 5 V con horario (GPIO 13) hace el día. Sin atomizadores, calentador ni sensor de CO₂. Necesita el firmware 0.31.0 para declarar lo que no lleva.
+
+![Esquema de conexión: bandejas de microgreens](microgreens.svg)
+
+| De | A | Cable | Nota |
+|---|---|---|---|
+| ESP32 DevKit · 3V3 | SHT45 · VIN (3,3 V) | 3V3-1 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SHT45 · GND | GND-1 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SHT45 · SDA | SDA-1 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SHT45 · SCL | SCL-1 (amarillo) |  |
+| ESP32 DevKit · GPIO 27 | MOSFET ventilador · G | G-V (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET ventilador · D | Ventilador · − | D-V (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET ventilador · S | Borna GND | S-V (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +5 V | Ventilador · + | 5V-V (rojo) | Por un conector USB-A hembra con bornera; las líneas de datos quedan sin conectar. |
+| Diodo · cátodo (raya) | Ventilador · + | DI-K (rojo) | Diodo en antiparalelo con el motor: el cátodo (la raya) al +5 V. |
+| Diodo · ánodo | Ventilador · − | DI-A (violeta) | El ánodo al «−» del ventilador, que es el drenador del MOSFET. |
+| ESP32 DevKit · GPIO 13 | MOSFET luz · G | G-L1 (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET luz · D | Tira LED · − | D-L1 (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET luz · S | Borna GND | S-L1 (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +5 V | Tira LED · + | 5V-L1 (rojo) | Al + de la tira. Mide lo que gasta la tuya (unos 60 mA cada 10 cm) antes de sumarla a la fuente. |
+| Fuente de 5 V · +5 V | Fusible · entra | 5V-F (rojo) | El fusible, justo después de la fuente. |
+| Fusible · sale | Borna +5 V | 5V-E (rojo) |  |
+| Borna +5 V | Condensador · + | C+ (rojo) | Electrolítico, junto a las bornas: respeta la polaridad. |
+| Borna GND | Condensador · − | C− (negro) |  |
+| Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
+| ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |
+
+## Armario de plantas
+
+Un armario con macetas: luz de 12 V con horario y brillo regulable (GPIO 13), extracción (GPIO 27) que también baja el calor y la humedad, SHT45, SCD40 y una sonda de humedad del suelo (GPIO 34). Sin atomizadores ni calentador. Necesita el firmware 0.36.0; la bomba de riego se añade en el configurador (0.37.0).
+
+![Esquema de conexión: armario de plantas con luz y extracción](armario-plantas.svg)
+
+| De | A | Cable | Nota |
+|---|---|---|---|
+| ESP32 DevKit · 3V3 | SHT45 · VIN (3,3 V) | 3V3-1 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SHT45 · GND | GND-1 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SHT45 · SDA | SDA-1 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SHT45 · SCL | SCL-1 (amarillo) |  |
+| ESP32 DevKit · 3V3 | SCD40 · VIN (3,3 V) | 3V3-2 (naranja) | A 3,3 V, nunca a 5 V. |
+| ESP32 DevKit · GND | SCD40 · GND | GND-2 (negro) |  |
+| ESP32 DevKit · GPIO 21 · SDA | SCD40 · SDA | SDA-2 (azul) | Bus I²C compartido: cable corto (menos de 50 cm) y lejos de los cables de las cargas. |
+| ESP32 DevKit · GPIO 22 · SCL | SCD40 · SCL | SCL-2 (amarillo) |  |
+| ESP32 DevKit · GPIO 27 | MOSFET ventilador · G | G-V (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET ventilador · D | Ventilador · − | D-V (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET ventilador · S | Borna GND | S-V (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +5 V | Ventilador · + | 5V-V (rojo) | Por un conector USB-A hembra con bornera; las líneas de datos quedan sin conectar. |
+| Diodo · cátodo (raya) | Ventilador · + | DI-K (rojo) | Diodo en antiparalelo con el motor: el cátodo (la raya) al +5 V. |
+| Diodo · ánodo | Ventilador · − | DI-A (violeta) | El ánodo al «−» del ventilador, que es el drenador del MOSFET. |
+| ESP32 DevKit · GPIO 13 | MOSFET luz · G | G-L1 (verde) | 100–220 Ω en serie y 10 kΩ de la puerta a masa, si el módulo MOSFET no las trae. |
+| MOSFET luz · D | Tira LED · − | D-L1 (violeta) | El MOSFET corta el lado de masa: el «−» de la carga va al drenador, no a GND. |
+| MOSFET luz · S | Borna GND | S-L1 (negro) | Fuente (S) del MOSFET a la masa común. |
+| Borna +12 V | Tira LED · + | 12V-L1 (rojo) | De la borna de +12 V al + de la tira. |
+| ESP32 DevKit · 3V3 | Humedad del suelo 1 · VCC (3,3 V) | 3V3-H1 (naranja) | A 3,3 V, nunca a 5 V: su salida analógica entra directa en el ESP32. |
+| ESP32 DevKit · GPIO 34 (ADC1) | Humedad del suelo 1 · AOUT (señal) | AO-1 (amarillo) | Señal analógica: solo vale un pin del ADC1 (32 a 36 y 39). Cable corto, lejos de los de las cargas. |
+| ESP32 DevKit · GND | Humedad del suelo 1 · GND | GND-H1 (negro) | A un GND del ESP32. |
+| ESP32 DevKit · GPIO 34 (ADC1) | Resistencia · 1 | R-AO1 (amarillo) | Una pata de la resistencia de 1 MΩ a la señal, junto al ESP32. No tiene polaridad. |
+| ESP32 DevKit · GND | Resistencia · 2 | R-GH1 (negro) | La otra pata, a GND. Sin ella, un cable de señal suelto flota y puede leerse como una humedad cualquiera. |
+| Fuente de 5 V · +5 V | Fusible · entra | 5V-F (rojo) | El fusible, justo después de la fuente. |
+| Fusible · sale | Borna +5 V | 5V-E (rojo) |  |
+| Borna +5 V | Condensador · + | C+ (rojo) | Electrolítico, junto a las bornas: respeta la polaridad. |
+| Borna GND | Condensador · − | C− (negro) |  |
+| Fuente de 5 V · GND | Borna GND | GND-F (negro) |  |
+| ESP32 DevKit · GND | Borna GND | GND-E (negro) | Masa común entre el ESP32 y la fuente de las cargas: sin ella los MOSFET no conmutan. |
+| Fuente de 12 V · +12 V | Fusible 12 V · entra | 12V-F (rojo) | El fusible, justo después de la fuente de 12 V. Nada de 12 V toca el ESP32 ni la borna de +5 V. |
+| Fusible 12 V · sale | Borna +12 V | 12V-E (rojo) |  |
+| Fuente de 12 V · GND | Borna GND | GND-F12 (negro) | La masa de la fuente de 12 V, a la misma borna GND: masa común con el ESP32 y la fuente de 5 V. |

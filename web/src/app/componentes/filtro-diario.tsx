@@ -47,7 +47,7 @@ export function FiltroDiarioFormulario({
       data-filtro-diario
     >
       <Campo etiqueta="Texto">
-        <input id={id("q")} type="search" name="q" defaultValue={filtro.texto} maxLength={100} placeholder="moho, primordios…" />
+        <input id={id("q")} type="search" name="q" defaultValue={filtro.texto} maxLength={100} placeholder="moho, riego…" />
       </Campo>
       {cultivos ? (
         <Campo etiqueta="Cultivo">

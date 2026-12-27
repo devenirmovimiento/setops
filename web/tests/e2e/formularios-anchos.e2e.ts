@@ -128,7 +128,8 @@ describe.skipIf(!navegador)("formularios y ajustes en pantallas anchas", () => {
     const p = await abrir(2560, "/informes");
     const cajas = await filas(p, "[data-informes] > [data-informe-estacion]");
     expect(cajas.desborda).toBe(false);
-    expect(cajas.filas).toEqual([2]);
+    // Las cuatro cajas de la demo: tres en la primera fila y la otra debajo.
+    expect(cajas.filas).toEqual([3, 1]);
   });
 
   it("en el portátil y en el móvil, una columna y sin desbordar", async () => {

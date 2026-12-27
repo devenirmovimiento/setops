@@ -44,9 +44,10 @@ const COMPONENTES: MDXComponents = {
       </a>
     ),
   // Las tablas, con el marco de las tablas de cableado: se desplazan solas si no caben, y con
-  // foco de teclado para poder desplazarlas sin ratón.
+  // foco de teclado para poder desplazarlas sin ratón. Un grupo y no una región: con varias en la
+  // página, serían varias regiones con el mismo nombre.
   table: ({ children }) => (
-    <div className="conexiones" tabIndex={0} role="region" aria-label="Tabla">
+    <div className="conexiones" tabIndex={0} role="group" aria-label="Tabla">
       <table>{children}</table>
     </div>
   ),

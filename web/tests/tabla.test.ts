@@ -398,7 +398,7 @@ describe("las tres pantallas que usan la tabla", () => {
       const enCurso = fila(html, "Shiitake B");
       expect(enCurso).toContain('data-estado-cultivo="en-curso"');
       expect(enCurso).toContain(">en curso<");
-      expect(enCurso).toContain("Sin especie ni sustrato");
+      expect(enCurso).toContain("Sin especie apuntada");
       expect(enCurso).toContain(`<a href="/estaciones/${caja2}">caja2</a>`);
       expect(texto(enCurso)).toContain("día 3");
       expect(texto(enCurso)).toContain("sin cosechas todavía");

@@ -686,7 +686,7 @@ function SeccionProximas({ proximas, fecha, tanda }: { proximas: EstimacionOlead
                       ? "(aún no toca)"
                       : p.base.estado === "en-rango"
                         ? "(ya puede llegar)"
-                        : "(ya ha pasado el rango: se retrasa o el bloque se agota)"}
+                        : "(ya ha pasado el rango: se retrasa o ya no dará más)"}
                     .
                   </p>
                   <Explicacion resumen="De dónde sale">

@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **setops se presenta para setas y para plantas.** Lo dicen el README, la portada, «Cómo
+  empezar», el manifiesto y la app de Home Assistant. Los formularios, los avisos y los errores de un
+  cultivo hablan con las palabras de su tipo: en una planta, los ejemplos son de plantas y no sale
+  «oleada» ni «sustrato». El glosario gana fotoperiodo, VPD para plantas y endurecimiento, y las reglas,
+  una plantilla para revisar la germinación. La guía de construcción trae cuatro cajas, cada una con su
+  lista de piezas y su esquema: la de setas, un propagador con cúpula, unas bandejas de microgreens y un
+  armario de plantas; las tres nuevas son también preajustes del configurador de cableado. La demo y
+  `npm run sembrar` tienen cuatro cajas: a las dos de setas se suman un armario de albahaca y unas
+  bandejas de rabanito, con su diario y sus fotos (la siembra tarda algo más).
 - (firmware 0.38.0 y web) **Sensores de otros modelos: SHT31, BME280 y SCD41.** El de temperatura y
   humedad puede ser un SHT31 o un BME280 en lugar del SHT45: se declara en «Placa y composición»,
   «Modelo de los sensores», porque el SHT31 comparte la dirección 0x44 con el SHT45. Sigue siendo

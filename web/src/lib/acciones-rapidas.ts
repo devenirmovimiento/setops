@@ -25,7 +25,7 @@ export interface AccionRapida {
 export const ACCIONES_RAPIDAS: readonly AccionRapida[] = [
   { id: "anotar", titulo: "Anotar", detalle: "Una nota o una incidencia en el diario", sobre: "cultivo", hecho: "Anotado en" },
   { id: "foto", titulo: "Foto", detalle: "Abre la cámara y la guarda en el diario", sobre: "cultivo", hecho: "Foto guardada en" },
-  { id: "cosecha", titulo: "Cosecha", detalle: "Peso y oleada", sobre: "cultivo", hecho: "Cosecha apuntada en" },
+  { id: "cosecha", titulo: "Cosecha", detalle: "Peso o cantidad, y de qué tanda", sobre: "cultivo", hecho: "Cosecha apuntada en" },
   { id: "tarea", titulo: "Tarea hecha", detalle: "Las de hoy y las vencidas, de un toque", sobre: "nada", hecho: "Hecha" },
   { id: "compra", titulo: "Lista de la compra", detalle: "Lo que falta: márcalo en la tienda y apunta lo comprado", sobre: "nada", hecho: "Apuntado" },
   { id: "pausa", titulo: "Pausar la caja", detalle: "Para abrirla sin que nebulice ni ventile; y reanudar", sobre: "estacion", hecho: "Pausada" },

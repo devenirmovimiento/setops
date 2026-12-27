@@ -378,7 +378,7 @@ export function CamposGasto({
       <legend>Insumos que gasta</legend>
       <p className="ayuda">
         Se descuentan del inventario al empezarlo. Vacío o 0: no gasta de ese.
-        {Object.keys(propuesta).length > 0 ? " Lo propuesto sale de la receta y del peso del sustrato." : ""}
+        {Object.keys(propuesta).length > 0 ? " Lo propuesto sale de la receta y del peso del sustrato o medio de cultivo." : ""}
       </p>
       <div className="campos">
         {insumos.map((i) => {

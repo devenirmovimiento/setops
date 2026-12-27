@@ -1237,7 +1237,7 @@ export class MotorAlertas {
             mensaje:
               `El sustrato está a ${n(sustrato_c, 1)} °C, por encima de ${n(this.config.sustratoC, 1)} °C` +
               (aire_c === null ? "" : ` (el aire de la caja, a ${n(aire_c, 1)} °C)`) +
-              ": el micelio se está calentando al colonizar; baja la temperatura de la caja o separa los bloques",
+              ": baja la temperatura de la caja; si son setas, el micelio se calienta al colonizar: separa los bloques",
           });
         }
       }

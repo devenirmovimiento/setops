@@ -123,7 +123,8 @@ function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
           consignas={fuera ? null : consignas}
           tamano="compacta"
           vivo
-          nota={fuera ? "fuera de servicio" : "consignas sin leer"}
+          // Con las consignas leídas y sin nota, un CO₂ sin tope dice solo «sin límite».
+          nota={fuera ? "fuera de servicio" : consignas ? undefined : "consignas sin leer"}
         />
       ))}
     </GrupoMedidas>
@@ -376,7 +377,7 @@ function CultivoEnTesela({
       {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} tipo={cultivo.tipo} /> : null}
       <div className="cultivo-en-marcha-acciones fila meta">
         {/* La anotación mínima (foto, peso y una línea) en un modal, sin pasar por el panel derecho. */}
-        <AnotarUnToque cultivo={{ id: cultivo.id, nombre: cultivo.nombre }} />
+        <AnotarUnToque cultivo={{ id: cultivo.id, nombre: cultivo.nombre, tipo: cultivo.tipo }} />
         {/* La alternativa al arrastre, a la vista: con el teclado o con el dedo (el arrastre de
             HTML no funciona en una pantalla táctil), el formulario de traslado del cultivo. */}
         {arrastrable ? (

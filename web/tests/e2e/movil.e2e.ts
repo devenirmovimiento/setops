@@ -30,6 +30,9 @@ const ALTO = 844;
 const TOQUE = 44;
 /** El tope de alto de una página, en pantallas. */
 const PANTALLAS = 6;
+/** Las que crecen con cada caja (o cultivo en curso) llevan más: la demo trae cuatro cajas. */
+const PANTALLAS_CON_CUATRO_CAJAS = 7.5;
+const CRECEN_CON_LAS_CAJAS = ["/inicio", "/estaciones", "/cultivos/diario", "/informes"];
 const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-movil-"));
 const BASE_DEMO = path.join(carpeta, "demo.db");
 let e: EntornoE2E;
@@ -162,7 +165,8 @@ describe("las páginas principales en un móvil de 390 px", () => {
         const fallos: string[] = [];
         if (m.pequenos.length) fallos.push(`${m.pequenos.length} controles de menos de ${TOQUE} px:\n      ${m.pequenos.join("\n      ")}`);
         if (m.filasCabecera > 2) fallos.push(`la cabecera ocupa ${m.filasCabecera} filas`);
-        if (m.alto > PANTALLAS * ALTO && paginaDe(ruta, Object.keys(SIN_TOPE_DE_ALTO)) === null) fallos.push(`mide ${m.alto} px de alto (${(m.alto / ALTO).toFixed(1)} pantallas)`);
+        const tope = paginaDe(ruta, CRECEN_CON_LAS_CAJAS) === null ? PANTALLAS : PANTALLAS_CON_CUATRO_CAJAS;
+        if (m.alto > tope * ALTO && paginaDe(ruta, Object.keys(SIN_TOPE_DE_ALTO)) === null) fallos.push(`mide ${m.alto} px de alto (${(m.alto / ALTO).toFixed(1)} pantallas)`);
         if (process.env.SETOPS_E2E_INFORME) console.log(`${ruta}: ${m.pequenos.length} pequeños, ${m.filasCabecera} filas, ${(m.alto / ALTO).toFixed(1)} pantallas`);
         if (fallos.length) informe.push(`${ruta}:\n    ${fallos.join("\n    ")}`);
       }
@@ -174,8 +178,9 @@ describe("las páginas principales en un móvil de 390 px", () => {
 });
 
 describe("las tareas en el móvil", () => {
-  // Medía 3300 px con «Mañana» dentro del menú y el «⋯» en una fila propia bajo cada tarea.
-  it.skipIf(!navegador)("/tareas de la demo mide al menos 300 px menos, y «Mañana» y «⋯» van en la fila del título", { timeout: 120_000 }, async () => {
+  // Con «Mañana» dentro del menú y el «⋯» en una fila propia bajo cada tarea medía más de 30 px más
+  // por tarea. Con las tareas de las cuatro cajas de la demo mide unos 3670 px.
+  it.skipIf(!navegador)("/tareas de la demo no se alarga, y «Mañana» y «⋯» van en la fila del título", { timeout: 120_000 }, async () => {
     const p = await contexto.newPage();
     try {
       await p.goto(`${e.url}/tareas`, { waitUntil: "load" });
@@ -193,7 +198,7 @@ describe("las tareas en el móvil", () => {
       expect(medidas.filas.length).toBeGreaterThan(0);
       expect(medidas.filas).toEqual(medidas.filas.map(() => [true, true]));
       expect(medidas.ancho).toBeLessThanOrEqual(ANCHO);
-      expect(medidas.alto).toBeLessThanOrEqual(3300 - 300);
+      expect(medidas.alto).toBeLessThanOrEqual(3800);
     } finally {
       await p.close();
     }
@@ -390,7 +395,7 @@ describe("deslizar el dedo para pasar de subsección", () => {
 });
 
 describe("el selector de caja en la cabecera del móvil", () => {
-  /** Las dos cajas de la demo, en orden. */
+  /** Las cajas de la demo, en orden. */
   const cajas = () => {
     const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
     try {
@@ -402,7 +407,7 @@ describe("el selector de caja en la cabecera del móvil", () => {
 
   /** Del «Histórico» de una caja al de la otra con el ▾: dos toques, sin abrir «Más». */
   async function cambiarDeCaja(p: Page) {
-    const [a, b] = cajas();
+    const [a, b, ...otras] = cajas();
     await p.goto(`${e.url}/estaciones/${a}/historico`, { waitUntil: "load" });
     const boton = p.locator("[data-selector-caja]");
     expect(await boton.getAttribute("aria-label")).toMatch(/^Cambiar de caja \(estás en .+\)$/);
@@ -411,7 +416,7 @@ describe("el selector de caja en la cabecera del móvil", () => {
     await boton.click();
     await expect.poll(() => lista.isVisible()).toBe(true);
     // Solo las demás cajas, cada una a su «Histórico».
-    expect(await lista.locator("a").evaluateAll((as) => as.map((x) => new URL((x as HTMLAnchorElement).href).pathname))).toEqual([`/estaciones/${b}/historico`]);
+    expect(await lista.locator("a").evaluateAll((as) => as.map((x) => new URL((x as HTMLAnchorElement).href).pathname))).toEqual([b, ...otras].map((id) => `/estaciones/${id}/historico`));
     await Promise.all([p.waitForURL(`**/estaciones/${b}/historico`), lista.locator(`[data-caja-selector="${b}"]`).click()]);
     expect(new URL(p.url()).pathname).toBe(`/estaciones/${b}/historico`);
   }
@@ -484,9 +489,11 @@ describe("comparar cajas en Estaciones", () => {
       expect(comparar!.y).toBeGreaterThan(tarjetas!.y);
       // En el móvil, el nombre encima y sus tres franjas debajo, en una fila.
       const movil = await filas(p);
-      expect(movil).toHaveLength(2);
+      expect(movil).toHaveLength(4);
+      expect(movil.map((f) => f.franjas.length)).toEqual([3, 3, 2, 2]);
       for (const f of movil) {
-        expect(f.franjas).toHaveLength(3);
+        // La del CO₂ solo sale en las que tienen un tope: las de setas.
+        expect([2, 3]).toContain(f.franjas.length);
         expect(f.franjas[0].arriba).toBeGreaterThanOrEqual(f.nombre.abajo);
         expect(new Set(f.franjas.map((x) => x.arriba)).size).toBe(1);
         expect(f.franjas[1].x).toBeGreaterThan(f.franjas[0].x);
@@ -504,7 +511,7 @@ describe("comparar cajas en Estaciones", () => {
       await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
       // En escritorio, el nombre y las tres franjas en la misma fila, y las cajas una debajo de otra.
       const ancho = await filas(p);
-      expect(ancho).toHaveLength(2);
+      expect(ancho).toHaveLength(4);
       for (const f of ancho) expect(f.franjas[0].x).toBeGreaterThan(f.nombre.x);
       expect(ancho[1].franjas[0].x).toBe(ancho[0].franjas[0].x);
       expect(ancho[1].franjas[0].arriba).toBeGreaterThan(ancho[0].franjas[0].arriba);

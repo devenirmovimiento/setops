@@ -616,7 +616,7 @@ describe("en la web", () => {
     expect(html).toContain("CO₂ por encima de 1500 ppm durante 30 min");
     expect(html).toContain("Caja: caja1");
     expect(html).toContain('data-activa="1"');
-    expect((html.match(/data-plantilla=/g) ?? []).length).toBe(3);
+    expect((html.match(/data-plantilla=/g) ?? []).length).toBe(4);
     expect(html).toContain("nunca");
 
     const Ficha = FichaRegla;

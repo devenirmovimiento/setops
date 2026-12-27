@@ -1,6 +1,6 @@
 # setops
 
-La web de las estaciones de cultivo de setas [setops](https://github.com/devenirmovimiento/setops),
+La web de las cajas de cultivo de setas y plantas [setops](https://github.com/devenirmovimiento/setops),
 dentro de Home Assistant: el panel de cada caja en vivo, su histórico, los cultivos, las
 tareas y las consignas, en la barra lateral. Es la misma web que se instala con Docker, sin
 cuenta ni servicios en la nube: los datos se quedan en Home Assistant.

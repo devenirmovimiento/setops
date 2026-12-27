@@ -159,7 +159,7 @@ export default async function Inventario({
               : `${insumos.length === 1 ? "1 insumo" : `${insumos.length} insumos`}; ${
                   compra.length === 0 ? "no falta nada" : compra.length === 1 ? "1 por debajo de su mínimo" : `${compra.length} por debajo de su mínimo`
                 }.`}{" "}
-            Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos de los atomizadores…
+            Lo que se gasta y se compra: sustrato, grano, semillas, bolsas, filtros, discos de los atomizadores…
           </p>
         }
       />

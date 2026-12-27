@@ -17,7 +17,7 @@ let siembra: ResultadoSembrado;
 
 beforeAll(async () => {
   e = await arrancarEntorno([], (db) => {
-    siembra = sembrar(db, { dias: DIAS, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } });
+    siembra = sembrar(db, { dias: DIAS, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2", caja3: "127.0.0.1:3", caja4: "127.0.0.1:4" } });
   });
 });
 
@@ -45,7 +45,7 @@ function estacion(nombre: string) {
 describe("web con una base sembrada", () => {
   it("/api/salud cuenta las dos estaciones sembradas", async () => {
     const cuerpo = (await (await e.pedir("/api/salud")).json()) as { ok: boolean; estaciones: number };
-    expect(cuerpo).toMatchObject({ ok: true, estaciones: 2 });
+    expect(cuerpo).toMatchObject({ ok: true, estaciones: 4 });
   });
 
   it("/cultivos lista el cultivo en curso y «Todos», también el cerrado, con su estación y lo cosechado", async () => {
@@ -311,7 +311,7 @@ describe("web con una base sembrada", () => {
     const cuerpo = (await r.json()) as {
       estaciones: { id: number; nombre: string; resumen: { cultivo: { nombre: string } | null } }[];
     };
-    expect(cuerpo.estaciones.map((s) => s.nombre).sort()).toEqual(["caja1", "caja2"]);
+    expect(cuerpo.estaciones.map((s) => s.nombre).sort()).toEqual(["caja1", "caja2", "caja3", "caja4"]);
     const caja2 = cuerpo.estaciones.find((s) => s.nombre === "caja2")!;
     expect(caja2.id).toBe(estacion("caja2").id);
     expect(caja2.resumen.cultivo?.nombre).toBe("Shiitake de demostración");

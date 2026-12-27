@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 import { Aviso } from "@/app/componentes/aviso";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { CampoCasilla } from "@/app/componentes/campo";
@@ -335,7 +336,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           titulo={TITULO_DE_PLANTAS}
           ayuda={
             <p className="ayuda-seccion" data-ayuda-seccion>
-              De brotes, plantas y propagación: también valores de partida que no se cambian, con su horario de luz. Los de crecimiento traen una noche prudente
+              <AyudaTermino clave="vpd-plantas" /> De brotes, plantas y propagación: también valores de partida que no se cambian, con su horario de luz. Los de crecimiento traen una noche prudente
               desactivada.
             </p>
           }

@@ -83,6 +83,15 @@
   accent-color: var(--acento);
 }
 
+/* En «Comparar cajas» la etiqueta entera es lo que se toca; en la tabla de cultivos es un
+   «label» suelto y su medida va con los demás enlaces, en botones.css. */
+@media (width <= 40rem), (pointer: coarse) {
+  label.casilla-comparar {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+}
+
 .formulario-comparar {
   margin-top: var(--espacio-5);
   display: flex;

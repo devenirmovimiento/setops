@@ -547,12 +547,12 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         <p className="ayuda-seccion" data-ayuda-seccion>
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
-          puede volver a una anterior para otra oleada. Al{" "}
+          puede volver a una anterior para otra oleada u otro corte. Al{" "}
           <Link href={enlaceNuevoCultivo()}>empezar un cultivo</Link> con una receta, la web deja programado el cambio de
           perfil de cada fase: la primera se aplica al momento y las siguientes a las 09:00 del día que les toca (lo que
           espera a un hito o a alguien, cuando ocurre). Los
           perfiles no tocan los tiempos máximos de la caja, y cerrar el cultivo cancela lo que quede pendiente. Cada fase
-          puede llevar además sus tareas (revisar, abrir la bolsa…), que se crean solas en el cultivo al entrar en ella;
+          puede llevar además sus tareas (revisar, abrir la bolsa, regar…), que se crean solas en el cultivo al entrar en ella;
           si sale de la fase, las que aún no tocaban van a la papelera.
         </p>
         <Aviso tono="info" como="p" className="aviso-valores">

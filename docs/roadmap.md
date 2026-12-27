@@ -211,6 +211,21 @@ queda en [interfaz/muchas-cajas.md](interfaz/muchas-cajas.md).
 - [x] Gráficas por zona y en rejilla, y vista de pared en mosaico
 - [x] Umbrales en un solo módulo y regresión visual del escenario
 
+## Más allá de las setas
+
+Añadida el 2026-12-27: setops cuida también brotes, esquejes y plantas, con el mismo firmware y la
+misma web. Las cajas de setas siguen igual.
+
+- [x] Tipo de cultivo (seta, planta, brotes, propagación) que decide las palabras y los módulos
+- [x] Consignas para plantas, lazos que se pueden apagar y piezas que la caja no lleva
+- [x] Máximos de humedad y de temperatura que encienden la extracción
+- [x] Luz con brillo por PWM, corte por temperatura y horario por fase
+- [x] Especies, perfiles y recetas de brotes, plantas y propagación, y cosechas por unidades
+- [x] Sensor de luz y sondas de humedad del suelo, informativos
+- [x] Riego con una bomba, por la humedad del suelo o por horario
+- [x] Cajas de plantas en el simulador
+- [x] Textos, portada, guía de construcción con cuatro cajas y demo con plantas y brotes
+
 ## Secciones y subsecciones
 
 Añadida el 2026-12-07.

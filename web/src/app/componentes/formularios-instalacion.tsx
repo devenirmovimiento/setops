@@ -225,7 +225,7 @@ export function FormularioAjustes({
           etiqueta="Autocalibración del sensor de CO₂"
           estado={cambiado("co2_autocalibracion") ? "cambiado" : undefined}
           trasEtiqueta={<AyudaTermino clave="autocalibracion-co2" />}
-          ayuda="Supone que el sensor ve aire exterior (~420 ppm) al menos una vez por semana. En una caja de fructificación cerrada no pasa: déjala apagada y calibra a mano."
+          ayuda="Supone que el sensor ve aire exterior (~420 ppm) al menos una vez por semana. En una caja de cultivo cerrada no pasa: déjala apagada y calibra a mano."
         >
           <input
             id="ajuste-autocalibracion"
@@ -254,7 +254,7 @@ export function FormularioAjustes({
           <CampoCasilla
             etiqueta="Hay una sonda de temperatura en el sustrato (DS18B20)"
             estado={cambiado("sonda_sustrato") ? "cambiado" : undefined}
-            ayuda="Una sonda DS18B20 con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V. Solo informa: el micelio genera calor al colonizar y el aire no lo muestra. No cambia lo que hacen el calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo."
+            ayuda="Una sonda DS18B20 con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V. Solo informa de lo que el aire no muestra: el calor del micelio al colonizar, en setas, o el frío de la tierra, en plantas. No cambia lo que hacen el calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo."
           >
             <input
               id="ajuste-sustrato"

@@ -101,6 +101,15 @@ describe("el módulo de tipos", () => {
     expect(nombreTanda(vocabulario("planta").tanda, 3)).toBe("Corte 3");
   });
 
+  it("los ejemplos y los errores de lo que no es una seta no llevan palabras de setas", () => {
+    for (const t of TIPOS_CULTIVO.filter((t) => t !== "seta")) {
+      const v = VOCABULARIO[t];
+      const e = tipos.erroresTanda(v.tanda);
+      const todo = JSON.stringify([v.ejemplos, e.soloCosechas, e.noEntera, e.saltada(2)]);
+      expect(todo, t).not.toMatch(/seta|oleada|micelio|fructifica|inóculo|gírgola|bloque/i);
+    }
+  });
+
   it("dice qué módulos aplican: el micelio y la eficiencia biológica, solo en setas", () => {
     for (const t of TIPOS_CULTIVO) {
       expect(aplicaModulo(t, "micelio"), t).toBe(t === "seta");
@@ -294,6 +303,8 @@ describe("las pantallas", () => {
     expect(texto).toContain("último corte");
     // Su formulario de edición habla de su medio, no del sustrato a secas.
     expect(texto).toContain("Medio de cultivo");
+    // Ni en lo que no es texto: ejemplos de los campos, ayudas y etiquetas.
+    expect(html).not.toMatch(/(?:placeholder|title|aria-label)="[^"]*(?:oleada|micelio|fructifica|inóculo|gírgola)/i);
 
     // Su informe tampoco.
     const { default: Informe } = await import("@/app/cultivos/[id]/informe/page");

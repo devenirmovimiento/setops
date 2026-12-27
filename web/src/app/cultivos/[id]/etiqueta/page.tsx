@@ -44,7 +44,7 @@ export default async function EtiquetaCultivo({ params, searchParams }: Parametr
       <section>
         <h1>Etiqueta de «{cultivo.nombre}»</h1>
         <Ayuda>
-          Al escanear el QR con el móvil se abre este cultivo, con lo que se hace con el bloque delante: anotar, hacer
+          Al escanear el QR con el móvil se abre este cultivo, con lo que se hace con él delante: anotar, hacer
           una foto o apuntar una cosecha. El QR lleva <code>{datos.url}</code>; si desde el móvil la web tiene otra
           dirección, cámbiala en <Link href="/sistema#etiquetas">Sistema</Link>. Para varias a la vez,{" "}
           <Link href={`/cultivos/etiquetas?ids=${cultivo.id}`}>la hoja de etiquetas</Link>.

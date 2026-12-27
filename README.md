@@ -1,9 +1,19 @@
 # setops
 
-Cajas de cultivo de setas que se cuidan solas. Cada caja lleva un ESP32 que mantiene la
-humedad, el aire fresco (CO₂) y la temperatura, y una web local y sin cuenta las sigue y las
-ajusta: clima en vivo, histórico, cultivos con su diario, recetas y alertas. Tantas cajas como
-quieras, todo en tu red y libre, con licencia MIT.
+Cajas de cultivo de setas y plantas que se cuidan solas. Cada caja lleva un ESP32 que mantiene
+la humedad, el aire fresco (CO₂), la temperatura y, si la tiene, la luz, y una web local y sin
+cuenta las sigue y las ajusta: clima en vivo, histórico, cultivos con su diario, recetas y
+alertas. Tantas cajas como quieras, todo en tu red y libre, con licencia MIT.
+
+| Qué cultivas | La caja | Qué hace sola |
+|---|---|---|
+| **Setas** (gírgola, shiitake, melena de león…) | Con niebla, ventilador con HEPA y calentador: la más completa | De la incubación a la última oleada: humedad, CO₂ y temperatura de cada fase |
+| **Esquejes y plantel** | Propagador con cúpula | Calor, horas de luz y paso a paso hasta endurecer |
+| **Microgreens y brotes** | Bandejas bajo una tira LED | Aire contra el moho, luz por fase y aviso de siega |
+| **Plantas** (aromáticas, hoja, fruto) | Armario con luz y extracción | Fotoperiodo, máximos de calor y humedad, y riego opcional |
+
+Cada caja lleva las piezas que haga falta y nada más: listas y esquemas de las cuatro, en la
+[guía de construcción](https://setops.devenirmovimiento.es/construir).
 
 **Demo**: [setops.devenirmovimiento.es](https://setops.devenirmovimiento.es), con datos de
 ejemplo y estaciones simuladas, de solo lectura.
@@ -13,7 +23,7 @@ ejemplo y estaciones simuladas, de solo lectura.
 El recorrido entero, paso a paso, está en la propia web: **[Cómo
 empezar](https://setops.devenirmovimiento.es/empezar)** (en una instalación, `/empezar`). En corto:
 
-1. **La caja.** Móntala con la [guía de construcción](https://setops.devenirmovimiento.es/construir),
+1. **La caja.** Elige una y móntala con la [guía de construcción](https://setops.devenirmovimiento.es/construir),
    graba el firmware desde el navegador con el
    [instalador](https://devenirmovimiento.github.io/setops/instalar/) y ponle la WiFi: sin ella,
    la placa abre su propia red, `setops-` y cuatro letras, con su portal en `http://192.168.4.1/`.
@@ -126,8 +136,12 @@ raíz; un test comprueba que no se separan.
 | Atomizadores ultrasónicos | Humedad relativa (SHT45) | Histéresis: encender por debajo de la consigna − banda |
 | Ventilador que mete aire por el filtro HEPA (sobrepresión), con salida pasiva enfrente | CO₂ (SCD40) | Ciclo mínimo de renovación + extra si CO₂ > consigna |
 | Calentador de tela | Temperatura | Histéresis, con tiempo máximo encendido de seguridad |
+| Luz (opcional) | Fotoperiodo | Horario en la placa, con brillo por PWM; se apaga si la caja se calienta de más |
+| Extracción por un máximo (opcional) | Humedad y temperatura altas | El mismo ventilador, al pasar el máximo de las consignas |
+| Bomba de riego (opcional) | Humedad del suelo | Dosis fija al secarse la tierra o a unas horas, con topes fijos |
 
 Valores de partida para fructificación (gírgola u ostra, *Pleurotus*): HR 85–95 %,
-CO₂ < 800 ppm, 18–24 °C. Cada caja tiene su propio perfil.
+CO₂ < 800 ppm, 18–24 °C. Para plantas, según la especie: la albahaca, por ejemplo, 24 °C, HR 60 %
+y 16 h de luz. La web trae perfiles y recetas de los dos mundos, y cada caja tiene el suyo.
 
 Hardware y lista de materiales: [docs/hardware.md](docs/hardware.md).

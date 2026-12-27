@@ -22,7 +22,7 @@ import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
 import { esUnidadCosecha, sumarUnidades, textoMedida, type MedidaCosecha, type TotalUnidad, type UnidadCosecha } from "./cosecha";
-import { TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, esTipoCultivo, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
+import { TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, conArticulo, deTermino, erroresTanda, esTipoCultivo, mayuscula, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export { gramos } from "./cosecha";
 export { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
@@ -244,16 +244,17 @@ function instante(v: number, etiqueta: string): number {
   return Math.floor(v);
 }
 
-function validarCultivo(d: DatosCultivo) {
+function validarCultivo(d: DatosCultivo, tipoActual: TipoCultivo = TIPO_POR_DEFECTO) {
   const nombre = limpio(d.nombre, "nombre", "El nombre");
   if (!nombre) throw new CultivoInvalido("Pon un nombre al cultivo.");
   if (d.tipo !== undefined && !esTipoCultivo(d.tipo)) throw new CultivoInvalido("Ese tipo de cultivo no existe.");
+  const { sustrato } = VOCABULARIO[d.tipo ?? tipoActual];
   return {
     nombre,
     tipo: d.tipo,
     especie: limpio(d.especie, "especie", "La especie"),
-    sustrato: limpio(d.sustrato, "sustrato", "El sustrato"),
-    sustrato_g: peso(d.sustrato_g, "El peso del sustrato"),
+    sustrato: limpio(d.sustrato, "sustrato", mayuscula(conArticulo(sustrato))),
+    sustrato_g: peso(d.sustrato_g, `El peso ${deTermino(sustrato)}`),
     // Las setas no se cuentan por plantas ni bandejas: al pasar a un tipo así, el número se quita.
     ejemplares: d.tipo !== undefined && !VOCABULARIO[d.tipo].ejemplar ? null : validarEjemplares(d.ejemplares),
     semilla_g:
@@ -487,9 +488,9 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
 
 /** Cambia los datos de un cultivo (no su estación ni su cierre). */
 export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync = dbCompartida()): Cultivo {
-  const d = validarCultivo(datos);
   const actual = buscarCultivo(id, db);
   if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
+  const d = validarCultivo(datos, actual.tipo);
   if (actual.fin !== null && d.inicio > actual.fin) {
     throw new CultivoInvalido("El inicio no puede ser posterior al cierre.");
   }
@@ -964,9 +965,10 @@ export function editarAnotacion(
     throw new CultivoInvalido("En un cambio de fase solo se cambian el texto y las etiquetas: su fecha ordena las fases.");
   }
   let oleada = a.oleada;
+  const errores = erroresDeTanda(a.cultivo_id, db);
   if (d.oleada !== undefined && d.oleada !== null) {
-    if (a.tipo !== "cosecha") throw new CultivoInvalido("La oleada solo se apunta en las cosechas.");
-    if (!Number.isInteger(d.oleada) || d.oleada < 1) throw new CultivoInvalido("La oleada tiene que ser un número entero desde 1.");
+    if (a.tipo !== "cosecha") throw new CultivoInvalido(errores.soloCosechas);
+    if (!Number.isInteger(d.oleada) || d.oleada < 1) throw new CultivoInvalido(errores.noEntera);
     // Sin contar esta cosecha: si era la única de la última oleada, puede seguir en ella.
     const f = db
       .prepare(
@@ -976,7 +978,7 @@ export function editarAnotacion(
       .get(a.cultivo_id, id) as { n: number | null };
     const siguiente = (f.n === null ? 0 : Number(f.n)) + 1;
     if (d.oleada > siguiente) {
-      throw new CultivoInvalido(`La oleada no puede saltarse números: la siguiente es la ${siguiente}.`);
+      throw new CultivoInvalido(errores.saltada(siguiente));
     }
     oleada = d.oleada;
   }
@@ -1013,22 +1015,28 @@ export function ultimaOleada(cultivoId: number, db: DatabaseSync = dbCompartida(
   return f.n === null ? null : Number(f.n);
 }
 
+/** Los errores de la tanda de una cosecha, con las palabras del tipo del cultivo («oleada», «corte»). */
+function erroresDeTanda(cultivoId: number, db: DatabaseSync = dbCompartida()): ReturnType<typeof erroresTanda> {
+  return erroresTanda(VOCABULARIO[buscarCultivo(cultivoId, db)?.tipo ?? TIPO_POR_DEFECTO].tanda);
+}
+
 /**
  * Oleada que se guarda con una anotación: `null` si no es una cosecha; en una cosecha, la
  * pedida (de 1 a la siguiente de la última, sin saltarse números) o, sin pedir, la última.
  */
 function oleadaDeAnotacion(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync): number | null {
   const pedida = a.oleada ?? null;
+  const errores = erroresDeTanda(cultivoId, db);
   if (a.tipo !== "cosecha") {
-    if (pedida !== null) throw new CultivoInvalido("La oleada solo se apunta en las cosechas.");
+    if (pedida !== null) throw new CultivoInvalido(errores.soloCosechas);
     return null;
   }
   const ultima = ultimaOleada(cultivoId, db);
   if (pedida === null) return ultima ?? 1;
-  if (!Number.isInteger(pedida) || pedida < 1) throw new CultivoInvalido("La oleada tiene que ser un número entero desde 1.");
+  if (!Number.isInteger(pedida) || pedida < 1) throw new CultivoInvalido(errores.noEntera);
   const siguiente = (ultima ?? 0) + 1;
   if (pedida > siguiente) {
-    throw new CultivoInvalido(`La oleada no puede saltarse números: la siguiente es la ${siguiente}.`);
+    throw new CultivoInvalido(errores.saltada(siguiente));
   }
   return pedida;
 }

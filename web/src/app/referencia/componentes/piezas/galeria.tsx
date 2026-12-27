@@ -64,7 +64,7 @@ export function CatalogoGaleria() {
       <FotoRapida cultivoId={0} id="ej-foto-rapida" />
       <h3>Anotar en un toque: foto, peso y una línea</h3>
       <div className="fila hueco-4">
-        <AnotarUnToque cultivo={{ id: 0, nombre: "Bloque de muestra" }} />
+        <AnotarUnToque cultivo={{ id: 0, nombre: "Bloque de muestra", tipo: "seta" }} />
       </div>
       <h3>Galería por fases, con la portada</h3>
       <GaleriaDiario

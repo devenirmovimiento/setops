@@ -266,7 +266,7 @@ describe("arranque", () => {
   const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-demo-arranque-"));
   afterAll(() => rmSync(carpeta, { recursive: true, force: true }));
 
-  it("siembra su base, arranca las dos cajas en 127.0.0.1 y no abre la base real", async () => {
+  it("siembra su base, arranca las cuatro cajas en 127.0.0.1 y no abre la base real", async () => {
     const real = path.join(carpeta, "real.db");
     const conexionReal = new DatabaseSync(real);
     conexionReal.exec("CREATE TABLE marca (x)");
@@ -298,11 +298,11 @@ describe("arranque", () => {
       // Las cajas imitan el firmware de hoy: la ráfaga y el reposo, en los ajustes de la instalación.
       const ajustes = await (await fetch(`http://${r.direcciones.caja1}/api/ajustes`)).json();
       expect(ajustes).toMatchObject({ atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90 });
-      expect(Object.keys(r.direcciones)).toEqual(["caja1", "caja2"]);
+      expect(Object.keys(r.direcciones)).toEqual(["caja1", "caja2", "caja3", "caja4"]);
       for (const d of Object.values(r.direcciones)) {
         expect(d).toMatch(/^127\.0\.0\.1:\d+$/);
         const info = (await (await fetch(`http://${d}/api/info`)).json()) as { nombre: string };
-        expect(["caja1", "caja2"]).toContain(info.nombre);
+        expect(Object.keys(r.direcciones)).toContain(info.nombre);
       }
       const base = new DatabaseSync(demo, { readOnly: true });
       const estaciones = base.prepare("SELECT id, nombre, direccion FROM estaciones ORDER BY id").all();
@@ -310,6 +310,8 @@ describe("arranque", () => {
       expect(estaciones).toEqual([
         { id: 1, nombre: "caja1", direccion: r.direcciones.caja1 },
         { id: 2, nombre: "caja2", direccion: r.direcciones.caja2 },
+        { id: 3, nombre: "caja3", direccion: r.direcciones.caja3 },
+        { id: 4, nombre: "caja4", direccion: r.direcciones.caja4 },
       ]);
       expect(r.reinicio_ms).toBeGreaterThan(0);
       expect(salir).not.toHaveBeenCalled();

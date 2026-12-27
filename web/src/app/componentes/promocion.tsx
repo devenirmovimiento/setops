@@ -38,7 +38,7 @@ const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: 
   {
     titulo: "Cada caja se regula sola",
     texto:
-      "Un ESP32 con sus sensores mantiene la humedad, el CO₂ y la temperatura aunque la web esté apagada, con un tiempo máximo para todo lo que calienta o moja. Se actualiza por WiFi.",
+      "Un ESP32 con sus sensores mantiene la humedad, el aire, la temperatura y las horas de luz aunque la web esté apagada, con un tiempo máximo para todo lo que calienta o moja. Se actualiza por WiFi.",
     ruta: "/estaciones",
     dibujo: "caja",
   },
@@ -47,12 +47,12 @@ const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: 
     texto:
       "Una lectura por minuto de cada caja, gráficas de días, semanas o meses, y avisos por ntfy, Telegram o webhook cuando algo se sale de rango.",
     ruta: "/graficas",
-    dibujo: "girgola",
+    dibujo: "albahaca",
   },
   {
     titulo: "Cultivos con su diario",
     texto:
-      "Cada lote con sus fases, fotos y cosechas; recetas que cambian solas las consignas de la caja, tareas, calendario e inventario.",
+      "Setas, brotes, plantas o esquejes, cada lote con sus fases, fotos y cosechas; recetas que cambian solas las consignas de la caja, tareas, calendario e inventario.",
     ruta: "/cultivos",
     dibujo: "shiitake",
   },
@@ -176,10 +176,11 @@ export async function Promocion() {
           <img src={conRutaBase("/icon.svg")} alt="" width={40} height={40} />
           setops
         </p>
-        <h1>Cajas de cultivo de setas que se cuidan solas</h1>
+        <h1>Cajas de cultivo de setas y plantas que se cuidan solas</h1>
         <p className="promocion-lema">
-          Firmware para cajas de fructificación con un ESP32 y una web para seguirlas, en tu red y sin cuenta: clima
-          en vivo, histórico, cultivos, recetas y alertas. Libre, con licencia MIT.
+          Firmware para cajas con el clima controlado por un ESP32 y una web para seguirlas, en tu red y sin cuenta. De la
+          fructificación de una gírgola a una bandeja de brotes, unos esquejes o un armario de albahaca: clima en vivo,
+          histórico, cultivos, recetas y alertas. Libre, con licencia MIT.
         </p>
         <p className="fila hueco-2">
           <BotonEnlace nativo href={RUTA_PANEL_DEMO} data-ver-demo>

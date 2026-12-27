@@ -123,7 +123,7 @@ export default async function Cultivos({
               estaciones={cajas}
               zonas={zonas}
               filtro={filtro}
-              ejemplo="gírgola, paja, caja 1…"
+              ejemplo="gírgola, albahaca, caja 1…"
             />
             {visibles.length === 0 && hayFiltroCajas(filtro) ? (
               <EstadoVacio

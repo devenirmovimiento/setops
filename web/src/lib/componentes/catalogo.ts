@@ -252,7 +252,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     pines: "salida",
     notas: [
       "Unos 60 mA por cada 10 cm (tira de 60 LED/m): mide la tuya antes de sumarla al presupuesto de la fuente.",
-      "Luz fría (6500 K) para la fructificación; no necesita mucha potencia.",
+      "Luz fría (6500 K). A las setas les basta poca; para brotes y plantas, cuenta tiras por toda la bandeja y cerca de las hojas.",
       "Con un MOSFET activo a nivel alto se regula su brillo por PWM (firmware 0.34.0); con un relé va siempre al 100 %.",
     ],
   },
@@ -442,7 +442,7 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
     notas: [
       "Rojo a 3V3, negro a GND y datos al GPIO de la sonda, con 4,7 kΩ entre datos y 3,3 V (si su módulo no la trae).",
       "Con solo dos cables (modo parásito) no funciona.",
-      "En el centro del bloque, con la vaina entera dentro; sella el agujero de la bolsa.",
+      "En el centro del bloque o de la maceta, con la vaina entera dentro; en una bolsa, sella el agujero.",
     ],
   },
   {

@@ -80,7 +80,7 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
           consignas={fuera ? null : consignas}
           tamano="enorme"
           vivo
-          nota={fuera ? "sin consigna: fuera de servicio" : "consignas sin leer"}
+          nota={fuera ? "sin consigna: fuera de servicio" : consignas ? undefined : "consignas sin leer"}
         />
       ))}
     </GrupoMedidas>

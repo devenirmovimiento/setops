@@ -29,13 +29,16 @@ export function CampoEtiquetas({
   nombre = "etiquetas",
   usadas,
   valorInicial = "",
-  ayuda = "Opcional, separadas por comas: «primordios, riego». Sirven para filtrar el diario.",
+  ejemplo = "primordios, riego",
+  ayuda = `Opcional, separadas por comas: «${ejemplo}». Sirven para filtrar el diario.`,
 }: {
   id: string;
   nombre?: string;
   /** Las etiquetas ya usadas, de la más usada a la menos. */
   usadas: string[];
   valorInicial?: string;
+  /** Unas etiquetas de ejemplo, las del tipo de cultivo (`ejemplos.etiquetas`). */
+  ejemplo?: string;
   ayuda?: string;
 }) {
   const [valor, setValor] = useState(valorInicial);
@@ -60,7 +63,7 @@ export function CampoEtiquetas({
         onChange={(e) => setValor(e.target.value)}
         autoComplete="off"
         maxLength={MAX_ETIQUETAS * (LARGO_ETIQUETA + 2)}
-        placeholder="primordios, riego"
+        placeholder={ejemplo}
       />
     </Campo>
   );

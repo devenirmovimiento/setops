@@ -38,7 +38,7 @@ export const CAPTURAS_PORTADA: readonly CapturaPortada[] = [
     ruta: () => "/inicio",
     ancho: 1280,
     alto: 800,
-    alt: "Panel de inicio de setops: las dos cajas con su humedad, CO₂ y temperatura, y lo que toca hoy.",
+    alt: "Panel de inicio de setops: dos cajas de setas, un armario de albahaca y unas bandejas de brotes, cada una con su humedad, CO₂ y temperatura, y lo que toca hoy.",
     pie: "El panel: todas las cajas y lo que toca hoy.",
   },
   {
