@@ -24,6 +24,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   de 2000 ppm en la caja («ventila la habitación»); `valvula_co2` en `/api/v1`, entidades nuevas en Home
   Assistant y escenarios `enriquecer-co2`, `botella-vacia` y `fuga-co2` en el simulador. Con un firmware
   anterior solo se pierde esa salida. Sin probar aún con gas. Tamaño: 1370395 bytes de 1966080 (69,7 %).
+- (web) **El catálogo de componentes carga sin error.** Con la web compilada, la sección «Estado de una
+  estación» daba el error #418 de React y el navegador tenía que volver a pintar la página.
 - (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función
   «Frío», una por caja y siempre todo o nada, que enfría al pasar de la temperatura máxima de las consignas
   y para una banda por debajo. Se elige entre ventilar primero y enfriar si no baja (de fábrica), solo
