@@ -560,7 +560,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           (en setas, Stamets, <i>Growing Gourmet and Medicinal Mushrooms</i>, y guías de productores; en brotes, plantas y
           propagación, guías de extensión agraria) y cada cepa o variedad, sustrato y caja piden los suyos: revísalos antes de fiarte de ellos y guarda tus ajustes en un perfil o una receta propios. Las
           cajas calientan pero no enfrían: lo que pida menos de {TEMPERATURA_HABITACION_FRESCA_C} °C solo se consigue en
-          una habitación fresca. No hay cifras de rendimiento: dependen demasiado de la cepa o la variedad y del sustrato.
+          una habitación fresca o con un aparato de frío. No hay cifras de rendimiento: dependen demasiado de la cepa o la variedad y del sustrato.
         </Aviso>
       </Plegable>
 

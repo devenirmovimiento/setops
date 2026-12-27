@@ -27,6 +27,6 @@ export function seccionesPresentes(
     suelo: IDS_SONDAS_SUELO.some((id) => estado?.sensores[id] !== undefined),
     token: pideToken(estacion) || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
-    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado].some((x) => tieneCapacidad(estacion, x)),
+    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio].some((x) => tieneCapacidad(estacion, x)),
   };
 }

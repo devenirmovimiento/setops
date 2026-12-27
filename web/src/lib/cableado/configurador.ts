@@ -102,6 +102,7 @@ export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): st
     rellenado: ["bomba", "bomba_2", "bomba_3", "bomba_4", "bomba_5", "bomba_6"],
     riego: ["bomba_riego", "bomba_riego_2", "bomba_riego_3", "bomba_riego_4", "bomba_riego_5", "bomba_riego_6"],
     secado: ["deshumidificador", "secado_2", "secado_3", "secado_4", "secado_5", "secado_6"],
+    frio: ["frio", "frio_2", "frio_3", "frio_4", "frio_5", "frio_6"],
   };
   return bases[funcion].find((id) => !usados.includes(id))!;
 }
@@ -202,6 +203,9 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
   if (c.salidas.filter((s) => s.funcion === "secado").length > 1) {
     errores.push({ campo: "n", mensaje: "Como mucho un deshumidificador por caja." });
   }
+  if (c.salidas.filter((s) => s.funcion === "frio").length > 1) {
+    errores.push({ campo: "n", mensaje: "Como mucho un aparato de frío por caja." });
+  }
   c.salidas.forEach((s, k) => {
     const carga = piezaCarga(s.carga);
     if (s.instalada && carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
@@ -240,6 +244,11 @@ export function avisosDe(c: Configuracion): string[] {
   if (nuevas.some((s) => s.funcion === "secado")) {
     avisos.push(
       "El deshumidificador pide el firmware 0.39.0 o posterior (capacidad «secado») y una humedad máxima en las consignas: sin ella no enciende. Con un firmware anterior su salida se queda sin conectar y lo demás sigue igual.",
+    );
+  }
+  if (nuevas.some((s) => s.funcion === "frio")) {
+    avisos.push(
+      "El aparato de frío pide el firmware 0.40.0 o posterior (capacidad «frio») y una temperatura máxima en las consignas: sin ella no enciende. Si no lleva compresor (una Peltier), dilo en «Placa y composición». Con un firmware anterior su salida se queda sin conectar y lo demás sigue igual.",
     );
   }
   if (c.modeloClima && c.modeloClima !== "sht45") {

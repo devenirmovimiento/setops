@@ -37,6 +37,12 @@
   (su compresor); nunca va a la vez que un atomizador; se apaga con el SHT45 caído, por encima de la
   temperatura máxima (35 °C de tope fijo), en pausa y fuera de servicio; deja de insistir si no baja la
   humedad, y no entra en el modo manual.
+  El aparato de frío (función `frio`, aprobada por el usuario el 2026-12-23) enfría 120 min seguidos como
+  mucho y con 3 min de pausa como poco; con compresor (lo de fábrica) pasa siempre 3 min apagado antes de
+  volver a arrancar, también en una prueba y tras un reinicio, y el lazo no lo para antes de 2 min salvo
+  por una salvaguarda; nunca va a la vez que un calentador; no enfría a 8 °C o menos, diga lo que diga la
+  consigna; se apaga con el SHT45 caído, en pausa y fuera de servicio; deja de insistir si no baja la
+  temperatura, y no entra en el modo manual.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

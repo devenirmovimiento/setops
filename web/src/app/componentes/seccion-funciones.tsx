@@ -30,14 +30,16 @@ import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 import { FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
 import { FormularioRiego } from "./formulario-riego";
 import { FormularioSecado } from "./formulario-secado";
+import { FormularioFrio } from "./formulario-frio";
 import { Aviso } from "./aviso";
 
-const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego" | "secado", { titulo: string; pieza: string }> = {
+const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego" | "secado" | "frio", { titulo: string; pieza: string }> = {
   luz: { titulo: "Luz", pieza: "una tira LED u otra luz" },
   recirculacion: { titulo: "Recirculación", pieza: "un ventilador interior" },
   rellenado: { titulo: "Bomba de rellenado", pieza: "una bomba para el depósito (con su flotador)" },
   riego: { titulo: "Riego", pieza: "una bomba de riego" },
   secado: { titulo: "Deshumidificador", pieza: "un deshumidificador (por relé o enchufe con relé)" },
+  frio: { titulo: "Frío", pieza: "un aparato de frío (por contactor o enchufe con relé)" },
 };
 
 /** Qué hace ahora la bomba, en una frase. */
@@ -83,7 +85,7 @@ export function SeccionFunciones({
   composicion?: ComposicionEstacion | null;
 }) {
   const incompatible = avisoIncompatible(estacion);
-  const grupos = (["luz", "recirculacion", "rellenado", "riego", "secado"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
+  const grupos = (["luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
   const rutaComposicion = rutaPagina(estacion.id, "composicion");
 
   let contenido: ReactNode;
@@ -94,7 +96,7 @@ export function SeccionFunciones({
   } else if (!funciones) {
     contenido = (
       <NoDisponible data-sin-funciones>
-        No se han podido leer el horario de la luz, la recirculación, la bomba, el riego y el deshumidificador de esta estación. Cuando responda podrás
+        No se han podido leer el horario de la luz, la recirculación, la bomba, el riego, el deshumidificador y el frío de esta estación. Cuando responda podrás
         cambiarlos aquí.
       </NoDisponible>
     );
@@ -160,6 +162,21 @@ export function SeccionFunciones({
                 estacionId={estacion.id}
                 funciones={funciones}
                 {...(consignas ? { maxima_pct: maximoDe(consignas, "humedad") } : {})}
+                conVentilador={salidas.some((s) => s.funcion === "extraccion")}
+              />
+            ) : null}
+          </div>
+        );
+      }
+      if (g === "frio") {
+        return (
+          <div key={g} className="bloque-funcion pila" data-bloque-funcion="frio">
+            <p className="meta">{nombres}.</p>
+            {funciones.frio ? (
+              <FormularioFrio
+                estacionId={estacion.id}
+                funciones={funciones}
+                {...(consignas ? { maxima_c: maximoDe(consignas, "temperatura") } : {})}
                 conVentilador={salidas.some((s) => s.funcion === "extraccion")}
               />
             ) : null}

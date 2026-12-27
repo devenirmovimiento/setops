@@ -5,6 +5,7 @@
 // manual» y «Probar las salidas»; ahora cada salida lleva lo suyo. Sin React: lo usan las
 // páginas y los tests.
 
+import { FRIO_SUELO_C } from "./api-estacion/frio";
 import { MANUAL_DE_ARRANQUE } from "./api-estacion/manual";
 import {
   apiCompatible,
@@ -13,6 +14,7 @@ import {
   motivoIncompatible,
   riegoBloqueado,
   CAPACIDADES,
+  MOTIVO_TEMPERATURA_MINIMA,
   type EstadoEstacion,
   type IdActuador,
   type ModoManual,
@@ -43,7 +45,7 @@ export interface OpcionesSalida {
   prueba: Disponible<{
     pega: string | null;
     enCurso: boolean;
-    /** Solo «Encender 5 s»: un deshumidificador no se parpadea, su compresor descansa 3 min entre dos encendidos. */
+    /** Solo «Encender 5 s»: un deshumidificador o un aparato de frío no se parpadea, un compresor descansa 3 min entre dos encendidos. */
     sinParpadeo?: boolean;
   }> | null;
 }
@@ -75,6 +77,10 @@ export function impedimentoPrueba(estado: EstadoMenu, id: string, fueraPermitida
   if (a.funcion === "secado") {
     if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "atomizador" && x.encendido)) return "hay un atomizador encendido";
     if (a.bloqueo_restante_s > 0) return `su compresor descansa ${duracion(a.bloqueo_restante_s)}`;
+  }
+  if (a.funcion === "frio") {
+    if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "calentador" && x.encendido)) return "hay un calentador encendido";
+    if (a.motivo === MOTIVO_TEMPERATURA_MINIMA) return `la caja está a ${FRIO_SUELO_C} °C o menos`;
   }
   if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
   return null;
@@ -122,7 +128,7 @@ export function opcionesSalida(
           disponible: true,
           pega: impedimentoPrueba(estado!, id, tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio)),
           enCurso: estado!.prueba?.activa === true && estado!.prueba.actuador === id,
-          ...(a?.funcion === "secado" ? { sinParpadeo: true } : {}),
+          ...(a?.funcion === "secado" || a?.funcion === "frio" ? { sinParpadeo: true } : {}),
         };
   }
 

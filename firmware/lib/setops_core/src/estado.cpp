@@ -567,6 +567,11 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                         "El deshumidificador no baja la humedad: vacía su depósito y mira que esté "
                         "encendido y la caja cerrada. Se vuelve a intentar cada 30 min",
                         extra.estado, fallos);
+    } else if (extra.funcion == Funcion::Frio) {
+      sin_efecto_a_json(extra.id,
+                        "El aparato de frío no baja la temperatura: mira que esté encendido, que "
+                        "eche fuera su calor y la caja cerrada. Se vuelve a intentar cada 30 min",
+                        extra.estado, fallos);
     }
   }
   maximo_a_fallos("humedad_maxima",

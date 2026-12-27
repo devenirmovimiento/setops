@@ -296,6 +296,7 @@ export const CARGA_POR_DEFECTO: Record<FuncionConocida, string> = {
   rellenado: "bomba-5v",
   riego: "bomba-riego-5v",
   secado: "enchufe-rele",
+  frio: "enchufe-frio",
 };
 
 /** La pieza de la carga de una salida (la de su función si no es del catálogo). */
@@ -561,6 +562,7 @@ const PREFIJO: Record<FuncionConocida, [prefijo: string, primera: number]> = {
   rellenado: ["BO", 1],
   riego: ["RI", 1],
   secado: ["DH", 1],
+  frio: ["FR", 1],
 };
 
 const minusculaInicial = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -617,6 +619,8 @@ const DIBUJO_CARGA: Record<string, { nombre: string; detalle: string }> = {
   "bomba-riego-5v": { nombre: "Bomba de riego", detalle: "con antirretorno, 5 V" },
   "enchufe-rele": { nombre: "Enchufe con relé", detalle: "entrada de control, 5 V" },
   "deshumidificador-12v": { nombre: "Deshumidificador", detalle: "Peltier, 12 V" },
+  "enchufe-frio": { nombre: "Enchufe con contactor", detalle: "entrada de control, 5 V" },
+  "enfriador-12v": { nombre: "Enfriador", detalle: "Peltier, 12 V" },
 };
 
 /** Lo que hay que saber del cable de + de cada carga. */
@@ -633,6 +637,9 @@ const NOTA_MAS: Record<string, string> = {
   "enchufe-rele":
     "Al + de la entrada de control del enchufe. Es solo la orden: el deshumidificador va enchufado a él y la red no entra en la caja de la electrónica.",
   "deshumidificador-12v": "De la borna de +12 V al + del aparato. Nunca de los 5 V ni de un pin de la placa.",
+  "enchufe-frio":
+    "Al + de la entrada de control del enchufe. Es solo la orden: el aparato de frío va enchufado a él y la red no entra en la caja de la electrónica.",
+  "enfriador-12v": "De la borna de +12 V al + del enfriador, con cable grueso: pide varios amperios. Nunca de los 5 V ni de un pin de la placa.",
   "bomba-riego-5v":
     "Al + de la bomba. La salida del tubo, por encima del nivel del depósito y con antirretorno: si no, hace sifón y sigue regando parada.",
 };

@@ -234,7 +234,7 @@ cada casilla es una tarea en Incubar (objetivo «Setops»).
 - [x] Clima 2 — Rangos de consignas para plantas y lazos que se pueden apagar
 - [x] Clima 3 — Máximos de humedad y de temperatura que ventilan
 - [ ] Clima 4 — Firmware y web: deshumidificador para cuando ventilar no basta
-- [ ] Clima 5 — Firmware y web: salida de frío con protección de compresor
+- [x] Clima 5 — Firmware y web: salida de frío con protección de compresor
 - [ ] Clima 6 — Firmware y web: enriquecer CO₂ para plantas, con techo fijo y cortes de seguridad
 
 ## Luz

@@ -38,6 +38,7 @@ const FUNCIONES: { id: string; a: DatosActuador }[] = [
   { id: "bomba", a: salida(true, "rellenando", funcion("rellenado")) },
   { id: "bomba_riego", a: salida(true, "regando", funcion("riego")) },
   { id: "deshumidificador", a: salida(true, "humedad_alta", funcion("secado")) },
+  { id: "frio", a: salida(true, "temperatura_alta", funcion("frio")) },
   { id: "enchufe", a: salida(false, "en_consigna", funcion("otra")) },
 ];
 

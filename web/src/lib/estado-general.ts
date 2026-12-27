@@ -161,6 +161,8 @@ export function estadoGeneral({
           ? "Ventilar no baja la medida de su máximo; lo vuelve a intentar dentro de un rato."
           : sinEfecto && clase(salida, a.funcion) === "secado"
           ? "No consigue bajar la humedad: vacía su depósito y mira que esté encendido y la caja cerrada. Lo vuelve a intentar dentro de un rato."
+          : sinEfecto && clase(salida, a.funcion) === "frio"
+          ? "No consigue bajar la temperatura: mira que esté encendido, que eche fuera su calor y la caja cerrada. Lo vuelve a intentar dentro de un rato."
           : sinEfecto
           ? "Llegó a su tiempo máximo encendido sin mover la medida y descansa por seguridad."
           : "Llegó a su tiempo máximo encendido y descansa por seguridad.",

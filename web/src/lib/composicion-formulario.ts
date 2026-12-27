@@ -3,6 +3,7 @@
 // lo que se pide a la placa, cómo se describe un cambio y qué se dice de cada error.
 
 import {
+  aparatoDe,
   cambioDeComposicion,
   cambioDeModelo,
   combinarModelo,
@@ -23,6 +24,7 @@ import {
   type PinesSuelo,
   type SalidaModelo,
 } from "@/lib/api-estacion/composicion";
+import type { AparatoFrio } from "@/lib/api-estacion/frio";
 import { esModeloClima, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
 import { PINES_ADC1, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import {
@@ -188,6 +190,8 @@ export interface ValorSalidaCompleta extends ValorSalida {
   pidePwm: boolean;
   /** Una luz que calienta la caja. */
   calienta: boolean;
+  /** Qué aparato de frío es (solo cuenta en los de frío). */
+  aparato: AparatoFrio;
   /** Quitar esta salida añadida. */
   quitar: boolean;
   /** Pieza del catálogo de la carga (`""` sin decir). */
@@ -205,6 +209,7 @@ export interface ValorSalidaNueva extends ValorSalida {
   /** `null`: lo de fábrica de su función. */
   pidePwm: boolean | null;
   calienta: boolean;
+  aparato: AparatoFrio;
 }
 
 export interface ValoresCompletos {
@@ -244,6 +249,7 @@ export const NUEVA_VACIA: ValorSalidaNueva = {
   activoBajo: false,
   pidePwm: null,
   calienta: false,
+  aparato: "compresor",
 };
 
 export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly PiezaMontada[] = []): ValoresCompletos {
@@ -271,6 +277,7 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
         instalada: s.instalada,
         pidePwm: pidePwm(s),
         calienta: s.calienta ?? false,
+        aparato: aparatoDe(s.aparato),
         quitar: false,
         carga: p?.carga?.pieza ?? "",
         modelo: p?.carga?.modelo ?? "",
@@ -289,11 +296,12 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
   };
 }
 
-/** `pidePwm` y `calienta` de lo editado, solo donde significan algo. */
-function propiosDe(s: { funcion: string; pidePwm: boolean | null; calienta: boolean }): Pick<SalidaModelo, "pidePwm" | "calienta"> {
+/** `pidePwm`, `calienta` y `aparato` de lo editado, solo donde significan algo. */
+function propiosDe(s: { funcion: string; pidePwm: boolean | null; calienta: boolean; aparato: AparatoFrio }): Pick<SalidaModelo, "pidePwm" | "calienta" | "aparato"> {
   return {
     ...(funcionRegulable(s.funcion) && s.pidePwm !== null ? { pidePwm: s.pidePwm } : {}),
     ...(s.funcion === "luz" ? { calienta: s.calienta } : {}),
+    ...(s.funcion === "frio" ? { aparato: s.aparato } : {}),
   };
 }
 
@@ -457,7 +465,7 @@ export interface FormularioCompletoLeido {
  * `modelo_clima`, el del sensor de temperatura y humedad; y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
  * o el modelo del sensor no es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
- * `nueva_calienta`) se leen solo si viene su `hay_…`.
+ * `nueva_calienta`) se leen solo si viene su `hay_…`; `aparato_<id>` y `nueva_aparato`, solo en las de frío.
  *
  * Una casilla sin marcar no se envía, así que `instalada_<id>` solo se lee si el formulario
  * dice que la lleva: con `pin_<id>` (las añadidas) o con `hay_instalada_<id>` (las cuatro de
@@ -489,6 +497,7 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
         : s.instalada,
       ...(datos.has(`hay_pide_pwm_${s.id}`) ? { pidePwm: datos.has(`pide_pwm_${s.id}`) } : {}),
       ...(datos.has(`hay_calienta_${s.id}`) ? { calienta: datos.has(`calienta_${s.id}`) } : {}),
+      ...(s.funcion === "frio" && datos.has(`aparato_${s.id}`) ? { aparato: aparatoDe(datos.get(`aparato_${s.id}`)) } : {}),
     });
     const carga = datos.get(`carga_${s.id}`);
     if (typeof carga === "string") {
@@ -512,6 +521,7 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       instalada: true,
       ...(datos.has("hay_nueva_pide_pwm") ? { pidePwm: datos.has("nueva_pide_pwm") } : {}),
       ...(datos.has("hay_nueva_calienta") ? { calienta: datos.has("nueva_calienta") } : {}),
+      ...(datos.get("nueva_funcion") === "frio" ? { aparato: aparatoDe(datos.get("nueva_aparato")) } : {}),
     });
     const carga = String(datos.get("nueva_carga") ?? "");
     const pieza = String(datos.get("nueva_pieza") ?? "");
@@ -551,6 +561,7 @@ export function textoDetalle(d: DetalleError): string {
       funcion: "función",
       pide_pwm: "regular por PWM",
       calienta: "foco que calienta",
+      aparato: "tipo de aparato",
     };
     const campo = m[2] && (nombresCampo[m[2]] ?? m[2]);
     return `${nombreSalida(m[1])}${campo ? `, ${campo}` : ""}: ${d.motivo}`;
