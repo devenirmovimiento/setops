@@ -545,7 +545,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     ? undefined
     : path.resolve(values.datos, `${nombre}.composicion.json`);
   if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
-  const archivoSuelo = values["sin-persistencia"] ? undefined : path.resolve(values.datos, `${nombre}.suelo.json`);
+  const archivoSuelo = sinPersistencia ? undefined : path.resolve(values.datos, `${nombre}.suelo.json`);
   if (archivoSuelo && values.fabrica) rmSync(archivoSuelo, { force: true });
   const salidasExtra = (values["salida-extra"] as string[]).map((texto) => {
     const [id, funcion, pin] = texto.split(":");
