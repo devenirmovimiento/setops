@@ -72,8 +72,7 @@ umbrales y siguen con lo suyo.
 - El inicio y `/estaciones` cuentan como «bien» u «en orden» la caja a la que le toca un
   mantenimiento (con su «1 mant.»), y la pared la cuenta entre las de aviso: en el escenario, «22
   bien» frente a «19 cajas sin nada pendiente».
-- `/graficas` sigue siendo la página más lenta y pesada, y a veces responde con 734 kB en vez de
-  1,8 MB (tarea abierta).
+- `/graficas` sigue siendo la página más lenta y pesada.
 - `/tareas` aún son 7 pantallas a 1440 px: las vencidas y las de hoy salen todas.
 - En `/cultivos` a 1440 px los nombres de caja largos parten de línea por el guion.
 - Las referencias visuales del escenario se generaron con Chromium 158
@@ -134,9 +133,16 @@ Máquina: 12th Gen Intel(R) Core(TM) i9-12900H (20 hilos), Node v22.23.4.
 
 Los tiempos dependen de la máquina: valen para comparar antes y después en la misma. Con las
 dos cajas de la demo ninguna de estas páginas pasa de unas decenas de milisegundos. El inicio es
-`/`: sin modo demo el panel es la portada (`/inicio` solo redirige a ella). En una de seis pasadas
-`/graficas` respondió en 146 ms con 734 kB en vez de los 1,85 MB de las demás, sin que se haya
-buscado por qué: al comparar, mira también el tamaño.
+`/`: sin modo demo el panel es la portada (`/inicio` solo redirige a ella).
+
+En una de seis pasadas `/graficas` respondió en 146 ms con 734 kB en vez de los 1,85 MB de las
+demás. Era un fallo, ya corregido: las cajas eran las mismas, pero con medias de una hora en vez
+de 10 minutos y el aviso de que la retención había borrado lecturas, que no era cierto. Pasaba si la
+página se pedía en el minuto siguiente al final del histórico sembrado (la hora a la que empieza
+la siembra): las últimas 24 h empezaban entonces antes de la primera lectura, y `rangoRecortado` (`web/src/lib/historico.ts`) tomaba el
+resumen de la hora de esa lectura por una hora ya borrada. Fuera del escenario le pasaba a cualquier
+caja que empezó a medir dentro del tramo pedido, y su CSV salía como «-incompleto». Ahora
+`/graficas` pesa lo mismo en los dos casos.
 
 ## Consultas SQL por carga
 

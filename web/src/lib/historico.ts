@@ -922,7 +922,9 @@ export function resumenHistorico(estacionId: number, db: DatabaseSync = dbCompar
 
 /**
  * ¿Faltan filas por minuto en `[desde_s, hasta_s)` porque la retención las ha borrado?
- * Sí si hay horas resumidas en ese tramo anteriores a la primera lectura que queda.
+ * Sí si hay horas resumidas en ese tramo anteriores a la de la primera lectura que queda. La
+ * hora de esa lectura no cuenta: la retención borra horas enteras, así que si empieza antes que
+ * la lectura es porque la caja empezó a medir a media hora, no porque falte nada.
  */
 export function rangoRecortado(
   estacionId: number,
@@ -931,7 +933,7 @@ export function rangoRecortado(
   db: DatabaseSync = dbCompartida(),
 ): boolean {
   const primera = primeraLecturaGuardada(estacionId, db) ?? Infinity;
-  const tope = Math.min(hasta_s, primera);
+  const tope = Math.min(hasta_s, inicioHora(primera));
   if (desde_s >= tope) return false;
   return (
     db
