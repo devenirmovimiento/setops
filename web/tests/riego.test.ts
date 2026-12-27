@@ -340,7 +340,7 @@ describe("contra una caja por la red", () => {
     const cultivo = crearCultivo(estacion.id, { nombre: "Albahaca", inicio: AHORA / 1000 }, db).id;
     const p = programar(cultivo, { perfil: perfil(45).id, cuando: AHORA / 1000 }, AHORA / 1000, db);
     const alPonerLuz = vi.fn();
-    await new Planificador({ db, ahora: () => AHORA / 1000 + 30, timeoutMs: 1000, alPonerLuz }).vuelta();
+    await new Planificador({ db, ahora: () => AHORA / 1000 + 30, alPonerLuz }).vuelta();
     expect(buscarProgramacion(p.id, db)).toMatchObject({ estado: "aplicada", detalle: "" });
     expect(sim.estacion.funciones.riego).toEqual({ ...RIEGO_DE_FABRICA, umbral_pct: 45 });
     expect(eventos("funciones")[0].mensaje).toBe("Umbral de riego del perfil «Umbral 45»: riego por debajo del 45 % de humedad del suelo (antes, 30 %)");

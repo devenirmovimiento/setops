@@ -127,7 +127,7 @@ describe("cliente contra el simulador", () => {
   });
 
   it("da sin_conexion si no hay nada escuchando", async () => {
-    const error = await new ClienteEstacion("127.0.0.1:1", { timeoutMs: 1000 }).info().catch((e: unknown) => e);
+    const error = await new ClienteEstacion("127.0.0.1:1").info().catch((e: unknown) => e);
     expect(error).toMatchObject({ codigo: "sin_conexion" });
   });
 });

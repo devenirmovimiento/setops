@@ -25,7 +25,7 @@ const reinicios = () =>
     .reverse();
 
 function nuevoRecolector(): Recolector {
-  return new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+  return new Recolector({ db, ahora: () => reloj });
 }
 
 /** Una vuelta del recolector con su lectura del registro terminada; luego pasan `segundos`. */

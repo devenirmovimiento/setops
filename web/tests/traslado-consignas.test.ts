@@ -59,17 +59,17 @@ describe("llevar las consignas a la caja de destino", () => {
   it("si la caja de origen no responde (avería), usa las últimas consignas que leyó la web", async () => {
     const enMemoria = await cliente(origen).consignas();
     await sims[0].parar();
-    const r = await llevarConsignas(origen, destino, enMemoria, { timeoutMs: 500 }, db);
+    const r = await llevarConsignas(origen, destino, enMemoria, {}, db);
     expect(r).toMatchObject({ ok: true, deMemoria: true });
     expect((await cliente(destino).consignas()).humedad).toEqual(enMemoria.humedad);
     // Sin nada en memoria no hay qué llevar, y el destino no se toca.
-    const sin = await llevarConsignas(origen, destino, null, { timeoutMs: 500 }, db);
+    const sin = await llevarConsignas(origen, destino, null, {}, db);
     expect(sin).toEqual({ ok: false, motivo: "«caja1» no responde y la web no tiene guardadas sus consignas" });
   });
 
   it("si la de destino no responde, lo dice y no se ha cambiado nada", async () => {
     await sims[1].parar();
-    const r = await llevarConsignas(origen, destino, null, { timeoutMs: 500 }, db);
+    const r = await llevarConsignas(origen, destino, null, {}, db);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.motivo).toMatch(/«caja2» no ha aceptado el cambio/);
   });
