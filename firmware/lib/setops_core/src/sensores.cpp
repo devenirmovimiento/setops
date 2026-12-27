@@ -209,7 +209,7 @@ uint32_t EstabilidadScd40::estable_s(uint32_t ahora_s) const {
 
 void SeguimientoSensor::invalidar(uint32_t ahora_s) {
   const SeguimientoSensor antes = *this;
-  *this = SeguimientoSensor(ahora_s);
+  *this = SeguimientoSensor(ahora_s, antes.edad_maxima_s_);
   fallos_totales_ = antes.fallos_totales_;
   for (int i = 0; i < 4; i++) fallos_por_codigo_[i] = antes.fallos_por_codigo_[i];
 }
@@ -246,7 +246,7 @@ bool SeguimientoSensor::caido() const {
 }
 
 bool SeguimientoSensor::ok(uint32_t ahora_s) const {
-  return tiene_valida_ && !caido() && ahora_s - ultima_valida_s_ <= EDAD_MAXIMA_S;
+  return tiene_valida_ && !caido() && ahora_s - ultima_valida_s_ <= edad_maxima_s_;
 }
 
 bool SeguimientoSensor::edad_s(uint32_t ahora_s, uint32_t& edad) const {
@@ -263,14 +263,14 @@ bool SeguimientoSensor::fallo_activo(uint32_t ahora_s, CodigoFallo& codigo,
     return true;
   }
   uint32_t referencia = tiene_valida_ ? ultima_valida_s_ : inicio_s_;
-  if (ahora_s - referencia > EDAD_MAXIMA_S) {
+  if (ahora_s - referencia > edad_maxima_s_) {
     if (codigo_ != CodigoFallo::Ninguno) {
       // Fallos sueltos que no llegaron a la cuenta, pero sin lectura válida desde entonces.
       codigo = codigo_;
       desde_s = fallo_desde_s_;
     } else {
       codigo = CodigoFallo::SinRespuesta;
-      desde_s = referencia + EDAD_MAXIMA_S;
+      desde_s = referencia + edad_maxima_s_;
     }
     return true;
   }

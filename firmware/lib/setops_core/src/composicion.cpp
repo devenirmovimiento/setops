@@ -41,14 +41,14 @@ constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o
 constexpr const char* MOTIVO_ID =
     "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
     "repetir el de otra salida ni usar un nombre de la API (sht45, scd40, bus, deposito, "
-    "sustrato, bh1750, suelo_1, suelo_2, bandeja, composicion, hora, rellenado, riego ni las columnas del historial)";
+    "sustrato, bh1750, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni las columnas del historial)";
 
 // Nombres que ya usa la API: sensores de `fallos` en /api/estado y columnas del historial.
 const char* const IDS_PROHIBIDOS[] = {"sht45",      "scd40",         "bus",        "deposito",
                                       "sustrato",   "composicion",   "hora",       "rellenado",
                                       "uptime_s",   "temperatura_c", "humedad_pct", "co2_ppm",
                                       "bh1750",     "suelo_1",       "suelo_2",    "bandeja",
-                                      "riego"};
+                                      "riego",      "ph",            "ec"};
 
 // Un número entero de JSON (no un booleano ni un decimal).
 bool entero_json(JsonVariantConst valor, int& resultado) {

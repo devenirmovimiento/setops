@@ -18,6 +18,9 @@ const char* const CAMPO_AUTOAJUSTE = "atomizadores_autoajuste";
 const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
 const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
 const char* const CAMPO_CORRECCION_SUSTRATO = "correccion_sustrato_c";
+const char* const CAMPO_SONDA_EN = "sonda_sustrato_en";
+const char* const SONDA_EN_SUSTRATO = "sustrato";
+const char* const SONDA_EN_DEPOSITO = "deposito";
 const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
 const char* const CAMPO_RAFAGA = "atomizadores_rafaga_s";
 const char* const CAMPO_REPOSO = "atomizadores_reposo_s";
@@ -154,6 +157,7 @@ Ajustes ajustes_de_fabrica() {
   a.correccion_humedad_pct = 0;
   a.correccion_temperatura_c = 0;
   a.correccion_sustrato_c = 0;
+  a.sonda_en_deposito = false;
   a.salidas_activas_bajo = 0;
   return a;
 }
@@ -198,6 +202,14 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
     } else if (std::strcmp(nombre, CAMPO_CORRECCION_SUSTRATO) == 0) {
       asignar_correccion(CAMPO_CORRECCION_SUSTRATO, par.value(), sustrato::CORRECCION_MAXIMA_C,
                          candidatos.correccion_sustrato_c, errores);
+    } else if (std::strcmp(nombre, CAMPO_SONDA_EN) == 0) {
+      const char* donde = par.value().as<const char*>();
+      const bool deposito = donde != nullptr && std::strcmp(donde, SONDA_EN_DEPOSITO) == 0;
+      if (deposito || (donde != nullptr && std::strcmp(donde, SONDA_EN_SUSTRATO) == 0)) {
+        candidatos.sonda_en_deposito = deposito;
+      } else {
+        errores.push_back({CAMPO_SONDA_EN, "debe ser sustrato o deposito"});
+      }
     } else if (std::strcmp(nombre, CAMPO_POLARIDAD) == 0) {
       if (!polaridad_desde_json(par.value(), candidatos.salidas_activas_bajo)) {
         errores.push_back({CAMPO_POLARIDAD, MOTIVO_POLARIDAD_INVALIDA});
@@ -268,6 +280,7 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
   destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
   destino[CAMPO_CORRECCION_SUSTRATO] = ajustes.correccion_sustrato_c;
+  destino[CAMPO_SONDA_EN] = ajustes.sonda_en_deposito ? SONDA_EN_DEPOSITO : SONDA_EN_SUSTRATO;
   if (con_polaridad) {
     polaridad_a_json(ajustes.salidas_activas_bajo, destino[CAMPO_POLARIDAD].to<JsonArray>());
   }

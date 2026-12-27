@@ -4,6 +4,7 @@
 #include <Wire.h>
 
 #include "config.h"
+#include "ezo.h"
 
 namespace bus_sensores {
 
@@ -91,6 +92,11 @@ setops::DiagnosticoBus bus;
 
 // Sensor de luz opcional (bh1750.h): solo informa.
 setops::SensorBh1750 bh1750;
+
+// Sondas opcionales de pH y de conductividad del agua (agua.h): solo informan.
+const setops::ProtocoloEzo protocolo_agua;
+setops::SondaAgua sondas_agua[setops::SONDAS_AGUA] = {
+    {setops::MagnitudAgua::Ph, protocolo_agua}, {setops::MagnitudAgua::Ec, protocolo_agua}};
 
 // --- Lo que solo cuenta GET /api/placa: nada de esto decide sobre los actuadores -----
 // Direcciones que contestaron en el último escaneo del bus (escanear()).
@@ -631,6 +637,23 @@ const setops::LectorClima& lector_clima() { return clima; }
 
 const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
 const setops::SensorBh1750& sensor_bh1750() { return bh1750; }
+
+void atender_agua(bool hay_temperatura, double temperatura_c, uint32_t ahora_ms, uint32_t ahora_s) {
+  for (setops::SondaAgua& sonda : sondas_agua) {
+    const bool estaba = sonda.instalada();
+    sonda.atender(bus_clima, !bus.hay_fallo(), hay_temperatura, temperatura_c, ahora_ms, ahora_s);
+    if (!estaba && sonda.instalada()) {
+      Serial.printf("[sensores] Sonda del agua (%s) encontrada en 0x%02X\n", sonda.modelo(),
+                    sonda.direccion());
+    }
+  }
+}
+
+const setops::SondaAgua& sonda_agua(int indice) { return sondas_agua[indice]; }
+
+bool calibrar_agua(const setops::PeticionCalibracionAgua& peticion, uint32_t ahora_s) {
+  return sondas_agua[static_cast<int>(peticion.sonda)].calibrar(peticion, ahora_s);
+}
 
 const setops::SeguimientoSensor& seguimiento_sht45() { return sht45; }
 const setops::LecturaSht45& lectura_sht45() { return ultima_sht45; }

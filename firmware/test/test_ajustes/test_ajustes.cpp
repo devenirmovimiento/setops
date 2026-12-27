@@ -59,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -278,6 +278,10 @@ void test_tipos_incorrectos() {
   espera_error("{\"sonda_sustrato\":1}", "sonda_sustrato", "debe ser true o false");
   espera_error("{\"sonda_sustrato\":\"si\"}", "sonda_sustrato", "debe ser true o false");
   espera_error("{\"sonda_sustrato\":null}", "sonda_sustrato", "debe ser true o false");
+  for (const char* malo : {"true", "null", "\"agua\"", "1"}) {
+    espera_error((std::string("{\"sonda_sustrato_en\":") + malo + "}").c_str(), "sonda_sustrato_en",
+                 "debe ser sustrato o deposito");
+  }
   espera_error("{\"altitud_m\":\"300\"}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":true}", "altitud_m", "debe ser un número entero");
   espera_error("{\"altitud_m\":null}", "altitud_m", "debe ser un número entero");
@@ -306,6 +310,7 @@ void test_ida_y_vuelta_por_texto() {
   a.co2_autocalibracion = true;
   a.deposito_sensor = true;
   a.sonda_sustrato = true;
+  a.sonda_en_deposito = true;
   a.ventilador_potencia_pct = 45;
   a.salidas_activas_bajo = SALIDA_VENTILADOR | SALIDA_CALENTADOR;
   Ajustes leidos = ajustes_de_fabrica();
@@ -316,6 +321,7 @@ void test_ida_y_vuelta_por_texto() {
   TEST_ASSERT_TRUE(leidos.co2_autocalibracion);
   TEST_ASSERT_TRUE(leidos.deposito_sensor);
   TEST_ASSERT_TRUE(leidos.sonda_sustrato);
+  TEST_ASSERT_TRUE(leidos.sonda_en_deposito);
   TEST_ASSERT_EQUAL(45, leidos.ventilador_potencia_pct);
 }
 

@@ -222,6 +222,11 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     sensor_en_pin_a_json(ficha.suelo[i], conexion_sensor::ANALOGICA, ficha.suelo_pin[i],
                          sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>());
   }
+  for (int i = 0; i < SONDAS_AGUA; i++) {
+    if (!ficha.agua[i].instalado) continue;
+    sensor_i2c_a_json(ficha, ficha.agua[i], ficha.agua_direccion[i],
+                      sensores[IDS_SONDAS_AGUA[i]].to<JsonObject>(), ficha.agua_modelo[i]);
+  }
 
   if (ficha.bandeja.instalado) {
     SensorPlaca bandeja = ficha.bandeja;

@@ -1,4 +1,4 @@
-// Lectura del sensor de temperatura y humedad (SHT45, SHT31 o BME280), del SCD40 (o SCD41) y del sensor de luz (BH1750) por I2C. La interpretación de las tramas y el
+// Lectura del sensor de temperatura y humedad (SHT45, SHT31 o BME280), del SCD40 (o SCD41), del sensor de luz (BH1750) y de las sondas del agua (EZO) por I2C. La interpretación de las tramas y el
 // seguimiento de fallos están en lib/setops_core (sensores.h), con tests nativos.
 #pragma once
 
@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "agua.h"
 #include "bh1750.h"
 #include "bus.h"
 #include "clima.h"
@@ -52,6 +53,14 @@ const setops::LectorClima& lector_clima();
 // El sensor de luz opcional: se busca solo. Sus fallos no cuentan para liberar el bus ni
 // para el diagnóstico de las líneas, que son cosa de los sensores del lazo.
 const setops::SensorBh1750& sensor_bh1750();
+
+// Las sondas opcionales de pH y de conductividad del agua: como el de luz, se buscan solas y sus
+// fallos no cuentan para el bus. `hay_temperatura` y `temperatura_c`: la del agua, si la caja lleva
+// la sonda de temperatura en el depósito. Una transacción corta por vuelta de loop() como mucho.
+void atender_agua(bool hay_temperatura, double temperatura_c, uint32_t ahora_ms, uint32_t ahora_s);
+const setops::SondaAgua& sonda_agua(int indice);
+// Deja pedida una calibración; la hacen las siguientes vueltas. false si no está para eso.
+bool calibrar_agua(const setops::PeticionCalibracionAgua& peticion, uint32_t ahora_s);
 
 const setops::SeguimientoSensor& seguimiento_sht45();
 const setops::LecturaSht45& lectura_sht45();

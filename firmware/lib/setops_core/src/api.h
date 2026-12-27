@@ -162,6 +162,10 @@ constexpr const char* FRIO = "frio";
 // /api/co2/desbloquear, los motivos `co2_bajo`, `sin_luz`, `lectura_dudosa` y `sin_extraccion` y los
 // fallos de esa salida
 constexpr const char* CO2 = "co2";
+// Sondas de pH y de conductividad del agua (placas EZO por I2C), opcionales, detectadas solas y solo
+// informativas: `sensores.ph` y `sensores.ec` en GET /api/estado y en GET /api/placa, los fallos `ph`
+// y `ec`, `sonda_sustrato_en` en /api/ajustes y GET y POST /api/calibracion/agua
+constexpr const char* PH_EC = "ph_ec";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -205,7 +209,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::MODELOS_SENSOR,
                                              capacidad::SECADO,
                                              capacidad::FRIO,
-                                             capacidad::CO2};
+                                             capacidad::CO2,
+                                             capacidad::PH_EC};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -303,6 +308,10 @@ struct Entorno {
   // lleva a las sondas) devuelve true. Qué sondas hay lo dice la instantánea.
   CalibracionesSuelo* calibraciones_suelo = nullptr;
   std::function<bool(const CalibracionesSuelo&)> guardar_calibraciones_suelo;
+  // Deja pedida una calibración de una sonda del agua (POST /api/calibracion/agua, siempre con
+  // `clave_actualizacion`), que se hace sin parar el lazo. false si la sonda no está para eso.
+  // Cómo van las sondas lo dice la instantánea.
+  std::function<bool(const PeticionCalibracionAgua&)> calibrar_agua;
   // Pausa de mantenimiento (POST y DELETE /api/pausa); el lazo la mira en cada ciclo.
   // `reloj_s` da los segundos desde el arranque, el mismo reloj que usa el lazo.
   PausaMantenimiento* pausa = nullptr;
@@ -366,7 +375,7 @@ struct Entorno {
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
 // `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave`,
-// `PUT /api/calibracion/suelo`,
+// `PUT /api/calibracion/suelo`, `POST /api/calibracion/agua`,
 // `POST /api/riego/desbloquear` y `POST /api/co2/desbloquear` no pasan por aquí: siempre piden la contraseña de actualización
 // (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);

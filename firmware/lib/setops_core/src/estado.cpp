@@ -144,6 +144,18 @@ void suelo_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallo
   }
 }
 
+// Una sonda del agua que contestó y ha dejado de hacerlo, o da algo imposible. Es solo un aviso.
+void agua_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  static const char* const NOMBRES[SONDAS_AGUA] = {"sensor de pH", "sensor de conductividad"};
+  for (int i = 0; i < SONDAS_AGUA; i++) {
+    const FotoAgua& sonda = estado.agua[i];
+    if (!sonda.instalada) continue;
+    const std::string direccion = texto_direccion_i2c(sonda.direccion);
+    fallo_a_json({IDS_SONDAS_AGUA[i], NOMBRES[i], direccion.c_str()}, sonda.seguimiento, ahora_s,
+                 fallos);
+  }
+}
+
 // Una composición guardada que no se entiende va en `fallos` con `sensor: "composicion"`:
 // la placa funciona con las cuatro salidas de siempre en sus pines de fábrica.
 void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
@@ -547,6 +559,32 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     }
   }
 
+  // Sondas del agua: cada grupo solo sale si ha contestado alguna vez desde el arranque.
+  static const char* const CAMPOS_AGUA[SONDAS_AGUA] = {"ph", "ec_us_cm"};
+  for (int i = 0; i < SONDAS_AGUA; i++) {
+    const FotoAgua& sonda = estado.agua[i];
+    if (!sonda.instalada) continue;
+    JsonObject grupo = sensores[IDS_SONDAS_AGUA[i]].to<JsonObject>();
+    const bool ok = sonda.seguimiento.ok(ahora);
+    grupo["ok"] = ok;
+    if (ok) {
+      grupo[CAMPOS_AGUA[i]] = sonda.valor;
+    } else {
+      grupo[CAMPOS_AGUA[i]] = nullptr;
+    }
+    edad_a_json(sonda.seguimiento, ahora, grupo);
+    if (sonda.hay_puntos) {
+      grupo["puntos_calibracion"] = sonda.puntos;
+    } else {
+      grupo["puntos_calibracion"] = nullptr;
+    }
+    if (ok && sonda.compensada) {
+      grupo["compensacion_c"] = sonda.compensacion_c;
+    } else {
+      grupo["compensacion_c"] = nullptr;
+    }
+  }
+
   // Lo que usa el lazo: T y HR del SHT45 ya corregidas, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
@@ -593,6 +631,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   sustrato_a_json(estado, ahora, fallos);
   bh1750_a_fallos(estado, ahora, fallos);
   suelo_a_fallos(estado, ahora, fallos);
+  agua_a_fallos(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
                     estado.atomizador_a, fallos);
   sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",

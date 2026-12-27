@@ -247,7 +247,10 @@ constexpr uint8_t FALLOS_SEGUIDOS_PARA_CAIDO = 3;
 // última lectura válida. Los tiempos son segundos desde el arranque.
 class SeguimientoSensor {
  public:
-  explicit SeguimientoSensor(uint32_t inicio_s = 0) : inicio_s_(inicio_s) {}
+  // `edad_maxima_s` distinta de EDAD_MAXIMA_S, solo en los sensores que se miden despacio y con los
+  // que no se decide nada (agua.h): nunca en uno del lazo.
+  explicit SeguimientoSensor(uint32_t inicio_s = 0, uint32_t edad_maxima_s = EDAD_MAXIMA_S)
+      : inicio_s_(inicio_s), edad_maxima_s_(edad_maxima_s) {}
 
   // Una lectura válida borra el fallo y pone a cero la cuenta de fallos seguidos.
   void lectura_valida(uint32_t ahora_s);
@@ -282,6 +285,7 @@ class SeguimientoSensor {
   bool caido() const;
 
   uint32_t inicio_s_;
+  uint32_t edad_maxima_s_;
   bool tiene_valida_ = false;
   uint32_t ultima_valida_s_ = 0;
   CodigoFallo codigo_ = CodigoFallo::Ninguno;

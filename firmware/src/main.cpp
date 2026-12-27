@@ -332,6 +332,9 @@ setops::Instantanea instantanea() {
   foto.bh1750 = bus_sensores::sensor_bh1750().seguimiento();
   foto.luz_lux = bus_sensores::sensor_bh1750().lux();
   for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) foto.suelo[i] = sondas_suelo::sonda(i);
+  for (int i = 0; i < setops::SONDAS_AGUA; i++) {
+    foto.agua[i] = setops::foto_agua(bus_sensores::sonda_agua(i));
+  }
   setops::volcar_actuadores(lazo.salidas(), foto);
   // Los pines y la polaridad que usan las salidas (los del arranque), no los que haya
   // pendientes de reinicio.
@@ -458,6 +461,15 @@ setops::FichaPlaca ficha_placa() {
         suelo.seguimiento().ok(ficha.ahora_s) ? setops::Deteccion::Si : setops::Deteccion::No;
     setops::rellenar_fallos(suelo.seguimiento(), ficha.suelo[i]);
     ficha.suelo_pin[i] = montada.pin_suelo[i];
+  }
+
+  for (int i = 0; i < setops::SONDAS_AGUA; i++) {
+    const setops::SondaAgua& agua = bus_sensores::sonda_agua(i);
+    ficha.agua[i].instalado = agua.instalada();
+    ficha.agua[i].responde = agua.seguimiento().ok(ficha.ahora_s);
+    ficha.agua_direccion[i] = agua.direccion();
+    ficha.agua_modelo[i] = agua.modelo();
+    setops::rellenar_fallos(agua.seguimiento(), ficha.agua[i]);
   }
 
   ficha.bandeja.instalado = bandeja.instalado();
@@ -794,6 +806,9 @@ void setup() {
     sondas_suelo::calibrar(nuevas, uptime_s());
     return true;
   };
+  entorno.calibrar_agua = [](const setops::PeticionCalibracionAgua& peticion) {
+    return bus_sensores::calibrar_agua(peticion, uptime_s());
+  };
   entorno.pausa = &pausa;
   entorno.reloj_s = uptime_s;
   entorno.prueba = &prueba;
@@ -863,6 +878,17 @@ void loop() {
   sonda_sustrato::atender(ajustes.sonda_sustrato, ahora_ms, uptime_s());
   // Y las de humedad del suelo, igual.
   sondas_suelo::atender(ahora_ms, uptime_s());
+  // Y las de pH y conductividad, compensadas con la del sustrato si está en el depósito.
+  {
+    const setops::SondaSustrato& sonda = sonda_sustrato::sonda();
+    const bool en_el_agua = ajustes.sonda_en_deposito && sonda.instalada() &&
+                            sonda.seguimiento().ok(uptime_s());
+    bus_sensores::atender_agua(
+        en_el_agua,
+        en_el_agua ? setops::corregir_sustrato(sonda.temperatura_c(), ajustes.correccion_sustrato_c)
+                   : 0,
+        ahora_ms, uptime_s());
+  }
   // Una pausa que empieza o termina (POST o DELETE /api/pausa en la vuelta anterior) se
   // aplica ya: las salidas y /api/estado no esperan al siguiente ciclo.
   bool cambia_la_pausa = pausa.activa(uptime_s()) != lazo_en_pausa;

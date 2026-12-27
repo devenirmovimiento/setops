@@ -15,6 +15,7 @@
 #include "rellenado.h"
 #include "riego.h"
 #include "sensores.h"
+#include "agua.h"
 #include "suelo.h"
 #include "sustrato.h"
 
@@ -188,6 +189,9 @@ struct Instantanea {
 
   // Sondas de humedad del suelo (suelo.h), con su calibración. Solo informan.
   SondaSuelo suelo[MAX_SONDAS_SUELO];
+
+  // Sondas de pH y de conductividad del agua (agua.h), en el orden de IDS_SONDAS_AGUA. Solo informan.
+  FotoAgua agua[SONDAS_AGUA];
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;
