@@ -42,6 +42,8 @@ export interface EquipoEstacion {
   secado?: boolean;
   /** Lleva aparato de frío. Sin poner, no. */
   frio?: boolean;
+  /** Lleva válvula de CO₂. Sin poner, no. */
+  valvulaCo2?: boolean;
   /** Lleva flotador en la bandeja del riego. Sin poner, no. */
   bandeja?: boolean;
   /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
@@ -280,6 +282,35 @@ export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
       { dominio: "binary_sensor", clave: "riego_tope_diario", nombre: "riego en su tope diario", valor: "value_json.riego.tope_diario", disponible, clase: "problem" },
     );
   }
+  if (e.valvulaCo2) {
+    const disponible = `${CONECTADA} and value_json.valvula_co2 is not none`;
+    entradas.push(
+      { dominio: "sensor", clave: "co2_estado", nombre: "estado de la válvula de CO₂", valor: "value_json.valvula_co2.estado", disponible },
+      {
+        dominio: "sensor",
+        clave: "co2_abierta_hoy",
+        nombre: "válvula de CO₂ abierta hoy",
+        valor: "value_json.valvula_co2.segundos_hoy",
+        disponible,
+        unidad: "s",
+        clase: "duration",
+        estado: "total_increasing",
+      },
+      {
+        dominio: "sensor",
+        clave: "co2_gas_hoy",
+        nombre: "CO₂ gastado hoy",
+        valor: "value_json.valvula_co2.litros_hoy",
+        // Sin el caudal del regulador no hay estimación.
+        disponible: `${disponible} and value_json.valvula_co2.litros_hoy is not none`,
+        unidad: "L",
+        estado: "total_increasing",
+      },
+      { dominio: "binary_sensor", clave: "co2_bloqueado", nombre: "válvula de CO₂ bloqueada", valor: "value_json.valvula_co2.bloqueada", disponible, clase: "problem" },
+      { dominio: "binary_sensor", clave: "co2_tope_diario", nombre: "CO₂ en su tope diario", valor: "value_json.valvula_co2.tope_diario", disponible, clase: "problem" },
+      { dominio: "binary_sensor", clave: "co2_peligroso", nombre: "demasiado CO₂, ventila la habitación", valor: "value_json.valvula_co2.peligro", disponible, clase: "gas" },
+    );
+  }
   if (e.secado) {
     // Encendido o apagado ya va en su salida: esta dice si seca de verdad.
     entradas.push({
@@ -455,6 +486,7 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
     ...(e.riego ? ["riego_estado", "riego_bloqueado"] : []),
     ...(e.secado ? ["secado_sin_efecto"] : []),
     ...(e.frio ? ["frio_sin_efecto"] : []),
+    ...(e.valvulaCo2 ? ["co2_estado", "co2_bloqueado", "co2_peligroso"] : []),
     ...(e.bandeja ? ["bandeja_con_agua"] : []),
     "alertas",
   ].map(de);

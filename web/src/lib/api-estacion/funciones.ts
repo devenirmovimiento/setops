@@ -6,6 +6,7 @@
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
+import { aplicarCo2, validarCo2 } from "./co2";
 import { aplicarFrio, validarFrio } from "./frio";
 import { aplicarRiego, validarRiego } from "./riego";
 import { aplicarSecado, validarSecado } from "./secado";
@@ -166,6 +167,7 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
   if (f.riego) errores.push(...validarRiego(f.riego));
   if (f.secado) errores.push(...validarSecado(f.secado));
   if (f.frio) errores.push(...validarFrio(f.frio));
+  if (f.co2) errores.push(...validarCo2(f.co2));
   if (f.ciclo) errores.push(...validarCiclo(f.ciclo));
   return errores;
 }
@@ -270,6 +272,12 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
     // Y el del aparato de frío, con la capacidad `frio`.
     if (grupo === "frio" && nuevas.frio) {
       if (esObjeto(datos)) errores.push(...aplicarFrio(nuevas.frio, datos));
+      else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
+      continue;
+    }
+    // Y el de la válvula de CO₂, con la capacidad `co2`.
+    if (grupo === "co2" && nuevas.co2) {
+      if (esObjeto(datos)) errores.push(...aplicarCo2(nuevas.co2, datos));
       else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
       continue;
     }

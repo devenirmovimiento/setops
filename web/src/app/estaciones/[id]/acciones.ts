@@ -20,8 +20,10 @@ import {
   alcanceDe,
   leerFormularioCompleto,
   mensajeErrorComposicion,
+  montaCo2,
   textoDetalle,
 } from "@/lib/composicion-formulario";
+import { CAMPO_ACEPTA_CO2, MENSAJE_FALTA_ACEPTAR_CO2, textoCausaCo2 } from "@/lib/api-estacion/co2";
 import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import {
   SUELO_MAXIMA_MV,
@@ -39,13 +41,14 @@ import {
   combinarYValidar,
   sinLazos,
   sinMaximos,
+  sinMinimoCo2,
   sinRafagas,
   tieneLazos,
   tieneMaximos,
   tieneRafagas,
 } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
-import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
+import { PRUEBAS_DEL_PANEL, duracionTotal_s, segundosDeEncender, validarPrueba } from "@/lib/api-estacion/prueba";
 import { esModoManual, fraseModo } from "@/lib/api-estacion/manual";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { salidasDe } from "@/lib/api-estacion/salidas";
@@ -62,6 +65,7 @@ import {
 import {
   CAPACIDADES,
   IDS_ACTUADOR,
+  co2Bloqueado,
   esIdFijo,
   nombreSalida,
   nombreSondaSuelo,
@@ -124,6 +128,7 @@ import {
   leerGrupoFunciones,
   mensajeDeDetalleFunciones,
   resumenBrillo,
+  resumenCo2,
   resumenFrio,
   resumenLuz,
   resumenRiego,
@@ -197,7 +202,8 @@ function revalidarPaneles() {
  * respecto a lo que vio al cargar el formulario (`original`), así no pisa un cambio
  * hecho entretanto en otro campo. Valida antes con las reglas de docs/api.md y la
  * estación vuelve a validar: si algo no vale, no cambia nada. `perfil_luz` es el perfil cargado
- * en el formulario, si lleva horario de luz o umbral de riego: se ponen con las consignas.
+ * en el formulario, si lleva horario de luz o umbral de riego: se ponen con las consignas. Para
+ * empezar a enriquecer con CO₂ hace falta `acepta_co2` (`AvisoSeguridadCo2`).
  */
 export async function cambiarConsignas(
   _previo: EstadoAccionConsignas | null,
@@ -213,8 +219,9 @@ export async function cambiarConsignas(
   let original: Consignas;
   try {
     const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
-    // Lo que vio la persona, con o sin ráfagas, lazos que se apagan y máximos según el firmware de la estación.
-    const deMaximos = tieneMaximos(crudo) ? CONSIGNAS_DE_FABRICA : sinMaximos(CONSIGNAS_DE_FABRICA);
+    // Lo que vio la persona, con o sin ráfagas, lazos que se apagan, máximos y CO₂ mínimo según el firmware de la estación.
+    const deCo2 = (crudo as Partial<Consignas> | null)?.co2?.minimo_ppm !== undefined ? CONSIGNAS_DE_FABRICA : sinMinimoCo2(CONSIGNAS_DE_FABRICA);
+    const deMaximos = tieneMaximos(crudo) ? deCo2 : sinMaximos(CONSIGNAS_DE_FABRICA);
     const deLazos = tieneLazos(crudo) ? deMaximos : sinLazos(CONSIGNAS_DE_FABRICA);
     const fabrica = tieneRafagas(crudo) ? deLazos : sinRafagas(deLazos);
     const r = combinarYValidar(fabrica, crudo);
@@ -234,7 +241,7 @@ export async function cambiarConsignas(
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
-  const r = await aplicarConsignas(estacion, cambio, perfil);
+  const r = await aplicarConsignas(estacion, cambio, perfil, { aceptaCo2: datos.get(CAMPO_ACEPTA_CO2) === "si" });
   if (!r.ok) return fallo(r.mensaje, r.detalles);
   revalidarPaneles();
   return { ok: true, mensaje: r.mensaje, errores: [], consignas: r.consignas, marca: Date.now() };
@@ -544,7 +551,8 @@ export interface EstadoAccionComposicion {
  * quiere apagada o manda el PWM a un relé: pide la casilla de confirmación y la contraseña de
  * actualización, que llega en el formulario y solo se usa para esta petición (no se guarda ni
  * se anota). Manda solo lo que cambia. La estación se reinicia para aplicarlo. Las piezas solas
- * no tocan la placa y no piden nada. Cada elemento que cambia queda en el historial de la
+ * no tocan la placa y no piden nada. Montar una válvula de CO₂ exige además aceptar su aviso de
+ * seguridad (`acepta_co2`, `AvisoSeguridadCo2`). Cada elemento que cambia queda en el historial de la
  * composición, con un evento en la estación.
  */
 export async function cambiarComposicion(
@@ -610,6 +618,7 @@ export async function cambiarComposicion(
           `${nada}: marca la casilla para confirmar que has comprobado lo montado en cada salida y que las cargas con relé van al borne NO.`,
         );
       }
+      if (montaCo2(actual, pedido.modelo) && datos.get(CAMPO_ACEPTA_CO2) !== "si") return respuesta(false, MENSAJE_FALTA_ACEPTAR_CO2);
       const clave = datos.get("clave");
       if (typeof clave !== "string" || clave === "") {
         return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
@@ -1079,8 +1088,9 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
   // función, que decide cuántos segundos admite la prueba.
   const { vivo } = await recolector().instantanea(estacion);
   const salidas = salidasDe(vivo.estado).map((s) => ({ id: s.id, funcion: s.funcion }));
+  const funcion = salidas.find((s) => s.id === actuador)?.funcion;
   const leida = pedida
-    ? validarPrueba({ actuador, duracion_s: pedida.duracion_s, repeticiones: pedida.repeticiones }, salidas)
+    ? validarPrueba({ actuador, duracion_s: modo === "encender" ? segundosDeEncender(actuador, funcion) : pedida.duracion_s, repeticiones: pedida.repeticiones }, salidas)
     : null;
   if (!leida?.ok) return respuesta(false, `${nada}: esa prueba no existe.`);
   // La estación pide su contraseña de actualización en cada prueba. Si la web la tiene
@@ -1129,6 +1139,12 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
       }
       if (e.codigo === "riego_bloqueado") {
         return respuesta(false, `${nada}: el riego está bloqueado. Revísalo y quita el bloqueo en Mantenimiento («Riego») antes de probar la bomba.`);
+      }
+      if (e.codigo === "co2_bloqueado") {
+        return respuesta(
+          false,
+          "No se ha abierto nada: la válvula de CO₂ está bloqueada. Ventila la habitación, revisa la botella y el tubo y quita el bloqueo en Mantenimiento («CO₂») antes de probarla.",
+        );
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
@@ -1478,6 +1494,7 @@ const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
   riego: CAPACIDADES.riego,
   secado: CAPACIDADES.secado,
   frio: CAPACIDADES.frio,
+  co2: CAPACIDADES.co2,
   potencias: CAPACIDADES.potencia_propia,
 };
 
@@ -1488,6 +1505,7 @@ const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
   riego: "el riego",
   secado: "el deshumidificador",
   frio: "el aparato de frío",
+  co2: "la válvula de CO₂",
   potencias: "la potencia de cada ventilador",
 };
 
@@ -1511,6 +1529,7 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
     return { modo: t("modo"), sonda: t("sonda"), umbral: t("umbral"), dosis_s: t("dosis_s"), pausa_min: t("pausa_min"), dia_min: t("dia_min"), hora_1, hora_2, hora_3, hora_4 };
   }
   if (grupo === "secado" || grupo === "frio") return { orden: t("orden"), max_min: t("max_min"), pausa_min: t("pausa_min") };
+  if (grupo === "co2") return { pulso_s: t("pulso_s"), pausa_min: t("pausa_min"), dia_min: t("dia_min"), caudal: t("caudal") };
   return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
 }
 
@@ -1577,6 +1596,8 @@ export async function cambiarFunciones(
                 ? `deshumidificador: ${resumenSecado(nuevas.secado)}`
                 : grupo === "frio" && nuevas.frio
                 ? `aparato de frío: ${resumenFrio(nuevas.frio)}`
+                : grupo === "co2" && nuevas.co2
+                ? `válvula de CO₂: ${resumenCo2(nuevas.co2)}`
                 : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
     try {
       anotarEvento(estacion.id, {
@@ -1719,6 +1740,52 @@ export async function desbloquearRiego(_previo: EstadoAccionDesbloqueo | null, d
     // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
     if (e instanceof ErrorEstacion) {
       return respuesta(false, `No se ha podido quitar el bloqueo: ${e.message.replace(/\.$/, "")}. El riego sigue bloqueado.`);
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
+/**
+ * Quita el bloqueo de la válvula de CO₂ (`POST /api/co2/desbloquear`). Como el del riego: la estación
+ * pide siempre la contraseña de actualización y queda un evento con la causa.
+ */
+export async function desbloquearCo2(_previo: EstadoAccionDesbloqueo | null, datos: FormData): Promise<EstadoAccionDesbloqueo> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionDesbloqueo => ({ ok, mensaje, marca: Date.now() });
+  const nada = "No se ha quitado el bloqueo";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.co2)) return respuesta(false, "El firmware de esta estación no tiene válvula de CO₂: actualízalo.");
+  const clave = String(datos.get("clave") ?? "") || claveOtaDe(estacion.id);
+  if (!clave) return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const { co2 } = await cliente.estado();
+    if (!co2) return respuesta(false, `${nada}: la caja no tiene una válvula de CO₂ montada.`);
+    if (!co2Bloqueado({ co2 })) return respuesta(true, `La válvula de CO₂ de «${estacion.nombre}» no está bloqueada: no hay nada que quitar.`);
+    const nuevo = await cliente.desbloquearCo2(clave);
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "co2_desbloqueo",
+        gravedad: "aviso",
+        mensaje: `Bloqueo de la válvula de CO₂ quitado desde la web (estaba bloqueada: ${textoCausaCo2(co2.causa)})`,
+        datos: { causa: co2.causa },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el desbloqueo del CO₂: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    const espera = nuevo.espera_s > 0 ? ` Quedan ${duracion(nuevo.espera_s)} de pausa antes de poder abrir.` : "";
+    return respuesta(true, `Bloqueo quitado en «${estacion.nombre}»: vuelve a dosificar cuando toque. Mira que el CO₂ suba en los próximos pulsos.${espera}`);
+  } catch (e) {
+    // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+    if (e instanceof ErrorEstacion) {
+      return respuesta(false, `No se ha podido quitar el bloqueo: ${e.message.replace(/\.$/, "")}. La válvula de CO₂ sigue bloqueada.`);
     }
     console.error(e);
     return respuesta(false, `${nada} por un error de la web.`);

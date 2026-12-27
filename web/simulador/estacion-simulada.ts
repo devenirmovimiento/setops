@@ -52,7 +52,7 @@ import {
   type ModeloComposicion,
   type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, regula, sinLazos, sinMaximos, sinRafagas } from "../src/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, regula, sinLazos, sinMaximos, sinMinimoCo2, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
@@ -79,6 +79,7 @@ import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { BombaRiego, RANGOS_RIEGO, RIEGO_DE_FABRICA, type EntradasRiego } from "../src/lib/api-estacion/riego";
+import { CO2_DE_FABRICA, CO2_TECHO_PPM, DosificadorCo2, PRUEBA_MAXIMA_CO2_S, RANGOS_CO2, type EntradasCo2 } from "../src/lib/api-estacion/co2";
 import { FRIO_DE_FABRICA, FRIO_MINIMO_ENCENDIDO_S, FRIO_REPOSO_COMPRESOR_S, FRIO_SUELO_C, HISTERESIS_SUELO_FRIO_C, RANGOS_FRIO } from "../src/lib/api-estacion/frio";
 import { RANGOS_SECADO, SECADO_DE_FABRICA, SECADO_REPOSO_COMPRESOR_S } from "../src/lib/api-estacion/secado";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
@@ -109,12 +110,14 @@ import {
   MOTIVO_SOBRETEMPERATURA,
   TEMPERATURA_TECHO_MANUAL_C,
   HISTERESIS_TECHO_MANUAL_C,
+  MOTIVO_CO2_BAJO,
   MOTIVO_FUERA_DE_HORARIO,
   MOTIVO_HORARIO,
   MOTIVO_HUMEDAD_ALTA,
   MOTIVO_NIEBLA,
   MOTIVO_MINIMO_COMPRESOR,
   MOTIVO_TEMPERATURA_ALTA,
+  MOTIVO_VENTILANDO,
   MOTIVO_RECIRCULACION,
   MOTIVO_REGANDO,
   MOTIVO_RELLENANDO,
@@ -168,8 +171,9 @@ import {
   repartirHumedad,
 } from "./secado";
 import { COMPOSICION_DE_FRIO, EXTERIOR_CALUROSO, FRIO_C_POR_S, MAXIMA_CALUROSO_C, motivoFrioApagado, repartirTemperatura } from "./frio";
+import { CAUDAL_DE_CO2_L_H, COMPOSICION_DE_CO2, CONSIGNA_CO2, GAS_PPM_S, LUZ_DE_CO2, fallosDeCo2, mensajeSinHora } from "./co2";
 import { CAUDAL_RIEGO_ML_S, COMPOSICION_DE_RIEGO, fallosDeRiego } from "./riego";
-import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, esEscenarioDeRiego, type NombreEscenario } from "./escenarios";
+import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, esEscenarioDeCo2, esEscenarioDeRiego, type NombreEscenario } from "./escenarios";
 import {
   AMBIENTE_CONSTANTE,
   CRECIMIENTO_POR_DEFECTO,
@@ -421,6 +425,11 @@ export interface OpcionesSimulador {
    * funciones sin su grupo. También lo hacen `sinSecado` y los anteriores.
    */
   sinFrio?: boolean;
+  /**
+   * Imita un firmware anterior al 0.41.0: sin la capacidad `co2` ni `/api/co2/desbloquear`, sin
+   * `co2.minimo_ppm` y las funciones sin su grupo. También lo hacen `sinFrio` y los anteriores.
+   */
+  sinCo2?: boolean;
   /** El sensor de temperatura y humedad declarado y montado (solo sin nada válido en `archivoComposicion`). */
   sensorClima?: ModeloClima;
   /** El sensor de CO₂ que hay montado: la placa lo identifica. De fábrica, un SCD40. */
@@ -706,7 +715,6 @@ export const LLENADO_SIMULADO_S = 10;
 /** Tope de la luz encendida seguida y su descanso al agotarlo (`LUZ_MAXIMA_S`, `LUZ_PAUSA_S`). */
 export const LUZ_MAXIMA_S = 20 * 3600;
 export const LUZ_PAUSA_S = 3600;
-const MENSAJE_SIN_HORA = "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga";
 const MENSAJE_SIN_FLOTADOR =
   "La bomba de rellenado necesita el flotador del depósito: activa deposito_sensor; hasta entonces no se enciende";
 const MENSAJES_BLOQUEO: Record<string, string> = {
@@ -1012,6 +1020,20 @@ export class EstacionSimulada {
   private enfriaTemperatura = false;
   /** La caja está en el suelo fijo del frío (`bajo_suelo_frio_`). */
   private bajoSueloFrio = false;
+  /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
+  readonly conCo2: boolean;
+  /** La válvula de CO₂; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
+  readonly co2 = new DosificadorCo2();
+  /** La botella está vacía o cerrada: la válvula abre y no entra gas. Se cambia con «f botella». */
+  botellaVacia = false;
+  /** La válvula no cierra: entra gas haya o no pulso. Se cambia con «f fuga». */
+  fugaCo2 = false;
+  /** Para los tests: la «NVS» no deja guardar el estado del CO₂. */
+  falloAlGuardarCo2 = false;
+  /** Se extrae aire, se ha pedido o se está renovando (`ventilando_`). */
+  private ventilando = false;
+  /** Hay una extracción montada que el lazo puede encender. */
+  private hayExtraccion = false;
   /** El sensor de CO₂ montado. */
   private readonly modeloCo2: "scd40" | "scd41";
   /** El riego; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
@@ -1212,6 +1234,9 @@ export class EstacionSimulada {
     // Y el aparato de frío, después del deshumidificador.
     this.conFrio = this.conSecado && !(opciones.sinFrio ?? false);
     if (this.conFrio) this.funciones.frio = { ...FRIO_DE_FABRICA };
+    // Y el CO₂ para plantas, después del frío.
+    this.conCo2 = this.conFrio && !(opciones.sinCo2 ?? false);
+    if (this.conCo2) this.funciones.co2 = { ...CO2_DE_FABRICA };
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
@@ -1224,6 +1249,9 @@ export class EstacionSimulada {
     }
     if (!this.conMaximosClima && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinMaximos(this.funciones.ciclo.noche);
+    }
+    if (!this.conCo2 && this.funciones.ciclo) {
+      this.funciones.ciclo.noche = sinMinimoCo2(this.funciones.ciclo.noche);
     }
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
@@ -1238,10 +1266,11 @@ export class EstacionSimulada {
     this.exterior = opciones.exterior ?? {};
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
-    this.carga = opciones.carga ?? "setas";
     this.crecimiento = { ...CRECIMIENTO_POR_DEFECTO, ...opciones.crecimiento };
     this.cupula = opciones.cupula ?? false;
     this.escenario = opciones.escenario ?? null;
+    // El CO₂ solo se enriquece para plantas: con micelio, la caja ya lo tiene de sobra.
+    this.carga = esEscenarioDeCo2(this.escenario) ? "plantas" : (opciones.carga ?? "setas");
     this.registro = opciones.registro ?? null;
     this.capacidadDeposito_ml =
       opciones.depositoMl ??
@@ -1306,7 +1335,22 @@ export class EstacionSimulada {
         this.consignas.temperatura.maxima_c ??= MAXIMA_CALUROSO_C;
         this.exterior = { ...EXTERIOR_CALUROSO, ...this.exterior };
       }
-      const deEscenario = deRiego ? COMPOSICION_DE_RIEGO.salidasExtra : deSecado ? COMPOSICION_DE_SECADO : deFrio ? COMPOSICION_DE_FRIO : undefined;
+      // Los del CO₂: plantas con luz, un mínimo por encima del aire de fuera y sin autocalibración.
+      const deCo2 = this.conCo2 && esEscenarioDeCo2(this.escenario);
+      if (deCo2) {
+        Object.assign(this.consignas.co2, { ...CONSIGNA_CO2, ...(minimoCo2(this.consignas) === null ? {} : this.consignas.co2) });
+        Object.assign(this.funciones.luz, LUZ_DE_CO2);
+        this.funciones.co2!.caudal_l_h = CAUDAL_DE_CO2_L_H;
+      }
+      const deEscenario = deRiego
+        ? COMPOSICION_DE_RIEGO.salidasExtra
+        : deSecado
+          ? COMPOSICION_DE_SECADO
+          : deFrio
+            ? COMPOSICION_DE_FRIO
+            : deCo2
+              ? COMPOSICION_DE_CO2
+              : undefined;
       this.modelo = this.leerComposicionGuardada(
         opciones.conmutadores,
         deEscenario && !opciones.salidasExtra?.length ? deEscenario : opciones.salidasExtra,
@@ -1336,7 +1380,7 @@ export class EstacionSimulada {
     const conLazos =
       this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
     // Un firmware anterior al 0.33.0 no lee los máximos guardados aparte por el nuevo.
-    const conSuyas = (c: Consignas) => (this.conMaximosClima ? c : sinMaximos(c));
+    const conSuyas = (c: Consignas) => (!this.conMaximosClima ? sinMaximos(c) : this.conCo2 ? c : sinMinimoCo2(c));
     let fabrica = this.conLazosApagables ? conSuyas(conLazos) : sinLazos(conLazos);
     if (deArranque) {
       const r = combinarYValidar(conLazos, deArranque);
@@ -1491,7 +1535,7 @@ export class EstacionSimulada {
   /** Las funciones con las que deja crear salidas (`funciones` de `/api/composicion`). */
   funcionesSoportadas(): FuncionSalida[] {
     if (!this.conHora) return [...FUNCIONES_BASICAS];
-    return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => (f !== "riego" || this.conRiego) && (f !== "secado" || this.conSecado) && (f !== "frio" || this.conFrio))];
+    return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => (f !== "riego" || this.conRiego) && (f !== "secado" || this.conSecado) && (f !== "frio" || this.conFrio) && (f !== "co2" || this.conCo2))];
   }
 
   /** La salida de la bomba de rellenado montada, si la hay (como mucho una). */
@@ -1547,6 +1591,20 @@ export class EstacionSimulada {
   private frioEnMinimo(dt: number): boolean {
     const a = this.frioMontado()?.a;
     return a?.encendido === true && this.frioPorLazo && this.frioConCompresor() && a.encendido_s + dt < FRIO_MINIMO_ENCENDIDO_S;
+  }
+
+  /** La válvula de CO₂ montada, si la hay (como mucho una). */
+  co2Montado(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
+    return this.conCo2 ? this.extras.find((e) => e.funcion === "co2" && e.a.instalado) : undefined;
+  }
+
+  /** `POST /api/co2/desbloquear` ya autorizado. Lanza si la «NVS» no deja. */
+  desbloquearCo2() {
+    if (this.co2.causa) {
+      if (this.falloAlGuardarCo2) throw new Error("la NVS no responde");
+      this.co2.desbloquear();
+    }
+    return this.co2.json(this.uptime_s, this.funciones.co2!);
   }
 
   /** Algún calentador encendido: por el lazo, a mano o en prueba. */
@@ -2019,6 +2077,23 @@ export class EstacionSimulada {
     if (frio && this.calentadorEncendido()) {
       return no("con_calor", "Hay un calentador encendido; espera a que termine para probar el aparato de frío. No se ha encendido nada");
     }
+    // La válvula de CO₂: la pausa entre aperturas la dice `bloqueado`.
+    const deCo2 = this.funcionDe(actuador) === "co2" && this.co2Montado() !== undefined;
+    if (deCo2) {
+      if (this.co2.causa) {
+        return no("co2_bloqueado", "La válvula de CO₂ está bloqueada; ventila la habitación, revisa la botella y el tubo y quita el bloqueo antes de probarla. No se ha abierto nada");
+      }
+      if (this.sensorOk("scd40") && this.co2Medido_ppm() >= CO2_TECHO_PPM) {
+        return no("co2_alto", "Hay demasiado CO₂ en la caja; ventila antes de probar la válvula. No se ha abierto nada");
+      }
+      if (this.ventilando) {
+        return no("ventilando", "Se está extrayendo aire; espera a que termine para probar la válvula de CO₂. No se ha abierto nada");
+      }
+      if (this.co2.dosificando) return no("bloqueado", "La válvula de CO₂ está dosificando; espera a que pase su pausa");
+      if (this.co2.segundosHoy(this.uptime_s) + PRUEBA_MAXIMA_CO2_S > this.funciones.co2!.max_dia_s) {
+        return no("tope_diario", "La prueba no cabe en el tope de CO₂ de hoy. No se ha abierto nada");
+      }
+    }
     // Una salida a mano no se prueba: primero hay que devolverla a `auto`. Como en api.cpp,
     // detrás del depósito y la bomba bloqueada y delante de la prueba en curso.
     if (this.conManual && this.manual[actuador as IdActuador] !== undefined && this.manual[actuador as IdActuador] !== "auto") {
@@ -2027,7 +2102,7 @@ export class EstacionSimulada {
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
-    const bloqueo_s = Math.max(a.bloqueo_restante_s, secado ? this.reposoCompresor_s() : frio ? this.reposoFrio_s() : 0);
+    const bloqueo_s = Math.max(a.bloqueo_restante_s, secado ? this.reposoCompresor_s() : frio ? this.reposoFrio_s() : deCo2 ? this.co2.espera_s(this.uptime_s, this.funciones.co2!) : 0);
     if (bloqueo_s > 0) {
       return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(bloqueo_s)} s`);
     }
@@ -2151,6 +2226,7 @@ export class EstacionSimulada {
         ...(this.conModelosSensor ? [CAPACIDADES.modelos_sensor] : []),
         ...(this.conSecado ? [CAPACIDADES.secado] : []),
         ...(this.conFrio ? [CAPACIDADES.frio] : []),
+        ...(this.conCo2 ? [CAPACIDADES.co2] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2276,6 +2352,9 @@ export class EstacionSimulada {
     if (motivo === "reinicio_pedido") this.bomba.parar(this.uptime_s);
     this.bomba.restaurar({ estado: this.bomba.estado, causa: this.bomba.causa });
     this.riego.restaurar(this.riego.guardado(), this.uptime_s);
+    // Arranca cerrada, y con la pausa entera por delante.
+    this.co2.restaurar(this.co2.guardado(), this.uptime_s);
+    this.ventilando = false;
     this.bandeja = null;
   }
 
@@ -2889,7 +2968,8 @@ export class EstacionSimulada {
     const exterior = this.ambienteAhora();
     this.crecido_s += dt;
     const plantas = this.plantas();
-    const produccionCo2 = plantas ? 0 : PRODUCCION_CO2_PPM_S[this.micelio];
+    const gas = this.fugaCo2 || (this.co2Montado()?.a.encendido === true && !this.botellaVacia) ? GAS_PPM_S : 0;
+    const produccionCo2 = (plantas ? 0 : PRODUCCION_CO2_PPM_S[this.micelio]) + gas;
     const fuga = this.cupula ? FUGA_CON_CUPULA : 1;
     const secador = this.secadoMontado()?.a.encendido === true;
     const enfria = this.frioMontado()?.a.encendido === true && !this.frioAveriado;
@@ -3015,6 +3095,11 @@ export class EstacionSimulada {
     };
   }
 
+  /** Lo que mide el SCD4x, sin ruido. */
+  private co2Medido_ppm(): number {
+    return Math.round(this.co2_ppm + this.desviacionCo2_ppm);
+  }
+
   private anotarEnHistorial(dt: number): void {
     const m = this.minutoHistorial;
     m.observado_s += dt;
@@ -3095,6 +3180,8 @@ export class EstacionSimulada {
     if (this.conSecado) this.controlarSecado(dt, parada);
     // Y un calentador encendido a mano, el aparato de frío.
     if (this.conFrio) this.controlarFrio(dt, parada);
+    // Y la extracción, a mano o no, cierra la válvula de CO₂.
+    if (this.conCo2) this.controlarCo2(dt, parada);
   }
 
   /**
@@ -3477,6 +3564,58 @@ export class EstacionSimulada {
               : MOTIVO_PRUEBA);
   }
 
+  /** La válvula de CO₂, como `decidir_co2` del firmware: la decide `DosificadorCo2` y la guarda de tiempo la acota. */
+  private controlarCo2(dt: number, parada: string | null): void {
+    const e = this.co2Montado();
+    if (!e) return;
+    const { a } = e;
+    const vigente = this.pruebaVigente();
+    // La pausa cancela la prueba; fuera de servicio sí se prueba.
+    const enPrueba = vigente?.actuador === e.id && parada !== MOTIVO_PAUSA;
+    const tramo = enPrueba && vigente!.pasado_s < vigente!.duracion_s;
+    const minuto = this.reloj.minutoDelDia(this.uptime_s);
+    const epoch = this.reloj.epoch_s(this.uptime_s);
+    const luces = this.extras.filter((x) => x.funcion === "luz" && x.a.instalado);
+    const ventilando =
+      this.ventilando || this.actuadores.ventilador.encendido || this.extras.some((x) => x.funcion === "extraccion" && x.a.encendido);
+    this.ventilando = ventilando;
+    const param = this.funciones.co2!;
+    const entradas: EntradasCo2 = {
+      ahora_s: this.uptime_s,
+      dia: epoch === null ? null : Math.floor((epoch + this.reloj.desfase_min(this.uptime_s)! * 60) / 86_400),
+      permiso: parada === null && !enPrueba && a.bloqueo_restante_s === 0,
+      co2_ppm: this.conScd40 && this.sensorOk("scd40") ? this.co2Medido_ppm() : null,
+      autocalibracion: this.ajustes.co2_autocalibracion,
+      luz: minuto !== null && luzDentro(this.funciones.luz, minuto) && (luces.length === 0 || luces.some((x) => x.a.encendido)),
+      hayExtraccion: this.hayExtraccion,
+      ventilando,
+      minimo_ppm: minimoCo2(this.consignasEnVigor()),
+      param,
+    };
+    const antes = this.co2.causa;
+    const dosifica = this.co2.actualizar(entradas);
+    if (this.co2.causa && !antes) this.anotar("válvula de CO₂ bloqueada: cinco pulsos sin que suba el CO₂");
+    const pide = enPrueba ? tramo && this.co2.admitePrueba(entradas) : dosifica;
+    this.mandar(a, pide, enPrueba ? MOTIVO_PRUEBA : MOTIVO_CO2_BAJO, "en_consigna", RANGOS_CO2.pulso_s[1], dt, undefined, RANGOS_CO2.pausa_s[0]);
+    this.co2.anotarPrueba(enPrueba && a.encendido, this.uptime_s);
+    if (dosifica && !a.encendido) this.co2.cortada(this.uptime_s);
+    if (a.encendido) return;
+    const cerrada = this.co2.motivoCerrada(entradas);
+    a.motivo =
+      parada ??
+      (this.co2.causa
+        ? cerrada
+        : a.bloqueo_restante_s > 0
+          ? "tiempo_maximo"
+          : !enPrueba
+            ? cerrada
+            : entradas.co2_ppm !== null && entradas.co2_ppm >= CO2_TECHO_PPM
+              ? "co2_alto"
+              : ventilando
+                ? MOTIVO_VENTILANDO
+                : MOTIVO_PRUEBA);
+  }
+
   /** El lazo del clima: humedad, calor y extracción. Devuelve el motivo de la parada, si la hay. */
   private controlarClima(dt: number): string | null {
     const c = this.consignasEnVigor();
@@ -3511,6 +3650,8 @@ export class EstacionSimulada {
     const hayExtraccion =
       (ventilador.instalado && (!this.conManual || this.manual.ventilador === "auto")) ||
       this.extras.some((e) => e.funcion === "extraccion" && e.a.instalado);
+    this.hayExtraccion = hayExtraccion;
+    this.ventilando = false;
     const secado = this.secadoMontado();
     const reparto = secado
       ? repartirHumedad({
@@ -3704,9 +3845,13 @@ export class EstacionSimulada {
     // CO₂ y renovación. Sin SCD40 (caído o porque la caja no lo lleva), solo el ciclo de
     // renovación. El ventilador de siempre que la caja no lleva no enciende (`mandar` no lo
     // toca) y la renovación y el CO₂ siguen con los de extracción añadidos.
-    if (scd && regula(c, "co2")) {
-      if (this.co2_ppm > c.co2.maximo_ppm) this.ventiladorPorCo2 = true;
-      else if (this.co2_ppm < c.co2.maximo_ppm - 100) this.ventiladorPorCo2 = false;
+    // Con válvula de CO₂, por encima de su techo se ventila siempre, diga lo que diga la consigna.
+    const conTecho = this.co2Montado() !== undefined;
+    const vigilaCo2 = regula(c, "co2") || conTecho;
+    const maximoCo2 = !conTecho ? c.co2.maximo_ppm : regula(c, "co2") ? Math.min(c.co2.maximo_ppm, CO2_TECHO_PPM) : CO2_TECHO_PPM;
+    if (scd && vigilaCo2) {
+      if (this.co2_ppm > maximoCo2) this.ventiladorPorCo2 = true;
+      else if (this.co2_ppm < maximoCo2 - 100) this.ventiladorPorCo2 = false;
     } else {
       this.ventiladorPorCo2 = false;
     }
@@ -3731,10 +3876,12 @@ export class EstacionSimulada {
     const hayMaximo = (maximoDe(c, "humedad") !== null && !this.soloSeca()) || (maximoDe(c, "temperatura") !== null && !this.soloEnfria());
     const renueva = regula(c, "renovacion");
     const parado =
-      !regula(c, "co2") && !renueva && !hayMaximo ? MOTIVO_SIN_REGULAR : hayMaximo && !sht ? "fallo_sensor" : "en_consigna";
+      !vigilaCo2 && !renueva && !hayMaximo ? MOTIVO_SIN_REGULAR : hayMaximo && !sht ? "fallo_sensor" : "en_consigna";
     /** Uno de extracción, con su motivo por orden de prioridad: CO₂, humedad, temperatura y renovación. */
     const extraer = (a: Actuador) => {
       const pedido = this.ventiladorPorCo2 || porHumedad || porTemperatura || this.enRenovacion;
+      // Lo pedido cuenta aunque su guarda de tiempo no lo deje encender.
+      this.ventilando ||= pedido;
       const motivo = this.ventiladorPorCo2
         ? "co2_alto"
         : porHumedad
@@ -3791,6 +3938,7 @@ export class EstacionSimulada {
     if (funcion === "riego") return RANGOS_RIEGO.dosis_s[1];
     if (funcion === "secado") return this.funciones.secado!.max_s;
     if (funcion === "frio") return this.funciones.frio!.max_s;
+    if (funcion === "co2") return RANGOS_CO2.pulso_s[1];
     return funcion === "extraccion" || funcion === "recirculacion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
   }
 
@@ -3922,6 +4070,8 @@ export class EstacionSimulada {
             ? Math.max(a.bloqueo_restante_s, this.reposoCompresor_s())
             : funcion === "frio" && a.instalado
             ? Math.max(a.bloqueo_restante_s, this.reposoFrio_s())
+            : funcion === "co2" && a.instalado
+            ? Math.max(a.bloqueo_restante_s, this.co2.espera_s(this.uptime_s, this.funciones.co2!))
             : funcion === "extraccion" && a.motivo === CODIGO_SIN_EFECTO
               ? Math.max(a.bloqueo_restante_s, this.desistido_s)
               : a.bloqueo_restante_s,
@@ -3960,12 +4110,12 @@ export class EstacionSimulada {
     const conLuz = this.extras.some((e) => e.funcion === "luz" && e.a.instalado);
     const riego = this.riegoMontado() ? this.funciones.riego! : null;
     const porHorario = riego?.modo === "horario";
-    if (this.conHora && !this.reloj.valida() && (conLuz || porHorario)) {
-      const mensaje = !porHorario
-        ? MENSAJE_SIN_HORA
-        : conLuz
-          ? "La placa no tiene hora: la luz queda apagada y no se riega hasta que la web se la ponga"
-          : "La placa no tiene hora: no se riega hasta que la web se la ponga";
+    const valvula = this.co2Montado();
+    const { ciclo } = this.funciones;
+    const enriquece =
+      valvula !== undefined && (minimoCo2(this.consignas) !== null || (ciclo?.activo === true && minimoCo2(ciclo.noche) !== null));
+    if (this.conHora && !this.reloj.valida() && (conLuz || porHorario || enriquece)) {
+      const mensaje = mensajeSinHora(conLuz, porHorario, enriquece);
       fallos.push({ sensor: ORIGEN_HORA, codigo: MOTIVO_SIN_HORA, mensaje, desde_s: 0 });
     }
     if (bomba && !this.ajustes.deposito_sensor) {
@@ -3988,6 +4138,19 @@ export class EstacionSimulada {
         sonda: riego && this.suelo.pines[riego.sonda] !== null ? (this.suelo.calibraciones[riego.sonda] ? "bien" : "sin_calibrar") : "falta",
       }),
     );
+    if (valvula) {
+      fallos.push(
+        ...fallosDeCo2({
+          id: valvula.id,
+          uptime_s: this.uptime_s,
+          co2: this.co2,
+          param: this.funciones.co2!,
+          activo: enriquece,
+          conSensor: this.conScd40,
+          autocalibracion: this.ajustes.co2_autocalibracion,
+        }),
+      );
+    }
 
     return {
       nombre: this.nombre,
@@ -4079,6 +4242,7 @@ export class EstacionSimulada {
       ...(this.conHora ? { hora: this.hora() } : {}),
       ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
       ...(riego ? { riego: this.riego.json(this.uptime_s, riego) } : {}),
+      ...(valvula ? { co2: this.co2.json(this.uptime_s, this.funciones.co2!) } : {}),
       // Delante del modo manual, como en el firmware.
       ...(this.conCiclo ? { ciclo: this.cicloDelEstado() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
@@ -4258,6 +4422,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         ? { "/api/hora": ["GET", "PUT"], "/api/funciones": ["GET", "PUT"], "/api/rellenado/rearmar": ["POST"] }
         : {}),
       ...(estacion.conRiego ? { "/api/riego/desbloquear": ["POST"] } : {}),
+      ...(estacion.conCo2 ? { "/api/co2/desbloquear": ["POST"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
       ...(estacion.conManual ? { "/api/manual": ["GET", "PUT"] } : {}),
       ...(estacion.conCambiarClave ? { "/api/clave": ["PUT"] } : {}),
@@ -4358,14 +4523,15 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
-    } else if (ruta === "/api/riego/desbloquear") {
+    } else if (ruta === "/api/riego/desbloquear" || ruta === "/api/co2/desbloquear") {
+      const [codigo, que] = ruta === "/api/co2/desbloquear" ? ["co2_protegido", "CO₂"] : ["riego_protegido", "riego"];
       // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
       if (estacion.claveOta === null) {
         return error(
           res,
           403,
-          "riego_protegido",
-          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder quitar el bloqueo del riego",
+          codigo,
+          `Esta estación no tiene contraseña de actualización: ponle una en el portal para poder quitar el bloqueo del ${que}`,
         );
       }
       const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
@@ -4374,7 +4540,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           res,
           401,
           "no_autorizado",
-          "Falta la contraseña de actualización o no es correcta; el riego sigue como estaba",
+          `Falta la contraseña de actualización o no es correcta; el ${que} sigue como estaba`,
           [],
           { "WWW-Authenticate": "Bearer" },
         );
@@ -4465,8 +4631,16 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
       return enviar(res, 200, estacion.rearmarBomba());
     }
-    // Quitar el bloqueo del riego, igual.
+    // Quitar el bloqueo del riego o el del CO₂, igual.
     const desbloquear = () => {
+      if (ruta === "/api/co2/desbloquear") {
+        if (!estacion.co2Montado()) return error(res, 409, "sin_co2", "Esta caja no tiene válvula de CO₂ montada");
+        try {
+          return enviar(res, 200, estacion.desbloquearCo2());
+        } catch {
+          return error(res, 500, "error_interno", "No se pudo guardar; la válvula de CO₂ sigue bloqueada", estacion.falloNvs("co2"));
+        }
+      }
       if (!estacion.riegoMontado()) return error(res, 409, "sin_riego", "Esta caja no tiene riego montado");
       try {
         return enviar(res, 200, estacion.desbloquearRiego());
@@ -4474,7 +4648,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return error(res, 500, "error_interno", "No se pudo guardar; el riego sigue bloqueado", estacion.falloNvs("riego"));
       }
     };
-    if (ruta === "/api/riego/desbloquear" && !req.headers["content-type"]) {
+    if ((ruta === "/api/riego/desbloquear" || ruta === "/api/co2/desbloquear") && !req.headers["content-type"]) {
       req.resume();
       return desbloquear();
     }
@@ -4551,7 +4725,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
         return enviar(res, 200, estacion.rearmarBomba());
       }
-      if (ruta === "/api/riego/desbloquear") {
+      if (ruta === "/api/riego/desbloquear" || ruta === "/api/co2/desbloquear") {
         const campos = Object.keys(cuerpo);
         if (campos.length > 0) {
           return error(

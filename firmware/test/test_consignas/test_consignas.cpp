@@ -45,7 +45,7 @@ void espera_error(const char* json, const char* campo, const char* motivo) {
 void test_fabrica_serializa_como_el_contrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
-      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
@@ -212,7 +212,7 @@ void test_redondeo_al_paso() {
   TEST_ASSERT_EQUAL_DOUBLE(1.3, c.temperatura_banda_c);
   TEST_ASSERT_EQUAL_STRING(
       "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"maxima_pct\":null,\"regular\":true},"
-      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
       "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
@@ -591,8 +591,42 @@ void test_unos_maximos_guardados_que_no_valen_no_tiran_lo_demas() {
   TEST_ASSERT_FALSE(leidas.hay_humedad_maxima());
 }
 
+void test_el_minimo_de_co2_es_opcional_y_tiene_sus_limites() {
+  Consignas c = consignas_de_fabrica();
+  TEST_ASSERT_EQUAL(0, c.co2_minimo_ppm);
+  for (const char* valor : {"599", "1201", "0"}) {
+    std::string json = std::string("{\"co2\":{\"maximo_ppm\":1900,\"minimo_ppm\":") + valor + "}}";
+    espera_error(json.c_str(), "co2.minimo_ppm", "debe estar entre 600 y 1200");
+  }
+  // 200 ppm por debajo del máximo, también si lo que cambia es el máximo.
+  c = con("{\"co2\":{\"maximo_ppm\":1400,\"minimo_ppm\":1200}}");
+  TEST_ASSERT_EQUAL(1200, c.co2_minimo_ppm);
+  for (const char* json : {"{\"co2\":{\"maximo_ppm\":1399}}", "{\"co2\":{\"minimo_ppm\":1201}}"}) {
+    JsonDocument d;
+    deserializeJson(d, json);
+    std::vector<DetalleError> errores;
+    Consignas otra;
+    TEST_ASSERT_FALSE_MESSAGE(combinar_consignas(c, d.as<JsonObjectConst>(), otra, errores), json);
+    TEST_ASSERT_EQUAL(1, errores.size());
+    TEST_ASSERT_EQUAL_STRING("co2.minimo_ppm", errores[0].campo.c_str());
+  }
+  TEST_ASSERT_TRUE(mismas_consignas(c, guardar_y_leer(c)));
+  TEST_ASSERT_TRUE(las_entiende_el_0_31_0(serializar_para_anterior(c)));
+  // El 0.40.0 no conoce el campo: en las exactas va aparte y no se lleva por delante lo demás.
+  JsonDocument exactas;
+  deserializeJson(exactas, serializar_exactas(c));
+  TEST_ASSERT_TRUE(exactas["consignas"]["co2"]["minimo_ppm"].isUnbound());
+  JsonDocument d;
+  deserializeJson(d, "{\"co2\":{\"minimo_ppm\":null}}");
+  std::vector<DetalleError> errores;
+  Consignas sin;
+  TEST_ASSERT_TRUE(combinar_consignas(c, d.as<JsonObjectConst>(), sin, errores));
+  TEST_ASSERT_EQUAL(0, sin.co2_minimo_ppm);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_el_minimo_de_co2_es_opcional_y_tiene_sus_limites);
   RUN_TEST(test_fabrica_serializa_como_el_contrato);
   RUN_TEST(test_fabrica_es_valida);
   RUN_TEST(test_cambio_parcial_conserva_el_resto);

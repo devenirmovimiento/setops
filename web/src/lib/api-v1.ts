@@ -9,7 +9,7 @@
 import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
-import { CODIGO_SIN_EFECTO, riegoBloqueado, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, co2Bloqueado, riegoBloqueado, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
@@ -172,7 +172,7 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 }
 
 /**
- * Sensores opcionales de la caja, con lo que miden, el riego, el deshumidificador y el aparato de frío: `null` si la caja no lo lleva (o el
+ * Sensores opcionales de la caja, con lo que miden, el riego, el deshumidificador, el aparato de frío y la válvula de CO₂: `null` si la caja no lo lleva (o el
  * firmware no lo conoce). La temperatura del sustrato, la luz y la humedad del suelo son `null` si su sensor no está bien.
  */
 function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
@@ -180,6 +180,7 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const d = estado?.sensores.deposito;
   const l = estado?.sensores.bh1750;
   const r = estado?.riego;
+  const c = estado?.co2;
   const b = estado?.sensores.bandeja;
   const aparato = (funcion: "secado" | "frio") => {
     const [id, a] = Object.entries(estado?.actuadores ?? {}).find(([, x]) => x.funcion === funcion && x.instalado) ?? [];
@@ -209,6 +210,18 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
       : null,
     secado: aparato("secado"),
     frio: aparato("frio"),
+    valvula_co2: c
+      ? {
+          estado: c.estado,
+          bloqueada: co2Bloqueado(estado),
+          causa: c.causa,
+          segundos_hoy: c.segundos_hoy,
+          max_dia_s: c.max_dia_s,
+          tope_diario: c.tope_diario,
+          litros_hoy: c.litros_hoy,
+          peligro: c.peligro,
+        }
+      : null,
     bandeja: b ? { ok: b.ok, con_agua: b.ok === false } : null,
     luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
     ...(Object.fromEntries(IDS_SONDAS_SUELO.map((id) => [id, suelo(id)])) as Record<IdSondaSuelo, ReturnType<typeof suelo>>),

@@ -239,6 +239,12 @@ export const CAPACIDADES = {
    * `calentando`. Enfría por encima de `temperatura.maxima_c`. Sus límites, en `api-estacion/frio.ts`.
    */
   frio: "frio",
+  /**
+   * CO₂ para plantas (firmware 0.41.0): una salida de función `co2` (la electroválvula de una
+   * botella), `co2.minimo_ppm` en las consignas, el grupo `co2` de `/api/funciones` y de
+   * `/api/estado` y `POST /api/co2/desbloquear`. Sus límites, en `api-estacion/co2.ts`.
+   */
+  co2: "co2",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -309,6 +315,10 @@ export type MotivoActuador =
   | "minimo_compresor"
   | "temperatura_minima"
   | "calentando"
+  | "co2_bajo"
+  | "sin_luz"
+  | "lectura_dudosa"
+  | "sin_extraccion"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -330,6 +340,17 @@ export const MOTIVO_VENTILANDO = "ventilando";
 export const MOTIVO_MINIMO_COMPRESOR = "minimo_compresor";
 export const MOTIVO_TEMPERATURA_MINIMA = "temperatura_minima";
 export const MOTIVO_CALENTANDO = "calentando";
+/**
+ * Motivos de la válvula de CO₂ (capacidad `co2`): dosificando, y cerrada con la luz apagada, con una
+ * lectura que no es de fiar o sin una extracción que pueda ventilar.
+ */
+export const MOTIVO_CO2_BAJO = "co2_bajo";
+export const MOTIVO_SIN_LUZ = "sin_luz";
+export const MOTIVO_LECTURA_DUDOSA = "lectura_dudosa";
+export const MOTIVO_SIN_EXTRACCION = "sin_extraccion";
+/** Códigos de sus fallos en `/api/estado`: la caja ha pasado de 2000 ppm, o no hay medida de CO₂. */
+export const CODIGO_CO2_PELIGROSO = "co2_peligroso";
+export const CODIGO_SIN_SENSOR = "sin_sensor";
 
 /**
  * Motivos de un ventilador que saca aire porque la medida pasa de su máximo (capacidad
@@ -404,9 +425,9 @@ export interface EstadoActuador {
  * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
  * (atomizadores), `extraccion` (ventiladores que renuevan el aire), `calor` (calentadores) y, en
  * firmwares posteriores, `luz`, `recirculacion` (ventilador interior), `rellenado` (bomba del
- * depósito), `riego` (bomba o electroválvula de las macetas), `secado` (deshumidificador) y `frio` (aparato de frío). La web acepta otras cadenas: las trata como una función que no conoce.
+ * depósito), `riego` (bomba o electroválvula de las macetas), `secado` (deshumidificador), `frio` (aparato de frío) y `co2` (electroválvula de CO₂ para plantas). La web acepta otras cadenas: las trata como una función que no conoce.
  */
-export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const;
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2"] as const;
 export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
 export type FuncionSalida = FuncionConocida | (string & {});
 
@@ -414,7 +435,7 @@ export type FuncionSalida = FuncionConocida | (string & {});
 export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
 
 /** Las que llegan con su propia capacidad, del mismo nombre que la función. */
-export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const satisfies readonly FuncionConocida[];
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2"] as const satisfies readonly FuncionConocida[];
 
 /** Nombre para la persona de cada función, en singular. */
 export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
@@ -427,6 +448,7 @@ export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
   riego: "Riego (bomba o electroválvula)",
   secado: "Secado (deshumidificador)",
   frio: "Frío (enfriador, nevera o Peltier)",
+  co2: "CO₂ para plantas (electroválvula de botella)",
 };
 
 /**
@@ -457,6 +479,7 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   ventilador_int: "Ventilador interior",
   calentador: "Calentador",
   frio: "Frío",
+  valvula_co2: "Válvula de CO₂",
 };
 
 /**
@@ -895,6 +918,51 @@ export interface ParamSecado {
   pausa_s: number;
 }
 
+/** Por qué está bloqueada la válvula de CO₂: pulsos sin subir el CO₂, o lo guardado no se entiende o no se guarda. */
+export type CausaCo2 = "sin_efecto" | "ilegible";
+
+/**
+ * La válvula de CO₂ (capacidad `co2`): el grupo `co2` de `/api/estado` (solo con ella montada) y la
+ * respuesta de `POST /api/co2/desbloquear`.
+ */
+export interface EstadoCo2 {
+  estado: "reposo" | "dosificando" | "bloqueado" | (string & {});
+  /** `null` si no está bloqueada. */
+  causa: CausaCo2 | (string & {}) | null;
+  /** Segundos que lleva abierta; 0 cerrada. */
+  abierta_s: number;
+  /** Segundos de válvula abierta de hoy (día de la hora local), pruebas incluidas. */
+  segundos_hoy: number;
+  max_dia_s: number;
+  /** Hoy ya no cabe otro pulso. */
+  tope_diario: boolean;
+  /** Gas gastado hoy, estimado con el caudal declarado; `null` sin él. */
+  litros_hoy: number | null;
+  /** Lo que falta para poder abrir otra vez. */
+  espera_s: number;
+  /** Pulsos seguidos sin que suba el CO₂; con 5, se bloquea. */
+  pulsos_sin_subida: number;
+  /** La caja ha pasado de 2000 ppm: hay que ventilar la habitación. */
+  peligro: boolean;
+}
+
+/** `true` si la válvula de CO₂ está bloqueada hasta que alguien quite el bloqueo. */
+export function co2Bloqueado(estado: Pick<EstadoEstacion, "co2"> | null | undefined): boolean {
+  return estado?.co2?.estado === "bloqueado";
+}
+
+/** El grupo `co2` de `/api/funciones`: sus límites, en `RANGOS_CO2` (api-estacion/co2.ts). */
+export interface ParamCo2 {
+  /** Lo que se abre la válvula cada vez. */
+  pulso_s: number;
+  /** Lo mínimo cerrada entre dos aperturas. */
+  pausa_s: number;
+  /** Segundos de válvula abierta al día como mucho. */
+  max_dia_s: number;
+  /** Caudal del regulador, solo para estimar el gas gastado; 0, sin declarar. */
+  caudal_l_h: number;
+}
+
 /** El grupo `frio` de `/api/funciones`: sus límites, en `RANGOS_FRIO` (api-estacion/frio.ts). */
 export interface ParamFrio {
   /** Quién baja la temperatura por encima de su máximo. */
@@ -929,6 +997,8 @@ export interface FuncionesEstacion {
   secado?: ParamSecado;
   /** El aparato de frío. Solo con la capacidad `frio`. */
   frio?: ParamFrio;
+  /** La válvula de CO₂. Solo con la capacidad `co2`. */
+  co2?: ParamCo2;
   /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
   ciclo?: CicloPlaca;
   /**
@@ -969,6 +1039,7 @@ export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEsta
   riego?: Partial<ParamRiego>;
   secado?: Partial<ParamSecado>;
   frio?: Partial<ParamFrio>;
+  co2?: Partial<ParamCo2>;
   potencias?: Record<string, number>;
 };
 
@@ -1016,6 +1087,8 @@ export interface EstadoEstacion {
   rellenado?: EstadoRellenado;
   /** El riego. Solo con la capacidad `riego` y una salida de riego montada. */
   riego?: EstadoRiego;
+  /** La válvula de CO₂. Solo con la capacidad `co2` y una montada. */
+  co2?: EstadoCo2;
   /** Lo pedido a mano para cada una de las cuatro de siempre. Solo con la capacidad `manual`. */
   manual?: ModosManual;
   /** El autoajuste de la ráfaga de niebla y lo aprendido. Solo con la capacidad `autoajuste_rafaga`. */
@@ -1456,7 +1529,14 @@ export interface Consignas {
     rafaga_s?: number;
     reposo_s?: number;
   };
-  co2: LazoConsignas & { maximo_ppm: number };
+  co2: LazoConsignas & {
+    maximo_ppm: number;
+    /**
+     * CO₂ por debajo del cual la válvula de CO₂ dosifica; `null`, sin enriquecer. Falta en los
+     * firmwares sin la capacidad `co2`. Es de la caja: los perfiles no lo guardan ni lo ponen.
+     */
+    minimo_ppm?: number | null;
+  };
   temperatura: LazoConsignas & {
     objetivo_c: number;
     banda_c: number;

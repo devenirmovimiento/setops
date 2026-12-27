@@ -130,6 +130,7 @@ export function EsquemaCaja({
   const riego = esquema.piezas.find((p) => p.clase === "riego");
   const secado = esquema.piezas.find((p) => p.clase === "secado");
   const frio = esquema.piezas.find((p) => p.clase === "frio");
+  const co2 = esquema.piezas.find((p) => p.clase === "co2");
   const titulo = `${esquema.resumen}.`;
   const conMenus = enVivo && menus !== undefined && esquema.piezas.length > 0;
   return (
@@ -163,6 +164,7 @@ export function EsquemaCaja({
           ) : null}
           {secado ? <path className="caja-tubo" data-tubo-secado d={`M${secado.x + R} ${secado.y}H${CAJA.x + 6}`} /> : null}
           {frio ? <path className="caja-tubo" data-tubo-frio d={`M${frio.x - R} ${frio.y}H${CAJA.x + CAJA.ancho - 6}`} /> : null}
+          {co2 ? <path className="caja-tubo" data-tubo-co2 d={`M${co2.x - R} ${co2.y}H${CAJA.x + CAJA.ancho - 6}`} /> : null}
           {riego ? <path className="caja-tubo" data-tubo-riego d={`M${riego.x + R} ${riego.y}H${SUSTRATO.x}`} /> : null}
         </g>
         {deposito ? (

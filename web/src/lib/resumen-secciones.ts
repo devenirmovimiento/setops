@@ -12,7 +12,7 @@ import { regula } from "./api-estacion/consignas";
 import { textoMinuto } from "./api-estacion/funciones";
 import type { Estacion } from "./estaciones";
 import { formatoFecha } from "./fechas";
-import { resumenRiego } from "./funciones-formulario";
+import { resumenCo2, resumenRiego } from "./funciones-formulario";
 import { llevaCo2 } from "./piezas-caja";
 import type { FilaSalida, FilaSensor } from "./placas";
 import type { IdSeccionEstacion } from "./secciones-estacion";
@@ -77,8 +77,9 @@ function resumenFunciones({ estacion, funciones, estado }: DatosResumen): string
   const riego = tiene(estacion, CAPACIDADES.riego);
   const secado = tiene(estacion, CAPACIDADES.secado);
   const frio = tiene(estacion, CAPACIDADES.frio);
+  const co2 = tiene(estacion, CAPACIDADES.co2);
   if (!funciones) {
-    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null, riego ? "riego" : null, secado ? "deshumidificador" : null, frio ? "aparato de frío" : null].filter((x): x is string => x !== null));
+    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null, riego ? "riego" : null, secado ? "deshumidificador" : null, frio ? "aparato de frío" : null, co2 ? "válvula de CO₂" : null].filter((x): x is string => x !== null));
   }
   const partes: string[] = [];
   if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}${funciones.luz.brillo_pct !== undefined && funciones.luz.brillo_pct < 100 ? ` al ${funciones.luz.brillo_pct} %` : ""}`);
@@ -96,6 +97,7 @@ function resumenFunciones({ estacion, funciones, estado }: DatosResumen): string
   if (frio && funciones.frio && Object.values(estado?.actuadores ?? {}).some((a) => a.funcion === "frio" && a.instalado)) {
     partes.push(`frío ${{ ventilar_primero: "tras ventilar", solo_enfriar: "sin ventilar", a_la_vez: "a la vez que ventila" }[funciones.frio.orden]}`);
   }
+  if (co2 && funciones.co2 && estado?.co2) partes.push(`CO₂ en ${resumenCo2(funciones.co2)}`);
   return partes.join(" · ");
 }
 

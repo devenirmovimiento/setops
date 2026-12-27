@@ -58,12 +58,14 @@ const ZONAS: Record<Clase, { eje: "x" | "y"; desde: number; hasta: number; fijo:
   secado: { eje: "y", desde: CAJA.y + 30, hasta: CAJA.y + 50, fijo: 30 },
   // Fuera, a la derecha y arriba: echa su calor fuera y mete el frío por un conducto.
   frio: { eje: "y", desde: CAJA.y + 2, hasta: CAJA.y + 14, fijo: 370 },
+  // Fuera, a la derecha, bajo el aparato de frío: la válvula de la botella, con su tubo a la caja.
+  co2: { eje: "y", desde: CAJA.y + 128, hasta: CAJA.y + 142, fijo: 370 },
   // Lo que la web no sabe qué es: fuera, a la derecha, abajo.
   otro: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 220, fijo: 370 },
 };
 
 /** Orden de las clases en el texto: como se leen en la caja, del agua al aire. */
-const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "secado", "frio", "otro"];
+const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "secado", "frio", "co2", "otro"];
 
 /** Una salida tal como la sabe quien pinta el esquema. */
 export interface SalidaEsquema {
@@ -139,6 +141,7 @@ const NOMBRE_CLASE: Record<Clase, [string, string]> = {
   riego: ["bomba de riego", "bombas de riego"],
   secado: ["deshumidificador", "deshumidificadores"],
   frio: ["aparato de frío", "aparatos de frío"],
+  co2: ["válvula de CO₂", "válvulas de CO₂"],
   otro: ["otra salida", "otras salidas"],
 };
 
@@ -193,7 +196,7 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
       const nombre = nombreSalida(s.id);
       const [x, y] = z.eje === "x" ? [posiciones[i], z.fijo] : [z.fijo, posiciones[i]];
       // «Deshumidificador» entero no cabe junto al borde del dibujo en un móvil de 320 px.
-      const rotulo = c === "secado" ? "Secador" : c === "frio" ? "Frío" : deClase.length > 1 ? rotuloCorto(nombre) : nombre;
+      const rotulo = c === "secado" ? "Secador" : c === "frio" ? "Frío" : c === "co2" ? "CO₂" : deClase.length > 1 ? rotuloCorto(nombre) : nombre;
       const a = enVivo ? s.actuador : undefined;
       if (a && contexto) {
         const { tono } = explicarActuador(s.id, a, contexto);
@@ -250,7 +253,7 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
           ORDEN_CLASES.flatMap((c) => {
             const n = porClase.get(c)?.length ?? 0;
             if (n === 0) return [];
-            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "riego" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}` : `${n} ${NOMBRE_CLASE[c][1]}`];
+            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "riego" || c === "co2" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}` : `${n} ${NOMBRE_CLASE[c][1]}`];
           }),
         )}`;
   const partesSensores = [...dibujados.map((s) => s.texto), ...(deposito ? [deposito.texto] : [])];

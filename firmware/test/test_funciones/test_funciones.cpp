@@ -166,7 +166,12 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"luz\":{\"encender_min\":-1}}", "luz.encender_min"},
       {"{\"luz\":{\"encender_min\":\"08:00\"}}", "luz.encender_min"},
       {"{\"luz\":{\"color\":1}}", "luz.color"},
-      {"{\"co2\":{}}", "co2"},
+      {"{\"pulverizado\":{}}", "pulverizado"},
+      {"{\"co2\":{\"pulso_s\":11}}", "co2.pulso_s"},
+      {"{\"co2\":{\"pausa_s\":119}}", "co2.pausa_s"},
+      {"{\"co2\":{\"max_dia_s\":1801}}", "co2.max_dia_s"},
+      {"{\"co2\":{\"techo_ppm\":2000}}", "co2.techo_ppm"},
+      {"{\"co2\":{\"caudal_l_h\":3001}}", "co2.caudal_l_h"},
       {"{\"riego\":{\"dosis_s\":121}}", "riego.dosis_s"},
       {"{\"riego\":{\"dosis_s\":0}}", "riego.dosis_s"},
       {"{\"riego\":{\"pausa_s\":599}}", "riego.pausa_s"},
@@ -237,6 +242,10 @@ void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
   f.frio.orden = OrdenFrio::SoloEnfriar;
   f.frio.max_s = 1200;
   f.frio.pausa_s = 300;
+  f.co2.pulso_s = 7;
+  f.co2.pausa_s = 240;
+  f.co2.max_dia_s = 1200;
+  f.co2.caudal_l_h = 90;
   f.riego.modo = ModoRiego::Horario;
   f.riego.sonda = 1;
   f.riego.cuantas_horas = 2;
@@ -274,9 +283,10 @@ void test_get_y_put_de_funciones() {
       "\"pausa_s\":1800,\"max_dia_s\":600,\"horas_min\":[]},"
       "\"secado\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
       "\"frio\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
+      "\"co2\":{\"pulso_s\":2,\"pausa_s\":180,\"max_dia_s\":600,\"caudal_l_h\":0},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
       "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
-      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
       "\"pausa_s\":300}}},\"potencias\":{}}",

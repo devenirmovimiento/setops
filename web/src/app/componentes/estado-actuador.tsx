@@ -105,6 +105,13 @@ export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
       <path d="M8 3.500l2 2 2-2M8 16.500l2-2 2 2M3.500 9l2.700-.8L5.500 5.500M16.500 11l-2.700.8.700 2.700M16.500 9l-2.700-.8.700-2.700M3.500 11l2.700.8-.7 2.700" />
     </>
   ),
+  // Válvula de CO₂: una botella con su grifo.
+  co2: (
+    <>
+      <path d="M7 17.5V9a3 3 0 0 1 6 0v8.5z" />
+      <path d="M10 6V3.5M7.5 3.5h5M13 5h3.5" />
+    </>
+  ),
   // Otra salida: un enchufe.
   otro: (
     <>

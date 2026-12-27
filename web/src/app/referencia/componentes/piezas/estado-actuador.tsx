@@ -39,6 +39,7 @@ const FUNCIONES: { id: string; a: DatosActuador }[] = [
   { id: "bomba_riego", a: salida(true, "regando", funcion("riego")) },
   { id: "deshumidificador", a: salida(true, "humedad_alta", funcion("secado")) },
   { id: "frio", a: salida(true, "temperatura_alta", funcion("frio")) },
+  { id: "valvula_co2", a: salida(true, "co2_bajo", funcion("co2")) },
   { id: "enchufe", a: salida(false, "en_consigna", funcion("otra")) },
 ];
 
@@ -46,7 +47,7 @@ const FUNCIONES: { id: string; a: DatosActuador }[] = [
 const opcionesDe = (id: string): OpcionesSalida => ({
   id,
   manual: { disponible: true, modo: "auto", instalada: true },
-  prueba: { disponible: true, pega: null, enCurso: false },
+  prueba: { disponible: true, pega: null, enCurso: false, segundos: 5 },
 });
 
 export function CatalogoEstadoActuador() {
@@ -108,7 +109,7 @@ export function CatalogoEstadoActuador() {
                 opciones: {
                   id: "ventilador",
                   manual: { disponible: true, modo: "encendido", instalada: true },
-                  prueba: { disponible: true, pega: "está a mano: vuelve a «Auto» para probarla", enCurso: false },
+                  prueba: { disponible: true, pega: "está a mano: vuelve a «Auto» para probarla", enCurso: false, segundos: 5 },
                 },
               }}
             />
@@ -122,7 +123,7 @@ export function CatalogoEstadoActuador() {
                 opciones: {
                   id: "calentador",
                   manual: { disponible: false, motivo: "el modo manual llega con el firmware 0.22.0: actualízalo en «Firmware»" },
-                  prueba: { disponible: true, pega: null, enCurso: false },
+                  prueba: { disponible: true, pega: null, enCurso: false, segundos: 5 },
                 },
               }}
             />

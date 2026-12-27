@@ -2,7 +2,12 @@
 
 #include <Arduino.h>
 
+#include <esp_timer.h>
+
+#include <atomic>
+
 #include "atomizador.h"
+#include "co2.h"
 #include "config.h"
 #include "polaridad.h"
 #include "ventilador.h"
@@ -40,6 +45,32 @@ void salida_apagada(int pin, bool bajo) {
   escribir(pin, false, bajo);
 }
 
+// La válvula del CO2 la cierra también un temporizador al cumplir el pulso máximo, por si loop() se
+// atasca atendiendo la red con ella abierta. Hasta que el lazo la pida cerrada no se vuelve a abrir.
+esp_timer_handle_t cierre_co2 = nullptr;
+std::atomic<bool> co2_cortado{false};
+bool co2_abierto = false;
+
+void escribir_co2(int i, bool abrir) {
+  const int pin = composicion_arranque.salidas[i].pin;
+  if (abrir && !co2_abierto) {
+    co2_cortado = false;
+    // Sin temporizador no se abre.
+    abrir = cierre_co2 != nullptr &&
+            esp_timer_start_once(cierre_co2, setops::CO2_PULSO_MAXIMO_S * 1000000ULL) == ESP_OK;
+  } else if (!abrir && co2_abierto) {
+    esp_timer_stop(cierre_co2);
+  }
+  co2_abierto = abrir;
+  escribir(pin, abrir && !co2_cortado, estados[i].bajo);
+}
+
+void cerrar_co2(void* indice) {
+  const int i = static_cast<int>(reinterpret_cast<intptr_t>(indice));
+  co2_cortado = true;
+  escribir(composicion_arranque.salidas[i].pin, false, estados[i].bajo);
+}
+
 void escribir_salida(int i, bool encendido, int potencia_pct, uint32_t ahora_ms) {
   EstadoSalida& estado = estados[i];
   if (!estado.configurada) return;
@@ -48,6 +79,10 @@ void escribir_salida(int i, bool encendido, int potencia_pct, uint32_t ahora_ms)
     setops::SenalesAtomizador senales = estado.secuencia.actualizar(encendido, ahora_ms);
     escribir(salida.pin, senales.alimentacion, estado.bajo);
     if (salida.pin_pulso >= 0) escribir(salida.pin_pulso, senales.boton, false);
+    return;
+  }
+  if (salida.funcion == setops::Funcion::Co2) {
+    escribir_co2(i, encendido);
     return;
   }
   if (!estado.pwm) {
@@ -80,6 +115,13 @@ void iniciar(uint8_t polaridad_guardada, const setops::Composicion& composicion)
     if (i < setops::SALIDAS_FIJAS && !composicion.salidas[i].instalada) continue;
     salida_apagada(composicion.salidas[i].pin, estado.bajo);
     estado.configurada = true;
+    if (composicion.salidas[i].funcion == setops::Funcion::Co2 && cierre_co2 == nullptr) {
+      esp_timer_create_args_t cierre = {};
+      cierre.callback = cerrar_co2;
+      cierre.arg = reinterpret_cast<void*>(static_cast<intptr_t>(i));
+      cierre.name = "cierre_co2";
+      if (esp_timer_create(&cierre, &cierre_co2) != ESP_OK) cierre_co2 = nullptr;
+    }
   }
   // Los pulsos de los atomizadores que lo llevan (activos a nivel alto).
   for (int i = 0; i < cuantas; i++) {

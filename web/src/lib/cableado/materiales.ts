@@ -198,6 +198,33 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     });
   }
 
+  if (salidas.some((s) => cargaDe(s).funcion === "co2")) {
+    anadir({
+      clave: "botella-co2",
+      grupo: "cargas",
+      nombre: "Botella de CO₂ con regulador, manómetros y válvula de aguja",
+      cantidad: 1,
+      uso: "El gas de la válvula de CO₂, con el caudal al mínimo",
+      nota: "De pie y sujeta, fuera del dormitorio y en un sitio ventilado. Con caudalímetro la web estima el gas gastado. En una caja pequeña sobra con muy poco: 0,1 L en 100 L de caja son unas 1000 ppm.",
+    });
+    anadir({
+      clave: "antirretorno-co2",
+      grupo: "protecciones",
+      nombre: "Válvula antirretorno y tubo para CO₂",
+      cantidad: 1,
+      uso: "Entre la electroválvula y la caja: que no vuelva humedad al regulador",
+      nota: "Comprueba cada unión con agua jabonosa: una fuga llena la habitación, no la caja.",
+    });
+    anadir({
+      clave: "detector-co2",
+      grupo: "protecciones",
+      nombre: "Detector de CO₂ de ambiente con alarma (recomendado)",
+      cantidad: 1,
+      uso: "Avisa si el gas se acumula en la habitación: el sensor de la caja no la mide",
+      nota: "A baja altura, donde se respira sentado o tumbado: el CO₂ pesa más que el aire. No vale uno de monóxido (CO).",
+    });
+  }
+
   // Conmutación: un módulo por salida, y lo que pide cada uno.
   const porModulo = new Map<string, SalidaDeCaja[]>();
   for (const s of salidas) {

@@ -2559,7 +2559,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
 - **Luz, aire y bomba** (sección `#funciones` de «Configuración», solo con alguna de las
-  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0), `riego` (0.37.0), `secado` (0.39.0) o `frio` (0.40.0)): los parámetros de
+  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0), `riego` (0.37.0), `secado` (0.39.0), `frio` (0.40.0) o `co2` (0.41.0)): los parámetros de
   `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
   aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
   la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
@@ -2596,6 +2596,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ponerla. En su menú solo está «Encender 5 s»: su compresor no puede parpadear.
   **Aparato de frío** (`componentes/formulario-frio.tsx`, reglas en `src/lib/api-estacion/frio.ts`): lo mismo
   con la temperatura máxima. Si lleva compresor o no se dice en «Placa y composición» (`SelectorAparato`).
+  **CO₂ para plantas** (`componentes/formulario-co2.tsx`, reglas en `src/lib/api-estacion/co2.ts`): pulso,
+  pausa, tope del día y caudal del regulador (solo para estimar el gas), con los límites fijos de la placa
+  escritos debajo. Por debajo de cuánto dosifica lo dice el «CO₂ mínimo» de «Cambiar consignas», que solo sale
+  si la caja lleva la válvula. Montar la válvula en «Placa y composición» o poner ese mínimo enseña un aviso
+  de seguridad (`AvisoSeguridadCo2`) con una casilla que hay que marcar; el servidor la exige también
+  (`acepta_co2`) y no se guarda que se aceptó: se lee cada vez que se activa. Los perfiles y las recetas no
+  ponen CO₂ mínimo, y lo quitan si su máximo no le deja 200 ppm. El bloqueo se quita en **«Mantenimiento»**
+  (`#co2`, `componentes/seccion-co2.tsx`), que dice la causa, qué revisar, lo abierta que ha estado hoy y el
+  gas gastado, y pide la contraseña de actualización. En su menú solo está «Encender 2 s».
 - **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
   conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
   escrituras) tras un sondeo en que no la tenga, tenga más de 6 h, difiera de la de la web más
@@ -4411,8 +4420,8 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
-  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco` y `riego_tope`.
-  **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado` ni `reinicio` (graves),
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco`, `riego_tope` y `co2_tope`.
+  **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso` ni `reinicio` (graves),
   `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
@@ -4448,6 +4457,9 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Bomba de rellenado bloqueada (`bomba_bloqueada`) | el fallo `{"sensor": "rellenado", "codigo": "sin_efecto"}` de `/api/estado`: la bomba agotó su tiempo sin que el flotador dijera agua, pasó de sus llenados al día o se reinició llenando. Gravedad «grave», sin espera; el mensaje dice la causa y qué revisar. No sale además como fallo de sensor. Con la caja fuera de servicio no salta | se rearma (en «Configuración», «Luz, aire y bomba») | `SETOPS_ALERTA_BOMBA_MIN` (0) |
 | Riego bloqueado (`riego_bloqueado`) | el fallo `{"sensor": "riego", "codigo": "sin_efecto"}`: dos riegos seguidos sin que suba la humedad del suelo, o la placa no entiende lo que tenía guardado. Gravedad «grave», sin espera; el mensaje dice la causa y qué mirar. Con la caja fuera de servicio no salta | se quita el bloqueo (en «Mantenimiento», «Riego») | `SETOPS_ALERTA_RIEGO_MIN` (0; `no` apaga esta y la siguiente) |
 | Riego en su tope diario (`riego_tope`) | el fallo `{"sensor": "riego", "codigo": "tope_diario"}`: hoy no cabe otra dosis. Gravedad «aviso», sin espera. Con la caja fuera de servicio no salta | empieza el día siguiente, o se sube el tope | la misma |
+| Válvula de CO₂ bloqueada (`co2_bloqueado`) | el fallo `sin_efecto` de la válvula de CO₂: cinco pulsos seguidos sin que suba el CO₂ (botella vacía o fuga), o la placa no puede leer o guardar lo dosificado. Gravedad «grave», sin espera; el mensaje dice la causa y qué mirar. Con la caja fuera de servicio no salta | se quita el bloqueo (en «Mantenimiento», «CO₂») | `SETOPS_ALERTA_CO2_VALVULA_MIN` (0; `no` apaga esta y la siguiente) |
+| CO₂ en su tope diario (`co2_tope`) | el fallo `tope_diario` de la válvula de CO₂: hoy no cabe otro pulso. Gravedad «aviso», sin espera. Con la caja fuera de servicio no salta | empieza el día siguiente, o se sube el tope | la misma |
+| Demasiado CO₂ (`co2_peligroso`) | el fallo `co2_peligroso`: la caja de una válvula de CO₂ ha pasado de 2000 ppm y el gas puede estar llenando la habitación («ventila la habitación»). Gravedad «grave», sin espera, también en pausa y fuera de servicio. **No se puede apagar, callar ni posponer**, y se recuerda cada 6 h como mucho aunque los recordatorios estén apagados | la caja baja de 1900 ppm | ninguna |
 | Sin hora (`sin_hora`) | el fallo `{"sensor": "hora"}`: la placa lleva sin hora de pared desde que arrancó y tiene alguna luz montada, así que la luz está apagada. La web se la pone tras cada sondeo: si dura, falla el `PUT /api/hora` (token, zona). Gravedad «aviso». Con la caja fuera de servicio no salta | la placa tiene hora | `SETOPS_ALERTA_SIN_HORA_MIN` (15) |
 | Luz apagada por temperatura (`luz_cortada`) | el fallo `{"sensor": "<id de la luz>", "codigo": "sobretemperatura"}`: la caja ha pasado de `luz.corte_c` dentro del horario de la luz y lleva 10 min así. Una por luz, gravedad «aviso»; no sale además como fallo de sensor. Con la caja fuera de servicio no salta | la luz vuelve (2 °C por debajo del corte) o acaba su horario | `SETOPS_ALERTA_LUZ_CORTADA_MIN` (10) |
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
@@ -4971,6 +4983,9 @@ npm run simulador -- --sin-secado          # firmware anterior al 0.39.0: no con
 npm run simulador -- --escenario exterior-caluroso  # con aparato de frío y 32 °C fuera; «f frio» lo avería
 npm run simulador -- --salida-extra frio:frio:16  # lo mismo en tu caja: enfría al pasar de la temperatura máxima de las consignas
 npm run simulador -- --sin-frio            # firmware anterior al 0.40.0: no conoce el aparato de frío
+npm run simulador -- --escenario enriquecer-co2  # plantas con válvula de CO₂; «f botella» la vacía y «f fuga» deja la válvula sin cerrar
+npm run simulador -- --salida-extra valvula_co2:co2:16  # lo mismo en tu caja: dosifica por debajo del CO₂ mínimo de las consignas, con luz
+npm run simulador -- --sin-co2             # firmware anterior al 0.41.0: no conoce la válvula de CO₂
 npm run simulador -- --sin-modelos-sensor  # firmware anterior al 0.38.0: no dice el modelo de los sensores
 npm run simulador -- --sensor-clima bme280 # sensor de temperatura y humedad: sht45, sht31 o bme280
 npm run simulador -- --sensor-co2 scd41    # sensor de CO₂: scd40 o scd41
@@ -5113,6 +5128,9 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `sonda-fuera-de-la-maceta` | Lo mismo, con agua pero con la sonda al aire: la tierra se moja y la sonda no se entera | Igual: dos riegos y bloqueo |
 | `deshumidificador-lleno` | Fuera hay más humedad que la máxima (96 %) y el deshumidificador, con tiempos cortos, tiene el depósito lleno | Ventila, pasa a secar y, tras tres tiempos máximos sin bajar, la alerta «no consigue bajar la humedad». Con `r secado` lo vacías y se recupera |
 | `exterior-caluroso` | Fuera hay 32 °C, más que la temperatura máxima (26 °C), y la caja lleva aparato de frío con compresor | Ventila un ciclo sin que baje, pasa a enfriar y vuelve bajo la máxima; entre dos arranques, 3 min parado. Con `f frio` se avería y acaba en la alerta «no consigue bajar la temperatura» |
+| `enriquecer-co2` | Caja de plantas con luz de 4:00 a 0:00, válvula de CO₂ y un mínimo de 900 ppm | Baja del mínimo, da pulsos de 2 s con su pausa y vuelve a subir; no dosifica mientras ventila ni sin luz |
+| `botella-vacia` | Lo mismo con la botella vacía | Cinco pulsos sin que suba y se bloquea: alerta grave «válvula de CO₂ bloqueada», que se quita en «Mantenimiento» |
+| `fuga-co2` | Lo mismo, y a los 10 min la válvula deja de cerrar durante 5 min cada media hora | Pasa de 2000 ppm aunque ventile: alerta «demasiado CO₂: ventila la habitación» |
 
 Y tres cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
 ambiente en ciclo, un BH1750, sin atomizadores y con las consignas y el horario de luz de la fase en que
@@ -5144,7 +5162,8 @@ devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el
 `suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con una bomba de
 riego, `f riego` / `r riego` la dejan sin agua o se la devuelven y, con `--bandeja`, `f bandeja` /
 `r bandeja` ponen agua en la bandeja o la vacían. `f secado` / `r secado` llenan y vacían el depósito
-del deshumidificador, y `f frio` / `r frio` averían y arreglan el aparato de frío.
+del deshumidificador, y `f frio` / `r frio` averían y arreglan el aparato de frío. Con una válvula de CO₂, `f botella` /
+`r botella` vacían y llenan la botella, y `f fuga` / `r fuga` la dejan sin cerrar o la arreglan.
 
 ## Comprobaciones
 

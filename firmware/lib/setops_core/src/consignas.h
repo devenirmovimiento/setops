@@ -37,6 +37,9 @@ struct Consignas {
   // tener máximo de humedad.
   double humedad_maxima_pct = 0;
   double temperatura_maxima_c = 0;
+  // CO2 mínimo opcional (`co2.minimo_ppm`): por debajo, la válvula de CO2 dosifica (co2.h). 0 es
+  // «sin enriquecer» (null en el JSON). Tampoco depende de `regular`.
+  int co2_minimo_ppm = 0;
 
   bool hay_humedad_maxima() const { return humedad_maxima_pct > 0; }
   bool hay_temperatura_maxima() const { return temperatura_maxima_c > 0; }
@@ -120,7 +123,8 @@ std::string serializar_para_anterior(const Consignas& consignas);
 void quitar_nuevos(JsonObject consignas);
 
 // El texto de la clave propia, o vacío si no hace falta (las de siempre ya lo dicen todo). Los
-// máximos de humedad y temperatura (0.33.0) van aparte, en `maximos`: el 0.32.0 lee `consignas` de
+// máximos de humedad y temperatura (0.33.0) van aparte, en `maximos`, y el CO2 mínimo (0.41.0), por lo
+// mismo, en `minimos`: el 0.32.0 lee `consignas` de
 // esta clave, rechazaría un campo desconocido en ellas y perdería los lazos apagados.
 std::string serializar_exactas(const Consignas& consignas);
 

@@ -15,7 +15,8 @@
 // Posponer y los canales de aviso: posponer en la web calla el recordatorio de cada 6 h de una
 // alerta de gravedad «aviso» mientras dure el plazo. Una alerta grave se sigue recordando por
 // el canal aunque se posponga aquí, salvo que se marque «Silenciar también los recordatorios»
-// al posponerla. El aviso de que se ha resuelto sale siempre.
+// al posponerla. El aviso de que se ha resuelto sale siempre. La de demasiado CO₂ (`co2_peligroso`)
+// no se pospone (`sePuedePosponer`): solo se va cuando baja el CO₂.
 //
 // Sin React ni Next: lo usan la página, sus acciones y los tests (tests/centro-alertas.test.ts).
 
@@ -121,11 +122,16 @@ export function marcarVistasDeCaja(estacionId: number, ids: readonly number[], a
   return n;
 }
 
+/** Todas menos la de demasiado CO₂, que no se puede callar de ninguna forma. */
+export function sePuedePosponer(a: Pick<Alerta, "regla">): boolean {
+  return a.regla !== "co2_peligroso";
+}
+
 /**
  * Pospone una alerta activa hasta `hasta_s`. Al vencer vuelve como nueva (se le quita el
  * «vista»). En los canales calla sus recordatorios si es de gravedad «aviso»; si es grave,
  * solo con `silenciar`. Devuelve la alerta ya pospuesta, o `null` si no existe, está resuelta
- * o el plazo no es futuro.
+ * o el plazo no es futuro, o si no se puede posponer.
  */
 export function posponerAlerta(
   id: number,
@@ -134,7 +140,7 @@ export function posponerAlerta(
 ): Alerta | null {
   const db = opciones.db ?? dbCompartida();
   const a = activa(id, db);
-  if (!a || !Number.isFinite(hasta_s) || hasta_s <= opciones.ahora_s) return null;
+  if (!a || !sePuedePosponer(a) || !Number.isFinite(hasta_s) || hasta_s <= opciones.ahora_s) return null;
   const silenciada = a.gravedad !== "grave" || opciones.silenciar === true ? 1 : 0;
   db.prepare(
     "UPDATE alertas SET pospuesta_hasta = ?, pospuesta_en = ?, silenciada = ?, vista_en = NULL WHERE id = ? AND estado = 'activa'",

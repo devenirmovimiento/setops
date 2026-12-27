@@ -8,6 +8,7 @@ import {
   combinarYValidar,
   esLazo,
   maximoDe,
+  minimoCo2,
   rangoEn,
   regula,
   tieneMaximos,
@@ -15,6 +16,7 @@ import {
   type MagnitudConMaximo,
   type Rango,
 } from "./api-estacion/consignas";
+import { CO2_MARGEN_PPM, CO2_PULSOS_SIN_SUBIDA, CO2_TECHO_PPM } from "./api-estacion/co2";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
 import { leerCamposLuz, type HorarioLuz } from "./horario-luz";
 import { CAMPO_UMBRAL_RIEGO, leerCampoUmbral } from "./umbral-riego";
@@ -35,8 +37,9 @@ export interface CampoConsigna {
    */
   deLaCaja?: boolean;
   /**
-   * Un máximo que se puede dejar vacío (sin máximo). Es del cultivo, y va en los perfiles; en una
-   * caja cuyo firmware no lo trae, el formulario no lo muestra.
+   * Un valor que se puede dejar vacío (`textoSinValor`). Los máximos son del cultivo y van en los
+   * perfiles; el CO₂ mínimo, además, es `deLaCaja`. En una caja cuyo firmware no lo trae, el
+   * formulario no lo muestra.
    */
   opcional?: boolean;
   /** Explicación que acompaña al rango, debajo del campo. */
@@ -70,6 +73,11 @@ export const CAMPOS: CampoConsigna[] = [
     ayuda: "0 es niebla seguida (con el autoajuste de la ráfaga, 60 s). Menor que la pausa de seguridad.",
   }),
   campo("co2", "maximo_ppm", "CO₂ máximo", "ppm"),
+  campo("co2", "minimo_ppm", "CO₂ mínimo", "ppm", {
+    deLaCaja: true,
+    opcional: true,
+    ayuda: `Por debajo, y con la luz encendida, la válvula de CO₂ dosifica. Al menos ${CO2_MARGEN_PPM} ppm por debajo del máximo. Vacío: sin enriquecer.`,
+  }),
   campo("temperatura", "objetivo_c", "Temperatura objetivo", "°C"),
   campo("temperatura", "banda_c", "Banda de temperatura", "°C"),
   campo("temperatura", "maxima_c", "Temperatura máxima", "°C", {
@@ -124,20 +132,22 @@ export const GRUPOS: {
   grupo: GrupoConsignas;
   titulo: string;
   ayuda: string;
-  /** Se añade a `ayuda` si la estación tiene las ráfagas (campos `deLaCaja` del grupo). */
-  ayudaRafagas?: string;
+  /** Se añade a `ayuda` si el formulario enseña los campos `deLaCaja` del grupo (las ráfagas, el CO₂ mínimo). */
+  ayudaDeLaCaja?: string;
 }[] = [
   {
     grupo: "humedad",
     titulo: "Humedad relativa",
     ayuda: "Los atomizadores encienden por debajo de objetivo − banda y apagan al llegar a objetivo + banda. Con una HR máxima, el ventilador saca aire al pasarla y para una banda por debajo; mientras tanto no se nebuliza. Tiene que quedar al menos 2 puntos por encima de objetivo + banda. Solo seca si el aire de fuera es más seco.",
-    ayudaRafagas:
+    ayudaDeLaCaja:
       "Con reposo, nebulizan por ráfagas: una ráfaga, el reposo sin mirar la humedad (para que la niebla se reparta antes de volver a medir) y vuelta a decidir. Sirve si la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no llegará al objetivo. La ráfaga y el reposo no los cambian los perfiles. Con el autoajuste de la ráfaga (en «Ajustes de la instalación»), la caja calcula cada ráfaga para llegar al objetivo sin pasarse: la ráfaga es el máximo, siempre reposa después (60 s si el reposo es 0) y los atomizadores paran al llegar al objetivo.",
   },
   {
     grupo: "co2",
     titulo: "CO₂",
     ayuda: "El ventilador se enciende por encima del máximo y apaga 100 ppm por debajo.",
+    ayudaDeLaCaja:
+      `Con un CO₂ mínimo, la válvula de la botella se abre a pulsos por debajo de él: solo con la luz encendida, nunca mientras se ventila, y nunca a partir de ${CO2_TECHO_PPM} ppm, que además hacen ventilar aunque el máximo sea mayor. Si ${CO2_PULSOS_SIN_SUBIDA} pulsos seguidos no suben el CO₂, se bloquea. El mínimo no lo cambian los perfiles.`,
   },
   {
     grupo: "temperatura",
@@ -175,6 +185,9 @@ export const AVISO_CICLO_EN_PLACA =
 export const GRUPOS_PERFIL = ["humedad", "co2", "temperatura", "renovacion"] as const;
 export type ConsignasPerfil = Pick<Consignas, (typeof GRUPOS_PERFIL)[number]>;
 
+/** El CO₂ mínimo de una caja con válvula de CO₂ (capacidad `co2`). */
+export const RUTA_CO2_MINIMO = "co2.minimo_ppm";
+
 const POR_RUTA = new Map(CAMPOS.map((c) => [c.ruta, c]));
 
 /** Campos que guarda y rellena un perfil. */
@@ -185,10 +198,12 @@ export function esDePerfil(c: CampoConsigna): boolean {
 /**
  * Campos que tiene el formulario de una estación con esas consignas: todos menos los
  * `deLaCaja` y los `opcional` que su firmware no trae. Con `valores`, también el opcional que un
- * perfil cargado ha rellenado: con su error a la vista, para poder quitarlo.
+ * perfil cargado ha rellenado: con su error a la vista, para poder quitarlo. El CO₂ mínimo, solo
+ * con una válvula de CO₂ montada (`conValvulaCo2`) o si ya hay uno puesto, para poder quitarlo.
  */
-export function camposDe(consignas: Partial<Consignas>, valores?: ValoresFormulario): CampoConsigna[] {
+export function camposDe(consignas: Partial<Consignas>, valores?: ValoresFormulario, conValvulaCo2 = false): CampoConsigna[] {
   return CAMPOS.filter((c) => {
+    if (c.ruta === RUTA_CO2_MINIMO) return consignas.co2?.minimo_ppm !== undefined && (conValvulaCo2 || minimoCo2(consignas) !== null);
     if (c.opcional) return tieneMaximos(consignas) || (valores?.[c.ruta] ?? "").trim() !== "";
     if (!c.deLaCaja) return true;
     const grupo = consignas[c.grupo] as Record<string, unknown> | undefined;
@@ -222,7 +237,7 @@ export function valoresDesde(consignas: Partial<Consignas>): ValoresFormulario {
 /** Los valores de un perfil, con sus cuatro casillas «no regular» y sus máximos dichos aunque regule o no los tenga. */
 export function valoresConLazos(consignas: ConsignasPerfil): ValoresFormulario {
   return {
-    ...Object.fromEntries(CAMPOS.filter((c) => c.opcional).map((c) => [c.ruta, ""])),
+    ...Object.fromEntries(CAMPOS.filter((c) => c.opcional && !c.deLaCaja).map((c) => [c.ruta, ""])),
     ...valoresDesde(consignas),
     ...Object.fromEntries(LAZOS.map((lazo) => [rutaNoRegular(lazo), regula(consignas, lazo) ? "" : "si"])),
   };
@@ -361,9 +376,14 @@ export interface CambioPendiente {
 /** Cómo se dice un máximo opcional sin poner. */
 export const SIN_MAXIMO = "sin máximo";
 
-/** Un valor con su unidad, o «sin máximo». */
-export function valorConUnidad(valor: number | null, unidad: string): string {
-  return valor === null ? SIN_MAXIMO : `${formatearValor(valor)} ${unidad}`;
+/** Cómo se dice vacío un campo opcional: «sin máximo», o «sin enriquecer» en el CO₂ mínimo. */
+export function textoSinValor(ruta: string): string {
+  return ruta === RUTA_CO2_MINIMO ? "sin enriquecer" : SIN_MAXIMO;
+}
+
+/** Un valor con su unidad, o lo que se dice sin él (`textoSinValor`). */
+export function valorConUnidad(valor: number | null, unidad: string, ruta = ""): string {
+  return valor === null ? textoSinValor(ruta) : `${formatearValor(valor)} ${unidad}`;
 }
 
 /** El máximo de una magnitud para un resumen («HR máx. 97 %»), o nada si no lo tiene. */
@@ -374,9 +394,9 @@ export function textosMaximo(consignas: Partial<Pick<Consignas, "humedad" | "tem
 }
 
 /** Valor tal como se enseña en el resumen: número con coma, o el texto escrito si no lo es. */
-function textoDeValor(texto: string | undefined, opcional = false): string {
+function textoDeValor(texto: string | undefined, c: CampoConsigna): string {
   const limpio = (texto ?? "").trim();
-  if (limpio === "") return opcional ? SIN_MAXIMO : "vacío";
+  if (limpio === "") return c.opcional ? textoSinValor(c.ruta) : "vacío";
   const normal = limpio.replace(",", ".");
   return /^-?\d+(\.\d+)?$/.test(normal) ? formatearValor(Number(normal)) : limpio;
 }
@@ -400,10 +420,10 @@ export function cambiosPendientes(
   const deCampos = campos
     .filter((c) => (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim())
     .map((c) => {
-      const despues = textoDeValor(valores[c.ruta], c.opcional);
+      const despues = textoDeValor(valores[c.ruta], c);
       // La unidad va con el valor nuevo; si se ha borrado, «→ vacío» (o «→ sin máximo») sin unidad.
       const unidad = (valores[c.ruta] ?? "").trim() === "" ? "" : ` ${c.unidad}`;
-      return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta], c.opcional)} → ${despues}${unidad}` };
+      return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta], c)} → ${despues}${unidad}` };
     });
   return [...deLazos, ...deCampos];
 }
@@ -460,6 +480,7 @@ const NOMBRES_EN_MOTIVO: Record<string, string> = {
   banda_c: "la banda",
   duracion_s: "la duración",
   periodo_s: "el periodo",
+  "de maximo_ppm": "del CO₂ máximo",
 };
 
 /**
@@ -486,9 +507,9 @@ export function mensajeDeDetalle(d: DetalleError): string {
   if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {
     return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo permite; hace falta el 0.32.0 o posterior`;
   }
-  // Un máximo (el de un perfil) en una caja cuyo firmware no ventila por él.
+  // Un máximo (el de un perfil) en una caja cuyo firmware no ventila por él, o un CO₂ mínimo donde no se dosifica.
   if (d.motivo === "campo desconocido" && POR_RUTA.get(d.campo)?.opcional) {
-    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo admite; hace falta el 0.33.0 o posterior`;
+    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo admite; hace falta el ${d.campo === RUTA_CO2_MINIMO ? "0.41.0" : "0.33.0"} o posterior`;
   }
   // La pausa frente al reposo de la niebla de la caja (capacidad `rafagas_caja`): el reposo no
   // está en este formulario, así que se dice dónde se cambia.

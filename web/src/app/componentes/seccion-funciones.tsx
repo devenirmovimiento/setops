@@ -6,13 +6,15 @@
 // enseña además su estado y, bloqueada, el botón que la rearma.
 
 import type { ReactNode } from "react";
-import { maximoDe } from "@/lib/api-estacion/consignas";
+import { maximoDe, minimoCo2 } from "@/lib/api-estacion/consignas";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
+import { textoEstadoCo2 } from "@/lib/api-estacion/co2";
 import { textoEstadoRiego } from "@/lib/api-estacion/riego";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import {
   CAPACIDADES,
+  co2Bloqueado,
   riegoBloqueado,
   type ComposicionEstacion,
   type Consignas,
@@ -30,16 +32,18 @@ import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 import { FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
 import { FormularioRiego } from "./formulario-riego";
 import { FormularioSecado } from "./formulario-secado";
+import { FormularioCo2 } from "./formulario-co2";
 import { FormularioFrio } from "./formulario-frio";
 import { Aviso } from "./aviso";
 
-const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego" | "secado" | "frio", { titulo: string; pieza: string }> = {
+const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego" | "secado" | "frio" | "co2", { titulo: string; pieza: string }> = {
   luz: { titulo: "Luz", pieza: "una tira LED u otra luz" },
   recirculacion: { titulo: "Recirculación", pieza: "un ventilador interior" },
   rellenado: { titulo: "Bomba de rellenado", pieza: "una bomba para el depósito (con su flotador)" },
   riego: { titulo: "Riego", pieza: "una bomba de riego" },
   secado: { titulo: "Deshumidificador", pieza: "un deshumidificador (por relé o enchufe con relé)" },
   frio: { titulo: "Frío", pieza: "un aparato de frío (por contactor o enchufe con relé)" },
+  co2: { titulo: "CO₂ para plantas", pieza: "una electroválvula de CO₂ (de botella, normalmente cerrada)" },
 };
 
 /** Qué hace ahora la bomba, en una frase. */
@@ -85,7 +89,7 @@ export function SeccionFunciones({
   composicion?: ComposicionEstacion | null;
 }) {
   const incompatible = avisoIncompatible(estacion);
-  const grupos = (["luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
+  const grupos = (["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
   const rutaComposicion = rutaPagina(estacion.id, "composicion");
 
   let contenido: ReactNode;
@@ -96,7 +100,7 @@ export function SeccionFunciones({
   } else if (!funciones) {
     contenido = (
       <NoDisponible data-sin-funciones>
-        No se han podido leer el horario de la luz, la recirculación, la bomba, el riego, el deshumidificador y el frío de esta estación. Cuando responda podrás
+        No se han podido leer el horario de la luz, la recirculación, la bomba, el riego, el deshumidificador, el frío y el CO₂ de esta estación. Cuando responda podrás
         cambiarlos aquí.
       </NoDisponible>
     );
@@ -108,7 +112,7 @@ export function SeccionFunciones({
       if (suyas.length === 0) {
         return (
           <p key={g} className="meta" data-sin-salidas={g}>
-            <strong>{QUE_ES[g].titulo}:</strong> esta caja no tiene ninguna salida de {g === "luz" ? "luz" : g === "recirculacion" ? "recirculación" : g}.
+            <strong>{QUE_ES[g].titulo}:</strong> esta caja no tiene ninguna salida de {g === "luz" ? "luz" : g === "recirculacion" ? "recirculación" : g === "co2" ? "CO₂" : g}.
             Para usarla, añade {QUE_ES[g].pieza} en <Link href={rutaComposicion}>Placa y composición</Link>.
           </p>
         );
@@ -179,6 +183,27 @@ export function SeccionFunciones({
                 {...(consignas ? { maxima_c: maximoDe(consignas, "temperatura") } : {})}
                 conVentilador={salidas.some((s) => s.funcion === "extraccion")}
               />
+            ) : null}
+          </div>
+        );
+      }
+      if (g === "co2") {
+        return (
+          <div key={g} className="bloque-funcion pila" data-bloque-funcion="co2">
+            {estado.co2 ? (
+              co2Bloqueado(estado) ? (
+                <Aviso tono="aviso" como="p" data-estado-co2={estado.co2.estado}>
+                  <strong>{nombres}:</strong> {textoEstadoCo2(estado.co2)}{" "}
+                  <Link href={enlaceCon(rutaSeccion(estacion.id, "co2"), {}, "co2")}>Revisarla y quitar el bloqueo</Link>
+                </Aviso>
+              ) : (
+                <p className="meta" data-estado-co2={estado.co2.estado}>
+                  <strong>{nombres}:</strong> {textoEstadoCo2(estado.co2)}
+                </p>
+              )
+            ) : null}
+            {funciones.co2 ? (
+              <FormularioCo2 estacionId={estacion.id} funciones={funciones} {...(consignas ? { minimo_ppm: minimoCo2(consignas) } : {})} />
             ) : null}
           </div>
         );

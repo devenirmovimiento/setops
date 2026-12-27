@@ -20,14 +20,15 @@ import {
   validarFunciones,
 } from "./api-estacion/funciones";
 import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
+import { CO2_TECHO_PPM, RANGOS_CO2 } from "./api-estacion/co2";
 import { RANGOS_FRIO, esOrdenFrio } from "./api-estacion/frio";
 import { RANGOS_SECADO, esOrdenSecado } from "./api-estacion/secado";
 import { MOTIVO_MAX_DIA, MOTIVO_SEPARACION, MOTIVO_SIN_HORAS, RANGOS_RIEGO, RIEGO_HORAS_MAXIMAS, RIEGO_VENTANA_HORA_MIN, textoSondaRiego } from "./api-estacion/riego";
 import { duracion } from "./duracion";
 
 /** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`. */
-export type GrupoFuncion = GrupoFunciones | "riego" | "secado" | "frio" | "potencias";
-export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "potencias"];
+export type GrupoFuncion = GrupoFunciones | "riego" | "secado" | "frio" | "co2" | "potencias";
+export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2", "potencias"];
 
 export interface ValoresLuz {
   encender: string;
@@ -66,6 +67,12 @@ export interface ValoresSecado {
   pausa_min: string;
 }
 export type ValoresFrio = ValoresSecado;
+export interface ValoresCo2 {
+  pulso_s: string;
+  pausa_min: string;
+  dia_min: string;
+  caudal: string;
+}
 export const CAMPOS_HORA_RIEGO = ["hora_1", "hora_2", "hora_3", "hora_4"] as const satisfies readonly (keyof ValoresRiego)[];
 export interface ValoresFunciones {
   luz: ValoresLuz;
@@ -77,6 +84,8 @@ export interface ValoresFunciones {
   secado: ValoresSecado;
   /** Vacío sin la capacidad `frio`. */
   frio: ValoresFrio;
+  /** Vacío sin la capacidad `co2`. */
+  co2: ValoresCo2;
   /** Por el id de cada ventilador añadido. */
   potencias: Record<string, string>;
 }
@@ -130,6 +139,12 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
     riego: valoresRiegoDe(f.riego),
     secado: valoresAparatoDe(f.secado),
     frio: valoresAparatoDe(f.frio),
+    co2: {
+      pulso_s: f.co2 ? String(f.co2.pulso_s) : "",
+      pausa_min: f.co2 ? minutos(f.co2.pausa_s) : "",
+      dia_min: f.co2 ? minutos(f.co2.max_dia_s) : "",
+      caudal: f.co2 ? String(f.co2.caudal_l_h) : "",
+    },
     potencias: Object.fromEntries(Object.entries(f.potencias ?? {}).map(([id, pct]) => [id, String(pct)])),
   };
 }
@@ -160,6 +175,10 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "frio.orden": "Cómo baja la temperatura",
   "frio.max_s": "Tiempo máximo seguido",
   "frio.pausa_s": "Pausa al agotarlo",
+  "co2.pulso_s": "Pulso de la válvula",
+  "co2.pausa_s": "Pausa entre pulsos",
+  "co2.max_dia_s": "Tope de válvula abierta al día",
+  "co2.caudal_l_h": "Caudal del regulador",
 };
 
 /** El motivo de la estación (o de la validación espejo) dicho para la persona. */
@@ -178,7 +197,9 @@ export function mensajeDeDetalleFunciones(d: DetalleError): string {
     motivo = "pon al menos una hora";
   } else if (motivo === MOTIVO_SEPARACION) {
     motivo = "entre dos horas tiene que pasar al menos la pausa entre riegos";
-  } else if (d.campo === "riego.pausa_s" || d.campo === "riego.max_dia_s" || d.campo.startsWith("secado.") || d.campo.startsWith("frio.")) {
+  } else if (motivo === "no puede ser menor que pulso_s") {
+    motivo = "tiene que caber al menos un pulso";
+  } else if (d.campo === "co2.pausa_s" || d.campo === "co2.max_dia_s" || d.campo === "riego.pausa_s" || d.campo === "riego.max_dia_s" || d.campo.startsWith("secado.") || d.campo.startsWith("frio.")) {
     // Los campos van en minutos y los límites de la placa, en segundos.
     const rango = /^debe estar entre (\d+) y (\d+)$/.exec(motivo);
     if (rango) motivo = `debe estar entre ${minutos(Number(rango[1]))} y ${minutos(Number(rango[2]))} min`;
@@ -295,6 +316,17 @@ export function leerGrupoFunciones(
       const s = entero(String(v[k]), `${grupo}.${campo}`, errores, 60);
       if (s !== null) cambio[campo] = s;
     }
+  } else if (grupo === "co2") {
+    for (const [k, campo, escala] of [
+      ["pulso_s", "pulso_s", 1],
+      ["pausa_min", "pausa_s", 60],
+      ["dia_min", "max_dia_s", 60],
+      ["caudal", "caudal_l_h", 1],
+    ] as const) {
+      if (!tocado(k)) continue;
+      const n = entero(String(v[k]), `co2.${campo}`, errores, escala);
+      if (n !== null) cambio[campo] = n;
+    }
   } else {
     if (tocado("max_s")) {
       const s = entero(String(v.max_s), "rellenado.max_s", errores);
@@ -371,6 +403,11 @@ export function resumenFrio(f: NonNullable<FuncionesEstacion["frio"]>): string {
   return `${orden.charAt(0).toLowerCase()}${orden.slice(1)}; como mucho ${duracion(f.max_s)} sin parar y después ${duracion(f.pausa_s)} de pausa`;
 }
 
+/** «pulsos de 2 s con 3 min de pausa, 10 min al día como mucho». */
+export function resumenCo2(p: NonNullable<FuncionesEstacion["co2"]>): string {
+  return `pulsos de ${p.pulso_s} s con ${duracion(p.pausa_s)} de pausa, ${duracion(p.max_dia_s)} al día como mucho`;
+}
+
 /** Lo que se le dice a la persona de los límites de cada campo. */
 export const AYUDAS_FUNCIONES = {
   luz: `Puede cruzar la medianoche (de 20:00 a 08:00). Encendida como mucho ${LUZ_TRAMO_MAXIMO_MIN / 60} h al día.`,
@@ -387,6 +424,10 @@ export const AYUDAS_FUNCIONES = {
   secado_pausa: `De ${RANGOS_SECADO.pausa_s[0] / 60} min, lo que necesita un compresor, a ${RANGOS_SECADO.pausa_s[1] / 60}.`,
   frio_max: `De ${RANGOS_FRIO.max_s[0] / 60} a ${RANGOS_FRIO.max_s[1] / 60} min.`,
   frio_pausa: `De ${RANGOS_FRIO.pausa_s[0] / 60} min, lo que necesita un compresor, a ${RANGOS_FRIO.pausa_s[1] / 60}.`,
+  co2_pulso: `De ${RANGOS_CO2.pulso_s[0]} a ${RANGOS_CO2.pulso_s[1]} s, el tope fijo de la placa. Un litro de gas son unas 1000 ppm por m³: en una caja pequeña empieza por poco, que un pulso no la lleve cerca de ${CO2_TECHO_PPM} ppm.`,
+  co2_pausa: `De ${RANGOS_CO2.pausa_s[0] / 60} min, que es el mínimo fijo de la placa, a ${RANGOS_CO2.pausa_s[1] / 60}: lo que tarda el sensor en notarlo.`,
+  co2_dia: `Hasta ${RANGOS_CO2.max_dia_s[1] / 60} min, el tope fijo de la placa. Al llegar, no se abre hasta el día siguiente.`,
+  co2_caudal: `Lo que marca el caudalímetro, hasta ${RANGOS_CO2.caudal_l_h[1]}. Solo sirve para estimar el gas gastado; 0, sin estimar.`,
   riego_umbral: `De ${RANGOS_RIEGO.umbral_pct[0]} a ${RANGOS_RIEGO.umbral_pct[1]} % de la calibración de la sonda.`,
   riego_dosis: `De ${RANGOS_RIEGO.dosis_s[0]} a ${RANGOS_RIEGO.dosis_s[1]} s: ${RANGOS_RIEGO.dosis_s[1]} s es el tope fijo de la placa.`,
   riego_pausa: `De ${RANGOS_RIEGO.pausa_s[0] / 60} min, que es el mínimo fijo de la placa, a ${RANGOS_RIEGO.pausa_s[1] / 60} (un día).`,

@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, válvula opcional de CO₂ para plantas, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -637,7 +637,7 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   existen siempre, en las posiciones 0 a 3, con su función fija; su polaridad sigue en
   `sal_bajo` y si hay calentador, en los ajustes. **Se pueden añadir** hasta seis más
   (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion`, `calor`, `luz`,
-  `recirculacion`, `rellenado` (una sola bomba, y solo con el flotador activado) `riego` (una sola), `secado` (una sola) y `frio` (una sola), con un id
+  `recirculacion`, `rellenado` (una sola bomba, y solo con el flotador activado) `riego` (una sola), `secado` (una sola), `frio` (una sola) y `co2` (una sola, y solo con extracción instalada), con un id
   `[a-z][a-z0-9_]{1,15}` que no cambia.
 - **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
   en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
@@ -704,6 +704,15 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   su `VigilanteEfecto`, con la temperatura cambiada de signo. En la NVS va en `extras_nuevas`, como el
   deshumidificador. Tests en `test_frio` (cada salvaguarda), `test_funciones`, `test_composicion` y
   `test_api`. Cableado: `docs/hardware.md`, «Aparato de frío».
+- **CO₂ para plantas** (capacidad `co2`, 0.41.0; `lib/setops_core/src/co2.*`): por debajo de
+  `co2.minimo_ppm`, `DosificadorCo2` da pulsos a una electroválvula normalmente cerrada y espera a que el
+  sensor lo note. Los límites (aprobados por el usuario, `AGENTS.md`) son constantes de `co2.h` y se recortan
+  también al dosificar. Se decide detrás de toda la extracción, también la manual y la de prueba, y con la
+  válvula montada `control.cpp` ventila a partir de 1500 ppm diga lo que diga la consigna. Lo gastado hoy, los
+  pulsos sin subida y el bloqueo van en la clave `co2` de la NVS y se escriben **antes** de abrir, con el pulso
+  dado por malo hasta ver subir el CO₂: reiniciar no quita nada, y si no se puede escribir no se abre. La
+  salida, en `extras_nuevas`. Tests en `test_co2` (cada corte), `test_consignas`, `test_funciones`,
+  `test_composicion` y `test_api`. Cableado: `docs/hardware.md`, «CO₂ para plantas».
 - **Ciclo día y noche de las consignas** (capacidad `ciclo`, 0.27.0): el grupo `ciclo` de
   `/api/funciones` (`CicloDiaNoche` en `funciones.h`) guarda si está activo, a qué minuto
   empiezan el día y la noche y unas consignas de noche completas, validadas enteras con las
@@ -813,4 +822,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_secado`, `test_frio`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_secado`, `test_frio`, `test_co2`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

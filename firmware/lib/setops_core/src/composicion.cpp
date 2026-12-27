@@ -145,7 +145,7 @@ bool leer_pide_pwm(JsonObjectConst datos, SalidaConfigurada& s) {
 // pines de fábrica; una clave que no conoce, en cambio, la ignora: pierde solo esa salida. El riego
 // (0.37.0) sigue en `extras`, donde ya está guardado.
 bool funcion_en_nuevas(Funcion funcion) {
-  return funcion == Funcion::Secado || funcion == Funcion::Frio;
+  return funcion == Funcion::Secado || funcion == Funcion::Frio || funcion == Funcion::Co2;
 }
 
 void extra_a_json(const SalidaConfigurada& s, JsonObject extra) {
@@ -395,6 +395,24 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
           errores.push_back({campo + "." + CAMPO_FUNCION, "como mucho una salida de frio"});
           break;
         }
+      }
+    }
+    // Una sola válvula de CO2, y nunca sin extracción: es lo que baja el CO2 si se pasa.
+    if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Co2) {
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].funcion == Funcion::Co2) {
+          errores.push_back({campo + "." + CAMPO_FUNCION, "como mucho una salida de co2"});
+          break;
+        }
+      }
+      bool hay_extraccion = false;
+      for (int j = 0; j < composicion.cuantas; j++) {
+        hay_extraccion = hay_extraccion || (composicion.salidas[j].funcion == Funcion::Extraccion &&
+                                            composicion.salidas[j].instalada);
+      }
+      if (s.instalada && !hay_extraccion) {
+        errores.push_back({campo + "." + CAMPO_FUNCION,
+                           "una salida de co2 necesita un ventilador de extracción instalado"});
       }
     }
     if (!s.compresor && s.funcion != Funcion::Frio) {
@@ -663,7 +681,7 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       Funcion funcion = Funcion::Humedad;
       if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
         errores.push_back(
-            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado o frio"});
+            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado, frio o co2"});
       } else if (!nueva && funcion != s.funcion) {
         errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
       } else if (!funcion_soportada(funcion)) {
@@ -927,7 +945,7 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   JsonArray funciones = destino["funciones"].to<JsonArray>();
   const Funcion todas[] = {Funcion::Humedad, Funcion::Extraccion, Funcion::Calor,
                            Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado,
-                           Funcion::Riego, Funcion::Secado, Funcion::Frio};
+                           Funcion::Riego, Funcion::Secado, Funcion::Frio, Funcion::Co2};
   for (Funcion funcion : todas) {
     if (funcion_soportada(funcion)) funciones.add(id_funcion(funcion));
   }

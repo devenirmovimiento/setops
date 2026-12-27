@@ -27,6 +27,7 @@ import {
   varianteTarjetaAlerta,
   historialAlertas,
   mantenimientoDeAlerta,
+  sePuedePosponer,
   textoGrupoAlertas,
   textoResumenCentro,
   type AlertaDelCentro,
@@ -262,7 +263,7 @@ function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales, nivel = 3 }: { alert
                   </Boton>
                 </form>
               ) : null}
-              <Posponer alerta={alerta} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
+              {sePuedePosponer(alerta) ? <Posponer alerta={alerta} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} /> : null}
             </>
           )}
           <NoAvisarMas alerta={alerta} />
