@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El catálogo de componentes carga sin error.** Con la web compilada, la sección «Estado de una
+  estación» daba el error #418 de React y el navegador tenía que volver a pintar la página.
 - (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función
   «Frío», una por caja y siempre todo o nada, que enfría al pasar de la temperatura máxima de las consignas
   y para una banda por debajo. Se elige entre ventilar primero y enfriar si no baja (de fábrica), solo

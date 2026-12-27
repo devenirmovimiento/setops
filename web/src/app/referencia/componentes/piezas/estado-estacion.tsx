@@ -164,14 +164,14 @@ export function CatalogoEstadoEstacion() {
             </>
           }
         >
-          <p className="fila hueco-2">
+          <div className="fila hueco-2">
             <EstadoGeneral general={{ nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] }} />
             <EstadoGeneral general={GENERAL_AVISOS} />
             <EstadoGeneral general={GENERAL_GRAVE} />
             <EstadoGeneral general={GENERAL_MANTENIMIENTO} />
             <EstadoGeneral general={GENERAL_PAUSA} />
             <EstadoGeneral general={{ nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"], detalles: [] }} />
-          </p>
+          </div>
         </Ejemplo>
         <Ejemplo nombre="Fuera de servicio: no se compara con ninguna consigna">
           <Tarjeta titulo="caja2" nivel={3} junto={<InsigniaFueraDeServicio />}>
