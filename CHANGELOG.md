@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El catálogo de componentes carga sin error.** Con la web compilada, la sección «Estado de una
+  estación» daba el error #418 de React y el navegador tenía que volver a pintar la página.
 - (web) **Una caja recién dada de alta ya no sale como si le faltaran lecturas.** Con lecturas más
   nuevas que el periodo elegido, «Gráficas» las dibujaba por horas y avisaba de que la retención había
   borrado parte, y el CSV del histórico se llamaba «-incompleto». No faltaba nada.

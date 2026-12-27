@@ -3,6 +3,7 @@
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -222,6 +223,16 @@ describe("catálogo de componentes", () => {
     expect(/<a[^>]*data-cierra-panel[^>]*>/.exec(panel)?.[0]).toContain('href="/referencia/componentes/panel-derecho"');
     // Una sección que no existe es un 404.
     await expect(pintarSeccion("no-existe")).rejects.toThrow();
+  });
+
+  // Un <div> dentro de un <p>, un enlace dentro de otro o una fila sin <tbody>: el navegador los
+  // recoloca al leer el HTML del servidor y React no puede hidratar la página (error #418, que
+  // solo avisa con la web compilada). Si no recoloca nada, lo leído es idéntico a lo servido.
+  it.each(SECCIONES_CATALOGO.map((s) => s.id))("«%s» es HTML bien anidado: el navegador no lo recoloca al leerlo", async (id) => {
+    const etiquetas = (html: string) => html.match(/<\/?[a-zA-Z][\w-]*/g) ?? [];
+    const html = await pintarSeccion(id);
+    const leido = new JSDOM(`<!doctype html><body>${html}</body>`).window.document.body.innerHTML;
+    expect(etiquetas(leido)).toEqual(etiquetas(html));
   });
 
   it("«Fundamentos» enseña todos los tokens de variables.css, los colores en los dos temas", async () => {
