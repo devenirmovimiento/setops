@@ -70,6 +70,7 @@
 /* Donde el hueco lo pone otro (una celda de tabla, la compra de una tarea, «cada 7 días»), el
    grupo mide lo que una cifra corta con su unidad. */
 .tabla-sugeridos .con-unidad,
+.repetir-cada .con-unidad,
 .tarea-compra .con-unidad {
   width: 9rem;
 }
@@ -118,14 +119,15 @@
 }
 
 /* Casillas de los ajustes de la instalación y de la calibración: la casilla a la izquierda
-   y el texto con su ayuda al lado, sin el ancho mínimo de los campos de texto. */
+   y el texto con su ayuda al lado, sin el ancho mínimo de los campos de texto. Lo que va en
+   `extra` puede llevar un campo con unidad («cada 7 días»): ese no mide lo que una casilla. */
 .casilla {
   display: flex;
   align-items: flex-start;
   gap: var(--espacio-3);
 }
 
-.casilla input {
+.casilla input:not(:where([data-slot="input-group-control"])) {
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
@@ -305,7 +307,7 @@
 
   /* Casillas y opciones (también las del tipo de anotación): la etiqueta entera es la zona
      táctil. */
-  .casilla input,
+  .casilla input:not(:where([data-slot="input-group-control"])),
   .tipos-anotacion input {
     flex: none;
     width: 1.35rem;
@@ -313,7 +315,7 @@
   }
 
   /* La casilla, a la altura de la primera línea de su etiqueta (que ya mide 44 px). */
-  .casilla input {
+  .casilla input:not(:where([data-slot="input-group-control"])) {
     margin-top: calc((var(--toque-min) - 1.35rem) / 2);
   }
 

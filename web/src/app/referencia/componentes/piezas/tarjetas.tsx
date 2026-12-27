@@ -173,6 +173,12 @@ export function CatalogoTarjetas() {
             ))}
           </div>
         </Ejemplo>
+        <Ejemplo nombre={<code>CabeceraTarjeta</code>}>
+          <CabeceraTarjeta nivel={3} titulo="Mantenimiento" junto={<Chip tono="aviso">1 pendiente</Chip>} />
+          <p className="meta">La cabecera de una tarjeta, sola, para un bloque que no es una caja.</p>
+        </Ejemplo>
+      </div>
+      <div className="ejemplos-apilados pila hueco-6">
         <Ejemplo
           nombre={
             <>
@@ -186,10 +192,6 @@ export function CatalogoTarjetas() {
             y lo que le pasa. Es una <code>Tabla</code>; en un hueco estrecho, cada caja es una ficha de tres líneas.
           </p>
           <CajasCompactas titulo="Cajas de ejemplo" conZona cajas={FILAS} />
-        </Ejemplo>
-        <Ejemplo nombre={<code>CabeceraTarjeta</code>}>
-          <CabeceraTarjeta nivel={3} titulo="Mantenimiento" junto={<Chip tono="aviso">1 pendiente</Chip>} />
-          <p className="meta">La cabecera de una tarjeta, sola, para un bloque que no es una caja.</p>
         </Ejemplo>
       </div>
     </Pieza>

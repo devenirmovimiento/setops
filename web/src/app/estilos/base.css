@@ -190,7 +190,8 @@ code {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   font-family: var(--fuente-titulos);
   font-weight: var(--peso-medio);
   line-height: var(--interlinea-titulo);
@@ -205,7 +206,8 @@ h2 {
   font-size: var(--letra-titulo);
 }
 
-h3 {
+h3,
+h4 {
   font-size: var(--letra-base);
 }
 
