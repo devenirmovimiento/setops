@@ -131,11 +131,12 @@ const VERSION_WEB = (JSON.parse(readFileSync(path.join(AQUI, "..", "..", "packag
 /**
  * Cambia en el texto y en los campos lo que varía entre ejecuciones sin que cambie el
  * aspecto: los puertos libres de la web y de las cajas simuladas (`127.0.0.1:43797` pasa a
- * `127.0.0.1:3000`) y la versión de la web (pasa a `0.0.0`).
+ * `127.0.0.1:3000`), la versión de la web (pasa a `0.0.0`) y la del firmware de las cajas
+ * simuladas, que sale de `firmware/include/config.h` (pasa a `0.0.0-sim`).
  */
 async function normalizarTextos(p: Page): Promise<void> {
   await p.evaluate((version) => {
-    const cambiar = (t: string) => t.replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:3000").split(version).join("0.0.0");
+    const cambiar = (t: string) => t.replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:3000").split(version).join("0.0.0").replace(/\b\d+\.\d+\.\d+-sim\b/g, "0.0.0-sim");
     const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = recorrido.nextNode(); n; n = recorrido.nextNode()) {
       const nuevo = cambiar(n.nodeValue ?? "");

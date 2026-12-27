@@ -5405,8 +5405,9 @@ espera a que todas estén sondeadas) y:
 - una visita a «Placa y composición» de cada caja antes de capturar: la primera apunta lo que
   ha cambiado en la placa desde la siembra, y según quién acabe antes la lista de «Cambios» lo
   enseña ya o en la visita siguiente;
-- los puertos libres (`127.0.0.1:43797`) y la versión de la web se cambian en el texto por
-  `127.0.0.1:3000` y `0.0.0` antes de capturar, para que no fallen al publicar.
+- los puertos libres (`127.0.0.1:43797`), la versión de la web y la del firmware simulado se
+  cambian en el texto por `127.0.0.1:3000`, `0.0.0` y `0.0.0-sim` antes de capturar, para que no
+  fallen al publicar.
 
 El render de la letra cambia entre máquinas (sistema, tipos instalados, versión de Chromium),
 así que las referencias van **por plataforma**: el sistema de `/etc/os-release` y la versión
