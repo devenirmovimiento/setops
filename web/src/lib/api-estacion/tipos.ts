@@ -506,6 +506,14 @@ export function nombreSalida(id: string): string {
     .join(" ");
 }
 
+/**
+ * Un nombre o un título en mitad de una frase: solo baja la inicial, y nada si va en siglas
+ * («Atomizador A» → «atomizador A», «Sonda de pH» → «sonda de pH», «CO₂» → «CO₂»).
+ */
+export function enMinuscula(nombre: string): string {
+  return /^\p{Lu}\p{Ll}/u.test(nombre) ? nombre[0].toLowerCase() + nombre.slice(1) : nombre;
+}
+
 export type SensorId = "sht45" | "scd40";
 
 /**

@@ -22,6 +22,7 @@ import { NOMBRES_CONMUTADOR, funcionDe } from "./api-estacion/composicion";
 import {
   IDS_ACTUADOR,
   NOMBRES_FUNCION,
+  enMinuscula,
   nombreOrigenFallo,
   nombreSondaSuelo,
   nombreSalida,
@@ -246,7 +247,7 @@ export function comprobarEntrega(d: DatosEntrega): ComprobacionEntrega {
       detalle: !estado
         ? sinEstado
         : enManual.length > 0
-          ? `En manual: ${enumerar(enManual.map((id) => `${nombreSalida(id).toLowerCase()} (${estado.manual?.[id]})`))}.`
+          ? `En manual: ${enumerar(enManual.map((id) => `${enMinuscula(nombreSalida(id))} (${estado.manual?.[id]})`))}.`
           : "Ninguna salida está en manual.",
     },
     {

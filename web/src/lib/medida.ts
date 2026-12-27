@@ -82,6 +82,9 @@ export interface IndicadorFranja {
 /** La anchura mínima de media escala, para que una banda de 0 no se vuelva un punto. */
 const MEDIA_ESCALA_MINIMA: Record<Magnitud, number> = { humedad: 4, co2: 200, temperatura: 2 };
 
+/** El CO₂ del aire de fuera, en ppm: menos no se lee en una caja que respira. */
+const CO2_AIRE_EXTERIOR_PPM = 400;
+
 function num(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }
@@ -98,14 +101,17 @@ export interface EscalaFranja {
 
 /**
  * La escala propia de una magnitud con estas consignas, o `null` sin banda. Va de tres bandas
- * por debajo del objetivo a tres por encima (HR dentro de 0–100 %); la del CO₂, del 40 % de su
- * máximo a una vez y media. Con un máximo que ventila, se alarga por arriba para que quepa.
+ * por debajo del objetivo a tres por encima (HR dentro de 0–100 %). Con solo un máximo, del 40 %
+ * de ese máximo a una vez y media; la del CO₂ empieza como tarde en el aire de fuera, que con un
+ * máximo alto (5000 ppm al incubar) quedaría por debajo de la escala siendo una lectura normal.
+ * Con un máximo que ventila, se alarga por arriba para que quepa.
  */
 export function escalaFranja(magnitud: Magnitud, consignas: Consignas | null | undefined): EscalaFranja | null {
   const banda = bandaDe(magnitud, consignas);
   if (!banda) return null;
   if (banda.desde === null) {
-    return { min: banda.hasta * 0.4, max: magnitud === "humedad" ? 100 : banda.hasta * 1.5 };
+    const min = banda.hasta * 0.4;
+    return { min: magnitud === "co2" ? Math.min(min, CO2_AIRE_EXTERIOR_PPM) : min, max: magnitud === "humedad" ? 100 : banda.hasta * 1.5 };
   }
   const media = Math.max((banda.hasta - banda.desde) * 1.5, MEDIA_ESCALA_MINIMA[magnitud]);
   const centro = banda.objetivo ?? (banda.desde + banda.hasta) / 2;

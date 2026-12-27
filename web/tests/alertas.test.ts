@@ -290,7 +290,7 @@ describe("reglas, cada una con su espera", () => {
     ];
     await vuelta(motor, e);
     expect(reglas()).toEqual(["fallo_sensor:atomizador_a"]);
-    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "atomizador a sin efecto" });
+    expect(activas()[0]).toMatchObject({ gravedad: "grave", titulo: "atomizador A sin efecto" });
     expect(activas()[0].mensaje).toBe(
       "Atomizador A: El atomizador A no sube la humedad: revisa el agua del depósito (sin_efecto)",
     );

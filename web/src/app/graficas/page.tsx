@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { enMinuscula } from "@/lib/api-estacion/tipos";
 import { estacionConMagnitud } from "@/lib/co2-historico";
 import { esClaveMagnitud } from "@/lib/magnitudes";
 import { listarCultivos } from "@/lib/cultivos";
@@ -344,11 +345,6 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 /** El id de una gráfica en la página: el de su serie, sin los dos puntos de `salida:<id>` (va en `id` y en `url(#…)`). */
 function idDeGrafica(serie: IdSerie): string {
   return serie.replace(":", "-");
-}
-
-/** «Humedad relativa» → «humedad relativa», pero «CO₂» y «VPD» se quedan como están. */
-function enMinuscula(titulo: string): string {
-  return /^\p{Lu}\p{Ll}/u.test(titulo) ? titulo[0].toLowerCase() + titulo.slice(1) : titulo;
 }
 
 /** Lo que se está viendo, en una línea: el tipo, las cajas o el cultivo, las magnitudes y el periodo. */

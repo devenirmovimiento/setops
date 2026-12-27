@@ -69,6 +69,7 @@ import {
   IDS_ACTUADOR,
   co2Bloqueado,
   esIdFijo,
+  enMinuscula,
   nombreSalida,
   nombreSondaSuelo,
   riegoBloqueado,
@@ -1303,7 +1304,7 @@ export async function cambiarModoManual(_previo: EstadoAccionManual | null, dato
         );
       }
       if (e.codigo === "no_instalado") {
-        return respuesta(false, `${nada}: la caja no lleva ${nombre.toLowerCase()} (márcalo en «Instalación» si lo has montado).`);
+        return respuesta(false, `${nada}: la caja no lleva ${enMinuscula(nombre)} (márcalo en «Instalación» si lo has montado).`);
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
