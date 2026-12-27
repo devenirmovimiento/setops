@@ -12,6 +12,7 @@
 // JavaScript la gráfica es la misma.
 // Para quien no la ve: un resumen en texto por caja y una tabla desplegable con las medias.
 
+import { sufijoUnidad } from "@/lib/magnitudes";
 import {
   ESTILOS_SERIE,
   magnitudDe,
@@ -167,7 +168,7 @@ export function GraficaExplorador(props: Props) {
   const y = escalaY(valores, mag.minimoRango);
 
   const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea);
-  const conUnidad = (v: number) => `${cifra(v, mag.decimales)} ${mag.unidad}`;
+  const conUnidad = (v: number) => `${cifra(v, mag.decimales)}${sufijoUnidad(mag.unidad)}`;
   const idResumen = `resumen-${id}`;
   const idRecorte = `recorte-${id}`;
   const tipoConsigna = props.consigna === false ? "ninguna" : mag.consigna.tipo;
@@ -351,7 +352,7 @@ export function GraficaExplorador(props: Props) {
         cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
         zoom: props.hrefZoom ? { href: props.hrefZoom, desde_s, hasta_s } : undefined,
         descarga: {
-          titulo: `${titulo} (${mag.unidad}), del ${fechaHora(desde_s, zona)} al ${fechaHora(hasta_s, zona)}`,
+          titulo: `${titulo}${mag.unidad ? ` (${mag.unidad})` : ""}, del ${fechaHora(desde_s, zona)} al ${fechaHora(hasta_s, zona)}`,
           archivo: `setops-${id}`,
         },
       }}
@@ -377,10 +378,10 @@ export function GraficaExplorador(props: Props) {
             etiqueta={`Tabla de ${titulo}`}
             caption={
               <>
-                {titulo}: media de {tabla.nombre}, en {mag.unidad}. Horas en la zona {zona}.
+                {titulo}: media de {tabla.nombre}{mag.unidad ? `, en ${mag.unidad}` : ""}. Horas en la zona {zona}.
               </>
             }
-            columnas={[tabla.periodo === "hora" ? "Hora" : tabla.periodo === "dia" ? "Día" : "Mes", ...datos.map((d) => `${d.nombre} (${mag.unidad})`)]}
+            columnas={[tabla.periodo === "hora" ? "Hora" : tabla.periodo === "dia" ? "Día" : "Mes", ...datos.map((d) => `${d.nombre}${mag.unidad ? ` (${mag.unidad})` : ""}`)]}
             filas={tabla.filas.map((f) => ({
               clave: f.t,
               cabecera: f.etiqueta,

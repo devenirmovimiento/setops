@@ -89,7 +89,7 @@ export async function guardarPerfilDePagina(_previo: EstadoPerfil | null, datos:
 
   let perfil: Perfil;
   try {
-    const entrada = { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), consignas: leido.consignas, noche: leido.noche, luz: leido.luz, riego_umbral_pct: leido.riego_umbral_pct };
+    const entrada = { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), consignas: leido.consignas, noche: leido.noche, luz: leido.luz, riego_umbral_pct: leido.riego_umbral_pct, agua: leido.agua };
     perfil = id === null ? crearPerfil(entrada) : actualizarPerfil(id, entrada);
   } catch (e) {
     if (e instanceof PerfilInvalido) return fallo(e.message, comoErrores(e.detalles));

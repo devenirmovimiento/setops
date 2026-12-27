@@ -4,6 +4,7 @@
 // simulador y la web para no enviar lo que la estación va a rechazar y para saber, sin
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
+import { IDS_SONDAS_AGUA } from "./agua";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
 import { PRUEBA_MAXIMA_CO2_S } from "./co2";
 import { esAparatoFrio, type AparatoFrio } from "./frio";
@@ -241,6 +242,7 @@ export const IDS_PROHIBIDOS = [
   "rellenado",
   "riego",
   "bandeja",
+  ...IDS_SONDAS_AGUA,
   "uptime_s",
   "temperatura_c",
   "humedad_pct",
@@ -249,7 +251,7 @@ export const IDS_PROHIBIDOS = [
 
 export const MOTIVO_ID =
   "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
-  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, bandeja, composicion, hora, rellenado, riego ni " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni " +
   "las columnas del historial)";
 
 const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;

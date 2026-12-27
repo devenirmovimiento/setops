@@ -5,6 +5,7 @@ import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { tieneCapacidad } from "@/lib/estaciones";
 import { actualizacionPara, firmwareDisponible } from "@/lib/firmware-disponible";
+import { franjaDeCaja } from "@/lib/franja-caja";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { tareasPendientes } from "@/lib/tareas";
@@ -13,6 +14,7 @@ import { DetallesTecnicos, Explicacion, NoDisponible, Seccion } from "../../../c
 import { FormularioActualizar, FormularioPreferenciasOta } from "../../../componentes/formulario-actualizacion";
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
 import { Plegable } from "../../../componentes/plegable";
+import { SeccionAgua } from "../../../componentes/seccion-agua";
 import { SeccionMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionCo2 } from "../../../componentes/seccion-co2";
 import { SeccionRiego } from "../../../componentes/seccion-riego";
@@ -123,7 +125,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "riego" | "co2" | "suelo" | "firmware"> = {
+export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "riego" | "co2" | "suelo" | "agua" | "firmware"> = {
   mantenimiento: (ctx) => (
     <SeccionMantenimiento
       estacionId={ctx.estacion.id}
@@ -137,5 +139,13 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "rieg
   riego: (ctx) => <SeccionRiego estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
   co2: (ctx) => <SeccionCo2 estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
   suelo: (ctx) => <SeccionSuelo estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
+  agua: (ctx) => (
+    <SeccionAgua
+      estacionId={ctx.estacion.id}
+      estado={ctx.vivo.estado}
+      franja={franjaDeCaja(ctx.estacion.id, ahoraSegundos())}
+      guardada={ctx.estacion.tiene_clave_ota}
+    />
+  ),
   firmware: (ctx) => <SeccionFirmware ctx={ctx} />,
 };

@@ -16,6 +16,7 @@ import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
 import { NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
+import { textoFranjaAgua } from "@/lib/franja-agua";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
 import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
@@ -162,6 +163,11 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
       {perfil.riego_umbral_pct != null ? (
         <p className="meta" data-con-riego>
           <strong>Con {textoUmbralRiego(perfil.riego_umbral_pct)}</strong>, en una caja que riegue por la humedad del suelo.
+        </p>
+      ) : null}
+      {perfil.agua ? (
+        <p className="meta" data-con-agua>
+          Avisa si se sale de su franja, en una caja con esas sondas: <strong>{textoFranjaAgua(perfil.agua)}</strong>.
         </p>
       ) : null}
       <Noche perfil={perfil} />

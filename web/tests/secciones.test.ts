@@ -207,8 +207,8 @@ describe("pintado de las subsecciones", () => {
       const suyas = CARGAS.filter((c) => c.pagina === pagina && c.subpagina === sub).map((c) => c.carga);
       expect([...llamadas].sort(), sub).toEqual([...new Set(suyas)].sort());
     }
-    // Todas menos el token, que solo sale si la estación lo pide o hay uno guardado, y el riego y el CO₂, con su bomba y su válvula.
-    const todas = LISTAS[pagina].map((s) => s.id).filter((id) => id !== "token" && id !== "riego" && id !== "co2");
+    // Todas menos el token, que solo sale si la estación lo pide o hay uno guardado, y el riego, el CO₂ y el agua, con su bomba, su válvula y sus sondas.
+    const todas = LISTAS[pagina].map((s) => s.id).filter((id) => id !== "token" && id !== "riego" && id !== "co2" && id !== "agua");
     expect(pintadas).toEqual(expect.arrayContaining(todas));
   });
 });

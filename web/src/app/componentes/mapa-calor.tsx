@@ -7,6 +7,7 @@
 // enfocarla (`lectura-mapa.tsx`) y para el lector de pantalla es una tabla normal con sus
 // cabeceras. Debajo, un resumen en texto y la misma tabla con las cifras a la vista.
 
+import { sufijoUnidad } from "@/lib/magnitudes";
 import { MAGNITUDES, type IdMagnitud } from "@/lib/explorador";
 import {
   etiquetaDia,
@@ -57,7 +58,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
   const mag = MAGNITUDES[mapa.magnitud as IdMagnitud];
   const porConsigna = coloreaPorConsigna(mapa, color);
   const resumen = resumenMapa(mapa);
-  const valor = (v: number) => `${formatoNumero(v, mag.decimales)} ${mag.unidad}`;
+  const valor = (v: number) => `${formatoNumero(v, mag.decimales)}${sufijoUnidad(mag.unidad)}`;
   const idResumen = `resumen-${id}`;
   const conDatos = mapa.conDato > 0 && escala !== null;
   const hayInexistentes = mapa.filas.some((f) => f.celdas.some((c) => c.estado === "no-existe"));
@@ -78,7 +79,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
             <div className="mapa-desplazable" role="region" aria-label={`Mapa de calor de ${titulo}`}>
               <table className="mapa-calor" aria-describedby={idResumen}>
                 <caption className="solo-lector">
-                  {titulo}: media de cada hora, un día por fila, en {mag.unidad}. Horas en la zona {zona}.
+                  {titulo}: media de cada hora, un día por fila{mag.unidad ? `, en ${mag.unidad}` : ""}. Horas en la zona {zona}.
                 </caption>
                 <thead>
                   <tr>
@@ -195,7 +196,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
           <div className="tabla-desplazable tabla-mapa" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
             <table>
               <caption>
-                {titulo}: media de cada hora, en {mag.unidad}. Horas en la zona {zona}.
+                {titulo}: media de cada hora{mag.unidad ? `, en ${mag.unidad}` : ""}. Horas en la zona {zona}.
               </caption>
               <thead>
                 <tr>

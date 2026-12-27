@@ -1,6 +1,16 @@
 // Cliente tipado de la API HTTP de la estación (docs/api.md).
 // Solo se usa desde el servidor: la estación no envía cabeceras CORS.
 
+import {
+  IDS_SONDAS_AGUA,
+  PUNTOS_AGUA,
+  type CalibracionAgua,
+  type CalibracionesAgua,
+  type IdSondaAgua,
+  type PeticionCalibracionAgua,
+  type PuntoAgua,
+  type ResultadoCalibracionAgua,
+} from "./agua";
 import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
@@ -18,6 +28,7 @@ import {
   IDS_ACTUADOR,
   IDS_SENSOR_PLACA,
   IDS_SENSOR_OPCIONAL,
+  LUGARES_SONDA,
   TIPOS_FALLO_SENSOR,
   PIN_MAXIMO,
   apiCompatible,
@@ -58,6 +69,8 @@ import {
   type IdActuador,
   type MuestraHistorial,
   type LecturaBh1750,
+  type LecturaEc,
+  type LecturaPh,
   type LecturaSuelo,
   type LecturaSustrato,
   type CambioManual,
@@ -212,6 +225,13 @@ function booleano(o: Record<string, unknown>, nombre: string, ruta = ""): boolea
   const v = campo(o, nombre, ruta);
   if (typeof v !== "boolean") throw new CampoInvalido(`${ruta}${nombre} no es true ni false`);
   return v;
+}
+
+/** Un texto que tiene que ser uno de `valores`. */
+function unoDe<T extends string>(o: Record<string, unknown>, nombre: string, valores: readonly string[], ruta = ""): T {
+  const v = campo(o, nombre, ruta);
+  if (typeof v !== "string" || !valores.includes(v)) throw new CampoInvalido(`${ruta}${nombre} no es ${valores.join(", ")}`);
+  return v as T;
 }
 
 function validar<T>(ruta: string, fn: () => T): T {
@@ -524,6 +544,22 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       bandeja = { instalado: booleano(b, "instalado", "sensores.bandeja."), ok };
     }
 
+    // Opcional: solo vienen las sondas del agua que la placa ha encontrado (capacidad `ph_ec`).
+    const agua: { ph?: LecturaPh; ec?: LecturaEc } = {};
+    for (const id of IDS_SONDAS_AGUA) {
+      if (!(id in sensores) || sensores[id] === null) continue;
+      const s = objeto(sensores, id, "sensores.");
+      const ruta = `sensores.${id}.`;
+      const comun = {
+        ok: booleano(s, "ok", ruta),
+        edad_s: numeroONulo(s, "edad_s", ruta),
+        puntos_calibracion: numeroONulo(s, "puntos_calibracion", ruta),
+        compensacion_c: numeroONulo(s, "compensacion_c", ruta),
+      };
+      if (id === "ph") agua.ph = { ...comun, ph: numeroONulo(s, "ph", ruta) };
+      else agua.ec = { ...comun, ec_us_cm: numeroONulo(s, "ec_us_cm", ruta) };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -586,6 +622,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         ...(bh1750 ? { bh1750 } : {}),
         ...suelo,
         ...(bandeja ? { bandeja } : {}),
+        ...agua,
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -848,6 +885,8 @@ export function comprobarAjustes(v: unknown): Ajustes {
         : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `correccion_sustrato`.
       ...("correccion_sustrato_c" in v ? { correccion_sustrato_c: numero(v, "correccion_sustrato_c") } : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `ph_ec`.
+      ...("sonda_sustrato_en" in v ? { sonda_sustrato_en: unoDe(v, "sonda_sustrato_en", LUGARES_SONDA) } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `polaridad`.
       ...("salidas_activas_bajo" in v ? { salidas_activas_bajo: salidasActivasBajo(v.salidas_activas_bajo) } : {}),
     };
@@ -862,6 +901,29 @@ export function comprobarCalibracionCo2(v: unknown): CalibracionCo2 {
       referencia_ppm: numero(v, "referencia_ppm"),
       correccion_ppm: numero(v, "correccion_ppm"),
     };
+  });
+}
+
+const RESULTADOS_CALIBRACION_AGUA: readonly ResultadoCalibracionAgua[] = ["hecha", "rechazada", "sin_respuesta"];
+
+/** Valida la respuesta de `GET` y `POST /api/calibracion/agua`. */
+export function comprobarCalibracionesAgua(v: unknown): CalibracionesAgua {
+  return validar("/api/calibracion/agua", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const leer = (id: IdSondaAgua): CalibracionAgua | null => {
+      if (campo(v, id, "") === null) return null;
+      const c = objeto(v, id);
+      const ultima = campo(c, "ultima", `${id}.`) === null ? null : objeto(c, "ultima", `${id}.`);
+      return {
+        puntos: numeroONulo(c, "puntos", `${id}.`),
+        en_curso: booleano(c, "en_curso", `${id}.`),
+        ultima: ultima && {
+          punto: unoDe<PuntoAgua>(ultima, "punto", PUNTOS_AGUA[id], `${id}.ultima.`),
+          resultado: unoDe(ultima, "resultado", RESULTADOS_CALIBRACION_AGUA, `${id}.ultima.`),
+        },
+      };
+    };
+    return { ph: leer("ph"), ec: leer("ec") };
   });
 }
 
@@ -1610,6 +1672,24 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarCalibracionCo2(await this.peticion("POST", "/api/calibracion/co2", { referencia_ppm }));
+  }
+
+  /** `GET /api/calibracion/agua` (capacidad `ph_ec`): cómo va la calibración de cada sonda. */
+  async calibracionesAgua(): Promise<CalibracionesAgua> {
+    return comprobarCalibracionesAgua(await this.peticion("GET", "/api/calibracion/agua"));
+  }
+
+  /**
+   * `POST /api/calibracion/agua` (capacidad `ph_ec`): pone un punto de una sonda, o los borra.
+   * Contesta 202 enseguida y la placa lo hace en unos 3 s: el resultado, en `calibracionesAgua`.
+   * Pide siempre la contraseña de actualización (`clave`). `falta_punto_medio` (409) si se pide el
+   * pH 4 o el 10 sin el 7, y `no_preparado` (409) si la sonda no mide bien o ya se está calibrando.
+   */
+  async calibrarAgua(peticion: PeticionCalibracionAgua, clave: string): Promise<CalibracionesAgua> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarCalibracionesAgua(await this.peticion("POST", "/api/calibracion/agua", peticion, clave));
   }
 
   /** `GET /api/calibracion/suelo` (capacidad `suelo`): los dos puntos de cada sonda. */

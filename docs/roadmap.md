@@ -247,7 +247,7 @@ cada casilla es una tarea en Incubar (objetivo «Setops»).
 - [x] Sensores 1 — Sensor de luz BH1750, informativo
 - [x] Sensores 2 — Humedad del suelo con sondas capacitivas, informativa
 - [x] Sensores 3 — Otros modelos: SHT31, BME280 y SCD41
-- [ ] Sensores 4 — Firmware y web: pH y conductividad del agua para hidroponía (informativos)
+- [x] Sensores 4 — Firmware y web: pH y conductividad del agua para hidroponía (informativos)
 
 ## Riego
 

@@ -18,6 +18,7 @@ import {
   mismasSalidas,
   sinCorreccionSht45,
   sinCorreccionSustrato,
+  sinLugarSonda,
   sinPolaridad,
   sinPotenciaVentilador,
   sinAutoajuste,
@@ -56,6 +57,8 @@ import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, regula, si
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
+import { AguaSimulada, DIRECCIONES_AGUA } from "./agua";
+import { leerCalibracionAgua } from "../src/lib/api-estacion/agua";
 import { SONDA_SIMULADA, SueloSimulado } from "./suelo";
 import { IDS_SONDAS_SUELO, combinarCalibraciones, type CalibracionesSuelo } from "../src/lib/api-estacion/suelo";
 import {
@@ -430,6 +433,16 @@ export interface OpcionesSimulador {
    * `co2.minimo_ppm` y las funciones sin su grupo. También lo hacen `sinFrio` y los anteriores.
    */
   sinCo2?: boolean;
+  /**
+   * Imita un firmware anterior al 0.42.0: sin la capacidad `ph_ec` ni `/api/calibracion/agua`, sin
+   * `sonda_sustrato_en` y, aunque las sondas del agua estén conectadas, sin ellas en ningún sitio.
+   * También lo hacen `sinCo2` y los anteriores.
+   */
+  sinPhEc?: boolean;
+  /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
+  sondasAgua?: boolean;
+  /** Esas sondas, sin calibrar. */
+  aguaSinCalibrar?: boolean;
   /** El sensor de temperatura y humedad declarado y montado (solo sin nada válido en `archivoComposicion`). */
   sensorClima?: ModeloClima;
   /** El sensor de CO₂ que hay montado: la placa lo identifica. De fábrica, un SCD40. */
@@ -1020,6 +1033,10 @@ export class EstacionSimulada {
   private enfriaTemperatura = false;
   /** La caja está en el suelo fijo del frío (`bajo_suelo_frio_`). */
   private bajoSueloFrio = false;
+  /** Conoce las sondas del agua (capacidad `ph_ec`, firmware 0.42.0; opción `sinPhEc`). */
+  readonly conPhEc: boolean;
+  /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
+  readonly agua: AguaSimulada;
   /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
   readonly conCo2: boolean;
   /** La válvula de CO₂; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
@@ -1237,6 +1254,9 @@ export class EstacionSimulada {
     // Y el CO₂ para plantas, después del frío.
     this.conCo2 = this.conFrio && !(opciones.sinCo2 ?? false);
     if (this.conCo2) this.funciones.co2 = { ...CO2_DE_FABRICA };
+    // Y las sondas del agua, después del CO₂.
+    this.conPhEc = this.conCo2 && !(opciones.sinPhEc ?? false);
+    this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
@@ -1299,7 +1319,8 @@ export class EstacionSimulada {
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
     const conCorreccion = this.conCorreccionSht45 ? fabrica : sinCorreccionSht45(fabrica);
-    const conCorreccionDeLaSonda = this.conCorreccionSustrato ? conCorreccion : sinCorreccionSustrato(conCorreccion);
+    const conLugar = this.conPhEc ? conCorreccion : sinLugarSonda(conCorreccion);
+    const conCorreccionDeLaSonda = this.conCorreccionSustrato ? conLugar : sinCorreccionSustrato(conLugar);
     const conSonda = this.conSustrato ? conCorreccionDeLaSonda : sinSondaSustrato(conCorreccionDeLaSonda);
     const conPotenciaSola = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
     const conPotencia = this.conAutoajuste ? conPotenciaSola : sinAutoajuste(conPotenciaSola);
@@ -1437,6 +1458,9 @@ export class EstacionSimulada {
       }
       if (!this.conCorreccionSustrato && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).correccion_sustrato_c;
+      }
+      if (!this.conPhEc && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).sonda_sustrato_en;
       }
       // La ráfaga y el reposo no son de los ajustes que conoce la web: se leen aparte.
       const { resto, rafaga } = apartarRafagaCaja(guardado);
@@ -2227,6 +2251,7 @@ export class EstacionSimulada {
         ...(this.conSecado ? [CAPACIDADES.secado] : []),
         ...(this.conFrio ? [CAPACIDADES.frio] : []),
         ...(this.conCo2 ? [CAPACIDADES.co2] : []),
+        ...(this.conPhEc ? [CAPACIDADES.ph_ec] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2325,6 +2350,7 @@ export class EstacionSimulada {
     this.escaneoI2c = null;
     this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
     this.suelo.reiniciar(this.conSuelo ? (this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO) : SIN_SONDAS_SUELO);
+    this.agua.reiniciar();
     this.vecesSinAgua = 0;
     this.red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
     this.recuperacionesBus = 0;
@@ -2666,6 +2692,7 @@ export class EstacionSimulada {
               ...(["sht45", "scd40"] as const)
                 .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
                 .map((s) => this.direccionI2c(s)),
+              ...this.agua.instaladas().filter((id) => !this.agua.sondas[id].averia).map((id) => DIRECCIONES_AGUA[id]),
             ].sort(),
       };
     }
@@ -2807,6 +2834,26 @@ export class EstacionSimulada {
                 serie: null,
                 fallos,
                 ...porTipo(fallos),
+                ...(this.conDiagnosticoRed ? { fallos_por_tipo: { crc: 0, saturado: 0, ...f } } : {}),
+              },
+            ];
+          }),
+        ),
+        ...Object.fromEntries(
+          this.agua.instaladas().map((id) => {
+            const f = this.agua.fallosDe(id, this.uptime_s);
+            const fallos = f.sin_respuesta + f.fuera_de_rango;
+            const contesta = this.agua.sondas[id].averia !== "sin_respuesta";
+            return [
+              id,
+              {
+                instalado: true,
+                modelo: "ezo",
+                detectado: contesta || escaneo.direcciones.includes(DIRECCIONES_AGUA[id]) ? true : escaneo.completo ? false : null,
+                conexion: CONEXIONES_SENSOR.i2c,
+                direccion: DIRECCIONES_AGUA[id],
+                serie: null,
+                fallos,
                 ...(this.conDiagnosticoRed ? { fallos_por_tipo: { crc: 0, saturado: 0, ...f } } : {}),
               },
             ];
@@ -3045,6 +3092,8 @@ export class EstacionSimulada {
       }
     }
     this.suelo.revisar(this.uptime_s);
+    // El agua de cultivo, sin bomba ni nada que la toque: solo se evapora.
+    this.agua.pasar(dt, this.temperatura_c, this.uptime_s);
 
     // La bomba de rellenado llena el depósito: en unos segundos vuelve a haber agua.
     const bomba = this.bombaMontada();
@@ -4017,7 +4066,7 @@ export class EstacionSimulada {
     }
 
     // Sondas de humedad del suelo: detrás del sensor de luz.
-    fallos.push(...this.suelo.fallos());
+    fallos.push(...this.suelo.fallos(), ...this.agua.fallos());
 
     if (this.composicionInvalida) {
       fallos.push({
@@ -4218,6 +4267,14 @@ export class EstacionSimulada {
             }
           : {}),
         ...this.suelo.estado(this.uptime_s),
+        ...this.agua.estado(
+          this.uptime_s,
+          this.temperatura_c,
+          // Compensa con la sonda de temperatura solo si está en el depósito y va bien.
+          conSonda && sustratoMedido !== null && this.ajustes.sonda_sustrato_en === "deposito"
+            ? corregirSustrato(this.temperatura_c, this.ajustes.correccion_sustrato_c ?? 0)
+            : null,
+        ),
         ...(this.bandeja ? { bandeja: { instalado: true, ok: !this.bandeja.conAgua } } : {}),
       },
       control: {
@@ -4410,6 +4467,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/ajustes": ["GET", "PUT"],
       "/api/calibracion/co2": ["POST"],
       ...(estacion.conSuelo ? { "/api/calibracion/suelo": ["GET", "PUT"] } : {}),
+      ...(estacion.conPhEc ? { "/api/calibracion/agua": ["GET", "POST"] } : {}),
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
       ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
@@ -4446,6 +4504,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
       if (ruta === "/api/composicion") return enviar(res, 200, estacion.composicion());
       if (ruta === "/api/calibracion/suelo") return enviar(res, 200, estacion.suelo.calibraciones);
+      if (ruta === "/api/calibracion/agua") return enviar(res, 200, estacion.agua.calibraciones());
       if (ruta === "/api/hora") return enviar(res, 200, estacion.hora());
       if (ruta === "/api/funciones") return enviar(res, 200, estacion.funciones);
       if (ruta === "/api/manual") return enviar(res, 200, estacion.modosManual());
@@ -4502,14 +4561,15 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
-    } else if (ruta === "/api/calibracion/suelo") {
+    } else if (ruta === "/api/calibracion/suelo" || ruta === "/api/calibracion/agua") {
+      const sondas = ruta === "/api/calibracion/agua" ? "de pH y de conductividad" : "de humedad del suelo";
       // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
       if (estacion.claveOta === null) {
         return error(
           res,
           403,
           "calibracion_protegida",
-          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder calibrar sus sondas de humedad del suelo",
+          `Esta estación no tiene contraseña de actualización: ponle una en el portal para poder calibrar sus sondas ${sondas}`,
         );
       }
       const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
@@ -4815,6 +4875,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           return error(res, 500, "error_interno", "No se pudo guardar la calibración; sigue la anterior", estacion.falloNvs("suelo_cal"));
         }
         return enviar(res, 200, estacion.suelo.calibraciones);
+      }
+      if (ruta === "/api/calibracion/agua") {
+        const r = leerCalibracionAgua(cuerpo as Record<string, unknown>);
+        if (!r.ok) return error(res, 422, "calibracion_invalida", "La calibración no vale; no se ha calibrado nada", r.detalles);
+        const pega = estacion.agua.calibrar(r.peticion);
+        if (pega) return error(res, 409, pega.codigo, pega.mensaje);
+        return enviar(res, 202, estacion.agua.calibraciones());
       }
       if (ruta === "/api/calibracion/co2") {
         const detalles: { campo: string; motivo: string }[] = [];

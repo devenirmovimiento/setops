@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LAZOS, minimoCo2, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import { camposDeFranja, type FranjaAgua } from "@/lib/franja-agua";
 import { CAMPO_UMBRAL_RIEGO, extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
 import type { VarianteNoche } from "@/lib/perfiles";
 import {
@@ -59,6 +60,8 @@ export interface PerfilFormulario {
   luz?: HorarioLuz | null;
   /** Su umbral de riego, igual: se pone al aplicarlo; sin él, no toca el riego. */
   riego_umbral_pct?: number | null;
+  /** Su franja de pH y EC del agua: no se pone en la caja, solo avisa. Va aquí para guardarla con una copia. */
+  agua?: FranjaAgua | null;
 }
 
 /** Variante de noche tal como está en el formulario del perfil (textos sin validar). */
@@ -201,7 +204,7 @@ export function FormularioConsignas({
     if (!perfil) return;
     setValores((v) => ({ ...v, ...valoresConLazos(perfil.consignas) }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
-    setPerfilLuz(extrasDePerfil(perfil) ? perfil.id : null);
+    setPerfilLuz(perfil.luz || perfil.riego_umbral_pct != null ? perfil.id : null);
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
   }
 
@@ -441,6 +444,9 @@ export function FormularioConsignas({
             ? Object.entries(camposDeLuz(perfilActual.luz)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
             : null}
           {perfilActual?.riego_umbral_pct != null ? <input type="hidden" name={CAMPO_UMBRAL_RIEGO} value={perfilActual.riego_umbral_pct} /> : null}
+          {perfilActual?.agua
+            ? Object.entries(camposDeFranja(perfilActual.agua)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
+            : null}
           <Plegable
             className="variante-noche"
             data-variante-noche={noche.activa ? "activa" : "desactivada"}

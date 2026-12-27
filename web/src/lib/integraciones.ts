@@ -2,6 +2,7 @@
 // (src/lib/home-assistant.ts) necesita de cada estación dada de alta. Sale de SQLite y de la
 // memoria del recolector: como /api/v1, no pregunta a ninguna estación.
 
+import { IDS_SONDAS_AGUA } from "./api-estacion/agua";
 import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import type { FuenteVivo } from "./api-v1";
@@ -40,6 +41,7 @@ export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCom
       };
     }
     const sondasSuelo = IDS_SONDAS_SUELO.filter((id) => estado.sensores[id]);
+    const sondasAgua = IDS_SONDAS_AGUA.filter((id) => estado.sensores[id]);
     return {
       ...base,
       actuadores: salidasInstaladas(estado)
@@ -49,6 +51,7 @@ export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCom
       sustrato: estado.sensores.sustrato !== undefined,
       ...(estado.sensores.bh1750 ? { sensorLuz: true } : {}),
       ...(sondasSuelo.length > 0 ? { sondasSuelo } : {}),
+      ...(sondasAgua.length > 0 ? { sondasAgua } : {}),
       deposito: estado.sensores.deposito?.instalado === true,
       ...(estado.riego ? { riego: true } : {}),
       ...(Object.values(estado.actuadores).some((a) => a.funcion === "secado" && a.instalado) ? { secado: true } : {}),

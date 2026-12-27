@@ -18,6 +18,7 @@ import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esq
 import { tieneCapacidad } from "@/lib/estaciones";
 import { contextoDe, explicarActuador, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebla } from "@/lib/explicacion";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
+import { franjaDeCaja } from "@/lib/franja-caja";
 import { historicoEnCache } from "@/lib/historico";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { piezasDeLaCaja } from "@/lib/piezas-caja";
@@ -35,7 +36,7 @@ import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { AvisoMedidasViejas, ListaSalidas, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaAgua, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
@@ -289,6 +290,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
             <MedidaSustrato estado={estado} />
             <MedidaLuz estado={estado} dias={luz} />
             <MedidaSuelo estado={estado} />
+            <MedidaAgua estado={estado} franja={estado.sensores.ph || estado.sensores.ec ? franjaDeCaja(estacion.id, hasta_s)?.franja : null} />
           </MedidasCaja>
           {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo

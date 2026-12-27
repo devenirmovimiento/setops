@@ -50,6 +50,8 @@ function caja(nombre: string, ip: string, opciones: Partial<OpcionesSimulador>, 
     estado.sensores.bh1750 = { ok: true, luz_lux: 8200, edad_s: 1 };
     estado.sensores.suelo_1 = { ok: true, humedad_pct: 43.5, edad_s: 1, calibrada: true, lectura_mv: 2119 };
     estado.sensores.suelo_2 = { ok: true, humedad_pct: 61, edad_s: 1, calibrada: true, lectura_mv: 1866 };
+    estado.sensores.ph = { ok: true, ph: 6.02, edad_s: 1, puntos_calibracion: 3, compensacion_c: 18.4 };
+    estado.sensores.ec = { ok: true, ec_us_cm: 1413.3, edad_s: 1, puntos_calibracion: 2, compensacion_c: 18.4 };
   }
   for (const [i, base] of [AHORA_S - 7_200, AHORA_S - 3_600].entries()) {
     for (let m = 0; m < 5; m++) {
@@ -60,6 +62,7 @@ function caja(nombre: string, ip: string, opciones: Partial<OpcionesSimulador>, 
       if (lectura.sensores.sustrato) lectura.sensores.sustrato.temperatura_c! += m / 4;
       if (lectura.sensores.bh1750) lectura.sensores.bh1750.luz_lux! += 100 * m;
       if (lectura.sensores.suelo_1) lectura.sensores.suelo_1.humedad_pct! -= m / 2;
+      if (lectura.sensores.ec) lectura.sensores.ec.ec_us_cm! += 10 * m;
       guardarLectura(estacion.id, lectura, sim.consignas, base + m * 60, { atomizador_a: 0.5, atomizador_b: 0, ventilador: 1, calentador: 0.25 }, db);
     }
   }
@@ -109,8 +112,8 @@ describe("lo que sale de la web con las magnitudes no cambia", () => {
   it("las medidas de /api/v1: la lista, el detalle y el histórico, por minutos y por horas", async () => {
     const lista = listaEstaciones(fuente, AHORA, db, ZONA).estaciones.map((e) => ({ id: e.id, resumen: e.resumen }));
     const detalle = ids.map((id) => {
-      const { control, sustrato, deposito, luz, suelo_1, suelo_2 } = detalleEstacion(id, fuente, AHORA, db, ZONA)!;
-      return { id, control, sustrato, deposito, luz, suelo_1, suelo_2 };
+      const { control, sustrato, deposito, luz, suelo_1, suelo_2, ph, ec } = detalleEstacion(id, fuente, AHORA, db, ZONA)!;
+      return { id, control, sustrato, deposito, luz, suelo_1, suelo_2, ph, ec };
     });
     const historico = ids.map((id) => historicoEstacion(id, "24h", AHORA, db, ZONA));
     const horario = ids.map((id) => leerHistoricoEntre(id, AHORA_S - 86_400, AHORA_S, 10_800, true, db, ZONA, true));

@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, válvula opcional de CO₂ para plantas, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, válvula opcional de CO₂ para plantas, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 hasta dos sondas opcionales de humedad del suelo y sondas opcionales de pH y de conductividad del agua (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -616,6 +616,15 @@ Salvaguardas, que no se pueden desactivar desde la API:
   de cada una van en la clave `suelo_cal` de la NVS (`PUT /api/calibracion/suelo`). El ADC lo lee
   `src/sondas_suelo.cpp`, con la corrección de fábrica del chip (`analogReadMilliVolts`). Tests
   nativos: `test_suelo`. Cableado: `docs/hardware.md`, «Sondas de humedad del suelo».
+- Las sondas opcionales de pH y de conductividad del agua (circuitos EZO, I²C `0x63` y `0x64`) también
+  **solo informan**: no están en `EntradasControl` y no hay ninguna función que dosifique. La placa las busca al
+  arrancar y cada 60 s. `SondaAgua` (`lib/setops_core/src/agua.h`) mide cada 30 s sin bloquear: manda
+  la temperatura del agua (la de la DS18B20 si `sonda_sustrato_en` es `deposito`; si no, 25 °C), pide la
+  lectura y la recoge en una vuelta posterior de `loop()`. Tres fallos seguidos, o 120 s sin lectura,
+  la dan por caída. La calibración (`POST /api/calibracion/agua`) va por la misma cola y la guarda el
+  propio circuito, no la NVS. Cómo se habla con el EZO está aparte, en `ezo.*`: otro modelo es
+  otro `ProtocoloAgua`. Tests nativos: `test_agua`. Cableado: `docs/hardware.md`, «Sondas de pH y de
+  conductividad».
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 
@@ -737,7 +746,7 @@ de su minuto, la media de las lecturas válidas de temperatura, humedad (SHT45) 
 (SCD40) —nulo lo que no se pudo medir en todo el minuto— y la fracción del minuto que
 estuvo encendido cada actuador.
 
-- **No lleva ni la temperatura del sustrato, ni la luz, ni la humedad del suelo.** Con la luz, cada muestra pasaría de 20 a
+- **No lleva ni la temperatura del sustrato, ni la luz, ni la humedad del suelo, ni el pH y la conductividad del agua.** Con la luz, cada muestra pasaría de 20 a
   24 bytes (se alinea a 4): 5 760 bytes más de memoria estática, 33,8 KiB en total, para una medida
   que no regula nada, o cuatro horas menos de historial en la misma memoria.
 - Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 20 bytes
@@ -807,7 +816,7 @@ libres. Solo informa: nada del lazo de control la mira.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lector del sensor de temperatura y humedad en sus tres modelos (`clima.*`), lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lector del sensor de temperatura y humedad en sus tres modelos (`clima.*`), lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), sondas de pH y de conductividad del agua (`agua.*`) y su protocolo (`ezo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `lib/setops_core/src/clima.*` | El sensor de temperatura y humedad en sus tres modelos (SHT45, SHT31, BME280): comandos, identidad, conversión y presión, sobre un bus abstracto |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
@@ -822,4 +831,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_secado`, `test_frio`, `test_co2`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_agua`, `test_riego`, `test_secado`, `test_frio`, `test_co2`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

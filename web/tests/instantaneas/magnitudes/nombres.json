@@ -135,6 +135,32 @@
       "extremos": "suelo_2_pct"
     },
     {
+      "id": "ph",
+      "corto": "pH",
+      "titulo": "pH del agua",
+      "unidad": "",
+      "decimales": 2,
+      "minimoRango": 1,
+      "columna": "ph",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "ph"
+    },
+    {
+      "id": "ec",
+      "corto": "EC",
+      "titulo": "Conductividad del agua (EC)",
+      "unidad": "µS/cm",
+      "decimales": 0,
+      "minimoRango": 200,
+      "columna": "ec_us_cm",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "ec_us_cm"
+    },
+    {
       "id": "atomizador_a",
       "corto": "Atomizador A",
       "titulo": "Actividad del atomizador A",
@@ -279,6 +305,26 @@
       "consigna": false,
       "minimo": 0,
       "maximo": 100
+    },
+    {
+      "id": "ph",
+      "nombre": "pH del agua",
+      "unidad": "",
+      "decimales": 1,
+      "margen": 0.1,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 14
+    },
+    {
+      "id": "ec",
+      "nombre": "Conductividad del agua",
+      "unidad": "µS/cm",
+      "decimales": 0,
+      "margen": 50,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 500000
     }
   ]
 }

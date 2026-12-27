@@ -1,6 +1,7 @@
 // Tipos de la API HTTP de la estación (contrato en docs/api.md, versión 1).
 // Si cambias algo aquí, actualiza docs/api.md y el firmware en el mismo PR.
 
+import { IDS_SONDAS_AGUA, esSondaAgua, nombreSondaAgua, type IdSondaAgua } from "./agua";
 import { IDS_SONDAS_SUELO, esSondaSuelo, type IdSondaSuelo } from "./suelo";
 
 /** Versión más nueva del contrato que entiende esta web. */
@@ -245,6 +246,13 @@ export const CAPACIDADES = {
    * `/api/estado` y `POST /api/co2/desbloquear`. Sus límites, en `api-estacion/co2.ts`.
    */
   co2: "co2",
+  /**
+   * Sondas de pH y de conductividad del agua (firmware 0.42.0): la placa las busca sola en el bus
+   * I²C. Si las ha encontrado, `sensores.ph` y `sensores.ec` en `/api/estado` y en `/api/placa`, y
+   * su calibración en `GET` y `POST /api/calibracion/agua`. El ajuste `sonda_sustrato_en` dice si
+   * la sonda de temperatura está en el agua. Solo informan: no hay dosificación. Ver `api-estacion/agua.ts`.
+   */
+  ph_ec: "ph_ec",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -583,6 +591,28 @@ export interface LecturaSuelo {
   lectura_mv: number | null;
 }
 
+/** Lo común de `sensores.ph` y `sensores.ec` de `/api/estado` (capacidad `ph_ec`). */
+interface LecturaAgua {
+  ok: boolean;
+  edad_s: number | null;
+  /** Puntos de calibración que tiene puestos: 0, sin calibrar; `null`, la placa aún no lo sabe. */
+  puntos_calibracion: number | null;
+  /** La temperatura del agua con la que se ha compensado; `null`, sin sonda en el agua: a 25 °C. */
+  compensacion_c: number | null;
+}
+
+/**
+ * Las sondas del agua. Cada grupo solo viene si la placa ha encontrado esa sonda desde que
+ * arrancó. Con ella caída, el valor es `null`. Solo informan.
+ */
+export interface LecturaPh extends LecturaAgua {
+  ph: number | null;
+}
+export interface LecturaEc extends LecturaAgua {
+  /** Conductividad a 25 °C, en µS/cm. */
+  ec_us_cm: number | null;
+}
+
 /**
  * `fallos[].sensor` de la falta de hora de pared con alguna luz montada (código `sin_hora`,
  * capacidad `luz`): la luz queda apagada hasta que la web se la ponga.
@@ -631,6 +661,13 @@ export function luzMedida(estado: Pick<EstadoEstacion, "sensores"> | null | unde
 export function humedadSueloMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined, id: IdSondaSuelo): number | null {
   const s = estado?.sensores[id];
   return s?.ok ? s.humedad_pct : null;
+}
+
+/** El pH o la EC que se mide ahora: `null` si la caja no lleva esa sonda o si no está bien. */
+export function aguaMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined, id: IdSondaAgua): number | null {
+  const s = estado?.sensores[id];
+  if (!s?.ok) return null;
+  return "ph" in s ? s.ph : s.ec_us_cm;
 }
 
 /** «Sonda de humedad del suelo 1». */
@@ -685,6 +722,7 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
   if (id === ORIGEN_BH1750) return "Sensor de luz";
   if (esSondaSuelo(id)) return nombreSondaSuelo(id);
+  if (esSondaAgua(id)) return nombreSondaAgua(id);
   if (id === ORIGEN_COMPOSICION) return "Composición";
   if (id === ORIGEN_HORA) return "Hora de la placa";
   if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
@@ -1064,6 +1102,9 @@ export interface EstadoEstacion {
     suelo_2?: LecturaSuelo;
     /** Solo con la capacidad `riego` y el flotador de la bandeja montado. */
     bandeja?: NivelBandeja;
+    /** Solo con la capacidad `ph_ec`, las que la placa haya encontrado. */
+    ph?: LecturaPh;
+    ec?: LecturaEc;
   };
   control: {
     temperatura_c: number | null;
@@ -1305,8 +1346,8 @@ export interface SensorPlaca {
 /** Los sensores que describe siempre `GET /api/placa`. */
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorFijo = (typeof IDS_SENSOR_PLACA)[number];
-/** Los que solo vienen si están: el de luz, si la placa lo ha encontrado, y las sondas de suelo y el flotador de la bandeja que lleve la caja. */
-export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO, ORIGEN_BANDEJA] as const;
+/** Los que solo vienen si están: el de luz y las sondas del agua, si la placa los ha encontrado, y las sondas de suelo y el flotador de la bandeja que lleve la caja. */
+export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO, ORIGEN_BANDEJA, ...IDS_SONDAS_AGUA] as const;
 export type IdSensorOpcional = (typeof IDS_SENSOR_OPCIONAL)[number];
 export type IdSensorPlaca = IdSensorFijo | IdSensorOpcional;
 
@@ -1555,6 +1596,9 @@ export interface Consignas {
 /** Cuerpo de `PUT /api/consignas`: todos o solo algunos grupos y campos. */
 export type ConsignasParciales = { [G in keyof Consignas]?: Partial<Consignas[G]> };
 
+export const LUGARES_SONDA = ["sustrato", "deposito"] as const;
+export type LugarSonda = (typeof LUGARES_SONDA)[number];
+
 /** `GET /api/ajustes` (capacidad `ajustes`): lo que describe la instalación, no el cultivo. */
 export interface Ajustes {
   /** Si esta caja lleva calentador. Quitarlo con él encendido lo apaga en el siguiente ciclo. */
@@ -1617,6 +1661,12 @@ export interface Ajustes {
    * web entonces ni la muestra ni la envía.
    */
   correccion_sustrato_c?: number;
+  /**
+   * Dónde está la sonda de temperatura: en el sustrato o en el depósito, donde compensa además el
+   * pH y la conductividad. De fábrica `sustrato`. Falta en los firmwares sin la capacidad `ph_ec`:
+   * la web entonces ni lo muestra ni lo envía.
+   */
+  sonda_sustrato_en?: LugarSonda;
   /**
    * Salidas que se activan con el pin a nivel bajo (módulos de relé que cierran con la
    * entrada a masa; la carga va al borne NO). De fábrica, ninguna. Es lo guardado en la

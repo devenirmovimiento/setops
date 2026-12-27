@@ -8,6 +8,9 @@
 // - discos: cambiar los discos de los atomizadores. Horas de atomizador.
 // - calibracion_co2: días desde la última calibración, contando también las
 //   recalibraciones hechas desde el panel (eventos `calibracion_co2` de gravedad «info»).
+// - calibracion_ph y calibracion_ec: días desde la última calibración de esa sonda del agua,
+//   contando también las hechas desde el panel (eventos `calibracion_agua` del punto que la
+//   empieza: el pH 7 borra los demás, y en la EC cuenta el patrón).
 // - limpieza: días desde la última limpieza.
 //
 // Las horas de uso salen de las fracciones de actividad que guarda el recolector: en
@@ -20,7 +23,7 @@
 //
 // Lo que la caja declara no llevar (firmware 0.31.0, src/lib/piezas-caja.ts) no pide
 // mantenimiento: sin atomizadores no hay depósito ni discos, sin ventilador no hay filtro y
-// sin SCD40 no hay calibración del CO₂.
+// sin SCD40 no hay calibración del CO₂. Y las sondas del agua, solo en las cajas que las llevan.
 //
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
 // `mantenimiento` con el tipo como clave; «Hecho hoy» la resuelve al momento. El aviso de lo
@@ -29,13 +32,14 @@
 // mantenimiento.
 
 import type { DatabaseSync } from "node:sqlite";
+import type { IdSondaAgua, PuntoAgua } from "./api-estacion/agua";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
 import type { PiezasCaja } from "./piezas-caja";
 import { piezasDeEstaciones } from "./piezas-estacion";
 import { HORA_S, estacionesConAnadidas, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora } from "./historico";
 
-export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
+export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "limpieza";
 
 export type UnidadUso = "h_atomizador" | "h_ventilador" | "dias";
 
@@ -54,6 +58,8 @@ export const TIPOS_MANTENIMIENTO: readonly DefinicionMantenimiento[] = [
   { tipo: "filtro", nombre: "Filtro HEPA", accion: "cambiar el filtro HEPA", unidad: "h_ventilador" },
   { tipo: "discos", nombre: "Discos de los atomizadores", accion: "cambiar los discos de los atomizadores", unidad: "h_atomizador" },
   { tipo: "calibracion_co2", nombre: "Calibración del CO₂", accion: "calibrar el sensor de CO₂", unidad: "dias" },
+  { tipo: "calibracion_ph", nombre: "Calibración del pH", accion: "calibrar la sonda de pH", unidad: "dias" },
+  { tipo: "calibracion_ec", nombre: "Calibración de la conductividad", accion: "calibrar la sonda de conductividad", unidad: "dias" },
   { tipo: "limpieza", nombre: "Limpieza de la caja", accion: "limpiar la caja", unidad: "dias" },
 ];
 
@@ -72,6 +78,8 @@ export interface UmbralesMantenimiento {
   filtro_h: number | null;
   discos_h: number | null;
   calibracion_dias: number | null;
+  /** Las dos sondas del agua, pH y conductividad. */
+  sondas_agua_dias: number | null;
   limpieza_dias: number | null;
 }
 
@@ -79,6 +87,9 @@ export const UMBRALES_POR_DEFECTO: UmbralesMantenimiento = {
   filtro_h: 500,
   discos_h: 3_000,
   calibracion_dias: 180,
+  // El fabricante de las EZO dice que basta una vez al año; una sonda de pH siempre en agua con
+  // sales deriva antes. Los 60 días son criterio nuestro.
+  sondas_agua_dias: 60,
   limpieza_dias: 30,
 };
 
@@ -86,6 +97,7 @@ const VARIABLES: Record<keyof UmbralesMantenimiento, string> = {
   filtro_h: "SETOPS_MANTENIMIENTO_FILTRO_H",
   discos_h: "SETOPS_MANTENIMIENTO_DISCOS_H",
   calibracion_dias: "SETOPS_MANTENIMIENTO_CALIBRACION_DIAS",
+  sondas_agua_dias: "SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS",
   limpieza_dias: "SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS",
 };
 
@@ -165,6 +177,9 @@ export function umbralDe(tipo: TipoMantenimiento, umbrales: UmbralesMantenimient
       return umbrales.discos_h;
     case "calibracion_co2":
       return umbrales.calibracion_dias;
+    case "calibracion_ph":
+    case "calibracion_ec":
+      return umbrales.sondas_agua_dias;
     case "limpieza":
       return umbrales.limpieza_dias;
   }
@@ -329,7 +344,7 @@ export interface Mantenimiento {
 }
 
 export interface EstadoMantenimiento extends DefinicionMantenimiento {
-  /** El último apuntado (o la última recalibración del CO₂ desde el panel). `null` si nunca. */
+  /** El último apuntado (o la última calibración del CO₂ o de una sonda del agua desde el panel). `null` si nunca. */
   ultimo: { fecha: number; nota: string; origen: "mantenimiento" | "calibracion" } | null;
   /** Desde cuándo se cuenta el uso: el último, o el alta de la estación si nunca se hizo. */
   desde: number;
@@ -357,8 +372,14 @@ const PIEZA_DE: Record<TipoMantenimiento, keyof PiezasCaja | null> = {
   filtro: "ventilador",
   discos: "atomizadores",
   calibracion_co2: "co2",
+  calibracion_ph: "ph",
+  calibracion_ec: "ec",
   limpieza: null,
 };
+
+/** Cuándo se calibró por última vez una sonda del agua desde el panel (`anotarCalibracionAgua`). */
+const sqlCalibradaAgua = (sonda: IdSondaAgua, punto: PuntoAgua) =>
+  `(SELECT MAX(ts) FROM eventos WHERE estacion_id = e.id AND tipo = 'calibracion_agua' AND datos ->> 'sonda' = '${sonda}' AND datos ->> 'punto' = '${punto}')`;
 
 /**
  * Estado de cada tipo de mantenimiento de una estación, en el orden de
@@ -395,10 +416,12 @@ export function estadosMantenimiento(estacionIds: readonly number[], opciones: O
   const cajas = db
     .prepare(
       `SELECT id, creada_en, deposito_horas,
-              (SELECT MAX(ts) FROM eventos WHERE estacion_id = e.id AND tipo = 'calibracion_co2' AND gravedad = 'info') AS calibrada
+              (SELECT MAX(ts) FROM eventos WHERE estacion_id = e.id AND tipo = 'calibracion_co2' AND gravedad = 'info') AS calibrada,
+              ${sqlCalibradaAgua("ph", "medio")} AS calibrada_ph,
+              ${sqlCalibradaAgua("ec", "patron")} AS calibrada_ec
          FROM estaciones e WHERE id IN (SELECT value FROM json_each(?))`,
     )
-    .all(ids) as { id: number; creada_en: string; deposito_horas: number | null; calibrada: number | null }[];
+    .all(ids) as { id: number; creada_en: string; deposito_horas: number | null; calibrada: number | null; calibrada_ph: number | null; calibrada_ec: number | null }[];
   // El último mantenimiento de cada tipo de cada caja.
   const ultimos = new Map(
     (
@@ -424,8 +447,10 @@ export function estadosMantenimiento(estacionIds: readonly number[], opciones: O
     }).map((def) => {
       const m = ultimos.get(`${id}:${def.tipo}`);
       let ultimo: EstadoMantenimiento["ultimo"] = m ? { fecha: m.fecha, nota: m.nota, origen: "mantenimiento" } : null;
-      if (def.tipo === "calibracion_co2" && caja.calibrada !== null && (!ultimo || caja.calibrada > ultimo.fecha)) {
-        ultimo = { fecha: caja.calibrada, nota: "", origen: "calibracion" };
+      const calibrada =
+        def.tipo === "calibracion_co2" ? caja.calibrada : def.tipo === "calibracion_ph" ? caja.calibrada_ph : def.tipo === "calibracion_ec" ? caja.calibrada_ec : null;
+      if (calibrada !== null && (!ultimo || calibrada > ultimo.fecha)) {
+        ultimo = { fecha: calibrada, nota: "", origen: "calibracion" };
       }
       return { id, def, ultimo, desde: ultimo?.fecha ?? alta, umbral: umbralDe(def.tipo, umbrales, caja.deposito_horas) };
     });
@@ -479,11 +504,12 @@ export function estadosMantenimientoEnCache(
           `SELECT value AS id,
                   (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = value) AS m,
                   (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = value AND tipo = 'calibracion_co2') AS c,
+                  (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = value AND tipo = 'calibracion_agua') AS a,
                   (SELECT deposito_horas FROM estaciones WHERE id = value) AS d
              FROM json_each(?)`,
         )
-        .all(JSON.stringify(estacionIds)) as { id: number; m: number; c: number; d: number | null }[]
-    ).map((f) => [Number(f.id), `${f.m}|${f.c}|${f.d}`]),
+        .all(JSON.stringify(estacionIds)) as { id: number; m: number; c: number; a: number; d: number | null }[]
+    ).map((f) => [Number(f.id), `${f.m}|${f.c}|${f.a}|${f.d}`]),
   );
   const claveDe = (id: number) => `${versiones.get(id)}|${JSON.stringify(opciones.umbrales ?? null)}|${JSON.stringify(piezas.get(id))}`;
   const caches = (global_.__setopsCacheMantenimiento ??= new WeakMap());

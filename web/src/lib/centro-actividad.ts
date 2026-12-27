@@ -125,6 +125,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   ajustes: "Ajustes",
   calibracion_co2: "Calibración del CO₂",
   calibracion_suelo: "Calibración del suelo",
+  calibracion_agua: "Calibración de las sondas del agua",
   prueba_salida: "Prueba de salida",
   nombre: "Nombre",
   historial_recuperado: "Historial recuperado",

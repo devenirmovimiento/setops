@@ -77,7 +77,7 @@ describe("piezasDeLaCaja: qué lleva una caja según su estado", () => {
   const actuador = (instalado: boolean, funcion?: string) => ({ instalado, ...(funcion ? { funcion } : {}) });
 
   it("sin estado, todo: es lo que se supone mientras la caja no diga otra cosa", () => {
-    expect(piezasDeLaCaja(null)).toEqual({ atomizadores: true, ventilador: true, calentador: true, co2: true });
+    expect(piezasDeLaCaja(null)).toEqual({ atomizadores: true, ventilador: true, calentador: true, co2: true, ph: false, ec: false });
     expect(piezasDeLaCaja(undefined)).toEqual(PIEZAS_COMPLETAS);
     // Una copia: quien la reciba puede cambiarla sin tocar la de todos.
     expect(piezasDeLaCaja(null)).not.toBe(PIEZAS_COMPLETAS);
@@ -101,7 +101,7 @@ describe("piezasDeLaCaja: qué lleva una caja según su estado", () => {
       },
       sensores: { scd40: { instalado: false } },
     };
-    expect(piezasDeLaCaja(estado)).toEqual({ atomizadores: false, ventilador: false, calentador: false, co2: false });
+    expect(piezasDeLaCaja(estado)).toEqual({ atomizadores: false, ventilador: false, calentador: false, co2: false, ph: false, ec: false });
   });
 
   it("basta un atomizador de los dos, y un SCD40 que falla sigue instalado", () => {
@@ -123,7 +123,7 @@ describe("piezasDeLaCaja: qué lleva una caja según su estado", () => {
       piezasDeLaCaja({
         actuadores: { ...sinFijas, atomizador_c: actuador(true, "humedad"), extractor: actuador(true, "extraccion"), manta: actuador(true, "calor") },
       }),
-    ).toEqual({ atomizadores: true, ventilador: true, calentador: true, co2: true });
+    ).toEqual({ atomizadores: true, ventilador: true, calentador: true, co2: true, ph: false, ec: false });
     // Una añadida sin instalar, o de otra función, no cuenta.
     expect(
       piezasDeLaCaja({
@@ -134,9 +134,9 @@ describe("piezasDeLaCaja: qué lleva una caja según su estado", () => {
 
   it("con el estado de una estación simulada sin niebla ni SCD40", () => {
     const e = new EstacionSimulada({ nombre: "caja1", sinAtomizadores: true, sinScd40: true });
-    expect(piezasDeLaCaja(e.estado())).toEqual({ atomizadores: false, ventilador: true, calentador: true, co2: false });
+    expect(piezasDeLaCaja(e.estado())).toEqual({ atomizadores: false, ventilador: true, calentador: true, co2: false, ph: false, ec: false });
     const anterior = new EstacionSimulada({ nombre: "caja1", sinPiezasAusentes: true, conCalentador: false });
-    expect(piezasDeLaCaja(anterior.estado())).toEqual({ atomizadores: true, ventilador: true, calentador: false, co2: true });
+    expect(piezasDeLaCaja(anterior.estado())).toEqual({ atomizadores: true, ventilador: true, calentador: false, co2: true, ph: false, ec: false });
   });
 });
 
@@ -716,7 +716,7 @@ describe("el simulador con piezas ausentes", () => {
 
       // Al volver a arrancar manda lo guardado, no las opciones.
       const otra = new EstacionSimulada({ nombre: "caja1", archivoComposicion, archivoAjustes });
-      expect(piezasDeLaCaja(otra.estado())).toEqual({ atomizadores: false, ventilador: true, calentador: true, co2: false });
+      expect(piezasDeLaCaja(otra.estado())).toEqual({ atomizadores: false, ventilador: true, calentador: true, co2: false, ph: false, ec: false });
 
       // Un firmware anterior da los atomizadores y el SCD40 por instalados.
       const anterior = new EstacionSimulada({ nombre: "caja1", archivoComposicion, archivoAjustes, sinPiezasAusentes: true });
@@ -797,7 +797,7 @@ describe("la web contra el simulador: subsección «Placa y composición» y «A
     expect(r.mensaje).toMatch(/se reinicia/);
     // Lo que la caja ya no lleva no se ofrece para probar.
     expect(r.cambiadas).toEqual([]);
-    expect(piezasDeLaCaja(sim.estacion.estado())).toEqual({ atomizadores: true, ventilador: false, calentador: true, co2: false });
+    expect(piezasDeLaCaja(sim.estacion.estado())).toEqual({ atomizadores: true, ventilador: false, calentador: true, co2: false, ph: false, ec: false });
     expect(listarCambios(estacion.id, 50, db).map((c) => c.elemento).sort()).toEqual(["scd40", "ventilador"]);
 
     // Y otra salida puede tomar el GPIO 27, que ha quedado libre.

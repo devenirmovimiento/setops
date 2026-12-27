@@ -19,6 +19,7 @@ import {
   textoRango,
 } from "@/lib/consignas-formulario";
 import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
+import { AYUDA_FRANJA_AGUA, CAMPOS_FRANJA } from "@/lib/franja-agua";
 import { MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
@@ -33,6 +34,13 @@ import { guardarPerfilDePagina, type EstadoPerfil, type ValoresPerfil } from "./
 const GRUPOS_DEL_PERFIL = GRUPOS.filter((g) => (GRUPOS_PERFIL as readonly string[]).includes(g.grupo));
 const LAZOS_DEL_PERFIL: readonly Lazo[] = GRUPOS_PERFIL;
 const CAMPOS_DEL_PERFIL = CAMPOS.filter(esDePerfil);
+
+const CAMPOS_AGUA: { campo: string; etiqueta: string; unidad?: string }[] = [
+  { campo: CAMPOS_FRANJA.ph.minimo, etiqueta: "pH mínimo" },
+  { campo: CAMPOS_FRANJA.ph.maximo, etiqueta: "pH máximo" },
+  { campo: CAMPOS_FRANJA.ec.minimo, etiqueta: "Conductividad mínima", unidad: "µS/cm" },
+  { campo: CAMPOS_FRANJA.ec.maximo, etiqueta: "Conductividad máxima", unidad: "µS/cm" },
+];
 
 export function FormularioPerfil({
   id,
@@ -199,6 +207,24 @@ export function FormularioPerfil({
                 defaultValue={v[CAMPO_UMBRAL_RIEGO] ?? ""}
               />
             </Campo>
+          </div>
+        </fieldset>
+
+        <fieldset data-grupo="agua">
+          <legend>Agua: pH y conductividad</legend>
+          <p className="ayuda">{AYUDA_FRANJA_AGUA}</p>
+          <div className="campos">
+            {CAMPOS_AGUA.map((c) => (
+              <Campo key={c.campo} etiqueta={c.etiqueta} unidad={c.unidad} error={error(c.campo)}>
+                <input
+                  id={`${sufijo}-${c.campo.replaceAll("_", "-")}`}
+                  name={c.campo}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  defaultValue={v[c.campo] ?? ""}
+                />
+              </Campo>
+            ))}
           </div>
         </fieldset>
 

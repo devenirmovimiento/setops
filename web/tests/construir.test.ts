@@ -65,6 +65,13 @@ describe("guía de construcción", () => {
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
   });
 
+  it("tiene la caja hidropónica, con sus sondas aisladas y sin dosificación", () => {
+    expect(html).toContain('<h3 id="caja-hidroponica">');
+    expect(html).toContain('href="#caja-hidroponica"');
+    expect(html).toContain("Placa portadora con aislamiento para circuito EZO");
+    expect(html).toContain("no hay ninguna bomba que dosifique");
+  });
+
   it("dice que el ventilador mete aire por el HEPA y que la salida es pasiva", () => {
     expect(html).toContain("Filtro HEPA en la entrada");
     expect(html).toContain("salida pasiva");

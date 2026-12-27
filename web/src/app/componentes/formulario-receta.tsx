@@ -10,8 +10,7 @@
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { useActionState, useState } from "react";
-import type { HorarioLuz } from "@/lib/horario-luz";
-import { nombreConExtras } from "@/lib/umbral-riego";
+import { nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
 import { CLASES_FASE, OPCIONES_CLASE } from "@/lib/clase-fase";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
@@ -68,7 +67,7 @@ export function FormularioReceta({
   /** Número de la receta propia que se edita; sin él, es un alta. */
   id?: number;
   valores: ValoresReceta;
-  perfiles: { id: string; nombre: string; luz?: HorarioLuz | null; riego_umbral_pct?: number | null }[];
+  perfiles: ({ id: string; nombre: string } & ExtrasPerfil)[];
   especies: EspecieElegible[];
   /** Filas de fase que se ofrecen. */
   filas: number;

@@ -3,7 +3,8 @@
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), qué conmuta cada salida
 // (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2), calibrar las sondas de
-// humedad del suelo (PUT /api/calibracion/suelo),
+// humedad del suelo (PUT /api/calibracion/suelo) y las de pH y conductividad del agua
+// (POST /api/calibracion/agua),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), encender y apagar a mano las cuatro de siempre (PUT /api/manual), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
@@ -25,6 +26,7 @@ import {
 } from "@/lib/composicion-formulario";
 import { CAMPO_ACEPTA_CO2, MENSAJE_FALTA_ACEPTAR_CO2, textoCausaCo2 } from "@/lib/api-estacion/co2";
 import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { esSondaAgua, leerCalibracionAgua, nombreSondaAgua, type CalibracionAgua } from "@/lib/api-estacion/agua";
 import {
   SUELO_MAXIMA_MV,
   SUELO_MINIMA_MV,
@@ -138,7 +140,9 @@ import {
 } from "@/lib/funciones-formulario";
 import {
   anotarCalibracionCo2,
+  anotarCalibracionAgua,
   anotarCalibracionSuelo,
+  textoPuntoAgua,
   anotarEvento,
   anotarCambioAjustes,
   anotarManual,
@@ -258,7 +262,7 @@ export async function guardarPerfilPropio(
   const leido = leerPerfilDeFormulario(datos);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
@@ -383,6 +387,7 @@ export async function cambiarAjustes(
       ? { ventilador_potencia_pct: String(datos.get("ventilador_potencia_pct")) }
       : {}),
     // Solo llega con la sonda marcada y un firmware con `correccion_sustrato`.
+    ...(datos.get("sonda_sustrato_en") !== null ? { sonda_sustrato_en: String(datos.get("sonda_sustrato_en")) } : {}),
     ...(datos.get("correccion_sustrato_c") !== null
       ? { correccion_sustrato_c: String(datos.get("correccion_sustrato_c")) }
       : {}),
@@ -863,6 +868,94 @@ export async function calibrarSondaSuelo(_previo: EstadoAccionSuelo | null, dato
     // Sin el FormData en el registro: lleva la contraseña.
     console.error(`[setops] Fallo al calibrar el suelo de ${estacion.nombre}: ${(e as Error).message}`);
     return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
+export interface EstadoAccionAgua {
+  ok: boolean;
+  mensaje: string;
+  /** Cuántos pasos del asistente van hechos. */
+  hechos: number;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/** Cada cuánto se le pregunta a la placa si ya ha calibrado, y cuántas veces: tarda unos 3 s. */
+const ESPERA_CALIBRACION_AGUA_MS = 1_000;
+const INTENTOS_CALIBRACION_AGUA = 12;
+
+/**
+ * Un paso del asistente de una sonda del agua, según el botón (`punto`): pone ese punto en la
+ * sonda, `borrar` los olvida todos y `empezar` vuelve al primer paso sin tocar nada. La placa
+ * contesta enseguida y calibra después: aquí se espera a que diga cómo ha ido. La contraseña de
+ * actualización, como en la del suelo; nunca se anota.
+ */
+export async function calibrarSondaAgua(_previo: EstadoAccionAgua | null, datos: FormData): Promise<EstadoAccionAgua> {
+  await exigirSesion();
+  const pasos = Number(datos.get("hechos"));
+  let hechos = Number.isInteger(pasos) && pasos >= 0 && pasos <= 3 ? pasos : 0;
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionAgua => ({ ok, mensaje, hechos, marca: Date.now() });
+  const nada = "No se ha calibrado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  const sonda = String(datos.get("sonda") ?? "");
+  if (!esSondaAgua(sonda) || !tieneCapacidad(estacion, CAPACIDADES.ph_ec)) {
+    return respuesta(false, `${nada}: esta estación no tiene esa sonda del agua.`);
+  }
+  const punto = String(datos.get("punto") ?? "");
+  if (punto === "empezar") {
+    hechos = 0;
+    return respuesta(true, "");
+  }
+  const valor = String(datos.get("valor") ?? "").trim();
+  const leido = leerCalibracionAgua({ sonda, punto, ...(punto === "patron" ? { valor: valor === "" ? undefined : Number(valor) } : {}) });
+  if (!leido.ok) return respuesta(false, `${nada}: el valor de la solución ${leido.detalles.map((d) => d.motivo).join(", ")}.`);
+  const escrita = String(datos.get("clave") ?? "");
+  const clave = escrita || claveOtaDe(estacion.id);
+  if (!clave) return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+
+  const { peticion } = leido;
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    let sigue: CalibracionAgua | null = (await cliente.calibrarAgua(peticion, clave))[sonda];
+    if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
+    for (let i = 0; sigue?.en_curso && i < INTENTOS_CALIBRACION_AGUA; i++) {
+      await new Promise((r) => setTimeout(r, ESPERA_CALIBRACION_AGUA_MS));
+      // Una pregunta perdida no es un fallo de la calibración: se vuelve a preguntar.
+      sigue = await cliente.calibracionesAgua().then((c) => c[sonda], () => sigue);
+    }
+    const resultado = sigue?.en_curso ? null : (sigue?.ultima?.resultado ?? null);
+    if (resultado === "rechazada") {
+      return respuesta(false, "La sonda no ha admitido ese punto: comprueba la solución, espera a que la lectura no cambie y repítelo.");
+    }
+    if (resultado !== "hecha") {
+      return respuesta(false, "La sonda no ha contestado a la calibración: mira arriba cuántos puntos tiene antes de repetirla.");
+    }
+    try {
+      anotarCalibracionAgua(estacion.id, peticion);
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la calibración de la sonda del agua: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    if (peticion.punto === "borrar") {
+      hechos = 0;
+      return respuesta(true, `${nombreSondaAgua(sonda)} de «${estacion.nombre}» sin calibrar: se ha borrado su calibración.`);
+    }
+    hechos += 1;
+    return respuesta(true, `${nombreSondaAgua(sonda)} calibrada ${textoPuntoAgua(peticion)}.`);
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      const motivos = e.detalles.map((d) => d.motivo).join(", ");
+      return respuesta(false, `${nada}: ${(motivos || e.message).replace(/\.$/, "")}.`);
+    }
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al calibrar el agua de ${estacion.nombre}: ${(e as Error).message}`);
+    return respuesta(false, "No se ha podido calibrar por un error de la web.");
   }
 }
 

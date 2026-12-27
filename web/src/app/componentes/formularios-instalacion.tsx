@@ -78,6 +78,7 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.atomizadores_autoajuste === b.atomizadores_autoajuste &&
     a.atomizadores_rafaga_s?.trim() === b.atomizadores_rafaga_s?.trim() &&
     a.atomizadores_reposo_s?.trim() === b.atomizadores_reposo_s?.trim() &&
+    a.sonda_sustrato_en === b.sonda_sustrato_en &&
     a.correccion_sustrato_c?.trim() === b.correccion_sustrato_c?.trim() &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
@@ -265,6 +266,25 @@ export function FormularioAjustes({
             />
           </CampoCasilla>
         )}
+        {valores.sonda_sustrato && valores.sonda_sustrato_en !== undefined ? (
+          <div className="campos">
+            <Campo
+              etiqueta="Dónde está la sonda"
+              estado={cambiado("sonda_sustrato_en") ? "cambiado" : undefined}
+              ayuda="En el depósito, la placa compensa con ella el pH y la conductividad del agua."
+            >
+              <select
+                id="ajuste-sustrato-en"
+                name="sonda_sustrato_en"
+                value={valores.sonda_sustrato_en}
+                onChange={(e) => setValores((v) => ({ ...v, sonda_sustrato_en: e.target.value }))}
+              >
+                <option value="sustrato">En el sustrato</option>
+                <option value="deposito">En el depósito de agua</option>
+              </select>
+            </Campo>
+          </div>
+        ) : null}
         {conCorreccionSustrato ? (
           <>
             <div className="campos">

@@ -28,6 +28,7 @@ curl http://setops-caja1.local/api/estado
 - [La válvula de dióxido de carbono está bloqueada o no dosifica](#la-válvula-de-dióxido-de-carbono-está-bloqueada-o-no-dosifica)
 - [El riego está bloqueado o no riega](#el-riego-está-bloqueado-o-no-riega)
 - [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
+- [El pH o la conductividad del agua saltan o no cuadran](#el-ph-o-la-conductividad-del-agua-saltan-o-no-cuadran)
 - [La estación se reinicia sola](#la-estación-se-reinicia-sola)
 - [La actualización por WiFi falla](#la-actualización-por-wifi-falla)
 - [La web pide un token o una contraseña](#la-web-pide-un-token-o-una-contraseña)
@@ -126,7 +127,8 @@ llega, pero dañada); `fuera_de_rango`, un sensor dañado.
 **Qué mirar.**
 
 - El campo `mensaje` y qué sensor es: SHT45 (0x44) o SCD40 (0x62). Con otro modelo, el mensaje lo
-  nombra con sus direcciones: SHT31 (0x44 o 0x45), BME280 (0x76 o 0x77), SCD41 (0x62).
+  nombra con sus direcciones: SHT31 (0x44 o 0x45), BME280 (0x76 o 0x77), SCD41 (0x62). Las sondas del agua
+  son pH (0x63) y conductividad (0x64).
 - Que el sensor de temperatura y humedad montado sea el declarado en «Placa y composición»,
   «Modelo de los sensores»: con otro sale `sin_respuesta` aunque el cableado esté bien y su
   dirección conteste en el bus. Un BMP280 no vale como BME280: no mide la humedad.
@@ -364,6 +366,21 @@ tenía; `error_interno`, que no se sabe si se aplicó (mira `fallos` y repite).
 Origen: [hardware.md](hardware.md) («Altitud y calibración del CO₂») y [api.md](api.md)
 («`POST /api/calibracion/co2`»).
 
+## El pH o la conductividad del agua saltan o no cuadran
+
+**Síntoma.** La lectura baila sin que nadie toque el agua, cambia al encender una bomba, o no
+coincide con un medidor de mano. Nada se enciende ni se apaga por ella: solo informa.
+
+| Qué se ve | Causa probable | Qué hacer |
+|---|---|---|
+| Salta, o cambia al encender algo o al meter la otra sonda | Corriente que se fuga al agua: los circuitos no están aislados | Mete la sonda sola en un vaso con la misma agua: si ahí está quieta, es eso. Pon un aislador en cada una ([hardware.md](hardware.md#sondas-de-ph-y-de-conductividad-opcionales)) |
+| «Sin calibrar» en el panel | La sonda no tiene ningún punto guardado | «Mantenimiento» → «pH y conductividad del agua» |
+| Se desvía poco a poco, o tarda en quedarse quieta | Sonda sucia, seca o vieja; toca calibrar | Límpiala y calibra. Si no lo arregla, cambia la sonda |
+| El pH sale fuera de rango o clavado | Cable BNC flojo o mojado, o ampolla rota | Seca y aprieta el conector y mira la ampolla |
+| La conductividad marca casi cero | Sonda fuera del agua o con burbujas | Sumérgela entera y muévela |
+| No sale en el panel | El circuito sigue en modo serie (LED verde) o no le llega corriente | Pásalo a I²C (LED azul) y espera un minuto |
+
+
 ## La estación se reinicia sola
 
 **Síntoma.** Eventos de reinicio (`uptime_s` vuelve a empezar), o alerta de reinicio con
@@ -489,12 +506,13 @@ histórico») y [api.md](api.md) («`GET /api/placa`», «Caídas de la WiFi»).
 | Limpiar los discos de los atomizadores | Sin plazo fijado en los documentos | Con la caja en pausa. No los hagas funcionar en seco: se dañan |
 | Cambiar el filtro HEPA | Sin plazo fijado en los documentos | Hay un filtro de repuesto en la [lista de materiales](hardware.md#lista-de-materiales-para-dos-cajas) |
 | Calibrar el CO₂ | Unas **dos veces al año** o entre cultivos; además, al estrenar el sensor o la caja, al cambiar la altitud y si marca raro | Al aire libre (pasos en [hardware.md](hardware.md), «Calibrar») |
+| Calibrar las sondas de pH y de conductividad | Cada **60 días** como punto de partida; además, al estrenarlas y si no cuadran | «Mantenimiento» → «pH y conductividad del agua», con soluciones nuevas (pasos en [hardware.md](hardware.md#sondas-de-ph-y-de-conductividad-opcionales)) |
 
 La web lleva la cuenta de cada tarea en la subsección **«Mantenimiento»** de la
 estación: pulsa **«Hecho hoy»** al hacerla y avisa cuando vuelve a tocar,
 por horas de atomizador o de ventilador o por días. Sus recordatorios por defecto (filtro
-500 h de ventilador, discos 3 000 h de atomizador, calibración 180 días y limpieza 30
-días) son un punto de partida, no una cifra medida; el del depósito lo pones tú con lo
+500 h de ventilador, discos 3 000 h de atomizador, calibración del CO₂ 180 días, sondas del
+agua 60 días y limpieza 30 días) son un punto de partida, no una cifra medida; el del depósito lo pones tú con lo
 que aguanta el de tu caja ([web/README.md](../web/README.md), «Mantenimiento»).
 
 La pausa apaga atomizadores, ventilador y calentador de 1 a 30 minutos y la caja vuelve

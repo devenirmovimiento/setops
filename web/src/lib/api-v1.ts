@@ -6,6 +6,7 @@
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
 
+import { IDS_SONDAS_AGUA, type IdSondaAgua } from "./api-estacion/agua";
 import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
@@ -173,7 +174,7 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 
 /**
  * Sensores opcionales de la caja, con lo que miden, el riego, el deshumidificador, el aparato de frío y la válvula de CO₂: `null` si la caja no lo lleva (o el
- * firmware no lo conoce). La temperatura del sustrato, la luz y la humedad del suelo son `null` si su sensor no está bien.
+ * firmware no lo conoce). La temperatura del sustrato, la luz, la humedad del suelo, el pH y la conductividad son `null` si su sensor no está bien.
  */
 function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const s = estado?.sensores.sustrato;
@@ -192,6 +193,13 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const suelo = (id: IdSondaSuelo) => {
     const x = estado?.sensores[id];
     return x ? { ok: x.ok, calibrada: x.calibrada, humedad_pct: valoresEnVivo(estado)[id] } : null;
+  };
+  const agua = (id: IdSondaAgua) => {
+    const x = estado?.sensores[id];
+    if (!x) return null;
+    const comun = { ok: x.ok, puntos_calibracion: x.puntos_calibracion, compensacion_c: x.compensacion_c };
+    const valor = valoresEnVivo(estado)[id];
+    return id === "ph" ? { ...comun, ph: valor } : { ...comun, ec_us_cm: valor };
   };
   return {
     sustrato: s ? { ok: s.ok, temperatura_c: valoresEnVivo(estado).sustrato } : null,
@@ -225,6 +233,7 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
     bandeja: b ? { ok: b.ok, con_agua: b.ok === false } : null,
     luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
     ...(Object.fromEntries(IDS_SONDAS_SUELO.map((id) => [id, suelo(id)])) as Record<IdSondaSuelo, ReturnType<typeof suelo>>),
+    ...(Object.fromEntries(IDS_SONDAS_AGUA.map((id) => [id, agua(id)])) as Record<IdSondaAgua, ReturnType<typeof agua>>),
   };
 }
 

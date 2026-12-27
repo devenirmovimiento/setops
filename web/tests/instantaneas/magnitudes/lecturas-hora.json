@@ -69,7 +69,15 @@
       "suelo_2_pct_media": 61,
       "suelo_2_pct_min": 61,
       "suelo_2_pct_max": 61,
-      "suelo_2_pct_n": 5
+      "suelo_2_pct_n": 5,
+      "ph_media": 6.02,
+      "ph_min": 6.02,
+      "ph_max": 6.02,
+      "ph_n": 5,
+      "ec_us_cm_media": 1433.3,
+      "ec_us_cm_min": 1413.3,
+      "ec_us_cm_max": 1453.3,
+      "ec_us_cm_n": 5
     },
     {
       "estacion_id": 1,
@@ -140,7 +148,15 @@
       "suelo_2_pct_media": 61,
       "suelo_2_pct_min": 61,
       "suelo_2_pct_max": 61,
-      "suelo_2_pct_n": 5
+      "suelo_2_pct_n": 5,
+      "ph_media": 6.02,
+      "ph_min": 6.02,
+      "ph_max": 6.02,
+      "ph_n": 5,
+      "ec_us_cm_media": 1433.3,
+      "ec_us_cm_min": 1413.3,
+      "ec_us_cm_max": 1453.3,
+      "ec_us_cm_n": 5
     }
   ],
   [
@@ -213,7 +229,15 @@
       "suelo_2_pct_media": null,
       "suelo_2_pct_min": null,
       "suelo_2_pct_max": null,
-      "suelo_2_pct_n": 0
+      "suelo_2_pct_n": 0,
+      "ph_media": null,
+      "ph_min": null,
+      "ph_max": null,
+      "ph_n": 0,
+      "ec_us_cm_media": null,
+      "ec_us_cm_min": null,
+      "ec_us_cm_max": null,
+      "ec_us_cm_n": 0
     },
     {
       "estacion_id": 2,
@@ -284,7 +308,15 @@
       "suelo_2_pct_media": null,
       "suelo_2_pct_min": null,
       "suelo_2_pct_max": null,
-      "suelo_2_pct_n": 0
+      "suelo_2_pct_n": 0,
+      "ph_media": null,
+      "ph_min": null,
+      "ph_max": null,
+      "ph_n": 0,
+      "ec_us_cm_media": null,
+      "ec_us_cm_min": null,
+      "ec_us_cm_max": null,
+      "ec_us_cm_n": 0
     }
   ]
 ]

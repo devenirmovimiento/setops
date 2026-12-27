@@ -10,12 +10,23 @@ import { db as dbCompartida } from "./db";
 import { PIEZAS_COMPLETAS, llevaLuz, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { recolector } from "./recolector";
 
+/**
+ * Las sondas del agua no salen en la composición: sin estado, las que medían en la última hora
+ * guardada de la caja.
+ */
+function sondasAguaMedidas(estacionId: number, db: DatabaseSync): Pick<PiezasCaja, "ph" | "ec"> {
+  const f = db
+    .prepare("SELECT MAX(ph IS NOT NULL) AS ph, MAX(ec_us_cm IS NOT NULL) AS ec FROM (SELECT ph, ec_us_cm FROM lecturas WHERE estacion_id = ? ORDER BY ts DESC LIMIT 60)")
+    .get(estacionId) as { ph: number | null; ec: number | null };
+  return { ph: f.ph === 1, ec: f.ec === 1 };
+}
+
 /** Qué lleva la estación: por su estado en memoria y, si no lo hay, por su composición vista. */
 export function piezasDeEstacion(estacionId: number, db: DatabaseSync = dbCompartida()): PiezasCaja {
   const estado = recolector().vivo(estacionId)?.estado;
   if (estado) return piezasDeLaCaja(estado);
   try {
-    return piezasDeFoto(fotoVista(estacionId, db));
+    return { ...piezasDeFoto(fotoVista(estacionId, db)), ...sondasAguaMedidas(estacionId, db) };
   } catch {
     return { ...PIEZAS_COMPLETAS };
   }
@@ -32,7 +43,7 @@ export function luzDeEstacion(estacionId: number, db: DatabaseSync = dbCompartid
   }
 }
 
-/** `piezasDeEstacion` de varias estaciones: lee la base una vez, y solo por las que no tienen estado en memoria. */
+/** `piezasDeEstacion` de varias estaciones: lee la base solo por las que no tienen estado en memoria. */
 export function piezasDeEstaciones(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, PiezasCaja> {
   const r = recolector();
   const piezas = new Map<number, PiezasCaja>();
@@ -48,6 +59,6 @@ export function piezasDeEstaciones(estacionIds: readonly number[], db: DatabaseS
   } catch {
     // Sin poder leerlas, como si no se hubieran visto: una caja con todo.
   }
-  for (const id of sinEstado) piezas.set(id, piezasDeFoto(fotos.get(id) ?? null));
+  for (const id of sinEstado) piezas.set(id, { ...piezasDeFoto(fotos.get(id) ?? null), ...sondasAguaMedidas(id, db) });
   return piezas;
 }

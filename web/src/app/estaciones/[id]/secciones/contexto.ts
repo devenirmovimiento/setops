@@ -3,6 +3,7 @@
 // vez por petición y se lo pasa a cada sección (`secciones/*.tsx`); lo que solo usa una
 // sección lo calcula ella.
 
+import { IDS_SONDAS_AGUA } from "@/lib/api-estacion/agua";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { colaQueToca } from "@/lib/que-toca";
@@ -70,6 +71,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
       sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null,
       luzInstalado: datos.sensores.find((x) => x.id === "bh1750")?.instalado ?? null,
       sueloInstaladas: IDS_SONDAS_SUELO.filter((id) => datos.sensores.some((x) => x.id === id && x.instalado)),
+      aguaInstaladas: IDS_SONDAS_AGUA.filter((id) => datos.sensores.some((x) => x.id === id && x.instalado)),
       scd40Instalado: datos.sensores.find((x) => x.id === "scd40")?.instalado ?? null,
     }));
   let composicionPromesa: Promise<{ piezas: ReturnType<typeof leerPiezas> }> | null = null;

@@ -3,6 +3,7 @@
 // web anotan lo que hace la persona (cambio de consignas, alta). Se borran con la estación.
 
 import type { DatabaseSync } from "node:sqlite";
+import { VALORES_PUNTO_AGUA, nombreSondaAgua, type PeticionCalibracionAgua } from "./api-estacion/agua";
 import type { CalibracionSuelo, IdSondaSuelo } from "./api-estacion/suelo";
 import { nombreSalida, nombreSondaSuelo, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
@@ -29,6 +30,7 @@ export type TipoEvento =
   | "ajustes"
   | "calibracion_co2"
   | "calibracion_suelo"
+  | "calibracion_agua"
   | "pausa"
   | "pausa_fin"
   | "prueba_salida"
@@ -301,6 +303,28 @@ export function anotarCalibracionSuelo(estacionId: number, sonda: IdSondaSuelo, 
       gravedad: "info",
       mensaje: `${nombreSondaSuelo(sonda)} calibrada desde la web: ${puntos.seco_mv} mV al aire y ${puntos.mojado_mv} mV en agua`,
       datos: { sonda, ...puntos },
+    },
+    ts_s,
+    db,
+  );
+}
+
+/** El punto de una calibración, dicho: «en pH 7», «en seco», «con un patrón de 1.413 µS/cm». */
+export function textoPuntoAgua({ punto, valor }: PeticionCalibracionAgua): string {
+  const v = (valor ?? VALORES_PUNTO_AGUA[punto]?.fabrica ?? 0).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+  if (punto === "seco") return "en seco";
+  return punto === "patron" ? `con un patrón de ${v} µS/cm` : `en pH ${v}`;
+}
+
+/** Apunta un punto de calibración de una sonda del agua puesto desde la web. */
+export function anotarCalibracionAgua(estacionId: number, peticion: PeticionCalibracionAgua, ts_s?: number, db?: DatabaseSync): number | null {
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: "calibracion_agua",
+      gravedad: "info",
+      mensaje: `${nombreSondaAgua(peticion.sonda)} calibrada desde la web ${textoPuntoAgua(peticion)}`,
+      datos: { ...peticion },
     },
     ts_s,
     db,

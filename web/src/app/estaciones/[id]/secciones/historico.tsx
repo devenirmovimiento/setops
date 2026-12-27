@@ -1,6 +1,7 @@
 // Sección «Histórico» del panel de una estación: las gráficas del periodo con las franjas de
 // sus actuadores y, en su subpágina, la actividad de las salidas y la descarga en CSV.
 
+import { IDS_SONDAS_AGUA } from "@/lib/api-estacion/agua";
 import Link from "@/app/componentes/enlace";
 import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
@@ -76,6 +77,10 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const suelo = (["suelo_1", "suelo_2"] as const)
     .map((clave) => ({ clave, columna: REGISTRO_MAGNITUDES[clave].columna }))
     .filter(({ clave, columna }) => estacionConMagnitud(estacion.id, clave, puntos.some((p) => p[columna] !== null)));
+  // El pH y la conductividad del agua, cada una en la suya: no comparten escala.
+  const agua = IDS_SONDAS_AGUA.map((clave) => ({ clave, columna: REGISTRO_MAGNITUDES[clave].columna })).filter(({ clave, columna }) =>
+    estacionConMagnitud(estacion.id, clave, puntos.some((p) => p[columna] !== null)),
+  );
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = {
     puntos,
@@ -212,6 +217,9 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
             {...comun}
           />
         ) : null}
+        {agua.map(({ clave, columna }) => (
+          <Grafica key={clave} {...propsGrafica(clave)} id={clave} serie={puntos.map((p) => ({ t: p.t, v: p[columna] }))} {...comun} />
+        ))}
         {profundo ? (
           <Grafica
             {...propsGrafica("vpd")}

@@ -27,6 +27,7 @@ import {
   type AjustesParciales,
   type DetalleError,
   type EstadoAutoajuste,
+  type LugarSonda,
 } from "./api-estacion/tipos";
 
 /** Referencia que se propone al calibrar: aire exterior. */
@@ -56,6 +57,8 @@ export interface ValoresAjustes {
    * marcada: sin ella el campo no se enseña y la corrección guardada no cambia.
    */
   correccion_sustrato_c?: string;
+  /** Solo si el firmware lo trae (capacidad `ph_ec`), y también solo con la sonda marcada. */
+  sonda_sustrato_en?: string;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
@@ -71,6 +74,7 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   correccion_sustrato_c: "Corrección de la sonda del sustrato",
+  sonda_sustrato_en: "Dónde está la sonda de temperatura",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
 
@@ -137,6 +141,7 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
     ...(a.atomizadores_rafaga_s !== undefined ? { atomizadores_rafaga_s: String(a.atomizadores_rafaga_s) } : {}),
     ...(a.atomizadores_reposo_s !== undefined ? { atomizadores_reposo_s: String(a.atomizadores_reposo_s) } : {}),
     ...(a.correccion_sustrato_c !== undefined ? { correccion_sustrato_c: textoDecimal(a.correccion_sustrato_c) } : {}),
+    ...(a.sonda_sustrato_en !== undefined ? { sonda_sustrato_en: a.sonda_sustrato_en } : {}),
   };
 }
 
@@ -323,6 +328,9 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
       : {}),
     ...rafagaCaja,
     ...(correccionSustrato !== undefined ? { correccion_sustrato_c: correccionSustrato } : {}),
+    ...(base.sonda_sustrato_en !== undefined
+      ? { sonda_sustrato_en: ((valores.sonda_sustrato && valores.sonda_sustrato_en) || base.sonda_sustrato_en) as LugarSonda }
+      : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
@@ -334,7 +342,8 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
 }
 
 /** Un ajuste para leer: «instalado», «620 m», «+1,5 %», «ventilador y calentador». */
-export function textoAjuste(campo: keyof Ajustes, v: boolean | number | readonly string[]): string {
+export function textoAjuste(campo: keyof Ajustes, v: boolean | number | string | readonly string[]): string {
+  if (typeof v === "string") return v === "deposito" ? "en el depósito" : "en el sustrato";
   if (typeof v === "object") {
     return v.length === 0 ? "ninguna" : v.map((id) => (NOMBRES_ACTUADOR[id] ?? id).toLowerCase()).join(" y ");
   }

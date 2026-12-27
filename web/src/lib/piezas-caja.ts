@@ -20,15 +20,18 @@ export interface PiezasCaja {
   calentador: boolean;
   /** El sensor de CO₂ (SCD40). */
   co2: boolean;
+  /** Las sondas del agua, de pH y de conductividad: al revés que lo demás, no vienen de serie. */
+  ph: boolean;
+  ec: boolean;
 }
 
-/** Una caja con todo: lo que se supone mientras no se sabe otra cosa. */
-export const PIEZAS_COMPLETAS: PiezasCaja = { atomizadores: true, ventilador: true, calentador: true, co2: true };
+/** Una caja con todo lo de serie: lo que se supone mientras no se sabe otra cosa. */
+export const PIEZAS_COMPLETAS: PiezasCaja = { atomizadores: true, ventilador: true, calentador: true, co2: true, ph: false, ec: false };
 
 /** Lo mínimo del estado que mira `piezasDeLaCaja`; tolera que falte cualquier parte. */
 export type EstadoConPiezas = {
   actuadores?: Partial<Record<string, Pick<EstadoEstacion["actuadores"][string], "instalado" | "funcion">>> | null;
-  sensores?: { scd40?: { instalado?: boolean } | null } | null;
+  sensores?: { scd40?: { instalado?: boolean } | null; ph?: object | null; ec?: object | null } | null;
 };
 
 /**
@@ -39,8 +42,9 @@ export type EstadoConPiezas = {
  *   atomizadores de siempre pero con un atomizador añadido instalado sí tiene niebla.
  * - `co2` es `false` solo si el estado dice `sensores.scd40.instalado: false`. Un SCD40 que
  *   falla sigue instalado: eso es un fallo, no una caja sin sensor.
+ * - `ph` y `ec`, las sondas del agua que la placa ha encontrado; sin saberlo, `false`.
  * - Sin estado (`null`, la caja no ha respondido nunca) o con campos que faltan (un firmware
- *   anterior no manda `sensores.scd40.instalado`; un actuador que no viene), **todo `true`**,
+ *   anterior no manda `sensores.scd40.instalado`; un actuador que no viene), **todo lo de serie, `true`**,
  *   como hasta ahora: solo se oculta lo que la caja ha dicho que no lleva.
  */
 export function piezasDeLaCaja(estado: EstadoConPiezas | null | undefined): PiezasCaja {
@@ -52,6 +56,8 @@ export function piezasDeLaCaja(estado: EstadoConPiezas | null | undefined): Piez
     ventilador: hay("extraccion"),
     calentador: hay("calor"),
     co2: estado.sensores?.scd40?.instalado !== false,
+    ph: Boolean(estado.sensores?.ph),
+    ec: Boolean(estado.sensores?.ec),
   };
 }
 

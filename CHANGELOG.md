@@ -10,6 +10,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.42.0 y web) **pH y conductividad del agua, para hidroponía.** Dos sondas opcionales, con los
+  circuitos EZO de Atlas Scientific en el bus I²C: la placa las encuentra sola y, sin ellas, nada cambia ni
+  da fallo. Solo informan: no hay ninguna salida que dosifique. La lectura se compensa con la sonda de
+  temperatura si se dice que está en el agua («Dónde está la sonda», en los ajustes de la instalación; de
+  fábrica, en el sustrato) y, si no, a 25 °C. La web las enseña en «Ahora», las guarda, las pinta y las
+  exporta; las calibra paso a paso en «Mantenimiento», con la contraseña de actualización y un
+  recordatorio cada 60 días; y avisa si el agua lleva 30 min fuera de la franja de pH o de conductividad
+  del perfil (nueva y opcional; la traen los de lechuga, albahaca y pimiento) o si una sonda está sin
+  calibrar. También en `/api/v1`, Prometheus, Home Assistant y el simulador (`--sondas-agua`). No van en el
+  historial que guarda la placa: si la web está apagada, esos minutos quedan sin pH ni conductividad. Con un
+  firmware anterior solo se pierden esas dos medidas. Sin probar aún con sondas reales. Tamaño: 1421664
+  bytes de 1966080 (72,3 %).
 - (firmware 0.41.0 y web) **CO₂ para plantas, con techo fijo y cortes de seguridad.** Una salida nueva de
   función «CO₂», una por caja, para la electroválvula normalmente cerrada de una botella con regulador. Por
   debajo del «CO₂ mínimo» de las consignas (nuevo y opcional, de 600 a 1200 ppm, a 200 del máximo como poco)

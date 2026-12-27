@@ -2010,7 +2010,8 @@ estaba bien), `wifi_rssi_dbm`, `uptime_s` y, si la caja lleva sonda en el sustra
 sonda o con la sonda caída: nunca su último valor); con sensor de luz (`sensores.bh1750`,
 capacidad `bh1750`), igual en `luz_lux` (migración 61), y con sondas de humedad del suelo
 (`sensores.suelo_1` y `suelo_2`, capacidad `suelo`), en `suelo_1_pct` y `suelo_2_pct` (migración
-62; vacías también sin calibrar). Las lecturas anteriores a estas columnas
+62; vacías también sin calibrar), y con sondas del agua (`sensores.ph` y `ec`, capacidad `ph_ec`), en
+`ph` y `ec_us_cm` (migración 65). Las lecturas anteriores a estas columnas
 las tienen vacías. Las salidas añadidas (capacidad `salidas_extra`) guardan la suya aparte,
 en `actividad_salidas` (migración 39). El histórico promedia la actividad en los mismos cubos que las
 lecturas y la dibuja en franjas bajo cada gráfica: las añadidas, bajo la de lo que mueven
@@ -2298,7 +2299,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   del historial de la estación (arriba). Las últimas son `sustrato_c`, la temperatura de la
   sonda del sustrato (vacía si la caja no la lleva), y `hr_maxima_pct` y `t_maxima_c`, los
   máximos que ventilan de ese minuto (vacías sin máximo), `luz_lux`, la luz medida (vacía en
-  las cajas sin sensor de luz), y `suelo_1_pct` y `suelo_2_pct`, la humedad del suelo de cada sonda; van al final para no mover las
+  las cajas sin sensor de luz), `suelo_1_pct` y `suelo_2_pct`, la humedad del suelo de cada sonda, y `ph` y `ec_us_cm`, las del agua; van al final para no mover las
   columnas de quien ya lee el CSV por posición. Detrás, si la caja tiene salidas añadidas con
   actividad en esos días, una columna `<id>_on` por cada una (`atomizador_c_on`, `luz_on`…, de
   `actividad_salidas`); sin ellas, la cabecera es la de siempre.
@@ -2346,8 +2347,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `estacion` y `coste` (el de las salidas con precio).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂, temperatura y
-  temperatura del sustrato (columnas `sustrato_c_*`, migración 18), luz (`luz_lux_*`) y humedad del suelo (`suelo_1_pct_*` y
-  `suelo_2_pct_*`), la
+  temperatura del sustrato (columnas `sustrato_c_*`, migración 18), luz (`luz_lux_*`), humedad del suelo (`suelo_1_pct_*` y
+  `suelo_2_pct_*`) y pH y conductividad del agua (`ph_*` y `ec_us_cm_*`), la
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
   entraron en cada media (para combinar horas sin sesgo). Las salidas añadidas se resumen a la
   vez en `actividad_salidas_hora`, y la retención borra sus minutos igual (solo de horas ya
@@ -2538,7 +2539,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Las sondas
   de humedad del suelo se calibran en «Mantenimiento», «Humedad del suelo» (solo sale si la caja
   lleva alguna): el asistente mide al aire, mide en agua y guarda los dos puntos con la contraseña
-  de actualización; hasta ese último paso no cambia nada en la placa. Los
+  de actualización; hasta ese último paso no cambia nada en la placa. Las de pH y de conductividad del
+  agua, en «pH y conductividad del agua», también solo si la caja las lleva
+  (`src/app/componentes/formulario-agua.tsx`): ahí cada punto se guarda en la sonda al ponerlo, así que cada
+  paso pide la contraseña y se empieza siempre por el que borra los demás. Los
   Con la capacidad `composicion` (firmware 0.21.0) lo que conmuta cada salida, su polaridad y
   sus pines no están aquí: «Instalación» enlaza a la subsección **«Placa y composición»** (abajo).
   «Potencia del ventilador» se desactiva, con la explicación, si su conmutador no admite PWM
@@ -2704,6 +2708,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   se riega en esa fase (de 5 a 80 %; vacío, no lo toca). Al aplicarlo, a mano o en un cambio de fase, la
   web cambia solo `riego.umbral_pct` en `/api/funciones`: nunca enciende el riego ni toca la dosis, la
   pausa o el tope. En una caja sin bomba aplica lo demás y lo dice.
+- **Franja del agua de un perfil** (`src/lib/franja-agua.ts` y `src/lib/franja-caja.ts`; columnas `ph_minimo`,
+  `ph_maximo`, `ec_minima_us_cm` y `ec_maxima_us_cm` de `perfiles`, migración 65): entre qué pH y qué
+  conductividad se quiere el agua en esa fase. **Solo avisa** (alerta `agua_fuera`), en las cajas con esas
+  sondas y según el perfil de la fase en curso: no se manda a la placa y no hay dosificación. Vacía, no
+  avisa. La traen los perfiles de lechuga, albahaca y pimiento (fuente OSU-H).
 - **Horario de luz de un perfil** (`src/lib/horario-luz.ts` y `src/lib/luz-caja.ts`; columnas
   `luz_*` de `perfiles`, migración 60): un perfil puede decir a qué hora enciende y apaga
   la luz, un tramo de 1 min a 20 h (los límites de la placa, que se comprueban al guardarlo y antes
@@ -2778,7 +2787,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
   abreviadas). `luz` (desde la versión 2; un archivo de la 1 se sigue leyendo, sin horario) es el
   tramo en minutos, `"apagada"` o `null` si el perfil no toca la luz. `riego_umbral_pct` (desde la versión 3) es el
-  umbral del riego, o `null` si no lo toca. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
+  umbral del riego, o `null` si no lo toca. `agua` (desde la versión 4) es la franja, `{"ph": {"minimo": 6, "maximo": 7}, "ec": null}`, o `null`. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
   ventila, `"maxima_pct"` (humedad) o `"maxima_c"` (temperatura). `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
   `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
   con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
@@ -2843,6 +2852,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Filtro HEPA (`filtro`) | horas de ventilador desde el último cambio | 500 h (`SETOPS_MANTENIMIENTO_FILTRO_H`) |
   | Discos de los atomizadores (`discos`) | horas de atomizador desde el último cambio | 3 000 h (`SETOPS_MANTENIMIENTO_DISCOS_H`) |
   | Calibración del CO₂ (`calibracion_co2`) | días desde la última; cuenta también cada recalibración hecha desde «Instalación» (evento `calibracion_co2` de gravedad «info») | 180 días (`SETOPS_MANTENIMIENTO_CALIBRACION_DIAS`) |
+  | Calibración del pH y de la conductividad (`calibracion_ph`, `calibracion_ec`) | días desde la última, hecha desde el asistente (evento `calibracion_agua`) o apuntada a mano; solo en las cajas que llevan esa sonda | 60 días para las dos (`SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS`); criterio nuestro |
   | Limpieza de la caja (`limpieza`) | días desde la última | 30 días (`SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS`) |
 
   Las horas salen de la actividad guardada de cada minuto (`lecturas`, suma de las
@@ -3781,6 +3791,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | PSU-M, PSU-H* | Penn State Extension, [*Growing Microgreens*](https://extension.psu.edu/growing-microgreens) y [*Growing Herbs Indoors*](https://extension.psu.edu/growing-herbs-indoors) |
   | MSS-M* | Mississippi State University Extension, [P2857](https://extension.msstate.edu/sites/default/files/publications/P2857_WEBrev.pdf) |
   | UKY-L | University of Kentucky, [*Hydroponic Lettuce Production in Controlled Environments*, CCD-CP-63](https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf) |
+  | OSU-H* | Oklahoma State University Extension, [*Electrical Conductivity and pH Guide for Hydroponics*, HLA-6722](https://extension.okstate.edu/fact-sheets/electrical-conductivity-and-ph-guide-for-hydroponics.html): pH y conductividad del agua de la lechuga, la albahaca y el pimiento |
   | CU-L*, RU-L* | Cornell CEA, [*Leafy Greens*](https://cea.cals.cornell.edu/files/2019/06/GPNOctober2016_LeafyGreens.pdf), y Rutgers, [*Environment Control*](https://horteng.envsci.rutgers.edu/fhenv.htm) |
   | SK-A* | Gobierno de Saskatchewan, [*Basil*](https://saskatchewan.ca/business/agriculture-natural-resources-and-industry/agribusiness-farmers-and-ranchers/crops-and-irrigation/field-crops/specialty-crops/herbs-and-spices/basil) |
   | GG-A | Greenhouse Grower, [*Managing Air Temperatures for Basil*](https://www.greenhousegrower.com/production/crop-inputs/managing-air-temperatures-for-basil-growth-and-development/) (ensayo de Iowa State) |
@@ -3979,7 +3990,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
   que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la
   zona), `estacion` y una columna por magnitud (`humedad_pct`, `temperatura_c`, `co2_ppm`,
-  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `luz_lux`, `suelo_1_pct`, `suelo_2_pct`, `atomizador_a_pct`…, y `salida_<id>_pct` por cada
+  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `luz_lux`, `suelo_1_pct`, `suelo_2_pct`, `ph`, `ec_us_cm`, `atomizador_a_pct`…, y `salida_<id>_pct` por cada
   salida añadida elegida, vacía en la caja que no la tiene), a la resolución de la
   página (la cabecera `X-Setops-Resolucion` la dice). Cada gráfica se descarga además como
   **PNG o SVG** con «Descargar la imagen: PNG · SVG» debajo: la imagen lleva su título, su leyenda y
@@ -4097,7 +4108,7 @@ cada mes, según lo largo del tramo.
 ### Cómo añadir una magnitud
 
 Todo lo que la web mide o calcula de una caja (humedad, temperatura, CO₂, VPD, punto de rocío,
-sustrato, micelio, luz, humedad del suelo) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
+sustrato, micelio, luz, humedad del suelo, pH y conductividad del agua) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
 unidad, decimales, color, columna de la base, consigna, rango plausible, sensor del que depende y
 cómo se llama en los CSV, en Prometheus, en `/api/v1` y en Home Assistant. De ahí salen el
 histórico y sus resúmenes por hora, el explorador, las tarjetas, las condiciones de las reglas,
@@ -4418,9 +4429,9 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
-  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco`, `riego_tope` y `co2_tope`.
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso` ni `reinicio` (graves),
-  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
+  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
   la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
@@ -4464,9 +4475,11 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Luz encendida que no se mide (`luz_no_medida`) | en una caja con sensor de luz (`sensores.bh1750`), alguna luz lleva 15 min seguidos encendida y se miden menos de 100 lx: foco fundido, cable, relé o el sensor tapado. Gravedad «aviso». Con todas las encendidas por debajo del 20 % de brillo (amanece o atardece), con el sensor caído o en pausa no hay veredicto. De noche tampoco: sigue activa hasta que se vuelva a medir luz, en vez de saltar otra vez cada día. Si la luz está apagada por falta de hora o por temperatura, avisan `sin_hora` y `luz_cortada` | se mide luz con ella encendida; también si la caja deja de llevar el sensor o la luz, o queda fuera de servicio | `SETOPS_ALERTA_LUZ_MEDIDA_MIN` (15; `no` apaga esta y la siguiente) y `SETOPS_ALERTA_LUZ_LUX` (100; también es el umbral de las horas de luz del día) |
 | Luz medida con la luz apagada (`luz_inesperada`) | la contraria: todas las luces de la caja llevan 15 min apagadas y se miden 100 lx o más: relé pegado o luz de fuera. Gravedad «aviso». En pausa de mantenimiento no cuenta (la caja está abierta). Si en la tuya entra luz de la habitación, sube el umbral o cállala en esa caja | se deja de medir luz con ellas apagadas, o por lo mismo que la anterior | las mismas |
 | Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano o, si la caja tiene el riego encendido, mirar por qué no ha regado. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
+| Agua fuera de su franja (`agua_fuera`, clave `ph` o `ec`) | el pH o la conductividad del agua lleva 30 min fuera de la franja del perfil de la fase en curso; dice hacia dónde y que la caja no la corrige. Gravedad «aviso». Sin franja, no salta; con la sonda en fallo o sin calibrar no hay veredicto | vuelve a entrar en la franja con 0,1 de pH o 50 µS/cm de margen; también si el perfil deja de tener franja, la caja deja de llevar la sonda o queda fuera de servicio | `SETOPS_ALERTA_AGUA_MIN` (30) |
+| Sonda del agua sin calibrar (`agua_sin_calibrar`, clave `ph` o `ec`) | la sonda dice que tiene 0 puntos de calibración durante 60 min. Gravedad «aviso» | se calibra, o la caja deja de llevarla | `SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN` (60) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
-| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
+| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
 | *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla en
@@ -4742,7 +4755,7 @@ estación»); no tiene pestaña ni entrada propia en la barra.
 - Sus bloques (con todo el detalle): **Chip, red y diagnóstico** (`#placa`, en la
   subsección «Diagnóstico»): lo de `GET /api/placa` (chip, red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo) y los pines ocupados. **Sensores**: una fila por sensor
-  (SHT45, SCD40, nivel del depósito, sonda del sustrato, si la placa lo ha encontrado, el de luz, y las sondas de humedad del suelo que lleve) con si está configurado, si se ha
+  (SHT45, SCD40, nivel del depósito, sonda del sustrato, si la placa lo ha encontrado, el de luz, las sondas de humedad del suelo que lleve y las del agua que haya encontrado) con si está configurado, si se ha
   detectado, su dirección I²C o su pin, su última lectura con la hora, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor, y la **corrección de calibración del SHT45**
@@ -4988,6 +5001,9 @@ npm run simulador -- --sin-modelos-sensor  # firmware anterior al 0.38.0: no dic
 npm run simulador -- --sensor-clima bme280 # sensor de temperatura y humedad: sht45, sht31 o bme280
 npm run simulador -- --sensor-co2 scd41    # sensor de CO₂: scd40 o scd41
 npm run simulador -- --sin-suelo           # firmware anterior al 0.36.0: no conoce las sondas de humedad del suelo
+npm run simulador -- --sondas-agua --sonda-sustrato --clave-ota una-clave  # con sondas de pH y de conductividad del agua: el pH sube despacio y la EC, según se evapora el agua
+npm run simulador -- --agua-sin-calibrar --clave-ota una-clave  # las mismas, sin calibrar, para probar el asistente
+npm run simulador -- --sin-ph-ec           # firmware anterior al 0.42.0: no conoce las sondas del agua
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
@@ -5157,7 +5173,8 @@ devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el
 `f foco` / `r foco` funden y cambian los focos (alerta `luz_no_medida`) y `f claridad` /
 `r claridad` meten y quitan luz de fuera (de noche, alerta `luz_inesperada`). Con
 `--sonda-suelo`, `f suelo` / `r suelo` sueltan y conectan las sondas, `regar` moja la tierra y
-`suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con una bomba de
+`suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con `--sondas-agua`,
+`f ph` / `r ph` y `f ec` / `r ec` sueltan y conectan las del agua, y `agua nueva` la cambia. Con una bomba de
 riego, `f riego` / `r riego` la dejan sin agua o se la devuelven y, con `--bandeja`, `f bandeja` /
 `r bandeja` ponen agua en la bandeja o la vacían. `f secado` / `r secado` llenan y vacían el depósito
 del deshumidificador, y `f frio` / `r frio` averían y arreglan el aparato de frío. Con una válvula de CO₂, `f botella` /
@@ -5593,6 +5610,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche y su horario de luz |
 | `src/lib/horario-luz.ts`, `src/lib/luz-caja.ts` | Horario de luz de un perfil: validación, textos y campos; y ponerlo en la caja y decir cómo la tiene |
+| `src/lib/franja-agua.ts`, `src/lib/franja-caja.ts` | Franja de pH y de conductividad de un perfil: validación, textos y campos; y la que toca ahora en una caja |
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |

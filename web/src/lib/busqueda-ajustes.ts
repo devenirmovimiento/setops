@@ -54,6 +54,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     claves: "calibrar calibracion sonda humedad suelo tierra maceta riego regar seco capacitiva aire agua",
   },
   {
+    seccion: "agua",
+    detalle: "calibrar las sondas de pH y de conductividad",
+    claves: "calibrar calibracion sonda ph ec conductividad agua deposito hidroponia hidroponico nutrientes sales patron tampon acidez",
+  },
+  {
     seccion: "firmware",
     detalle: "actualizar el firmware de la placa",
     claves: "actualizar actualizacion ota version nueva subir binario release automatico",

@@ -12,6 +12,7 @@
 // de cultivo y las alertas van como líneas verticales, también listadas en texto; igual los reinicios de
 // la placa en la gráfica de su señal WiFi (bloque «Salud» de /placas/<id>).
 
+import { sufijoUnidad } from "@/lib/magnitudes";
 import {
   ALTO_ESTRECHO,
   ALTO_GRAFICA,
@@ -214,7 +215,7 @@ export function Grafica(props: Props) {
     ? `, con ${segunda.nombrePrincipal.toLowerCase()} en línea continua y ${segunda.nombre.toLowerCase()} en línea de raya y punto`
     : "";
   const idResumen = `resumen-${campo ?? props.id}`;
-  const conUnidad = (v: number) => `${fmt(v, decimales)} ${unidad}`;
+  const conUnidad = (v: number) => `${fmt(v, decimales)}${sufijoUnidad(unidad)}`;
   const frase = (r: typeof resumen) =>
     r
       ? `En el periodo: mínimo ${conUnidad(r.minimo)}, máximo ${conUnidad(r.maximo)}, ` +
@@ -291,7 +292,7 @@ export function Grafica(props: Props) {
       className={tono}
       data-grafica-lineas={tono}
       titulo={titulo}
-      meta={ultimo ? `último promedio ${fmt(ultimo.v as number, decimales)} ${unidad}` : null}
+      meta={ultimo ? `último promedio ${fmt(ultimo.v as number, decimales)}${sufijoUnidad(unidad)}` : null}
       antes={
         props.nota ? (
           <Explicacion resumen="Qué es">
@@ -369,13 +370,13 @@ export function Grafica(props: Props) {
             etiqueta={`Tabla de ${titulo}`}
             caption={
               <>
-                {titulo}: media de cada hora, en {unidad}. Horas en la zona {zona}.
+                {titulo}: media de cada hora{unidad ? `, en ${unidad}` : ""}. Horas en la zona {zona}.
               </>
             }
             columnas={[
               "Hora",
-              `${segunda ? segunda.nombrePrincipal : titulo} (${unidad})`,
-              ...(segunda ? [`${segunda.nombre} (${unidad})`] : []),
+              `${segunda ? segunda.nombrePrincipal : titulo}${unidad ? ` (${unidad})` : ""}`,
+              ...(segunda ? [`${segunda.nombre}${unidad ? ` (${unidad})` : ""}`] : []),
             ]}
             filas={porHora.map((f) => {
               const s = porHoraSegunda.get(f.t) ?? null;

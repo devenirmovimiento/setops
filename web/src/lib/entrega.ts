@@ -205,6 +205,8 @@ export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | nul
   if (estado?.sensores.bandeja) lista.push("flotador de la bandeja del riego");
   if (estado?.sensores.bh1750) lista.push("sensor de luz");
   for (const id of IDS_SONDAS_SUELO) if (estado?.sensores[id]) lista.push(nombreSondaSuelo(id).toLowerCase());
+  if (estado?.sensores.ph) lista.push("sonda de pH");
+  if (estado?.sensores.ec) lista.push("sonda de conductividad");
   return lista;
 }
 
