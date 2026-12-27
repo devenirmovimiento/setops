@@ -16,7 +16,7 @@
 // - Sus lecturas por minuto de los últimos `--dias` días, generadas avanzando
 //   `EstacionSimulada` segundo a segundo en este mismo proceso (sin HTTP), y los resúmenes
 //   por hora de `lecturas_hora`. Las cajas de plantas, menos: caja4, desde que empezó su cultivo,
-//   y caja3, dos semanas (`diasDeHistorico`).
+//   y caja3, una semana (`diasDeHistorico`).
 // - Siete cultivos (todo con nombre fijo «… de demostración»):
 //   - «Gírgola de demostración», cerrado en caja1 (agotado), con tres oleadas y el lote del
 //     proveedor del que viene;
@@ -144,7 +144,7 @@ export interface EstacionDemostracion {
 export const ESTACIONES_DEMOSTRACION = [
   { nombre: "caja1", direccion: "127.0.0.1:8081", conCalentador: true, semilla: 1 },
   { nombre: "caja2", direccion: "127.0.0.1:8082", conCalentador: false, semilla: 2 },
-  { nombre: "caja3", direccion: "127.0.0.1:8083", conCalentador: true, semilla: 3, cultivo: { especie: "albahaca", dias: 56 }, diasDeHistorico: 14 },
+  { nombre: "caja3", direccion: "127.0.0.1:8083", conCalentador: true, semilla: 3, cultivo: { especie: "albahaca", dias: 56 }, diasDeHistorico: 7 },
   { nombre: "caja4", direccion: "127.0.0.1:8084", conCalentador: true, semilla: 4, cultivo: { especie: "rabano", dias: 5 } },
 ] as const satisfies readonly EstacionDemostracion[];
 

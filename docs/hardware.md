@@ -35,9 +35,10 @@ de contraste.
 
 ## Variantes de caja
 
-Todas llevan el mismo ESP32 con el mismo firmware y un SHT45, que es obligatorio. Lo que la caja
-no lleva se declara ausente en la placa («Asignación de pines»; firmware 0.31.0). El recinto y
-el montaje de cada una están en el paso 1 de la guía de construcción de la web (`/construir`).
+Todas llevan el mismo ESP32 con el mismo firmware y un SHT45 (u otro de «Otros modelos de sensor»),
+que es obligatorio. Lo que la caja no lleva se declara ausente en la placa («Asignación de pines»;
+firmware 0.31.0). El recinto y el montaje de cada una están en el paso 1 de la guía de construcción
+de la web (`/construir`).
 
 | Pieza | Caja de setas | Propagador | Microgreens | Armario de plantas |
 |---|---|---|---|---|

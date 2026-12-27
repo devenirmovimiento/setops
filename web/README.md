@@ -622,8 +622,9 @@ SETOPS_DEMO=si npm start   # o con Node, tras npm run build
 ```
 
 Sin volumen: no hay nada que guardar. Arrancar lleva lo que tarde la siembra (con 60 días,
-unos 20 a 45 s según la máquina; la web no responde hasta que acaba), así que la comprobación
-de salud necesita margen (90 s). Con 60 días la base ocupa unos 60 MB en la carpeta temporal
+entre 50 y 110 s medidos en un PC de escritorio, según lo ocupado que esté; la web no responde hasta que acaba),
+así que la comprobación de salud necesita margen (180 s o más; con menos días en `SETOPS_DEMO_DIAS`
+tarda en proporción). Con 60 días la base ocupa unos 60 MB en la carpeta temporal
 y el proceso, con las cuatro cajas dentro, unos 150 a 200 MB de memoria. Delante, un proxy con
 HTTPS y un límite de peticiones por IP: las lecturas caras (CSV largos, gráficas de meses)
 son lo único que se puede abusar.
@@ -5441,7 +5442,7 @@ SETOPS_DB=datos/demo.db npm run dev
 Deja cuatro estaciones, con la MAC del simulador y sus direcciones (de `127.0.0.1:8081` a
 `:8084`): `caja1` y `caja2` (sin calentador), de setas; `caja3`, un armario de albahaca, y `caja4`,
 unas bandejas de microgreens de rabanito, las dos con su cultivo en curso, sus fases, su diario y sus
-fotos, y con el histórico justo (14 días la de albahaca, los de su cultivo la de brotes); las lecturas por minuto de los últimos `--dias`
+fotos, y con el histórico justo (7 días la de albahaca, los de su cultivo la de brotes); las lecturas por minuto de los últimos `--dias`
 días (por defecto 60, como mucho 400), generadas avanzando la estación simulada segundo a
 segundo dentro del propio script, sin HTTP; los resúmenes por hora de `lecturas_hora`; un
 cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaciones de los

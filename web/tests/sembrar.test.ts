@@ -132,7 +132,7 @@ describe("npm run sembrar", () => {
     const inicio = Math.floor(AHORA / 60) * 60 - 2 * 86_400;
     expect(contar(db, "SELECT COUNT(*) AS n FROM eventos WHERE ts < ? OR ts > ?", inicio, AHORA)).toBe(0);
     db.close();
-  }, 30_000);
+  }, 90_000);
 
   it("trae una caja de plantas y una de brotes, cada una con su cultivo, su fase, su luz y su diario con fotos", () => {
     const db = abrirBaseDeDatos(":memory:");
@@ -161,7 +161,7 @@ describe("npm run sembrar", () => {
       expect(hr).toBeLessThan(80);
     }
     db.close();
-  }, 30_000);
+  }, 90_000);
 
   it("la foto grande de la demo sale de sharp en JPEG reducido en sus dos tamaños", async () => {
     const db = abrirBaseDeDatos(":memory:");
@@ -177,7 +177,7 @@ describe("npm run sembrar", () => {
       expect(r!.datos.length).toBeLessThan(grande.bytes);
     }
     db.close();
-  }, 30_000);
+  }, 90_000);
 
   it("siembra tareas, inventario, una receta con oleadas, linaje, fotos, reglas con disparos y papelera", () => {
     const db = abrirBaseDeDatos(":memory:");
@@ -328,7 +328,7 @@ describe("npm run sembrar", () => {
     expect(vida.fases.length).toBeGreaterThanOrEqual(4);
     expect(vida.hitos.length).toBeGreaterThan(0);
     db.close();
-  }, 30_000);
+  }, 90_000);
 
   it("con una semana, el depósito vencido de caja1 sale ya activo y sin ver, como lo daría el motor", () => {
     const db = abrirBaseDeDatos(":memory:");
@@ -343,7 +343,7 @@ describe("npm run sembrar", () => {
     ]);
     expect(centro.pendientes[0]).toMatchObject(textosVencido(vencidos[0]));
     expect(centro.nuevas).toBe(1);
-  }, 60_000);
+  }, 90_000);
 
   it("las urgencias y las fases salen igual a cualquier hora y en cualquier zona", () => {
     const casos: [string, number][] = [
@@ -362,7 +362,7 @@ describe("npm run sembrar", () => {
     expect(resultados[0].resumen).toEqual({ vencidas: 4, hoy: 5, pendientes: 13 });
     expect(resultados[0].fase).toMatchObject({ nombre: "Fructificación, 2.ª vuelta", dia: 3 });
     for (const r of resultados.slice(1)) expect(r).toEqual(resultados[0]);
-  }, 30_000);
+  }, 90_000);
 
   it("se niega si la base ya tiene estaciones y, con forzar, solo rehace lo de demostración", () => {
     const db = abrirBaseDeDatos(":memory:");
@@ -404,7 +404,7 @@ describe("npm run sembrar", () => {
     expect(contar(db, "SELECT COUNT(*) AS n FROM receta_insumos")).toBe(3);
     expect(listarCultivos({}, db).find((c) => c.nombre === "Mi gírgola")?.fin).toBeNull();
     db.close();
-  }, 30_000);
+  }, 90_000);
 
   it("valida --dias", () => {
     expect(leerDias(undefined)).toBe(DIAS_POR_DEFECTO);
