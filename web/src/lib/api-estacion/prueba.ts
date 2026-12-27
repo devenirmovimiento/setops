@@ -4,6 +4,7 @@
 // tres sitios a la vez.
 
 import { pruebaMaximaFuncion_s } from "./composicion";
+import { FRIO_REPOSO_COMPRESOR_S } from "./frio";
 import { SECADO_REPOSO_COMPRESOR_S } from "./secado";
 import { FUNCIONES_FIJAS, IDS_ACTUADOR, esIdFijo, type DetalleError, type FuncionSalida, type SalidaActuador } from "./tipos";
 
@@ -105,6 +106,11 @@ export function validarPrueba(cuerpo: unknown, salidas: readonly SalidaProbable[
     detalles.push({
       campo: "repeticiones",
       motivo: `un deshumidificador se prueba de una sola vez: su compresor necesita ${SECADO_REPOSO_COMPRESOR_S} s apagado antes de volver a arrancar`,
+    });
+  } else if (salida?.funcion === "frio" && repeticionesOk && repeticiones !== 1) {
+    detalles.push({
+      campo: "repeticiones",
+      motivo: `un aparato de frío se prueba de una sola vez: un compresor necesita ${FRIO_REPOSO_COMPRESOR_S} s apagado antes de volver a arrancar`,
     });
   } else if (actuadorOk && duracionOk && repeticionesOk && (duracion_s as number) * (repeticiones as number) > maximo_s) {
     detalles.push({ campo: "repeticiones", motivo: `duracion_s por repeticiones no puede pasar de ${maximo_s}` });

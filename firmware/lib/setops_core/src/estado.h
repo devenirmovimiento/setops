@@ -30,11 +30,16 @@ constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
 // Extracción encendida porque la medida pasa de su máximo (`humedad.maxima_pct`,
 // `temperatura.maxima_c`), y la recirculación mientras ventila por eso.
-// También el deshumidificador, por la humedad.
+// También el deshumidificador, por la humedad, y el aparato de frío, por la temperatura.
 constexpr const char* HUMEDAD_ALTA = "humedad_alta";
 constexpr const char* TEMPERATURA_ALTA = "temperatura_alta";
-// Deshumidificador apagado porque primero se intenta ventilando (secado.h).
+// Deshumidificador o aparato de frío apagado porque primero se intenta ventilando (secado.h, frio.h).
 constexpr const char* VENTILANDO = "ventilando";
+// Aparato de frío: encendido solo para cumplir el mínimo de su compresor; apagado porque hay un
+// calentador encendido; y apagado por el suelo fijo de FRIO_SUELO_C.
+constexpr const char* MINIMO_COMPRESOR = "minimo_compresor";
+constexpr const char* CALENTANDO = "calentando";
+constexpr const char* TEMPERATURA_MINIMA = "temperatura_minima";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
 // atomizador con el depósito vacío según el sensor de nivel (deposito.h)

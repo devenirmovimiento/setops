@@ -353,6 +353,39 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
       "Seca poco y calienta: vacía su depósito antes de que se llene, o ponle un desagüe.",
     ],
   },
+  {
+    id: "enchufe-frio",
+    nombre: "Enchufe con contactor para el aparato de frío",
+    resumen: "Enchufe de red cerrado y homologado, con contactor o relé para motores y entrada de control de 5 V, en el que se enchufa el aparato",
+    funcion: "frio",
+    tension_v: 5,
+    corriente_ma: [5, 100],
+    diodo: false,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Los dos cables de la caja van solo a su entrada de control. La red de 230 V no sale del enchufe: nada de relés sueltos con cables de red.",
+      "Un compresor es una carga inductiva: pide al arrancar de 5 a 8 veces su consumo y suelda los contactos de un relé pequeño. Mira la potencia que admite con motores (categoría AC-3), no la de resistencias.",
+      "El aparato tiene que arrancar solo al darle corriente: uno con botón electrónico se queda apagado. Su propio termostato, al mínimo.",
+      "Uno por caja. La placa lo apaga si falla el SHT45, si calienta un calentador o a 8 °C. Con compresor lo deja 3 min apagado entre dos arranques y no lo para antes de 2 min.",
+    ],
+  },
+  {
+    id: "enfriador-12v",
+    nombre: "Enfriador Peltier de 12 V",
+    resumen: "Célula Peltier con sus dos disipadores y ventiladores, sin compresor, para cajas de pocos litros, con fuente de 12 V",
+    funcion: "frio",
+    tension_v: 12,
+    corriente_ma: [4000, 6000],
+    diodo: false,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Necesita una fuente de 12 V que dé su corriente, con la masa común con el ESP32. Nunca de los 5 V ni de un pin de la placa.",
+      "Todo o nada, con un MOSFET o un relé que aguante su corriente: no se regula por PWM. En «Placa y composición» declara que no lleva compresor.",
+      "El lado caliente, fuera de la caja: dentro, calienta más de lo que enfría. En el frío condensa agua: que caiga a un desagüe y no sobre la electrónica.",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------

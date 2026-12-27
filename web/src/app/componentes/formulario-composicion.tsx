@@ -17,6 +17,7 @@
 // a quitar. Un campo dentro de un `<details>` cerrado se envía igual: plegar no cambia qué se
 // manda. Si el servidor devuelve un error de una salida, se abre y su campo recibe el foco.
 
+import { FRIO_MINIMO_ENCENDIDO_S, FRIO_REPOSO_COMPRESOR_S, type AparatoFrio } from "@/lib/api-estacion/frio";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "./enlace";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "@/lib/api-estacion/ajustes";
@@ -115,6 +116,27 @@ function textoPwm(funcion: string, pwm: boolean, pide: boolean, regulables: bool
   const aTope = funcion === "luz" ? "va siempre al 100 %, sin brillo ni rampa" : "gira al 100 %";
   if (!pwm) return ` No se regula por PWM: ${aTope}.`;
   return pide ? " Se regula por PWM." : ` Se podría regular por PWM, pero no se le ha pedido: ${aTope}.`;
+}
+
+/** Qué aparato de frío es (capacidad `frio`): con compresor, la placa le deja sus mínimos apagado y encendido. */
+function SelectorAparato({ id, nombre, valor, cambiar }: { id: string; nombre: string; valor: AparatoFrio; cambiar: (v: AparatoFrio) => void }) {
+  return (
+    <Campo
+      etiqueta="Tipo de aparato"
+      extra={
+        <small className="ayuda" data-ayuda-aparato>
+          {valor === "compresor"
+            ? `Pasa siempre ${FRIO_REPOSO_COMPRESOR_S / 60} min apagado antes de volver a arrancar, y no para antes de ${FRIO_MINIMO_ENCENDIDO_S / 60}. Ante la duda, déjalo así.`
+            : "Sin esos mínimos. Solo para los que no llevan compresor: con uno, los arranques seguidos lo estropean."}
+        </small>
+      }
+    >
+      <select id={id} name={nombre} value={valor} onChange={(e) => cambiar(e.target.value === "otro" ? "otro" : "compresor")}>
+        <option value="compresor">Con compresor (nevera, enfriador, aire portátil)</option>
+        <option value="otro">Sin compresor (Peltier, evaporativo)</option>
+      </select>
+    </Campo>
+  );
 }
 
 /**
@@ -479,6 +501,14 @@ export function FormularioComposicion({
                           cambiar={(cambio) => cambiar(v.id, cambio)}
                         />
                       ) : null}
+                      {v.funcion === "frio" && !v.quitar ? (
+                        <SelectorAparato
+                          id={`composicion-aparato-${v.id}`}
+                          nombre={`aparato_${v.id}`}
+                          valor={v.aparato}
+                          cambiar={(aparato) => cambiar(v.id, { aparato })}
+                        />
+                      ) : null}
                       <div className="campos">
                         <Campo
                           etiqueta="Carga"
@@ -751,7 +781,7 @@ export function FormularioComposicion({
                 id="composicion-nueva-funcion"
                 name="nueva_funcion"
                 value={valores.nueva.funcion}
-                onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, funcion: e.target.value, carga: "", pidePwm: null, calienta: false } }))}
+                onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, funcion: e.target.value, carga: "", pidePwm: null, calienta: false, aparato: "compresor" } }))}
               >
                 {alcance.funciones.map((f) => (
                   <option key={f} value={f}>
@@ -826,6 +856,21 @@ export function FormularioComposicion({
               Seca cuando la humedad pasa de la «humedad máxima» de las consignas: sin ella no enciende. Va por un relé o por un
               enchufe con relé, con su propia alimentación, nunca desde la placa. Como mucho un deshumidificador por caja.
             </p>
+          ) : null}
+          {valores.nueva.funcion === "frio" ? (
+            <>
+              <SelectorAparato
+                id="composicion-nueva-aparato"
+                nombre="nueva_aparato"
+                valor={valores.nueva.aparato}
+                cambiar={(aparato) => setValores((v) => ({ ...v, nueva: { ...v.nueva, aparato } }))}
+              />
+              <p className="ayuda" data-ayuda-frio>
+                Enfría cuando la temperatura pasa de la «temperatura máxima» de las consignas: sin ella no enciende. Un
+                compresor va por un contactor o un enchufe con relé para motores, con su propia alimentación, nunca desde la
+                placa. Al enfriar condensa agua: ponle un desagüe. Como mucho un aparato de frío por caja.
+              </p>
+            </>
           ) : null}
           <CampoCasilla etiqueta="Se activa a nivel bajo">
             <input

@@ -98,6 +98,13 @@ export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
       <path d="M4.500 13v4h11v-4" />
     </>
   ),
+  // Aparato de frío: un copo.
+  frio: (
+    <>
+      <path d="M10 2.500v15M3.500 6.250l13 7.500M16.500 6.250l-13 7.500" />
+      <path d="M8 3.500l2 2 2-2M8 16.500l2-2 2 2M3.500 9l2.700-.8L5.500 5.500M16.500 11l-2.700.8.700 2.700M16.500 9l-2.700-.8.700-2.700M3.500 11l2.700.8-.7 2.700" />
+    </>
+  ),
   // Otra salida: un enchufe.
   otro: (
     <>

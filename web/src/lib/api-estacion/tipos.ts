@@ -233,6 +233,12 @@ export const CAPACIDADES = {
    * límites, en `api-estacion/secado.ts`.
    */
   secado: "secado",
+  /**
+   * Aparato de frío (firmware 0.40.0): una salida de función `frio`, su `aparato` en `/api/composicion`,
+   * el grupo `frio` de `/api/funciones` y los motivos `minimo_compresor`, `temperatura_minima` y
+   * `calentando`. Enfría por encima de `temperatura.maxima_c`. Sus límites, en `api-estacion/frio.ts`.
+   */
+  frio: "frio",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -300,6 +306,9 @@ export type MotivoActuador =
   | "tope_diario"
   | "bandeja_con_agua"
   | "ventilando"
+  | "minimo_compresor"
+  | "temperatura_minima"
+  | "calentando"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -315,8 +324,12 @@ export const MOTIVO_RELLENANDO = "rellenando";
 export const MOTIVO_REGANDO = "regando";
 export const MOTIVO_TOPE_DIARIO = "tope_diario";
 export const MOTIVO_BANDEJA_CON_AGUA = "bandeja_con_agua";
-/** Motivo del deshumidificador apagado mientras se intenta bajar la humedad ventilando (capacidad `secado`). */
+/** Motivo del deshumidificador, o del aparato de frío, apagado mientras se intenta bajar la medida ventilando. */
 export const MOTIVO_VENTILANDO = "ventilando";
+/** Motivos del aparato de frío (capacidad `frio`): cumple su mínimo encendido, está en el suelo de 8 °C o espera al calentador. */
+export const MOTIVO_MINIMO_COMPRESOR = "minimo_compresor";
+export const MOTIVO_TEMPERATURA_MINIMA = "temperatura_minima";
+export const MOTIVO_CALENTANDO = "calentando";
 
 /**
  * Motivos de un ventilador que saca aire porque la medida pasa de su máximo (capacidad
@@ -391,9 +404,9 @@ export interface EstadoActuador {
  * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
  * (atomizadores), `extraccion` (ventiladores que renuevan el aire), `calor` (calentadores) y, en
  * firmwares posteriores, `luz`, `recirculacion` (ventilador interior), `rellenado` (bomba del
- * depósito), `riego` (bomba o electroválvula de las macetas) y `secado` (deshumidificador). La web acepta otras cadenas: las trata como una función que no conoce.
+ * depósito), `riego` (bomba o electroválvula de las macetas), `secado` (deshumidificador) y `frio` (aparato de frío). La web acepta otras cadenas: las trata como una función que no conoce.
  */
-export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado"] as const;
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const;
 export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
 export type FuncionSalida = FuncionConocida | (string & {});
 
@@ -401,7 +414,7 @@ export type FuncionSalida = FuncionConocida | (string & {});
 export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
 
 /** Las que llegan con su propia capacidad, del mismo nombre que la función. */
-export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego", "secado"] as const satisfies readonly FuncionConocida[];
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio"] as const satisfies readonly FuncionConocida[];
 
 /** Nombre para la persona de cada función, en singular. */
 export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
@@ -413,6 +426,7 @@ export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
   rellenado: "Rellenado (bomba del depósito)",
   riego: "Riego (bomba o electroválvula)",
   secado: "Secado (deshumidificador)",
+  frio: "Frío (enfriador, nevera o Peltier)",
 };
 
 /**
@@ -442,6 +456,7 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   ventilador: "Ventilador",
   ventilador_int: "Ventilador interior",
   calentador: "Calentador",
+  frio: "Frío",
 };
 
 /**
@@ -880,6 +895,16 @@ export interface ParamSecado {
   pausa_s: number;
 }
 
+/** El grupo `frio` de `/api/funciones`: sus límites, en `RANGOS_FRIO` (api-estacion/frio.ts). */
+export interface ParamFrio {
+  /** Quién baja la temperatura por encima de su máximo. */
+  orden: "ventilar_primero" | "solo_enfriar" | "a_la_vez";
+  /** Lo que puede estar encendido seguido. */
+  max_s: number;
+  /** Lo que descansa al agotarlo. */
+  pausa_s: number;
+}
+
 /**
  * `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`): los parámetros de
  * las funciones que no dependen del cultivo. Son ajustes de la caja guardados en la placa.
@@ -902,6 +927,8 @@ export interface FuncionesEstacion {
   riego?: ParamRiego;
   /** El deshumidificador. Solo con la capacidad `secado`. */
   secado?: ParamSecado;
+  /** El aparato de frío. Solo con la capacidad `frio`. */
+  frio?: ParamFrio;
   /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
   ciclo?: CicloPlaca;
   /**
@@ -941,6 +968,7 @@ export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEsta
   ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
   riego?: Partial<ParamRiego>;
   secado?: Partial<ParamSecado>;
+  frio?: Partial<ParamFrio>;
   potencias?: Record<string, number>;
 };
 
@@ -1251,6 +1279,8 @@ export interface SalidaComposicion {
   pide_pwm?: boolean;
   /** Solo las de luz (capacidad `luz_regulable`): un foco que calienta; se apaga sin SHT45. */
   calienta?: boolean;
+  /** Solo las de frío (capacidad `frio`): `compresor` u `otro`; lo que no se conozca se trata como un compresor. */
+  aparato?: string;
 }
 
 /** Pines de los sensores en `GET /api/composicion` (capacidad `composicion_pines`). */
@@ -1301,6 +1331,8 @@ export interface CambioSalidaComposicion {
   pide_pwm?: boolean;
   /** Capacidad `luz_regulable`; solo las de luz. */
   calienta?: boolean;
+  /** Capacidad `frio`; solo las de frío. */
+  aparato?: "compresor" | "otro";
 }
 
 /**

@@ -2228,7 +2228,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   más es una aproximación, porque sale de la media de temperatura y de humedad de cada
   cubo y no de la media de los VPD. Si el punto de rocío queda a menos de 1 °C de la
   temperatura, el panel y la portada muestran el aviso «Riesgo de condensación: el aire
-  está casi saturado» (un aviso, no una alerta: no se notifica ni va al registro). El
+  está casi saturado» (un aviso, no una alerta: no se notifica ni va al registro). Con un
+  aparato de frío en la caja, a menos de 2 °C y con su propio texto: sus partes frías
+  condensan antes que el aire. El
   CSV no cambia: son las lecturas tal cual.
 - **Huecos rellenados con el historial de la placa** (`src/lib/relleno-historial.ts`): un
   firmware con la capacidad `historial` guarda por su cuenta una muestra por minuto de sus
@@ -2555,7 +2557,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
 - **Luz, aire y bomba** (sección `#funciones` de «Configuración», solo con alguna de las
-  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0), `riego` (0.37.0) o `secado` (0.39.0)): los parámetros de
+  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0), `riego` (0.37.0), `secado` (0.39.0) o `frio` (0.40.0)): los parámetros de
   `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
   aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
   la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
@@ -2590,6 +2592,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   se reparte con el ventilador (primero ventilar, solo secar o a la vez), tiempo máximo seguido y pausa. Dice
   la humedad máxima que lo enciende y, si las consignas no la tienen, avisa de que no secará y lleva a
   ponerla. En su menú solo está «Encender 5 s»: su compresor no puede parpadear.
+  **Aparato de frío** (`componentes/formulario-frio.tsx`, reglas en `src/lib/api-estacion/frio.ts`): lo mismo
+  con la temperatura máxima. Si lleva compresor o no se dice en «Placa y composición» (`SelectorAparato`).
 - **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
   conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
   escrituras) tras un sondeo en que no la tenga, tenga más de 6 h, difiera de la de la web más
@@ -3748,9 +3752,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Sus datos están en código, en `src/lib/especies.ts`; los de las setas, sacados de la bibliografía que
   citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*), y los demás, de
   las guías de «Fuentes de los valores de plantas»: son
-  **valores de partida a ajustar**, y cada ficha lo dice. Las cajas calientan pero no
-  enfrían, así que una especie que pide menos de 15 °C en alguna fase lleva el aviso
-  «Solo en una habitación fresca». No hay cifras de rendimiento. En el alta rápida de un
+  **valores de partida a ajustar**, y cada ficha lo dice. Las cajas, sin un aparato de frío,
+  no enfrían, así que una especie que pide menos de 15 °C en alguna fase lleva el aviso
+  «Solo en una habitación fresca o con un aparato de frío». No hay cifras de rendimiento. En el alta rápida de un
   cultivo, el campo «Especie» sigue siendo texto libre, pero sugiere las del catálogo del
   tipo elegido (`<datalist>`) y, al escribir una (por nombre común o científico, sin importar
   mayúsculas ni tildes), propone su receta, salvo que ya hayas elegido otra a mano.
@@ -4407,7 +4411,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
   `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco` y `riego_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado` ni `reinicio` (graves),
-  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo y el deshumidificador que no baja la humedad, y se calla la regla entera) ni
+  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
   la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
@@ -4962,6 +4966,9 @@ npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --band
 npm run simulador -- --sin-riego           # firmware anterior al 0.37.0: no conoce el riego
 npm run simulador -- --salida-extra deshumidificador:secado:16  # con deshumidificador: seca al pasar de la humedad máxima de las consignas; «f secado» le llena el depósito
 npm run simulador -- --sin-secado          # firmware anterior al 0.39.0: no conoce el deshumidificador
+npm run simulador -- --escenario exterior-caluroso  # con aparato de frío y 32 °C fuera; «f frio» lo avería
+npm run simulador -- --salida-extra frio:frio:16  # lo mismo en tu caja: enfría al pasar de la temperatura máxima de las consignas
+npm run simulador -- --sin-frio            # firmware anterior al 0.40.0: no conoce el aparato de frío
 npm run simulador -- --sin-modelos-sensor  # firmware anterior al 0.38.0: no dice el modelo de los sensores
 npm run simulador -- --sensor-clima bme280 # sensor de temperatura y humedad: sht45, sht31 o bme280
 npm run simulador -- --sensor-co2 scd41    # sensor de CO₂: scd40 o scd41
@@ -5103,6 +5110,7 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `riego-sin-agua` | La caja lleva bomba de riego y sonda, la tierra arranca seca y la bomba no saca agua | Riega dos veces, con media hora de pausa, y a la hora se bloquea: alerta grave «Riego bloqueado», que se quita en «Mantenimiento» |
 | `sonda-fuera-de-la-maceta` | Lo mismo, con agua pero con la sonda al aire: la tierra se moja y la sonda no se entera | Igual: dos riegos y bloqueo |
 | `deshumidificador-lleno` | Fuera hay más humedad que la máxima (96 %) y el deshumidificador, con tiempos cortos, tiene el depósito lleno | Ventila, pasa a secar y, tras tres tiempos máximos sin bajar, la alerta «no consigue bajar la humedad». Con `r secado` lo vacías y se recupera |
+| `exterior-caluroso` | Fuera hay 32 °C, más que la temperatura máxima (26 °C), y la caja lleva aparato de frío con compresor | Ventila un ciclo sin que baje, pasa a enfriar y vuelve bajo la máxima; entre dos arranques, 3 min parado. Con `f frio` se avería y acaba en la alerta «no consigue bajar la temperatura» |
 
 Y tres cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
 ambiente en ciclo, un BH1750, sin atomizadores y con las consignas y el horario de luz de la fase en que
@@ -5134,7 +5142,7 @@ devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el
 `suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con una bomba de
 riego, `f riego` / `r riego` la dejan sin agua o se la devuelven y, con `--bandeja`, `f bandeja` /
 `r bandeja` ponen agua en la bandeja o la vacían. `f secado` / `r secado` llenan y vacían el depósito
-del deshumidificador.
+del deshumidificador, y `f frio` / `r frio` averían y arreglan el aparato de frío.
 
 ## Comprobaciones
 

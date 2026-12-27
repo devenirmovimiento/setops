@@ -93,7 +93,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/composicion` | Cambiar conmutadores, polaridad y pines, y añadir o quitar salidas (con contraseña; reinicia) |
 | `GET` | `/api/hora` | La hora de pared que tiene la placa |
 | `PUT` | `/api/hora` | Ponerle la hora (la pone la web; solo la usa el horario de la luz) |
-| `GET` | `/api/funciones` | Horario de la luz, recirculación del aire, bomba de rellenado, riego, deshumidificador y ciclo día y noche de las consignas |
+| `GET` | `/api/funciones` | Horario de la luz, recirculación del aire, bomba de rellenado, riego, deshumidificador, aparato de frío y ciclo día y noche de las consignas |
 | `PUT` | `/api/funciones` | Cambiar esos parámetros (sin reinicio) |
 | `POST` | `/api/rellenado/rearmar` | Rearmar la bomba de rellenado bloqueada |
 | `POST` | `/api/riego/desbloquear` | Quitar el bloqueo del riego (con contraseña) |
@@ -205,6 +205,7 @@ para que la web no tenga que deducirlo de `version`:
 | `riego` | Riego del suelo con una bomba o una electroválvula (desde el 0.37.0): una salida de la función `riego`, el grupo `riego` de `/api/funciones` y de `GET /api/estado`, el flotador opcional de la bandeja (`sensores.bandeja` en `/api/composicion`, `GET /api/estado` y `GET /api/placa`), `POST /api/riego/desbloquear`, los motivos `regando`, `tope_diario` y `bandeja_con_agua` y los fallos `{"sensor": "riego", …}` y `{"sensor": "bandeja", …}` (ver «Riego» en las salvaguardas). Sin ella la función `riego` y `sensores.bandeja` responden `422` |
 | `modelos_sensor` | Otros modelos de sensor (desde el 0.38.0): `sensores.sht45.modelo` en `/api/composicion` (SHT45, SHT31 o BME280) y el modelo de los dos sensores del bus en `GET /api/info` (`sensores`) y `GET /api/placa` (`modelo`, y `presion_hpa` con un BME280). Las claves `sht45` y `scd40` siguen siendo las mismas en toda la API, también en `fallos`: nombran el hueco, no el modelo. Sin ella el sensor de temperatura y humedad es un SHT45 y `sensores.sht45` responde `422` |
 | `secado` | Deshumidificador (desde el 0.39.0): una salida de la función `secado`, el grupo `secado` de `/api/funciones`, el motivo `ventilando` y el fallo `sin_efecto` con el id de esa salida (ver «Deshumidificador» en las salvaguardas). Enciende por `humedad.maxima_pct`, así que pide además `maximos_clima`. Sin ella la función y el grupo `secado` responden `422` |
+| `frio` | Aparato de frío (desde el 0.40.0): una salida de la función `frio` con su `aparato` en `/api/composicion`, el grupo `frio` de `/api/funciones`, los motivos `minimo_compresor`, `temperatura_minima` y `calentando`, y el fallo `sin_efecto` con el id de esa salida (ver «Aparato de frío» en las salvaguardas). Enciende por `temperatura.maxima_c`, así que pide además `maximos_clima`. Sin ella la función, el campo `aparato` y el grupo `frio` responden `422` |
 
 Reglas:
 
@@ -403,7 +404,7 @@ fallo:
 | `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores` | objeto | Un actuador por salida, por su id: **las cuatro de siempre siempre y primero** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, con `instalado: false` si la caja no lo lleva) y, con la capacidad `salidas_extra`, detrás las añadidas en `PUT /api/composicion`, en su orden y con la misma forma. Quien lea el estado ha de aceptar ids que no conoce |
-| `actuadores.<id>.funcion` | string | Qué hace: `humedad`, `extraccion`, `calor`, `luz`, `recirculacion`, `rellenado`, `riego` o `secado` (`/api/composicion`). Va detrás de `encendido` (o de `potencia_pct`). Solo con la capacidad `salidas_extra` |
+| `actuadores.<id>.funcion` | string | Qué hace: `humedad`, `extraccion`, `calor`, `luz`, `recirculacion`, `rellenado`, `riego`, `secado` o `frio` (`/api/composicion`). Va detrás de `encendido` (o de `potencia_pct`). Solo con la capacidad `salidas_extra` |
 | `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (el calentador: `calentador_instalado` de `/api/ajustes`; con `piezas_ausentes`, cualquiera de las cuatro de siempre: `instalada` en `/api/composicion`). Sin instalar no lleva el grupo `salida`. Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Lo tienen el ventilador y las salidas de extracción añadidas y, con `luz_regulable`, también las de recirculación y luz. Una añadida que no se regula, `100` encendida. Un ventilador añadido que se regula gira a la suya de `potencias` (`/api/funciones`; sin `potencia_propia`, a `ventilador_potencia_pct`) y una luz, al brillo de ese momento: `luz.brillo_pct` o menos durante la rampa. Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida no se puede regular (su conmutador no es un MOSFET activo a nivel alto, ver `/api/composicion`). No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
@@ -415,7 +416,7 @@ fallo:
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). Es la polaridad que usan los pines desde el último arranque: con la capacidad `polaridad`, el ajuste `salidas_activas_bajo` de `/api/ajustes` que había guardado entonces; sin ella, la del binario |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
 | `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada) y el sensor de luz que contestaba y ha dejado de hacerlo (`sensor: "bh1750"`, también solo un aviso) y las sondas de humedad del suelo que fallan (`sensor: "suelo_1"` o `"suelo_2"`, igual). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), los máximos que ventilar no baja (`sensor: "humedad_maxima"` o `"temperatura_maxima"`), la falta de hora con alguna luz montada o con el riego por horario (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`), el agua en la bandeja (`sensor: "bandeja"`), el riego que no puede regar (`sensor: "riego"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`) o el del deshumidificador (`{"sensor": "deshumidificador", "codigo": "sin_efecto", "mensaje": "El deshumidificador no baja la humedad: vacía su depósito y mira que esté encendido y la caja cerrada. Se vuelve a intentar cada 30 min", …}`), o `humedad_maxima` y `temperatura_maxima` si lo que no se consigue es bajar la medida de su máximo: es de la variable, no de una salida. Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Con el sensor de luz caído, `bh1750` (código `sin_respuesta`; `{"sensor": "bh1750", "codigo": "sin_respuesta", "mensaje": "El BH1750 no responde en 0x23", "desde_s": 912}`). Con una sonda de humedad del suelo caída, `suelo_1` o `suelo_2`: `sin_respuesta` si no hay señal (suelta, sin alimentación o con ruido) y `fuera_de_rango` si la lectura no es posible (en corto con 3V3, o a más de un 25 % de la separación entre sus dos puntos de calibración: `{"sensor": "suelo_1", "codigo": "fuera_de_rango", "mensaje": "La sonda de humedad del suelo 1 da una lectura imposible: revisa el cable o vuelve a calibrarla", "desde_s": 912}`). Sin hora y con una luz montada o el riego por horario, `hora` con el código `sin_hora` y `desde_s: 0`. Con una luz apagada por temperatura dentro de su horario, el id de esa luz con el código `sobretemperatura`, una entrada por luz (`{"sensor": "luz_1", "codigo": "sobretemperatura", "mensaje": "La luz luz_1 está apagada por temperatura alta y vuelve sola al enfriarse la caja: revisa la ventilación, el brillo y dónde va el foco", "desde_s": 5210}`). La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa). El riego: `riego` con `sin_efecto` (bloqueado; el mensaje dice la causa), `tope_diario` (hoy ya no cabe otra dosis) o `sin_sonda` (por humedad, sin su sonda montada o calibrada); los dos últimos, solo con el riego encendido. Con agua en la bandeja, `bandeja` con `bandeja_con_agua` |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`) o el del deshumidificador (`{"sensor": "deshumidificador", "codigo": "sin_efecto", "mensaje": "El deshumidificador no baja la humedad: vacía su depósito y mira que esté encendido y la caja cerrada. Se vuelve a intentar cada 30 min", …}`) o el del aparato de frío (`{"sensor": "frio", "codigo": "sin_efecto", "mensaje": "El aparato de frío no baja la temperatura: mira que esté encendido, que eche fuera su calor y la caja cerrada. Se vuelve a intentar cada 30 min", …}`), o `humedad_maxima` y `temperatura_maxima` si lo que no se consigue es bajar la medida de su máximo: es de la variable, no de una salida. Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Con el sensor de luz caído, `bh1750` (código `sin_respuesta`; `{"sensor": "bh1750", "codigo": "sin_respuesta", "mensaje": "El BH1750 no responde en 0x23", "desde_s": 912}`). Con una sonda de humedad del suelo caída, `suelo_1` o `suelo_2`: `sin_respuesta` si no hay señal (suelta, sin alimentación o con ruido) y `fuera_de_rango` si la lectura no es posible (en corto con 3V3, o a más de un 25 % de la separación entre sus dos puntos de calibración: `{"sensor": "suelo_1", "codigo": "fuera_de_rango", "mensaje": "La sonda de humedad del suelo 1 da una lectura imposible: revisa el cable o vuelve a calibrarla", "desde_s": 912}`). Sin hora y con una luz montada o el riego por horario, `hora` con el código `sin_hora` y `desde_s: 0`. Con una luz apagada por temperatura dentro de su horario, el id de esa luz con el código `sobretemperatura`, una entrada por luz (`{"sensor": "luz_1", "codigo": "sobretemperatura", "mensaje": "La luz luz_1 está apagada por temperatura alta y vuelve sola al enfriarse la caja: revisa la ventilación, el brillo y dónde va el foco", "desde_s": 5210}`). La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa). El riego: `riego` con `sin_efecto` (bloqueado; el mensaje dice la causa), `tope_diario` (hoy ya no cabe otra dosis) o `sin_sonda` (por humedad, sin su sonda montada o calibrada); los dos últimos, solo con el riego encendido. Con agua en la bandeja, `bandeja` con `bandeja_con_agua` |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (el sensor de temperatura y humedad condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`), `sin_hora`, `sin_flotador`, `sin_sonda`, `tope_diario`, `bandeja_con_agua`, `sobretemperatura` (una luz), `invalida` o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar. Con `modelos_sensor` nombra el modelo que hay: `El BME280 no responde en 0x76 ni en 0x77`, `El SCD41 no responde en 0x62` |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
@@ -488,7 +489,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación o con un máximo, el motivo es este |
 | `humedad_alta` | encendido | Ventilador porque la humedad pasa de `humedad.maxima_pct`, hasta que baje una banda (ver «Máximos que ventilan»). Va detrás de `co2_alto` y por delante de `temperatura_alta` y `renovacion`. También en la recirculación, mientras el ventilador enciende por eso y no le toca otra cosa. Solo con la capacidad `maximos_clima`. También el deshumidificador, secando por lo mismo (capacidad `secado`) |
-| `temperatura_alta` | encendido | Lo mismo, por `temperatura.maxima_c` |
+| `temperatura_alta` | encendido | Lo mismo, por `temperatura.maxima_c`. También el aparato de frío, enfriando por lo mismo (capacidad `frio`) |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
 | `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s`. Bomba de rellenado: bloqueada hasta que la rearmen (`rellenado.causa`); `bloqueo_restante_s` va a 0 porque no se acaba sola. Ventilador (capacidad `maximos_clima`): ventilar no baja la medida de su máximo y se deja de insistir `bloqueo_restante_s`; no es un bloqueo de la salida, que sigue encendiendo por el CO₂ y la renovación |
 | `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
@@ -505,7 +506,10 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `recirculacion` | encendido | Recirculación en su ciclo periódico (`recirculacion` de `/api/funciones`). Solo con la capacidad `recirculacion` |
 | `niebla` | encendido | Recirculación mientras nebuliza algún atomizador (`con_niebla`). Si coincide con el ciclo periódico, el motivo es `recirculacion` |
 | `rellenando` | encendido | Bomba de rellenado llenando el depósito. Solo con la capacidad `rellenado` |
-| `ventilando` | apagado | Deshumidificador: la humedad pasa de su máximo pero primero se ventila (`secado.orden: "ventilar_primero"`); secará si no baja. Solo con la capacidad `secado`. Parado, usa además los de siempre: `sin_regular` (las consignas no tienen humedad máxima), `en_consigna`, `reposo` (los 3 min de descanso de su compresor), `niebla` (hay un atomizador encendido), `sobretemperatura`, `fallo_sensor`, `tiempo_maximo` y `sin_efecto` |
+| `ventilando` | apagado | Deshumidificador: la humedad pasa de su máximo pero primero se ventila (`secado.orden: "ventilar_primero"`); secará si no baja. Lo mismo el aparato de frío con la temperatura y `frio.orden`. Solo con las capacidades `secado` o `frio`. El deshumidificador parado, usa además los de siempre: `sin_regular` (las consignas no tienen humedad máxima), `en_consigna`, `reposo` (los 3 min de descanso de su compresor), `niebla` (hay un atomizador encendido), `sobretemperatura`, `fallo_sensor`, `tiempo_maximo` y `sin_efecto` |
+| `minimo_compresor` | encendido | Aparato de frío con compresor: la temperatura ya ha vuelto, pero lleva menos de 2 min encendido. Solo con la capacidad `frio`, como los dos siguientes |
+| `calentando` | apagado | Aparato de frío: tendría que enfriar, pero hay un calentador encendido (a mano, en prueba o el del lazo): nunca van a la vez |
+| `temperatura_minima` | apagado | Aparato de frío: la caja está a 8 °C o menos (o aún no ha pasado de 8,5 °C), el suelo fijo por debajo del que no enfría. Parado, usa además `sin_regular` (las consignas no tienen temperatura máxima), `en_consigna`, `ventilando`, `reposo` (los 3 min de descanso del compresor, o la pausa si no le cabe su mínimo encendido), `fallo_sensor`, `tiempo_maximo` y `sin_efecto` |
 | `regando` | encendido | Riego dando su dosis. Solo con la capacidad `riego`. Parado, el riego usa los de siempre: `sin_regular` (modo `apagado`), `en_consigna` (la tierra está por encima del umbral), `reposo` (en la pausa entre dos riegos), `fuera_de_horario`, `sin_hora` (por horario), `sin_agua`, `fallo_sensor` (por humedad, con la sonda en fallo, sin montar o sin calibrar) y `sin_efecto` (bloqueado, `riego.causa`; `bloqueo_restante_s` va a 0 porque no se acaba solo) |
 | `tope_diario` | apagado | Riego: hoy no cabe otra dosis en `riego.max_dia_s`. Hasta el día siguiente |
 | `bandeja_con_agua` | apagado | Riego: el flotador de la bandeja marca agua, o su cable está suelto. Hasta que se vacíe |
@@ -633,6 +637,37 @@ desactivar desde la API:
   - **Vigilante de efecto**: si agota 3 veces su tiempo máximo sin bajar 2 puntos (casi siempre, el
     depósito lleno) deja de insistir 30 min, con `sin_efecto` y su fallo, y después prueba un solo
     ciclo. El fallo sigue hasta que un ciclo la baja o la humedad vuelve sola.
+- **Aparato de frío** (capacidad `frio`, desde el 0.40.0): como mucho uno por caja, todo o nada (nunca
+  PWM), para cuando fuera hace tanto calor que ventilar no basta.
+  - **Cuándo**: por encima de `temperatura.maxima_c`, hasta `máximo − banda` (sin pasar de `objetivo` si
+    la temperatura regula). Sin máximo en las consignas no enciende nunca (`sin_regular`).
+  - **Con quién** (`frio.orden`). `ventilar_primero`: la extracción de siempre, y solo si un ciclo entero
+    (`tiempos_maximos.ventilador_s`) no baja 0,5 °C, enfría; mientras enfría no se ventila por temperatura,
+    salvo que no pueda enfriar. Si la caja no tiene ventilador, o está en modo manual, enfría
+    directamente. `solo_enfriar`: la extracción no mira la temperatura (sigue con el CO₂, la renovación y
+    la humedad) y no sale el fallo `temperatura_maxima`. `a_la_vez`: los dos desde el principio.
+  - **Tiempos**: 60 min seguidos de fábrica y **120 como mucho**; al agotarlos, 10 min de pausa, nunca
+    menos de 3. Los topes son constantes del firmware (`firmware/lib/setops_core/src/frio.h`) y se
+    recortan también al enfriar.
+  - **Con compresor** (`aparato: "compresor"` en `/api/composicion`, lo de fábrica), además, dos mínimos
+    fijos. **3 min apagado** antes de volver a arrancar (`reposo`): tras cada apagado, tras el arranque de
+    la placa, que no sabe cuándo se apagó, y también en una prueba. Y **2 min encendido** una vez que lo
+    arranca el lazo, aunque la temperatura vuelva antes (`minimo_compresor`). Ese mínimo encendido cede
+    ante todas las demás salvaguardas y ante lo que haga la persona (la pausa, el calentador a mano o en
+    prueba): no mantiene encendido nada que tenga que apagarse. Si lo que queda del tiempo máximo no da
+    para esos 2 min, no arranca hasta cumplir la pausa entera. Con `aparato: "otro"` (una Peltier) no hay
+    ninguno de los dos.
+  - **Nunca a la vez que un calentador**, lo encienda el lazo, el modo manual, una prueba o uno añadido: se
+    apaga en el mismo ciclo (`calentando`). El calentador del lazo, en cambio, espera a que el compresor
+    cumpla sus 2 min. En automático no se pelean: entre donde deja de calentar y la temperatura máxima hay
+    al menos 1 °C de banda muerta, y eso se valida en las consignas.
+  - **Suelo fijo de 8 °C**: a 8 °C o menos se apaga y no enciende, diga lo que diga la consigna y también
+    en una prueba (`temperatura_minima`); vuelve a poder por encima de 8,5 °C.
+  - **Apagado sin el SHT45** (`fallo_sensor`), en pausa de mantenimiento y fuera de servicio. **No tiene
+    modo manual.**
+  - **Vigilante de efecto**: si agota 3 veces su tiempo máximo sin bajar 0,5 °C deja de insistir 30 min,
+    con `sin_efecto` y su fallo, y después prueba un solo ciclo. El fallo sigue hasta que un ciclo la baja
+    o la temperatura vuelve sola.
 - **Depósito sin agua** (solo con la capacidad `deposito` y el ajuste `deposito_sensor`
   activado): un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay
   agua (`docs/hardware.md`). Si pasa **5 s seguidos** sin detectarla, los dos
@@ -692,7 +727,7 @@ desactivar desde la API:
   comprobar el cableado antes de que haya sensores que lean). Por eso va acotada en el
   firmware, sin nada que se pueda cambiar desde la API: como mucho 10 s encendido el
   ventilador, la recirculación y la luz y 5 s los atomizadores, el calentador, la bomba de
-  rellenado, el riego y el deshumidificador (este, sin repetir), sumando las repeticiones; una sola
+  rellenado, el riego, el deshumidificador y el aparato de frío (estos dos, sin repetir), sumando las repeticiones; una sola
   prueba a la vez; 60 s de espera entre el final de una y la siguiente del mismo
   actuador; siempre con la contraseña de actualización, y no se admite con el actuador
   bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
@@ -1300,7 +1335,8 @@ antes. Con un número:
 - Van también en `ciclo.noche`, por separado de los de día.
 
 El fallo es de la variable y no del ventilador: el deshumidificador (capacidad `secado`, en las
-salvaguardas) seca por la misma `humedad.maxima_pct`.
+salvaguardas) seca por la misma `humedad.maxima_pct`, y el aparato de frío
+(capacidad `frio`) enfría por la misma `temperatura.maxima_c`.
 
 #### Volver a un firmware anterior al 0.32.0
 
@@ -1712,14 +1748,14 @@ GET /api/composicion HTTP/1.1
   "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 }, "scd40": { "instalado": true }, "suelo_1": { "pin": null }, "suelo_2": { "pin": null }, "bandeja": { "pin": null } },
   "i2c": { "sda": 21, "scl": 22 },
   "limites": { "salidas": 10, "pwm": 4 },
-  "funciones": ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado"]
+  "funciones": ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado", "frio"]
 }
 ```
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `salidas` | objeto | Una entrada por salida, por su id. **Las cuatro de siempre salen siempre y primero**, en este orden (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`); las añadidas, detrás, en el orden en que se crearon |
-| `salidas.<id>.funcion` | string | Qué hace: `humedad` (atomizador), `extraccion` (ventilador), `calor` (calentador), `luz` (con horario), `recirculacion` (ventilador interior), `rellenado` (bomba del depósito), `riego` (bomba o electroválvula) o `secado` (deshumidificador). Las cuatro de siempre tienen la suya fija; la de una añadida se elige al crearla y no cambia |
+| `salidas.<id>.funcion` | string | Qué hace: `humedad` (atomizador), `extraccion` (ventilador), `calor` (calentador), `luz` (con horario), `recirculacion` (ventilador interior), `rellenado` (bomba del depósito), `riego` (bomba o electroválvula), `secado` (deshumidificador) o `frio` (aparato de frío). Las cuatro de siempre tienen la suya fija; la de una añadida se elige al crearla y no cambia |
 | `salidas.<id>.fija` | booleano | Es una de las cuatro de siempre: no se quita, su id y su función no cambian |
 | `salidas.<id>.conmutador` | string | `sin_declarar` (nadie lo ha dicho; todo o nada), `mosfet` (MOSFET de canal N de nivel lógico o un módulo con él), `rele` (módulo de relé electromecánico, de cualquier polaridad) o `ssr` (relé de estado sólido). Lo guardado: si difiere de lo de los pines, la placa ya se está reiniciando |
 | `salidas.<id>.activo_bajo` | booleano | La polaridad guardada. La de las cuatro de siempre es la de `salidas_activas_bajo` en `/api/ajustes`; la de una añadida solo está aquí |
@@ -1730,6 +1766,7 @@ GET /api/composicion HTTP/1.1
 | `salidas.<id>.instalada` | booleano | La caja la lleva. Sin montar no se enciende nunca, ni en una prueba ni a mano, y su motivo es `no_instalado`. El calentador de siempre, según `calentador_instalado` de `/api/ajustes` (es el mismo dato); los atomizadores y el ventilador de siempre, `true` salvo con `piezas_ausentes`, que deja declararlos sin instalar; una añadida, lo que diga su `instalada` |
 | `salidas.<id>.pide_pwm` | booleano | Solo en las de `extraccion`, `recirculacion` y `luz`, con `luz_regulable`: quiere uno de los cuatro canales PWM. De fábrica, `true` en las de extracción y `false` en las otras dos. Con un conmutador que no admite PWM se guarda, pero la salida va todo o nada y no gasta canal |
 | `salidas.<id>.calienta` | booleano | Solo en las de `luz`, con `luz_regulable`: un foco que calienta la caja. Se apaga también con el SHT45 caído y su prueba dura 5 s como mucho. De fábrica, `false` |
+| `salidas.<id>.aparato` | string | Solo en las de `frio`, con la capacidad `frio`: `compresor` (de fábrica) u `otro` (una Peltier). Con compresor, 3 min apagado antes de volver a arrancar y 2 min encendido como poco. En una salida de otra función, `422` |
 | `sensores.sht45.modelo` | string | Con `modelos_sensor`: qué sensor de temperatura y humedad hay montado, `sht45` (de fábrica), `sht31` o `bme280`. Es obligatorio, así que no tiene `instalado`. Se declara y no se adivina: el SHT31 y el SHT45 comparten la dirección 0x44 (`docs/hardware.md`, «Otros modelos de sensor»). Sale entre `sustrato` y `scd40` |
 | `sensores.scd40.instalado` | booleano | Con `piezas_ausentes`: la caja lleva el SCD40 (o un SCD41, que se identifica solo). No tiene pin propio (va en el bus I²C) |
 | `sensores.deposito.pin` | entero | GPIO del flotador del depósito (ajuste `deposito_sensor`) |
@@ -1787,7 +1824,7 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
   cualquier otro valor es `422`. Otro sensor u otro campo, `422`. `activo_bajo` de una de las cuatro de siempre
   cambia `salidas_activas_bajo`. `funcion` se puede repetir pero no cambiar.
 - **Añadir una salida**: un id que no existe, con `funcion` (`humedad`, `extraccion`,
-  `calor`, `luz`, `recirculacion`, `rellenado`, `riego` o `secado`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
+  `calor`, `luz`, `recirculacion`, `rellenado`, `riego`, `secado` o `frio`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
   sin pulso, instalada). El id es `[a-z][a-z0-9_]{1,15}` (2 a 16 caracteres), no puede ser el
   de otra salida ni un nombre que ya usa la API (`sht45`, `scd40`, `bus`, `deposito`,
   `sustrato`, `bh1750`, `suelo_1`, `suelo_2`, `bandeja`, `composicion`, `hora`, `rellenado`, `riego`, `uptime_s`, `temperatura_c`, `humedad_pct`,
@@ -1795,8 +1832,9 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
   `rellenado`, y solo con el flotador activado (`deposito_sensor` de `/api/ajustes`): si no,
   `422` en `salidas.<id>.funcion` (una bomba ya montada no se rechaza al cambiar otra cosa).
   Como mucho **una** de `riego`; se puede montar sin sonda, sin flotador del depósito y sin bandeja.
-  Como mucho **una** de `secado`, siempre todo o nada: no admite `pide_pwm`.
-  Los firmwares anteriores a las capacidades `luz`, `recirculacion`, `rellenado`, `riego` y `secado` responden
+  Como mucho **una** de `secado`, siempre todo o nada: no admite `pide_pwm`. Lo mismo la de `frio`, que
+  lleva además `aparato` (`compresor`, de fábrica, u `otro`).
+  Los firmwares anteriores a las capacidades `luz`, `recirculacion`, `rellenado`, `riego`, `secado` y `frio` responden
   `422` a esas funciones.
 - **Quitar una salida añadida**: su id con `null`. Las cuatro de siempre no se quitan (`422`).
 - **Regular por PWM** (capacidad `luz_regulable`): `pide_pwm` y, en una luz, `calienta`. `pide_pwm:
@@ -1927,6 +1965,10 @@ pin le parece libre: no se lo des a otra cosa sin desconectarlo antes. Al volver
 el grupo `secado` siguen ahí, salvo que mientras tanto se guardara la composición o las funciones con el
 anterior, que escribe solo lo que conoce.
 
+**Volver a un firmware anterior al 0.40.0 con aparato de frío.** Lo mismo: su salida, con su `aparato`,
+también va en `extras_nuevas`, y solo se queda sin conectar ella. Si el máximo de temperatura sigue en las
+consignas, el firmware anterior ventila al pasarlo.
+
 **Composición guardada que no vale.** Si al arrancar la de la NVS no se entiende (corrupta,
 con un pin que no vale, con una salida de una función que este firmware no controla o con el
 calentador activado en los ajustes y su pin dado ya a otra salida), la
@@ -1982,8 +2024,8 @@ de 30 s.
 ### `GET /api/funciones` y `PUT /api/funciones`
 
 Los parámetros de las funciones que no dependen de las consignas del cultivo: el horario de la
-luz, la recirculación del aire, la bomba de rellenado, el riego y el deshumidificador (capacidades `luz`,
-`recirculacion`, `rellenado`, `riego` y `secado`), y el ciclo día y noche de las consignas (capacidad `ciclo`, desde el 0.27.0; ver
+luz, la recirculación del aire, la bomba de rellenado, el riego, el deshumidificador y el aparato de frío (capacidades `luz`,
+`recirculacion`, `rellenado`, `riego`, `secado` y `frio`), y el ciclo día y noche de las consignas (capacidad `ciclo`, desde el 0.27.0; ver
 más abajo). Son ajustes de la caja: se guardan en la placa, en su propia clave de la NVS
 (`funciones`, nunca dentro de `ajustes` ni `consignas`), valen aunque la caja no tenga aún
 esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
@@ -2010,7 +2052,8 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
     "modo": "apagado", "sonda": "suelo_1", "umbral_pct": 30,
     "dosis_s": 30, "pausa_s": 1800, "max_dia_s": 600, "horas_min": []
   },
-  "secado": { "orden": "ventilar_primero", "max_s": 3600, "pausa_s": 600 }
+  "secado": { "orden": "ventilar_primero", "max_s": 3600, "pausa_s": 600 },
+  "frio": { "orden": "ventilar_primero", "max_s": 3600, "pausa_s": 600 }
 }
 ```
 
@@ -2042,6 +2085,9 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `secado.orden` | `ventilar_primero`, `solo_secar` o `a_la_vez` | `ventilar_primero` | Quién baja la humedad por encima de su máximo (ver «Deshumidificador» en las salvaguardas). Solo con la capacidad `secado`, como los demás de este grupo |
 | `secado.max_s` | 300–7200 | 3600 | Tiempo máximo secando sin parar. 7200 es el tope fijo |
 | `secado.pausa_s` | 180–7200 | 600 | Pausa al agotar `max_s`. 180 es el mínimo fijo, el del compresor |
+| `frio.orden` | `ventilar_primero`, `solo_enfriar` o `a_la_vez` | `ventilar_primero` | Quién baja la temperatura por encima de su máximo (ver «Aparato de frío» en las salvaguardas). Solo con la capacidad `frio`, como los demás de este grupo |
+| `frio.max_s` | 300–7200 | 3600 | Tiempo máximo enfriando sin parar. 7200 es el tope fijo |
+| `frio.pausa_s` | 180–7200 | 600 | Pausa al agotar `max_s`. 180 es el mínimo fijo, el de un compresor |
 
 `PUT` es **parcial y todo o nada**, como las consignas: cambia lo que se nombra, valida el
 resultado completo y responde `200` con todos los parámetros. Grupos o campos desconocidos,
@@ -2483,8 +2529,8 @@ Content-Type: application/json
 | Campo | Tipo | Notas |
 |---|---|---|
 | `actuador` | string | Obligatorio: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador` o, con la capacidad `salidas_extra`, el id de una salida añadida de la composición en uso (la del arranque: una recién creada, pendiente del reinicio, aún no) |
-| `duracion_s` | entero | Obligatorio. Segundos encendido en cada repetición, según la **función** de la salida: de 1 a 10 lo de `extraccion` (el ventilador), `recirculacion` y `luz`, y de 1 a 5 lo que moja o calienta (`humedad`, `calor`, `rellenado`, `riego` y `secado`: los atomizadores, el calentador, las bombas y el deshumidificador; y una `luz` declarada `calienta`) |
-| `repeticiones` | entero | Opcional, de 1 a 3; por defecto 1. Veces que se enciende, con 1 s apagado entre dos (parpadeo). `duracion_s × repeticiones` no puede pasar del máximo del actuador (10 o 5). El deshumidificador, solo 1: su compresor no puede parpadear |
+| `duracion_s` | entero | Obligatorio. Segundos encendido en cada repetición, según la **función** de la salida: de 1 a 10 lo de `extraccion` (el ventilador), `recirculacion` y `luz`, y de 1 a 5 lo que moja o calienta (`humedad`, `calor`, `rellenado`, `riego`, `secado` y `frio`: los atomizadores, el calentador, las bombas, el deshumidificador y el aparato de frío; y una `luz` declarada `calienta`) |
+| `repeticiones` | entero | Opcional, de 1 a 3; por defecto 1. Veces que se enciende, con 1 s apagado entre dos (parpadeo). `duracion_s × repeticiones` no puede pasar del máximo del actuador (10 o 5). El deshumidificador y el aparato de frío, solo 1: un compresor no puede parpadear |
 
 Cualquier otro campo es un error. «Encender 5 s» es `{"duracion_s": 5}` y «parpadear 3
 veces», `{"duracion_s": 1, "repeticiones": 3}` (5 s en total: encendido, apagado,
@@ -2520,8 +2566,9 @@ petición vale pero ahora no se puede:
 | `prueba_en_curso` | Ya hay una prueba en marcha, de ese actuador o de otro |
 | `espera` | Hace menos de 60 s que terminó la última prueba de ese actuador. El mensaje dice cuánto falta |
 | `no_instalado` | La caja no lleva ese actuador (`calentador_instalado: false`, o `instalada: false` en `/api/composicion`) |
-| `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0), o el compresor del deshumidificador lleva menos de 3 min apagado |
+| `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0), o el compresor del deshumidificador o del aparato de frío lleva menos de 3 min apagado |
 | `con_niebla` | El deshumidificador, con un atomizador encendido: nunca van a la vez |
+| `con_calor` | El aparato de frío, con un calentador encendido: nunca van a la vez |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |
 | `manual` | La salida está en modo manual (`PUT /api/manual`): hay que devolverla a `auto` antes de probarla. Desde el 0.22.0 |
@@ -2776,7 +2823,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 403 | `clave_desactivada` | `PUT /api/clave` en una estación sin contraseña de actualización: no hay nada que cambiar |
 | 403 | `riego_protegido` | `POST /api/riego/desbloquear` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
-| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado`, `riego_bloqueado`, `bandeja_con_agua`, `tope_diario`, `con_niebla`, `manual` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado`, `riego_bloqueado`, `bandeja_con_agua`, `tope_diario`, `con_niebla`, `con_calor`, `manual` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 409 | `no_instalado` | `PUT /api/manual` que enciende el calentador en una caja sin él |
 | 409 | `sin_rellenado` | `POST /api/rellenado/rearmar` sin bomba de rellenado montada |
 | 409 | `sin_riego` | `POST /api/riego/desbloquear` sin riego montado |
@@ -2784,7 +2831,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
-| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada (salvo para una sonda de humedad del suelo), que no existe o repetido; una sonda de humedad del suelo fuera del ADC1; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; más de una de `riego` o de `secado`; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
+| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada (salvo para una sonda de humedad del suelo), que no existe o repetido; una sonda de humedad del suelo fuera del ADC1; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; más de una de `riego`, de `secado` o de `frio`; un `aparato` que no es `compresor` ni `otro`, o en una salida que no es de `frio`; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
 | 422 | `hora_invalida` | Lo mismo en `PUT /api/hora`, y además un `epoch_s` anterior a 2026 o un `cambio` que no es posterior |
 | 422 | `funcion_invalida` | Lo mismo en `PUT /api/funciones`, y además un tramo de luz de 0 min o de más de 20 h, una recirculación que no cabe en su periodo o pasa del máximo del ventilador, un riego fuera de sus topes, por horario sin horas o con dos más juntas que su pausa, un ciclo con el día y la noche a la misma hora o unas consignas de noche (`ciclo.noche`) que no valen |
 | 422 | `rearme_invalido` | `POST /api/rellenado/rearmar` con algún campo en el cuerpo |

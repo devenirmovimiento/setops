@@ -54,7 +54,7 @@ import {
   type NuevoEvento,
 } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
-import { riesgoCondensacion } from "./psicrometria";
+import { MARGEN_CONDENSACION_FRIO_C, riesgoCondensacion } from "./psicrometria";
 import { funcionesDe, instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
 import {
   actividadDe,
@@ -120,7 +120,7 @@ export interface EstadoVivo {
   consignasLeidas: number | null;
   /**
    * `GET /api/funciones` (horario de la luz, recirculación, bomba), con las capacidades `luz`,
-   * `recirculacion`, `rellenado`, `riego` o `secado`; se lee como las consignas, una vez por minuto.
+   * `recirculacion`, `rellenado`, `riego`, `secado` o `frio`; se lee como las consignas, una vez por minuto.
    */
   funciones?: FuncionesEstacion | null;
   /** ms Unix de las últimas funciones leídas. */
@@ -173,7 +173,7 @@ function hace(ms: number): string {
 /**
  * Avisos visibles de una estación: otra estación en su dirección, API incompatible (si
  * se pasa la fila de la estación), desconexión, sensores que fallan y riesgo de
- * condensación (punto de rocío a menos de 1 °C de la temperatura). Es un aviso, no una
+ * condensación (punto de rocío a menos de 1 °C de la temperatura, o de 2 con aparato de frío). Es un aviso, no una
  * alerta: no se notifica ni queda en el registro.
  */
 export function avisosDe(
@@ -232,11 +232,15 @@ export function avisosDe(
       }
     }
   }
-  if (riesgoCondensacion(estado.control.temperatura_c, estado.control.humedad_pct)) {
+  // Con un aparato de frío hay superficies más frías que el aire: condensa antes y hay qué mirar.
+  const conFrio = Object.values(estado.actuadores).some((a) => a.funcion === "frio" && a.instalado);
+  if (riesgoCondensacion(estado.control.temperatura_c, estado.control.humedad_pct, conFrio ? MARGEN_CONDENSACION_FRIO_C : undefined)) {
     avisos.push({
       tipo: "condensacion",
       clave: "condensacion",
-      mensaje: "Riesgo de condensación: el aire está casi saturado",
+      mensaje: conFrio
+        ? `Riesgo de condensación: la caja está a menos de ${MARGEN_CONDENSACION_FRIO_C} °C de su punto de rocío y el aparato de frío la enfría más. Mira su desagüe y que no gotee sobre la electrónica ni el cultivo`
+        : "Riesgo de condensación: el aire está casi saturado",
     });
   }
   return avisos;
@@ -628,7 +632,7 @@ export class Recolector {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
-    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado].some((c) => capacidades.includes(c));
+    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {
         vivo.funciones = await cliente.funciones();

@@ -142,7 +142,7 @@ export const GRUPOS: {
   {
     grupo: "temperatura",
     titulo: "Temperatura",
-    ayuda: "El calentador (solo en las cajas que lo llevan) enciende por debajo de objetivo − banda. Con una temperatura máxima, el ventilador saca aire al pasarla y para una banda por debajo; mientras tanto no se calienta. Tiene que quedar al menos 1 °C por encima de objetivo + banda. Es ventilación, no frío: solo baja si fuera hace menos calor.",
+    ayuda: "El calentador (solo en las cajas que lo llevan) enciende por debajo de objetivo − banda. Con una temperatura máxima, el ventilador saca aire al pasarla y para una banda por debajo; mientras tanto no se calienta. Tiene que quedar al menos 1 °C por encima de objetivo + banda. Es ventilación, no frío: solo baja si fuera hace menos calor. Si la caja lleva un aparato de frío, esa máxima es también la que lo enciende.",
   },
   {
     grupo: "renovacion",

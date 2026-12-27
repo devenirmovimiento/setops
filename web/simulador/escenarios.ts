@@ -14,6 +14,7 @@ export const ESCENARIOS = {
   "riego-sin-agua": "riega por humedad con la bomba en seco: la tierra no se moja y a los dos riegos queda bloqueado",
   "sonda-fuera-de-la-maceta": "riega por humedad con la sonda al aire: se moja la tierra, pero la sonda no lo ve y a los dos riegos queda bloqueado",
   "deshumidificador-lleno": "fuera hay más humedad que la máxima: ventilar no basta, pasa a secar con el depósito lleno y acaba avisando de que no la baja",
+  "exterior-caluroso": "fuera hay 32 °C, más que la máxima: ventilar no basta y pasa a enfriar con su aparato de frío, respetando los tiempos del compresor",
 } as const;
 
 export type NombreEscenario = keyof typeof ESCENARIOS;
@@ -117,7 +118,7 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
     case "deshumidificador-lleno":
       e.secadorLleno = true;
       break;
-    // `deposito-que-se-vacia` no necesita guion: es un depósito pequeño desde el arranque.
+    // `deposito-que-se-vacia` y `exterior-caluroso` no necesitan guion: van montados desde el arranque.
     default:
       break;
   }

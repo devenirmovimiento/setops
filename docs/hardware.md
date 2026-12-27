@@ -24,6 +24,7 @@ justo debajo, en «Variantes de caja».
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
 | Deshumidificador pequeño con interruptor mecánico, y un enchufe con relé (opcional) | — | Bajar la humedad cuando ventilar no basta | 1 |
+| Aparato de frío que arranque solo al darle corriente, y un enchufe con contactor o relé para motores (opcional) | — | Bajar la temperatura cuando ventilar no basta | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -380,7 +381,7 @@ nada nuevo, es el ventilador de siempre (GPIO 27) y los añadidos de función «
 que consigue depende del aire de fuera y del caudal **real**, con el filtro y la salida puestos:
 
 - **Ventilar no enfría por debajo de la temperatura de la habitación ni seca por debajo de su
-  humedad.** Para secar más hace falta un [deshumidificador](#deshumidificador-opcional); para enfriar, un equipo de frío. La caja no mide el aire
+  humedad.** Para secar más hace falta un [deshumidificador](#deshumidificador-opcional); para enfriar, un [aparato de frío](#aparato-de-frío-opcional). La caja no mide el aire
   de fuera: si tras tres ciclos la medida no baja, deja de insistir media hora y avisa.
 - **Por calor**, el caudal sale de los vatios que hay dentro (luz, ventiladores, bombas) y de
   cuántos grados se admiten sobre la habitación: `m³/h = W / (0,33 × °C de diferencia)`. Una luz
@@ -439,6 +440,59 @@ segundos, de una sola vez. El detalle, en [api.md](api.md), «Deshumidificador»
 
 > **Sin probar con un aparato todavía.** La primera vez, quédate delante un par de ciclos: que arranca
 > solo, que para, y que respeta los 3 minutos.
+
+### Aparato de frío (opcional)
+
+Para cuando fuera hace tanto calor que ventilar no baja la temperatura de su máximo. Uno por caja, en una
+salida añadida de función «Frío», con el firmware 0.40.0 o posterior. Enciende al pasar de la **temperatura
+máxima** de las consignas: sin ella, no enciende nunca. Valen una nevera o un enfriador con su conducto, un
+aire portátil o una célula Peltier.
+
+- **La placa solo da la orden: nunca lo alimenta.** Lleva **su propia alimentación**, y el GPIO mueve solo la
+  entrada de control de un relé. Ni un pin, ni la placa de expansión, ni la fuente de 5 V de las cargas.
+- **Un compresor es una carga inductiva.** Al arrancar pide de 5 a 8 veces su corriente, y al cortarlo
+  salta un arco en el contacto. Un módulo de relé de los pequeños (KY-019, «10 A») lo dice para
+  resistencias: con un compresor se acaba **soldando y no apaga**. Hace falta un **contactor**, o un enchufe
+  con relé ya hecho y cerrado, que diga la potencia que admite **con motores** (categoría AC-3, o «HP»), con
+  marcado CE y entrada aislada que admita 3,3 V. Un relé de estado sólido, solo si es para motores y con su
+  disipador.
+- **De red (230 V)**, detrás de un diferencial, lejos de la niebla y sin cables de red sueltos en la caja de
+  la electrónica.
+- **Peltier de 12 V**: con su fuente de 12 V y un MOSFET o un relé que aguante su corriente (de 4 a 6 A), con
+  cable grueso y las masas unidas solo si es un MOSFET. Enfría poco: vale para una caja pequeña y bien aislada.
+- **Dile a la placa qué es**, en «Placa y composición» → «Tipo de aparato». **Con compresor** es lo de
+  fábrica: 3 min apagado antes de volver a arrancar y 2 min encendido como poco. **Sin compresor** (Peltier,
+  evaporativo), sin esos mínimos. Ante la duda, con compresor.
+- **Siempre todo o nada.** No admite PWM, tampoco con un MOSFET. Con un relé, al borne **NO**: si la placa se
+  queda sin corriente, el aparato se para.
+- **Tiene que arrancar solo** al darle corriente, y con su propio termostato al mínimo: si no, corta él antes
+  que la caja y sale «no consigue bajar la temperatura».
+- **El calor, fuera.** El lado caliente (la rejilla de atrás, el tubo de un aire portátil, el disipador de una
+  Peltier) no puede quedar dentro de la caja: calentaría más de lo que enfría.
+- **Condensa agua**, y mucha en una caja a 90 % de humedad: ponle un desagüe a un cubo más bajo y que no
+  gotee sobre la electrónica, los conectores ni el cultivo. También seca el aire: los atomizadores
+  trabajarán más. La web avisa cuando la caja está a menos de 2 °C de su punto de rocío. Un enfriador
+  evaporativo hace lo contrario: humedece.
+- **Dónde**: sin soplarle encima al SHT45, o la caja creerá que ya está fría.
+- **Con el ventilador**, en «Configuración», «Luz, aire y bomba»: primero ventilar y enfriar si no baja (de
+  fábrica), solo enfriar (si fuera hace casi siempre más calor que dentro) o las dos a la vez.
+
+| Límite | De fábrica | Tope fijo en el firmware |
+|---|---|---|
+| Tiempo seguido enfriando | 60 min | 120 min como mucho |
+| Pausa al agotarlo | 10 min | 3 min como poco |
+| Apagado antes de volver a arrancar (con compresor) | 3 min | 3 min, no se cambia |
+| Encendido antes de parar (con compresor) | 2 min | 2 min, no se cambia |
+| Temperatura a la que deja de enfriar | — | 8 °C, no se cambia |
+
+Nunca va a la vez que un calentador, y se apaga si falla el SHT45. Esas salvaguardas, la pausa y lo que
+hagas a mano cortan también los 2 min encendido. No tiene modo manual; su prueba son 5 segundos, de una
+sola vez: no la repitas sin necesidad, que un compresor sufre con arranques tan cortos. Quitar la corriente
+a la placa también lo para en seco. El detalle, en [api.md](api.md), «Aparato de frío»; si no enfría,
+[problemas.md](problemas.md).
+
+> **Sin probar con un aparato todavía.** La primera vez, quédate delante un par de ciclos: que arranca
+> solo, que el relé lo corta de verdad, que respeta los 3 minutos y por dónde cae el agua.
 
 ### Ventilador interior de recirculación (opcional)
 
@@ -733,6 +787,8 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Interruptor de flotador para la bandeja (opcional, muy recomendado con la bomba de riego) | 1 |
 | Deshumidificador con interruptor mecánico, con su propia alimentación (opcional) | 1 |
 | Enchufe con relé, de entrada aislada a 3,3 V (con el deshumidificador de red) | 1 |
+| Aparato de frío que arranque solo, con su propia alimentación (opcional) | 1 |
+| Contactor o enchufe con relé **para motores**, de entrada aislada a 3,3 V (con un compresor) | 1 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 
@@ -773,6 +829,7 @@ ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; 
 | Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
 | Sondas de humedad del suelo (opcionales, entrada analógica; de fábrica, ninguna) | 34 y 35 recomendados; también 36, 39, 32 y 33 |
 | Relé del deshumidificador (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
+| Relé o contactor del aparato de frío (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Bomba de riego y flotador de su bandeja (opcionales; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 | Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |

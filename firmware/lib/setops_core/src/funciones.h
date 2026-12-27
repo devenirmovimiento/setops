@@ -16,6 +16,7 @@
 
 #include "composicion.h"
 #include "consignas.h"
+#include "frio.h"
 #include "riego.h"
 #include "secado.h"
 #include "ventilador.h"
@@ -56,7 +57,7 @@ struct ParamRecirculacion {
 };
 
 // Bomba de rellenado del depósito (rellenado.h). Los del riego están en riego.h (ParamRiego) y los
-// del deshumidificador, en secado.h (ParamSecado).
+// del deshumidificador, en secado.h (ParamSecado), y los del frío, en frio.h (ParamFrio).
 struct ParamRellenado {
   int max_s = 30;               // un llenado no pasa de esto
   int pausa_s = 1800;           // espera mínima entre el final de un llenado y el siguiente
@@ -105,6 +106,7 @@ struct Funciones {
   ParamRellenado rellenado;
   ParamRiego riego;
   ParamSecado secado;
+  ParamFrio frio;
   CicloDiaNoche ciclo;
   // Un elemento por ventilador añadido de la composición del arranque (ajustar_potencias()).
   int cuantas_potencias = 0;

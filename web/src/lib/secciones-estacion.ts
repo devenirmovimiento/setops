@@ -121,7 +121,7 @@ export const SECCIONES_ESTACION = [
   // ajustes los esconde: el 2026-12-20 no se encontraba la casilla de la sonda del sustrato. Ahora
   // va abierta como las demás y, en el móvil, es un panel más del acordeón, con su resumen.
   { id: "consignas", titulo: "Consignas", grupo: "configuracion" },
-  // Horario de la luz, recirculación, bomba de rellenado, riego y deshumidificador (GET y PUT /api/funciones).
+  // Horario de la luz, recirculación, bomba de rellenado, riego, deshumidificador y frío (GET y PUT /api/funciones).
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },

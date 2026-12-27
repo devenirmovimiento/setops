@@ -14,6 +14,7 @@ const NombreFuncion FUNCIONES[] = {
     {Funcion::Calor, ID_CALOR},               {Funcion::Luz, ID_LUZ},
     {Funcion::Recirculacion, ID_RECIRCULACION}, {Funcion::Rellenado, ID_RELLENADO},
     {Funcion::Riego, ID_RIEGO},               {Funcion::Secado, ID_SECADO},
+    {Funcion::Frio, ID_FRIO},
 };
 
 }  // namespace

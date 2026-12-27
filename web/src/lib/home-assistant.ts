@@ -40,6 +40,8 @@ export interface EquipoEstacion {
   riego?: boolean;
   /** Lleva deshumidificador. Sin poner, no. */
   secado?: boolean;
+  /** Lleva aparato de frío. Sin poner, no. */
+  frio?: boolean;
   /** Lleva flotador en la bandeja del riego. Sin poner, no. */
   bandeja?: boolean;
   /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
@@ -289,6 +291,16 @@ export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
       clase: "problem",
     });
   }
+  if (e.frio) {
+    entradas.push({
+      dominio: "binary_sensor",
+      clave: "frio_sin_efecto",
+      nombre: "aparato de frío sin efecto",
+      valor: "value_json.frio.sin_efecto",
+      disponible: `${CONECTADA} and value_json.frio is not none`,
+      clase: "problem",
+    });
+  }
   if (e.bandeja) {
     entradas.push({
       dominio: "binary_sensor",
@@ -442,6 +454,7 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
     ...(e.deposito ? ["deposito_sin_agua"] : []),
     ...(e.riego ? ["riego_estado", "riego_bloqueado"] : []),
     ...(e.secado ? ["secado_sin_efecto"] : []),
+    ...(e.frio ? ["frio_sin_efecto"] : []),
     ...(e.bandeja ? ["bandeja_con_agua"] : []),
     "alertas",
   ].map(de);

@@ -6,6 +6,7 @@
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
+import { aplicarFrio, validarFrio } from "./frio";
 import { aplicarRiego, validarRiego } from "./riego";
 import { aplicarSecado, validarSecado } from "./secado";
 import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
@@ -164,6 +165,7 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
   }
   if (f.riego) errores.push(...validarRiego(f.riego));
   if (f.secado) errores.push(...validarSecado(f.secado));
+  if (f.frio) errores.push(...validarFrio(f.frio));
   if (f.ciclo) errores.push(...validarCiclo(f.ciclo));
   return errores;
 }
@@ -262,6 +264,12 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
     // Solo los firmwares con la capacidad `secado` tienen el grupo.
     if (grupo === "secado" && nuevas.secado) {
       if (esObjeto(datos)) errores.push(...aplicarSecado(nuevas.secado, datos));
+      else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
+      continue;
+    }
+    // Y el del aparato de frío, con la capacidad `frio`.
+    if (grupo === "frio" && nuevas.frio) {
+      if (esObjeto(datos)) errores.push(...aplicarFrio(nuevas.frio, datos));
       else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
       continue;
     }

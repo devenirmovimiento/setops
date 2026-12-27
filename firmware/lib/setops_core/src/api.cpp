@@ -913,6 +913,12 @@ bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada&
                                        "necesita " +
                                            std::to_string(SECADO_REPOSO_COMPRESOR_S) +
                                            " s apagado antes de volver a arrancar"});
+  } else if (hay_salida && repeticiones_leidas && salida.funcion == Funcion::Frio &&
+             repeticiones != 1) {
+    errores.push_back({"repeticiones", "un aparato de frío se prueba de una sola vez: un compresor "
+                                       "necesita " +
+                                           std::to_string(FRIO_REPOSO_COMPRESOR_S) +
+                                           " s apagado antes de volver a arrancar"});
   } else if (hay_salida && duracion_leida && repeticiones_leidas &&
       !prueba_valida(salida.funcion, duracion_s, repeticiones, salida.calienta)) {
     errores.push_back(
@@ -1002,6 +1008,19 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(409, "con_niebla",
                              "Hay un atomizador encendido; espera a que termine para probar el "
                              "deshumidificador. No se ha encendido nada");
+    }
+  }
+  // El frío no se enciende contra un calentador (tampoco lo haría el lazo).
+  if (salida.funcion == Funcion::Frio) {
+    bool calor = foto.calentador.encendido;
+    for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+      calor = calor ||
+              (foto.extras[i].funcion == Funcion::Calor && foto.extras[i].estado.encendido);
+    }
+    if (calor) {
+      return respuesta_error(409, "con_calor",
+                             "Hay un calentador encendido; espera a que termine para probar el "
+                             "aparato de frío. No se ha encendido nada");
     }
   }
   // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.
