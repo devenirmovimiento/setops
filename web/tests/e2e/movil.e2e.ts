@@ -383,7 +383,8 @@ describe("deslizar el dedo para pasar de subsección", () => {
       await p.waitForLoadState("networkidle").catch(() => {});
       await deslizar(p, 80, 320, await alturaTitulo(p));
       await p.waitForURL((u) => u.pathname === "/cultivos");
-      // En la primera no hay anterior: deslizar a la derecha no lleva a ninguna parte.
+      // En la primera no hay anterior: deslizar a la derecha no lleva a ninguna parte. Con el Chrome
+      // completo (`SETOPS_E2E_CHROMIUM`), tampoco al «atrás» del navegador (`overscroll-behavior-x`).
       await p.waitForLoadState("networkidle").catch(() => {});
       await deslizar(p, 80, 320, await alturaTitulo(p));
       await p.waitForTimeout(500);

@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Deslizar el dedo entre pestañas ya no va también «atrás» en el navegador.** En un Chrome con
+  pantalla táctil, el gesto hacia la derecha cambiaba de pestaña y a la vez volvía a la página anterior;
+  en la primera pestaña, se salía de la página.
 - (firmware 0.41.0 y web) **CO₂ para plantas, con techo fijo y cortes de seguridad.** Una salida nueva de
   función «CO₂», una por caja, para la electroválvula normalmente cerrada de una botella con regulador. Por
   debajo del «CO₂ mínimo» de las consignas (nuevo y opcional, de 600 a 1200 ppm, a 200 del máximo como poco)
