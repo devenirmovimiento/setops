@@ -38,6 +38,8 @@ export interface EquipoEstacion {
   deposito: boolean;
   /** Lleva bomba de riego. Sin poner, no. */
   riego?: boolean;
+  /** Lleva deshumidificador. Sin poner, no. */
+  secado?: boolean;
   /** Lleva flotador en la bandeja del riego. Sin poner, no. */
   bandeja?: boolean;
   /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
@@ -276,6 +278,17 @@ export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
       { dominio: "binary_sensor", clave: "riego_tope_diario", nombre: "riego en su tope diario", valor: "value_json.riego.tope_diario", disponible, clase: "problem" },
     );
   }
+  if (e.secado) {
+    // Encendido o apagado ya va en su salida: esta dice si seca de verdad.
+    entradas.push({
+      dominio: "binary_sensor",
+      clave: "secado_sin_efecto",
+      nombre: "deshumidificador sin efecto",
+      valor: "value_json.secado.sin_efecto",
+      disponible: `${CONECTADA} and value_json.secado is not none`,
+      clase: "problem",
+    });
+  }
   if (e.bandeja) {
     entradas.push({
       dominio: "binary_sensor",
@@ -428,6 +441,7 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
     ...e.actuadores,
     ...(e.deposito ? ["deposito_sin_agua"] : []),
     ...(e.riego ? ["riego_estado", "riego_bloqueado"] : []),
+    ...(e.secado ? ["secado_sin_efecto"] : []),
     ...(e.bandeja ? ["bandeja_con_agua"] : []),
     "alertas",
   ].map(de);

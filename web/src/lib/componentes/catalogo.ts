@@ -320,6 +320,39 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
       "Una sola por caja. La placa limita cada riego (120 s como mucho), la pausa entre riegos y el total del día, y la bloquea si dos riegos seguidos no mojan la tierra.",
     ],
   },
+  {
+    id: "enchufe-rele",
+    nombre: "Enchufe con relé para el deshumidificador",
+    resumen: "Enchufe de red cerrado y homologado, con entrada de control de 5 V, en el que se enchufa el deshumidificador",
+    funcion: "secado",
+    tension_v: 5,
+    corriente_ma: [5, 100],
+    diodo: false,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Los dos cables de la caja van solo a su entrada de control. La red de 230 V no sale del enchufe: nada de relés sueltos con cables de red.",
+      "Tiene que aguantar el arranque de un compresor, varias veces su consumo: mira la potencia que admite con motores.",
+      "El deshumidificador, con interruptor mecánico: al darle corriente tiene que arrancar solo.",
+      "Uno por caja. La placa lo apaga si falla el SHT45, si nebuliza un atomizador o si la caja se calienta, y lo deja 3 min apagado antes de volver a arrancar.",
+    ],
+  },
+  {
+    id: "deshumidificador-12v",
+    nombre: "Deshumidificador Peltier de 12 V",
+    resumen: "Deshumidificador pequeño sin compresor, para cajas de pocos litros, con fuente de 12 V",
+    funcion: "secado",
+    tension_v: 12,
+    corriente_ma: [1500, 3000],
+    diodo: false,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Necesita una fuente de 12 V con la masa común con el ESP32. Nunca de los 5 V ni de un pin de la placa.",
+      "Todo o nada, con un relé o un MOSFET que aguante su corriente: no se regula por PWM.",
+      "Seca poco y calienta: vacía su depósito antes de que se llene, o ponle un desagüe.",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------

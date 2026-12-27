@@ -567,6 +567,10 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (i >= IDS_ACTUADOR.length && s.funcion === "riego" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "riego")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de riego" });
     }
+    // Un solo deshumidificador: la humedad es una y sus ajustes también.
+    if (i >= IDS_ACTUADOR.length && s.funcion === "secado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "secado")) {
+      errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de secado" });
+    }
   });
   errores.push(...validarUsosPin(usosPin(m)));
   return errores;
@@ -713,7 +717,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           if (p !== undefined) s.pinPulso = p;
         } else if (nombre === "funcion" && alcance.extras) {
           hayFuncion = true;
-          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado o riego" });
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego o secado" });
           else if (!esNueva && valor !== s.funcion) {
             errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
@@ -983,7 +987,9 @@ export function modeloAJson(
  * simulador. Con `piezasAusentes`, lo que la caja no lleva va en `ausentes` (los atomizadores,
  * el ventilador y `scd40`; el calentador no: lo dicen los ajustes) y solo si falta algo: una
  * composición con todo instalado se escribe igual que antes del 0.31.0. `pide_pwm` y `calienta`
- * (0.34.0), solo si no son lo de fábrica; un firmware anterior no los lee.
+ * (0.34.0), solo si no son lo de fábrica; un firmware anterior no los lee. El deshumidificador
+ * (0.39.0) va aparte, en `extras_nuevas` y con su `sitio` entre las añadidas: dentro de `extras`, un
+ * firmware anterior daría por inválida la composición entera.
  */
 export function modeloParaGuardar(m: ModeloComposicion) {
   const fijas = m.salidas.slice(0, IDS_ACTUADOR.length);
@@ -991,21 +997,25 @@ export function modeloParaGuardar(m: ModeloComposicion) {
     ? [...fijas.filter((s) => s.id !== "calentador" && !s.instalada).map((s) => s.id), ...(llevaScd40(m) ? [] : ["scd40"])]
     : [];
   const pide = (s: SalidaModelo) => (pidePwm(s) !== pidePwmDeFabrica(s.funcion) ? { pide_pwm: pidePwm(s) } : {});
+  const anadidas = m.salidas.slice(IDS_ACTUADOR.length);
+  const extra = (s: SalidaModelo) => ({
+    id: s.id,
+    funcion: s.funcion,
+    conmutador: s.conmutador,
+    activo_bajo: s.activoBajo,
+    pin: s.pin,
+    pulso: s.pinPulso ?? -1,
+    instalada: s.instalada,
+    ...pide(s),
+    ...(s.calienta ? { calienta: true } : {}),
+  });
+  const nuevas = anadidas.flatMap((s, sitio) => (s.funcion === "secado" ? [{ sitio, ...extra(s) }] : []));
   return {
     v: 2 as const,
     conmutadores: Object.fromEntries(fijas.map((s) => [s.id, s.conmutador])),
     fijas: Object.fromEntries(fijas.map((s) => [s.id, { pin: s.pin, pulso: s.pinPulso ?? -1, ...pide(s) }])),
-    extras: m.salidas.slice(IDS_ACTUADOR.length).map((s) => ({
-      id: s.id,
-      funcion: s.funcion,
-      conmutador: s.conmutador,
-      activo_bajo: s.activoBajo,
-      pin: s.pin,
-      pulso: s.pinPulso ?? -1,
-      instalada: s.instalada,
-      ...pide(s),
-      ...(s.calienta ? { calienta: true } : {}),
-    })),
+    extras: anadidas.filter((s) => s.funcion !== "secado").map(extra),
+    ...(nuevas.length > 0 ? { extras_nuevas: nuevas } : {}),
     sensores: {
       deposito: m.deposito,
       sustrato: m.sustrato,
@@ -1071,8 +1081,11 @@ export function leerModeloGuardado(
       }
     }
   }
-  if (Array.isArray(o.extras)) {
-    for (const e of o.extras) {
+  const listas = [o.extras, o.extras_nuevas].map((l) => (Array.isArray(l) ? l : []));
+  for (const [i, lista] of listas.entries()) {
+    for (const e of lista) {
+      // En `extras_nuevas`, una función que este firmware no conoce: solo se pierde esa salida.
+      if (i === 1 && esObjetoPlano(e) && typeof e.funcion === "string" && !funciones.includes(e.funcion)) continue;
       if (!esObjetoPlano(e) || typeof e.id !== "string" || !esFuncionConocida(e.funcion) || !esConmutador(e.conmutador)) return null;
       if (typeof e.activo_bajo !== "boolean" || typeof e.instalada !== "boolean" || !entero(e.pin)) return null;
       const pulso = e.pulso === undefined || e.pulso === null ? -1 : e.pulso;
@@ -1086,7 +1099,12 @@ export function leerModeloGuardado(
           propios[campo] = valor;
         }
       }
-      m.salidas.push({
+      let sitio = m.salidas.length;
+      if (i === 1) {
+        if (!entero(e.sitio) || e.sitio < 0) return null;
+        sitio = Math.min(IDS_ACTUADOR.length + e.sitio, m.salidas.length);
+      }
+      m.salidas.splice(sitio, 0, {
         id: e.id,
         funcion: e.funcion,
         conmutador: e.conmutador,

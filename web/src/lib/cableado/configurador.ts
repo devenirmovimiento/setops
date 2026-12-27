@@ -101,6 +101,7 @@ export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): st
     recirculacion: ["recirculacion", "recirculacion_2", "recirculacion_3", "recirculacion_4", "recirculacion_5", "recirculacion_6"],
     rellenado: ["bomba", "bomba_2", "bomba_3", "bomba_4", "bomba_5", "bomba_6"],
     riego: ["bomba_riego", "bomba_riego_2", "bomba_riego_3", "bomba_riego_4", "bomba_riego_5", "bomba_riego_6"],
+    secado: ["deshumidificador", "secado_2", "secado_3", "secado_4", "secado_5", "secado_6"],
   };
   return bases[funcion].find((id) => !usados.includes(id))!;
 }
@@ -198,6 +199,9 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
   if (c.salidas.filter((s) => s.funcion === "riego").length > 1) {
     errores.push({ campo: "n", mensaje: "Como mucho una salida de riego por caja: el tope diario y el bloqueo son de una sola bomba." });
   }
+  if (c.salidas.filter((s) => s.funcion === "secado").length > 1) {
+    errores.push({ campo: "n", mensaje: "Como mucho un deshumidificador por caja." });
+  }
   c.salidas.forEach((s, k) => {
     const carga = piezaCarga(s.carga);
     if (s.instalada && carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
@@ -232,6 +236,11 @@ export function avisosDe(c: Configuracion): string[] {
     if (!c.flotador) avisos.push("Sin el flotador del depósito, la bomba de riego puede funcionar en seco.");
   } else if (typeof c.bandeja === "number") {
     avisos.push("El flotador de la bandeja solo sirve con una bomba de riego, y pide el firmware 0.37.0 o posterior.");
+  }
+  if (nuevas.some((s) => s.funcion === "secado")) {
+    avisos.push(
+      "El deshumidificador pide el firmware 0.39.0 o posterior (capacidad «secado») y una humedad máxima en las consignas: sin ella no enciende. Con un firmware anterior su salida se queda sin conectar y lo demás sigue igual.",
+    );
   }
   if (c.modeloClima && c.modeloClima !== "sht45") {
     avisos.push(

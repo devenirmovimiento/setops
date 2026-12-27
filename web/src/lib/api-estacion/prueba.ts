@@ -4,6 +4,7 @@
 // tres sitios a la vez.
 
 import { pruebaMaximaFuncion_s } from "./composicion";
+import { SECADO_REPOSO_COMPRESOR_S } from "./secado";
 import { FUNCIONES_FIJAS, IDS_ACTUADOR, esIdFijo, type DetalleError, type FuncionSalida, type SalidaActuador } from "./tipos";
 
 /** Segundos encendido que admite una prueba, sumando sus repeticiones. */
@@ -100,7 +101,12 @@ export function validarPrueba(cuerpo: unknown, salidas: readonly SalidaProbable[
   if (!("duracion_s" in cuerpo)) detalles.push({ campo: "duracion_s", motivo: "falta" });
   else duracionOk = entero("duracion_s", duracion_s, 1, maximo_s);
 
-  if (actuadorOk && duracionOk && repeticionesOk && (duracion_s as number) * (repeticiones as number) > maximo_s) {
+  if (salida?.funcion === "secado" && repeticionesOk && repeticiones !== 1) {
+    detalles.push({
+      campo: "repeticiones",
+      motivo: `un deshumidificador se prueba de una sola vez: su compresor necesita ${SECADO_REPOSO_COMPRESOR_S} s apagado antes de volver a arrancar`,
+    });
+  } else if (actuadorOk && duracionOk && repeticionesOk && (duracion_s as number) * (repeticiones as number) > maximo_s) {
     detalles.push({ campo: "repeticiones", motivo: `duracion_s por repeticiones no puede pasar de ${maximo_s}` });
   }
   if (detalles.length > 0) return { ok: false, detalles };

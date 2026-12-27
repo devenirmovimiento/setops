@@ -42,7 +42,7 @@ export interface Paso {
 
 /** Cargas que calientan o mojan: se prueban primero desconectadas (CLAUDE.md, «Seguridad física»). */
 export function calientaOMoja(s: Pick<SalidaDeCaja, "funcion">): boolean {
-  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado" || s.funcion === "riego";
+  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado" || s.funcion === "riego" || s.funcion === "secado";
 }
 
 /** Los cables de un esquema que tocan alguno de esos componentes. */
@@ -267,7 +267,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       texto,
       cables: cablesDe(esquema, componentes),
       ...(espera
-        ? { aviso: `Deja el «−» de la carga sin conectar al conmutador hasta la prueba: ${carga.funcion === "calor" ? "calienta" : "moja"}.` }
+        ? { aviso: `Deja el «−» de la carga sin conectar al conmutador hasta la prueba: ${carga.funcion === "calor" ? "calienta" : carga.funcion === "secado" ? "arranca un aparato que calienta la caja" : "moja"}.` }
         : {}),
     });
   }
@@ -320,6 +320,9 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       ...(salidas.some((s) => s.funcion === "riego")
         ? ["El riego viene apagado: elige el modo (por humedad del suelo o por horario) y la dosis en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.37.0 o posterior."]
         : []),
+      ...(salidas.some((s) => s.funcion === "secado")
+        ? ["El deshumidificador enciende por encima de la «humedad máxima» de «Consignas»: ponla, o no secará nunca. Si primero se ventila o no, su tiempo máximo y su pausa van en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.39.0 o posterior."]
+        : []),
       ...(otrasAusentes.length > 0
         ? [
             `Esta caja no lleva ${listaNi(otrasAusentes.map((s) => nombreDeSalida(s)))}: en «Placa y composición», desmarca «La caja lleva esta salida» en ${otrasAusentes.length > 1 ? "cada una" : "ella"}. La placa no ${otrasAusentes.length > 1 ? "las" : "la"} conmuta nunca ni da fallo por ${otrasAusentes.length > 1 ? "ellas" : "ella"}, y ${otrasAusentes.length > 1 ? `sus pines (GPIO ${listaY(otrasAusentes.map((s) => String(s.pin)))}) quedan libres` : `su pin (GPIO ${otrasAusentes[0].pin}) queda libre`} para otra salida.`,
@@ -357,6 +360,12 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
   for (const s of salidas) {
     const nombre = nombreDeSalida(s);
     const max = pruebaMaximaFuncion_s(s.funcion);
+    if (s.funcion === "secado") {
+      prueba.push(
+        `«${nombre}»: primero con el «−» de la carga sin conectar, «Encender 5 s» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Desenchufa la fuente, conecta la carga, espera los 3 min que descansa su compresor y prueba otra vez: tiene que arrancar solo, sin tocar su botón.`,
+      );
+      continue;
+    }
     prueba.push(
       calientaOMoja(s)
         ? `«${nombre}»: primero con el «−» de la carga sin conectar, «Parpadear 3 veces» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Si cambia al ritmo, desenchufa la fuente, conecta la carga${s.funcion === "humedad" ? " con agua en el depósito (el disco, nunca en seco)" : s.funcion === "calor" ? " sin nada encima" : s.funcion === "riego" ? " con agua en el depósito y la salida del tubo en un vaso: mide lo que echa, es tu caudal" : " con el depósito grande lleno y el rebosadero puesto"} y prueba otra vez (como mucho ${max} s).`

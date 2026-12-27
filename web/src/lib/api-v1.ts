@@ -9,7 +9,7 @@
 import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
-import { riegoBloqueado, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
+import { CODIGO_SIN_EFECTO, riegoBloqueado, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
@@ -172,7 +172,7 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 }
 
 /**
- * Sensores opcionales de la caja, con lo que miden, y el riego: `null` si la caja no lo lleva (o el
+ * Sensores opcionales de la caja, con lo que miden, el riego y el deshumidificador: `null` si la caja no lo lleva (o el
  * firmware no lo conoce). La temperatura del sustrato, la luz y la humedad del suelo son `null` si su sensor no está bien.
  */
 function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
@@ -181,6 +181,9 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const l = estado?.sensores.bh1750;
   const r = estado?.riego;
   const b = estado?.sensores.bandeja;
+  const [idSecado, secado] = Object.entries(estado?.actuadores ?? {}).find(([, a]) => a.funcion === "secado" && a.instalado) ?? [];
+  // Del fallo y no del motivo: mientras lo reintenta, sigue sin conseguirlo.
+  const sinEfecto = estado?.fallos.some((f) => f.sensor === idSecado && f.codigo === CODIGO_SIN_EFECTO) ?? false;
   const suelo = (id: IdSondaSuelo) => {
     const x = estado?.sensores[id];
     return x ? { ok: x.ok, calibrada: x.calibrada, humedad_pct: valoresEnVivo(estado)[id] } : null;
@@ -200,6 +203,7 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
           ultimo_hace_s: r.ultimo_hace_s,
         }
       : null,
+    secado: secado ? { encendido: secado.encendido, motivo: secado.motivo, sin_efecto: sinEfecto } : null,
     bandeja: b ? { ok: b.ok, con_agua: b.ok === false } : null,
     luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
     ...(Object.fromEntries(IDS_SONDAS_SUELO.map((id) => [id, suelo(id)])) as Record<IdSondaSuelo, ReturnType<typeof suelo>>),

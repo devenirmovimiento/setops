@@ -227,6 +227,12 @@ export const CAPACIDADES = {
    * `/api/placa` (el SCD40 y el SCD41 se distinguen solos). Ver `api-estacion/modelos-sensor.ts`.
    */
   modelos_sensor: "modelos_sensor",
+  /**
+   * Deshumidificador (firmware 0.39.0): una salida de función `secado`, el grupo `secado` de
+   * `/api/funciones` y el motivo `ventilando`. Seca por encima de `humedad.maxima_pct`. Sus
+   * límites, en `api-estacion/secado.ts`.
+   */
+  secado: "secado",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -293,6 +299,7 @@ export type MotivoActuador =
   | "regando"
   | "tope_diario"
   | "bandeja_con_agua"
+  | "ventilando"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -308,6 +315,8 @@ export const MOTIVO_RELLENANDO = "rellenando";
 export const MOTIVO_REGANDO = "regando";
 export const MOTIVO_TOPE_DIARIO = "tope_diario";
 export const MOTIVO_BANDEJA_CON_AGUA = "bandeja_con_agua";
+/** Motivo del deshumidificador apagado mientras se intenta bajar la humedad ventilando (capacidad `secado`). */
+export const MOTIVO_VENTILANDO = "ventilando";
 
 /**
  * Motivos de un ventilador que saca aire porque la medida pasa de su máximo (capacidad
@@ -382,9 +391,9 @@ export interface EstadoActuador {
  * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
  * (atomizadores), `extraccion` (ventiladores que renuevan el aire), `calor` (calentadores) y, en
  * firmwares posteriores, `luz`, `recirculacion` (ventilador interior), `rellenado` (bomba del
- * depósito) y `riego` (bomba o electroválvula de las macetas). La web acepta otras cadenas: las trata como una función que no conoce.
+ * depósito), `riego` (bomba o electroválvula de las macetas) y `secado` (deshumidificador). La web acepta otras cadenas: las trata como una función que no conoce.
  */
-export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego"] as const;
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego", "secado"] as const;
 export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
 export type FuncionSalida = FuncionConocida | (string & {});
 
@@ -392,7 +401,7 @@ export type FuncionSalida = FuncionConocida | (string & {});
 export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
 
 /** Las que llegan con su propia capacidad, del mismo nombre que la función. */
-export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego"] as const satisfies readonly FuncionConocida[];
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego", "secado"] as const satisfies readonly FuncionConocida[];
 
 /** Nombre para la persona de cada función, en singular. */
 export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
@@ -403,6 +412,7 @@ export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
   recirculacion: "Recirculación (ventilador interior)",
   rellenado: "Rellenado (bomba del depósito)",
   riego: "Riego (bomba o electroválvula)",
+  secado: "Secado (deshumidificador)",
 };
 
 /**
@@ -860,6 +870,16 @@ export interface ParamRiego {
   horas_min: number[];
 }
 
+/** El grupo `secado` de `/api/funciones`: sus límites, en `RANGOS_SECADO` (api-estacion/secado.ts). */
+export interface ParamSecado {
+  /** Quién baja la humedad por encima de su máximo. */
+  orden: "ventilar_primero" | "solo_secar" | "a_la_vez";
+  /** Lo que puede estar encendido seguido. */
+  max_s: number;
+  /** Lo que descansa al agotarlo. */
+  pausa_s: number;
+}
+
 /**
  * `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`): los parámetros de
  * las funciones que no dependen del cultivo. Son ajustes de la caja guardados en la placa.
@@ -880,6 +900,8 @@ export interface FuncionesEstacion {
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
   /** El riego del suelo. Solo con la capacidad `riego`. */
   riego?: ParamRiego;
+  /** El deshumidificador. Solo con la capacidad `secado`. */
+  secado?: ParamSecado;
   /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
   ciclo?: CicloPlaca;
   /**
@@ -918,6 +940,7 @@ export interface EstadoCicloPlaca {
 export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEstacion[G]> } & {
   ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
   riego?: Partial<ParamRiego>;
+  secado?: Partial<ParamSecado>;
   potencias?: Record<string, number>;
 };
 

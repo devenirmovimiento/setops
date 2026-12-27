@@ -120,7 +120,7 @@ export interface EstadoVivo {
   consignasLeidas: number | null;
   /**
    * `GET /api/funciones` (horario de la luz, recirculación, bomba), con las capacidades `luz`,
-   * `recirculacion`, `rellenado` o `riego`; se lee como las consignas, una vez por minuto.
+   * `recirculacion`, `rellenado`, `riego` o `secado`; se lee como las consignas, una vez por minuto.
    */
   funciones?: FuncionesEstacion | null;
   /** ms Unix de las últimas funciones leídas. */
@@ -628,7 +628,7 @@ export class Recolector {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
-    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego].some((c) => capacidades.includes(c));
+    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {
         vivo.funciones = await cliente.funciones();

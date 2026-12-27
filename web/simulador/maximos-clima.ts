@@ -102,6 +102,11 @@ export class VigilanteMaximo {
     return this.alta && this.bloqueoDesde_s !== null;
   }
 
+  /** Se lleva al menos un ciclo entero ventilando sin que baje. */
+  get noBasta(): boolean {
+    return this.alta && (this.ciclos > 0 || this.bloqueoDesde_s !== null);
+  }
+
   bloqueoRestante_s(ahora_s: number): number {
     return this.bloqueoDesde_s === null ? 0 : Math.max(0, this.bloqueo_s - (ahora_s - this.bloqueoDesde_s));
   }

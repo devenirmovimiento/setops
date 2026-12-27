@@ -2555,7 +2555,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
 - **Luz, aire y bomba** (sección `#funciones` de «Configuración», solo con alguna de las
-  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0) o `riego` (0.37.0)): los parámetros de
+  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0), `riego` (0.37.0) o `secado` (0.39.0)): los parámetros de
   `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
   aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
   la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
@@ -2586,6 +2586,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   lleva el flotador de la bandeja. El bloqueo se quita en **«Mantenimiento»** (`#riego`,
   `componentes/seccion-riego.tsx`): dice la causa, qué mirar, el último riego y la bomba de hoy, y pide la
   contraseña de actualización (evento `riego_desbloqueo`).
+  **Deshumidificador** (`componentes/formulario-secado.tsx`, reglas en `src/lib/api-estacion/secado.ts`): cómo
+  se reparte con el ventilador (primero ventilar, solo secar o a la vez), tiempo máximo seguido y pausa. Dice
+  la humedad máxima que lo enciende y, si las consignas no la tienen, avisa de que no secará y lleva a
+  ponerla. En su menú solo está «Encender 5 s»: su compresor no puede parpadear.
 - **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
   conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
   escrituras) tras un sondeo en que no la tenga, tenga más de 6 h, difiera de la de la web más
@@ -4403,7 +4407,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
   `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco` y `riego_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado` ni `reinicio` (graves),
-  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz y las sondas de humedad del suelo, y se calla la regla entera) ni
+  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo y el deshumidificador que no baja la humedad, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
   la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
@@ -4956,6 +4960,8 @@ npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de hume
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
 npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra
 npm run simulador -- --sin-riego           # firmware anterior al 0.37.0: no conoce el riego
+npm run simulador -- --salida-extra deshumidificador:secado:16  # con deshumidificador: seca al pasar de la humedad máxima de las consignas; «f secado» le llena el depósito
+npm run simulador -- --sin-secado          # firmware anterior al 0.39.0: no conoce el deshumidificador
 npm run simulador -- --sin-modelos-sensor  # firmware anterior al 0.38.0: no dice el modelo de los sensores
 npm run simulador -- --sensor-clima bme280 # sensor de temperatura y humedad: sht45, sht31 o bme280
 npm run simulador -- --sensor-co2 scd41    # sensor de CO₂: scd40 o scd41
@@ -5096,6 +5102,7 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `cable-scl-suelto` | Cada 10 minutos (la primera vez al minuto 1) el cable SCL queda suelto 2 minutos: no contesta ningún sensor y la estación diagnostica el bus. A mano: `f bus` y `r bus` en la terminal, o `--bus CODIGO` para arrancar con cualquiera de los seis códigos | El aviso «Bus I²C: El SCL (GPIO22) no tiene nada conectado…» delante de los dos «no responde», y desaparece solo al volver el cable |
 | `riego-sin-agua` | La caja lleva bomba de riego y sonda, la tierra arranca seca y la bomba no saca agua | Riega dos veces, con media hora de pausa, y a la hora se bloquea: alerta grave «Riego bloqueado», que se quita en «Mantenimiento» |
 | `sonda-fuera-de-la-maceta` | Lo mismo, con agua pero con la sonda al aire: la tierra se moja y la sonda no se entera | Igual: dos riegos y bloqueo |
+| `deshumidificador-lleno` | Fuera hay más humedad que la máxima (96 %) y el deshumidificador, con tiempos cortos, tiene el depósito lleno | Ventila, pasa a secar y, tras tres tiempos máximos sin bajar, la alerta «no consigue bajar la humedad». Con `r secado` lo vacías y se recupera |
 
 Y tres cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
 ambiente en ciclo, un BH1750, sin atomizadores y con las consignas y el horario de luz de la fase en que
@@ -5126,7 +5133,8 @@ devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el
 `--sonda-suelo`, `f suelo` / `r suelo` sueltan y conectan las sondas, `regar` moja la tierra y
 `suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con una bomba de
 riego, `f riego` / `r riego` la dejan sin agua o se la devuelven y, con `--bandeja`, `f bandeja` /
-`r bandeja` ponen agua en la bandeja o la vacían.
+`r bandeja` ponen agua en la bandeja o la vacían. `f secado` / `r secado` llenan y vacían el depósito
+del deshumidificador.
 
 ## Comprobaciones
 

@@ -90,6 +90,14 @@ export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
       <path d="M10 17v-4.500M10 15c-3.500 0-5-1.300-5-3.500 3 0 5 1 5 3.500zM10 15c3.500 0 5-1.300 5-3.500-3 0-5 1-5 3.500zM4 17h12" />
     </>
   ),
+  // Deshumidificador: una gota que cae del aire a su cubo.
+  secado: (
+    <>
+      <path d="M3 4.500c1.700-1.500 3.300 1.500 5 0M12 4.500c1.700-1.500 3.300 1.500 5 0" />
+      <path d="M10 5.500c1.300 1.700 2 2.700 2 3.700a2 2 0 0 1-4 0c0-1 .7-2 2-3.700z" />
+      <path d="M4.500 13v4h11v-4" />
+    </>
+  ),
   // Otra salida: un enchufe.
   otro: (
     <>

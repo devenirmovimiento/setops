@@ -70,13 +70,14 @@ function resumenConsignas({ consignas, estado }: DatosResumen): string {
   ].join(" · ");
 }
 
-function resumenFunciones({ estacion, funciones }: DatosResumen): string {
+function resumenFunciones({ estacion, funciones, estado }: DatosResumen): string {
   const luz = tiene(estacion, CAPACIDADES.luz);
   const aire = tiene(estacion, CAPACIDADES.recirculacion);
   const bomba = tiene(estacion, CAPACIDADES.rellenado);
   const riego = tiene(estacion, CAPACIDADES.riego);
+  const secado = tiene(estacion, CAPACIDADES.secado);
   if (!funciones) {
-    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null, riego ? "riego" : null].filter((x): x is string => x !== null));
+    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null, riego ? "riego" : null, secado ? "deshumidificador" : null].filter((x): x is string => x !== null));
   }
   const partes: string[] = [];
   if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}${funciones.luz.brillo_pct !== undefined && funciones.luz.brillo_pct < 100 ? ` al ${funciones.luz.brillo_pct} %` : ""}`);
@@ -87,6 +88,10 @@ function resumenFunciones({ estacion, funciones }: DatosResumen): string {
   }
   // El riego viene apagado en todas: solo se cuenta el que está puesto.
   if (riego && funciones.riego && funciones.riego.modo !== "apagado") partes.push(`riego ${resumenRiego(funciones.riego)}`);
+  // Los parámetros del deshumidificador vienen siempre: solo se cuentan si la caja lo lleva.
+  if (secado && funciones.secado && Object.values(estado?.actuadores ?? {}).some((a) => a.funcion === "secado" && a.instalado)) {
+    partes.push(`deshumidificador ${{ ventilar_primero: "tras ventilar", solo_secar: "sin ventilar", a_la_vez: "a la vez que ventila" }[funciones.secado.orden]}`);
+  }
   return partes.join(" · ");
 }
 

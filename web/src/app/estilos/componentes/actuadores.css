@@ -129,6 +129,12 @@
     /* Que no quede el «%» solo en el segundo renglón. */
     text-wrap: balance;
   }
+
+  /* Y un nombre de una sola palabra larga («Deshumidificador») se parte con guion. */
+  .estado-actuador [data-nombre-salida] {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
 }
 
 /* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan

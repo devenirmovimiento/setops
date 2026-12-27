@@ -6,6 +6,7 @@
 // enseña además su estado y, bloqueada, el botón que la rearma.
 
 import type { ReactNode } from "react";
+import { maximoDe } from "@/lib/api-estacion/consignas";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import { textoEstadoRiego } from "@/lib/api-estacion/riego";
@@ -28,13 +29,15 @@ import Link from "./enlace";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 import { FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
 import { FormularioRiego } from "./formulario-riego";
+import { FormularioSecado } from "./formulario-secado";
 import { Aviso } from "./aviso";
 
-const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego", { titulo: string; pieza: string }> = {
+const QUE_ES: Record<"luz" | "recirculacion" | "rellenado" | "riego" | "secado", { titulo: string; pieza: string }> = {
   luz: { titulo: "Luz", pieza: "una tira LED u otra luz" },
   recirculacion: { titulo: "Recirculación", pieza: "un ventilador interior" },
   rellenado: { titulo: "Bomba de rellenado", pieza: "una bomba para el depósito (con su flotador)" },
   riego: { titulo: "Riego", pieza: "una bomba de riego" },
+  secado: { titulo: "Deshumidificador", pieza: "un deshumidificador (por relé o enchufe con relé)" },
 };
 
 /** Qué hace ahora la bomba, en una frase. */
@@ -80,7 +83,7 @@ export function SeccionFunciones({
   composicion?: ComposicionEstacion | null;
 }) {
   const incompatible = avisoIncompatible(estacion);
-  const grupos = (["luz", "recirculacion", "rellenado", "riego"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
+  const grupos = (["luz", "recirculacion", "rellenado", "riego", "secado"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
   const rutaComposicion = rutaPagina(estacion.id, "composicion");
 
   let contenido: ReactNode;
@@ -91,7 +94,7 @@ export function SeccionFunciones({
   } else if (!funciones) {
     contenido = (
       <NoDisponible data-sin-funciones>
-        No se han podido leer el horario de la luz, la recirculación, la bomba y el riego de esta estación. Cuando responda podrás
+        No se han podido leer el horario de la luz, la recirculación, la bomba, el riego y el deshumidificador de esta estación. Cuando responda podrás
         cambiarlos aquí.
       </NoDisponible>
     );
@@ -144,6 +147,21 @@ export function SeccionFunciones({
             <EstadoDelRiego estacionId={estacion.id} riego={estado.riego} nombre={nombres} />
             {funciones.riego ? (
               <FormularioRiego estacionId={estacion.id} funciones={funciones} sondas={sondas} bandeja={estado.sensores.bandeja !== undefined} />
+            ) : null}
+          </div>
+        );
+      }
+      if (g === "secado") {
+        return (
+          <div key={g} className="bloque-funcion pila" data-bloque-funcion="secado">
+            <p className="meta">{nombres}.</p>
+            {funciones.secado ? (
+              <FormularioSecado
+                estacionId={estacion.id}
+                funciones={funciones}
+                {...(consignas ? { maxima_pct: maximoDe(consignas, "humedad") } : {})}
+                conVentilador={salidas.some((s) => s.funcion === "extraccion")}
+              />
             ) : null}
           </div>
         );

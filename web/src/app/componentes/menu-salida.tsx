@@ -196,7 +196,7 @@ export function MenuSalida({
               {prueba.disponible ? (
                 <>
                   <span className="fila hueco-2">
-                    {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((p) => (
+                    {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).filter((p) => p !== "parpadear" || !prueba.sinParpadeo).map((p) => (
                       <Boton
                         key={p}
                         type="submit"

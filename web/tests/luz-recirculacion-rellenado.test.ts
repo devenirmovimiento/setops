@@ -23,6 +23,7 @@ import {
 } from "@/lib/api-estacion/funciones";
 import { horaDeLaWeb } from "@/lib/api-estacion/hora";
 import { RIEGO_DE_FABRICA } from "@/lib/api-estacion/riego";
+import { SECADO_DE_FABRICA } from "@/lib/api-estacion/secado";
 import { pruebaMaxima_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { BombaRellenado } from "@/lib/api-estacion/rellenado";
 import type { EstadoActuador, EstadoEstacion, FuncionesEstacion } from "@/lib/api-estacion/tipos";
@@ -276,6 +277,7 @@ describe("por HTTP", () => {
       ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) },
       potencias: {},
       riego: RIEGO_DE_FABRICA,
+      secado: SECADO_DE_FABRICA,
     });
     const nuevas = await cliente.cambiarFunciones({ luz: { encender_min: 420 }, rellenado: { max_s: 20 } });
     expect(nuevas.luz.encender_min).toBe(420);

@@ -7,6 +7,7 @@
 import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
 import { aplicarRiego, validarRiego } from "./riego";
+import { aplicarSecado, validarSecado } from "./secado";
 import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
 
 export const MINUTOS_DIA = 1440;
@@ -162,6 +163,7 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
     });
   }
   if (f.riego) errores.push(...validarRiego(f.riego));
+  if (f.secado) errores.push(...validarSecado(f.secado));
   if (f.ciclo) errores.push(...validarCiclo(f.ciclo));
   return errores;
 }
@@ -254,6 +256,12 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
     // Solo los firmwares con la capacidad `riego` tienen el grupo.
     if (grupo === "riego" && nuevas.riego) {
       if (esObjeto(datos)) errores.push(...aplicarRiego(nuevas.riego, datos));
+      else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
+      continue;
+    }
+    // Solo los firmwares con la capacidad `secado` tienen el grupo.
+    if (grupo === "secado" && nuevas.secado) {
+      if (esObjeto(datos)) errores.push(...aplicarSecado(nuevas.secado, datos));
       else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
       continue;
     }
