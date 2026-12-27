@@ -20,12 +20,13 @@ import {
   validarFunciones,
 } from "./api-estacion/funciones";
 import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
+import { RANGOS_SECADO, esOrdenSecado } from "./api-estacion/secado";
 import { MOTIVO_MAX_DIA, MOTIVO_SEPARACION, MOTIVO_SIN_HORAS, RANGOS_RIEGO, RIEGO_HORAS_MAXIMAS, RIEGO_VENTANA_HORA_MIN, textoSondaRiego } from "./api-estacion/riego";
 import { duracion } from "./duracion";
 
 /** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`. */
-export type GrupoFuncion = GrupoFunciones | "riego" | "potencias";
-export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "potencias"];
+export type GrupoFuncion = GrupoFunciones | "riego" | "secado" | "potencias";
+export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "secado", "potencias"];
 
 export interface ValoresLuz {
   encender: string;
@@ -58,6 +59,11 @@ export interface ValoresRiego {
   hora_3: string;
   hora_4: string;
 }
+export interface ValoresSecado {
+  orden: string;
+  max_min: string;
+  pausa_min: string;
+}
 export const CAMPOS_HORA_RIEGO = ["hora_1", "hora_2", "hora_3", "hora_4"] as const satisfies readonly (keyof ValoresRiego)[];
 export interface ValoresFunciones {
   luz: ValoresLuz;
@@ -65,6 +71,8 @@ export interface ValoresFunciones {
   rellenado: ValoresRellenado;
   /** Vacío sin la capacidad `riego`. */
   riego: ValoresRiego;
+  /** Vacío sin la capacidad `secado`. */
+  secado: ValoresSecado;
   /** Por el id de cada ventilador añadido. */
   potencias: Record<string, string>;
 }
@@ -111,6 +119,11 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       dia_max: String(f.rellenado.rellenados_dia_max),
     },
     riego: valoresRiegoDe(f.riego),
+    secado: {
+      orden: f.secado?.orden ?? "",
+      max_min: f.secado ? minutos(f.secado.max_s) : "",
+      pausa_min: f.secado ? minutos(f.secado.pausa_s) : "",
+    },
     potencias: Object.fromEntries(Object.entries(f.potencias ?? {}).map(([id, pct]) => [id, String(pct)])),
   };
 }
@@ -135,6 +148,9 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "riego.pausa_s": "Pausa entre riegos",
   "riego.max_dia_s": "Tope de bomba al día",
   "riego.horas_min": "Horas",
+  "secado.orden": "Cómo baja la humedad",
+  "secado.max_s": "Tiempo máximo seguido",
+  "secado.pausa_s": "Pausa al agotarlo",
 };
 
 /** El motivo de la estación (o de la validación espejo) dicho para la persona. */
@@ -153,7 +169,7 @@ export function mensajeDeDetalleFunciones(d: DetalleError): string {
     motivo = "pon al menos una hora";
   } else if (motivo === MOTIVO_SEPARACION) {
     motivo = "entre dos horas tiene que pasar al menos la pausa entre riegos";
-  } else if (d.campo === "riego.pausa_s" || d.campo === "riego.max_dia_s") {
+  } else if (d.campo === "riego.pausa_s" || d.campo === "riego.max_dia_s" || d.campo.startsWith("secado.")) {
     // Los campos van en minutos y los límites de la placa, en segundos.
     const rango = /^debe estar entre (\d+) y (\d+)$/.exec(motivo);
     if (rango) motivo = `debe estar entre ${minutos(Number(rango[1]))} y ${minutos(Number(rango[2]))} min`;
@@ -257,6 +273,19 @@ export function leerGrupoFunciones(
         errores.push({ campo: "riego.horas_min", motivo: "escribe cada hora como 08:00" });
       } else cambio.horas_min = horas.sort((a, b) => a - b);
     }
+  } else if (grupo === "secado") {
+    if (tocado("orden")) {
+      if (esOrdenSecado(v.orden)) cambio.orden = v.orden;
+      else errores.push({ campo: "secado.orden", motivo: "elige una de las tres" });
+    }
+    for (const [k, campo] of [
+      ["max_min", "max_s"],
+      ["pausa_min", "pausa_s"],
+    ] as const) {
+      if (!tocado(k)) continue;
+      const s = entero(String(v[k]), `secado.${campo}`, errores, 60);
+      if (s !== null) cambio[campo] = s;
+    }
   } else {
     if (tocado("max_s")) {
       const s = entero(String(v.max_s), "rellenado.max_s", errores);
@@ -307,6 +336,19 @@ export function resumenRiego(r: NonNullable<FuncionesEstacion["riego"]>): string
   return "apagado";
 }
 
+/** Cada orden del deshumidificador, como lo elige la persona. */
+export const TEXTO_ORDEN_SECADO: Record<NonNullable<FuncionesEstacion["secado"]>["orden"], string> = {
+  ventilar_primero: "Primero ventilar, y secar si no baja",
+  solo_secar: "Solo secar",
+  a_la_vez: "Las dos cosas a la vez",
+};
+
+/** «primero ventilar, y secar si no baja; como mucho 1 h sin parar y después 10 min de pausa». */
+export function resumenSecado(s: NonNullable<FuncionesEstacion["secado"]>): string {
+  const orden = TEXTO_ORDEN_SECADO[s.orden];
+  return `${orden.charAt(0).toLowerCase()}${orden.slice(1)}; como mucho ${duracion(s.max_s)} sin parar y después ${duracion(s.pausa_s)} de pausa`;
+}
+
 /** Lo que se le dice a la persona de los límites de cada campo. */
 export const AYUDAS_FUNCIONES = {
   luz: `Puede cruzar la medianoche (de 20:00 a 08:00). Encendida como mucho ${LUZ_TRAMO_MAXIMO_MIN / 60} h al día.`,
@@ -319,6 +361,8 @@ export const AYUDAS_FUNCIONES = {
   corte: `De ${RANGOS_LUZ_REGULABLE.corte_c[0]} a ${RANGOS_LUZ_REGULABLE.corte_c[1]} °C, que es el tope. Vuelve sola ${HISTERESIS_CORTE_LUZ_C} °C por debajo.`,
   potencia: `De ${VENTILADOR_POTENCIA_MINIMA_PCT} a ${VENTILADOR_POTENCIA_MAXIMA_PCT} %, de ${VENTILADOR_POTENCIA_PASO_PCT} en ${VENTILADOR_POTENCIA_PASO_PCT}.`,
   dia: `De ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[0]} a ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[1]}.`,
+  secado_max: `De ${RANGOS_SECADO.max_s[0] / 60} a ${RANGOS_SECADO.max_s[1] / 60} min.`,
+  secado_pausa: `De ${RANGOS_SECADO.pausa_s[0] / 60} min, lo que necesita un compresor, a ${RANGOS_SECADO.pausa_s[1] / 60}.`,
   riego_umbral: `De ${RANGOS_RIEGO.umbral_pct[0]} a ${RANGOS_RIEGO.umbral_pct[1]} % de la calibración de la sonda.`,
   riego_dosis: `De ${RANGOS_RIEGO.dosis_s[0]} a ${RANGOS_RIEGO.dosis_s[1]} s: ${RANGOS_RIEGO.dosis_s[1]} s es el tope fijo de la placa.`,
   riego_pausa: `De ${RANGOS_RIEGO.pausa_s[0] / 60} min, que es el mínimo fijo de la placa, a ${RANGOS_RIEGO.pausa_s[1] / 60} (un día).`,

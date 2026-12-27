@@ -23,6 +23,7 @@ curl http://setops-caja1.local/api/estado
 - [El SHT45 sale como saturado](#el-sht45-sale-como-saturado)
 - [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
+- [El deshumidificador no baja la humedad](#el-deshumidificador-no-baja-la-humedad)
 - [El riego está bloqueado o no riega](#el-riego-está-bloqueado-o-no-riega)
 - [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
 - [La estación se reinicia sola](#la-estación-se-reinicia-sola)
@@ -240,6 +241,26 @@ el aire de la habitación.
 
 Origen: [api.md](api.md) («Comportamiento ante fallos»), [hardware.md](hardware.md) y
 [firmware/README.md](../firmware/README.md) («Qué hace con los actuadores»).
+
+## El deshumidificador no baja la humedad
+
+**Síntoma.** La alerta «no consigue bajar la humedad», o la humedad pasa de su máximo y el aparato no
+arranca. «Ahora» dice el motivo en su fila.
+
+| Qué dice | Causa probable | Qué hacer |
+|---|---|---|
+| No consigue bajar la humedad | El depósito lleno (se para solo), el aparato apagado en su botón, la caja abierta, o es pequeño para esa caja | Vacíalo y mira que arranca al darle corriente. La caja lo reintenta sola cada 30 min |
+| Las consignas no ponen humedad máxima | Sin ella no enciende nunca | Ponla en «Consignas» |
+| Primero se ventila | Es lo normal: seca si un ciclo de ventilador no la baja | Para que no espere, «Solo secar» o «Las dos cosas a la vez», en «Luz, aire y bomba» |
+| Su compresor descansa | Hace menos de 3 min que se apagó, o que arrancó la placa | Espera |
+| La temperatura pasa de su máximo | Secar calienta la caja | Sácalo fuera con tubos o ventila más |
+| Mientras nebuliza un atomizador | Nunca van a la vez | Si pasa mucho, separa la humedad máxima del objetivo |
+
+**La caja dice que seca y el aparato está parado.** Suele ser un aparato de botón electrónico, que no
+arranca al volver la corriente: hace falta uno de interruptor mecánico.
+
+Origen: [api.md](api.md) («Deshumidificador», en «Comportamiento ante fallos») y
+[hardware.md](hardware.md) («Deshumidificador»).
 
 ## El riego está bloqueado o no riega
 

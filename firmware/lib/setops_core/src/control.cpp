@@ -482,6 +482,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       if (config_extras_[i].funcion != Funcion::Extraccion) continue;
       extrayendo = extrayendo || salidas_.extras[i].estado.encendido;
     }
+    // El deshumidificador también seca.
+    for (int i = 0; i < cuantas_extras_; i++) {
+      if (config_extras_[i].funcion != Funcion::Secado) continue;
+      extrayendo = extrayendo || salidas_.extras[i].estado.encendido;
+    }
     if (por_otro || extrayendo) {
       autoajuste_.cancelar();
     } else {
@@ -628,9 +633,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // Ventilador: extra por CO2 (solo con el SCD40 bien) y por los máximos de humedad y temperatura
   // (con el SHT45 bien), más la renovación periódica, que no depende de ningún sensor. Con un
   // atomizador o un calentador encendido a mano o en prueba no se ventila contra él.
-  const bool por_humedad = maximo_humedad_.pide() && !atomizando;
+  repartir_humedad(entradas);
+  const bool por_humedad = maximo_humedad_.pide() && ventila_humedad_ && !atomizando;
   const bool por_temperatura = maximo_temperatura_.pide() && !calentando;
-  const bool hay_maximo = consignas.hay_humedad_maxima() || consignas.hay_temperatura_maxima();
+  // Con «solo secar», el máximo de humedad no es cosa del ventilador.
+  bool humedad_se_ventila = true;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion == Funcion::Secado && config_extras_[i].instalada &&
+        entradas.funciones.secado.orden == OrdenSecado::SoloSecar) {
+      humedad_se_ventila = false;
+    }
+  }
+  const bool hay_maximo = (consignas.hay_humedad_maxima() && humedad_se_ventila) || consignas.hay_temperatura_maxima();
   if (!scd40_ok || en_pausa || !consignas.regula_co2) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
@@ -659,14 +673,14 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                          en_renovacion || toca_renovar);
   // Solo se querría ventilar por un máximo y se ha dejado de insistir: `sin_efecto`, con lo que
   // falta para el primer reintento.
-  const bool desistido =
-      !pedido_lazo && (maximo_humedad_.desistido() || maximo_temperatura_.desistido());
+  const bool humedad_desistida = ventila_humedad_ && maximo_humedad_.desistido();
+  const bool desistido = !pedido_lazo && (humedad_desistida || maximo_temperatura_.desistido());
   uint32_t resto_desistido = 0;
   if (desistido) {
     resto_desistido = BLOQUEO_SIN_EFECTO_S;
-    for (const VigilanteMaximo* maximo : {&maximo_humedad_, &maximo_temperatura_}) {
-      if (!maximo->desistido()) continue;
-      resto_desistido = std::min(resto_desistido, maximo->bloqueo_restante_s(ahora));
+    if (humedad_desistida) resto_desistido = maximo_humedad_.bloqueo_restante_s(ahora);
+    if (maximo_temperatura_.desistido()) {
+      resto_desistido = std::min(resto_desistido, maximo_temperatura_.bloqueo_restante_s(ahora));
     }
   }
   const uint32_t max_ventilador = segundos(consignas.max_ventilador_s);
@@ -725,14 +739,15 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   }
 
   // Cualquier ventilación del lazo cuenta para el vigilante, también la del CO2 o la renovación:
-  // el aire que entra es el mismo.
-  maximo_humedad_.anotar(renovando && !atomizando, entradas.humedad_pct, ahora, max_ventilador,
+  // el aire que entra es el mismo. Mientras seca el deshumidificador, la humedad no dice nada de ella.
+  maximo_humedad_.anotar(renovando && !atomizando && ventila_humedad_, entradas.humedad_pct, ahora, max_ventilador,
                          BAJADA_MINIMA_HUMEDAD_PCT);
   maximo_temperatura_.anotar(renovando && !calentando, entradas.temperatura_c, ahora,
                              max_ventilador, BAJADA_MINIMA_TEMPERATURA_C);
-  salidas_.humedad_maxima = maximo_humedad_.estado();
+  salidas_.humedad_maxima = humedad_se_ventila ? maximo_humedad_.estado() : EstadoMaximo();
   salidas_.temperatura_maxima = maximo_temperatura_.estado();
 
+  decidir_secado(entradas, consignas, motivo_parada, atomizando);
   decidir_luces(entradas, motivo_parada);
   // Mientras se extrae por un máximo, la recirculación mueve el aire de dentro hacia la salida.
   decidir_recirculacion(entradas, consignas, motivo_parada, atomizando,
@@ -743,6 +758,113 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   decidir_rellenado(entradas, motivo_parada);
   decidir_riego(entradas, motivo_parada);
   return salidas_;
+}
+
+// Quién baja la humedad por encima de su máximo (`secado.orden`). Sin deshumidificador montado,
+// ventilar, como siempre. En «ventilar primero» se pasa a secar cuando un ciclo entero de
+// ventilación no la ha bajado o no hay extracción que el lazo pueda usar, y se vuelve a ventilar si
+// el deshumidificador no puede (por temperatura alta o porque ya se dejó de insistir).
+void LazoControl::repartir_humedad(const EntradasControl& entradas) {
+  ventila_humedad_ = true;
+  seca_humedad_ = false;
+  int secado = -1;
+  bool hay_extraccion =
+      entradas.ventilador_instalado && entradas.manual.de(INDICE_VENTILADOR) == ModoManual::Auto;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (!config_extras_[i].instalada) continue;
+    if (config_extras_[i].funcion == Funcion::Extraccion) hay_extraccion = true;
+    if (config_extras_[i].funcion == Funcion::Secado && secado < 0) secado = i;
+  }
+  if (secado < 0) return;
+  const bool alta = entradas.sht45_ok && maximo_humedad_.alta();
+  const bool puede = efecto_extras_[secado].permite(entradas.ahora_s) &&
+                     !maximo_temperatura_.alta() && !sobre_techo_;
+  switch (entradas.funciones.secado.orden) {
+    case OrdenSecado::SoloSecar:
+      ventila_humedad_ = false;
+      seca_humedad_ = alta;
+      break;
+    case OrdenSecado::ALaVez:
+      seca_humedad_ = alta;
+      break;
+    case OrdenSecado::VentilarPrimero:
+      seca_humedad_ = alta && (!hay_extraccion || maximo_humedad_.no_basta());
+      ventila_humedad_ = !seca_humedad_ || !puede;
+      break;
+  }
+}
+
+// Deshumidificador (secado.h): todo o nada por encima de `humedad.maxima_pct` y hasta una banda por
+// debajo, cuando le toca (repartir_humedad()). Va después de los atomizadores: si nebuliza alguno,
+// también a mano o en prueba, se apaga en ese mismo ciclo. El reposo del compresor vale también
+// para una prueba. El vigilante es el de los atomizadores con la humedad cambiada de signo.
+void LazoControl::decidir_secado(const EntradasControl& entradas, const Consignas& consignas,
+                                 const char* motivo_parada, bool atomizando) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  const ParamSecado& param = entradas.funciones.secado;
+  // Los topes, valga lo que valga lo guardado.
+  const uint32_t maximo = segundos(std::min(param.max_s, SECADO_MAX_MAXIMO_S));
+  const uint32_t pausa = segundos(std::max(param.pausa_s, SECADO_PAUSA_MINIMA_S));
+  bool atendida = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Secado) continue;
+    // Como mucho una (composicion.h); si hubiera otra, apagada.
+    if (!config_extras_[i].instalada || atendida) {
+      sin_instalar(i, ahora, maximo, pausa);
+      continue;
+    }
+    atendida = true;
+    GuardaTiempo& guarda = guarda_extras_[i];
+    VigilanteEfecto& efecto = efecto_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    const bool caliente = entradas.sht45_ok && (maximo_temperatura_.alta() || sobre_techo_);
+    const bool pide = en_prueba ? mando == Mando::PruebaEncendida
+                                : entradas.sht45_ok && !en_pausa && seca_humedad_;
+    const uint32_t apagado_s = ahora - secado_apagado_desde_s_;
+    const uint32_t reposo = guarda.encendido() || apagado_s >= SECADO_REPOSO_COMPRESOR_S
+                                ? 0
+                                : SECADO_REPOSO_COMPRESOR_S - apagado_s;
+    const bool permitido = efecto.permite(ahora) && !caliente && !atomizando && reposo == 0;
+    const bool estaba_encendido = guarda.encendido();
+    const bool estaba_bloqueado = guarda.bloqueado();
+    const bool encendido = guarda.actualizar(pide && permitido, ahora, maximo, pausa);
+    if (estaba_encendido && !encendido) secado_apagado_desde_s_ = ahora;
+    if (en_prueba) {
+      // Nada que apuntar en el vigilante.
+    } else if (!consignas.hay_humedad_maxima()) {
+      efecto.reiniciar();
+    } else if (encendido) {
+      efecto.encendido(-entradas.humedad_pct);
+    } else if (!estaba_bloqueado && guarda.bloqueado()) {
+      efecto.agotado(-entradas.humedad_pct, ahora, BAJADA_MINIMA_HUMEDAD_PCT);
+    } else if (entradas.sht45_ok && !en_pausa && !maximo_humedad_.alta()) {
+      efecto.en_consigna();
+    }
+    const char* motivo_secado =
+        encendido ? (en_prueba ? motivo::PRUEBA : motivo::HUMEDAD_ALTA)
+        : en_pausa                        ? motivo_parada
+        : pide && caliente                ? motivo::SOBRETEMPERATURA
+        : efecto.bloqueado()              ? motivo::SIN_EFECTO
+        : guarda.bloqueado()              ? motivo::TIEMPO_MAXIMO
+        : pide && atomizando              ? motivo::NIEBLA
+        : pide                            ? motivo::REPOSO
+        : en_prueba                       ? motivo::PRUEBA
+        : !consignas.hay_humedad_maxima() ? motivo::SIN_REGULAR
+        : !entradas.sht45_ok              ? motivo::FALLO_SENSOR
+        : maximo_humedad_.alta()          ? motivo::VENTILANDO
+                                          : motivo::EN_CONSIGNA;
+    EstadoActuador estado = foto(guarda, ahora, motivo_secado);
+    // Lo que falta para poder arrancar: el mayor de los bloqueos, contando el del compresor.
+    const uint32_t reposo_ahora = estaba_encendido && !encendido ? SECADO_REPOSO_COMPRESOR_S : reposo;
+    estado.bloqueo_restante_s = std::max(
+        {estado.bloqueo_restante_s, efecto.bloqueo_restante_s(ahora), reposo_ahora});
+    estado.sin_efecto = efecto.sin_efecto();
+    estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
+    salidas_.extras[i].estado = estado;
+    salidas_.extras[i].potencia_pct = 0;
+  }
 }
 
 // Luz: encendida dentro de su horario si la placa tiene hora, a su brillo y con su rampa si se

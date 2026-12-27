@@ -3,6 +3,7 @@
 // lo que transpiran y respiran las plantas, lo que gasta un atomizador y el generador de ruido con semilla. Todo son funciones
 // puras del reloj de la simulación y del estado: nada depende de la hora real.
 
+import { SECADO_CONSTANTE_S, SECADO_SUELO_PCT } from "./secado";
 import { humedadAbsoluta_g_m3, vpd_kPa } from "../src/lib/psicrometria";
 
 /** El aire de fuera de la caja. */
@@ -161,6 +162,10 @@ export interface Entradas {
   calentador: boolean;
   /** Lo que calientan las luces encendidas, en °C por segundo (0 si no se dice). */
   calorLuces_c_s?: number;
+  /** Un deshumidificador que saca agua del aire. */
+  secando?: boolean;
+  /** Lo que calienta la caja el deshumidificador, seque o no, en °C por segundo. */
+  calorSecado_c_s?: number;
   puertaAbierta: boolean;
   /** Lo que produce el micelio; con `plantas`, 0. */
   produccionCo2_ppm_s: number;
@@ -231,6 +236,10 @@ export function pasoRealista(aire: Aire, e: Entradas, dt: number): Aire {
   let vapor = (saturacion_g_m3(aire.temperatura_c) * aire.humedad_pct) / 100;
   vapor += (vaporFuera - vapor) * mezcla + e.atomizando * APORTE_ATOMIZADOR_G_M3_S * dt;
   if (flujos) vapor += flujos.vapor_g_m3_s * dt;
+  if (e.secando) {
+    const suelo = (saturacion_g_m3(aire.temperatura_c) * SECADO_SUELO_PCT) / 100;
+    vapor -= Math.max(0, vapor - suelo) * (1 - Math.exp(-dt / SECADO_CONSTANTE_S));
+  }
 
   const produccion = e.produccionCo2_ppm_s + (flujos?.co2_ppm_s ?? 0);
   const co2 = aire.co2_ppm + (e.ambiente.co2_ppm - aire.co2_ppm) * mezcla + produccion * dt;
@@ -240,7 +249,7 @@ export function pasoRealista(aire: Aire, e: Entradas, dt: number): Aire {
   const temperatura =
     aire.temperatura_c +
     (e.ambiente.temperatura_c - aire.temperatura_c) * (1 - Math.exp(-calor * dt)) +
-    ((e.calentador ? CALENTADOR_C_POR_S : 0) + (e.calorLuces_c_s ?? 0)) * dt;
+    ((e.calentador ? CALENTADOR_C_POR_S : 0) + (e.calorLuces_c_s ?? 0) + (e.calorSecado_c_s ?? 0)) * dt;
 
   const saturacion = saturacion_g_m3(temperatura);
   const humedad = saturacion > 0 ? (100 * Math.max(0, vapor)) / saturacion : 0;

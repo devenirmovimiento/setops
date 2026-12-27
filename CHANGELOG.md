@@ -13,6 +13,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **Una caja recién dada de alta ya no sale como si le faltaran lecturas.** Con lecturas más
   nuevas que el periodo elegido, «Gráficas» las dibujaba por horas y avisaba de que la retención había
   borrado parte, y el CSV del histórico se llamaba «-incompleto». No faltaba nada.
+- (firmware 0.39.0 y web) **Deshumidificador, para cuando ventilar no basta.** Una salida nueva de función
+  «Secado», una por caja y siempre todo o nada, que seca al pasar de la humedad máxima de las consignas y
+  para una banda por debajo. Se elige entre ventilar primero y secar si no baja (de fábrica), solo secar o
+  las dos cosas a la vez. Como mucho 60 min seguidos y 10 de pausa, con 120 min de tope fijo, y siempre 3
+  min apagado antes de volver a arrancar, por su compresor. Nunca va a la vez que un atomizador; se apaga
+  si falla el SHT45, si la temperatura pasa de su máximo, en pausa y fuera de servicio, y no tiene modo
+  manual. Si seca y la humedad no baja (depósito lleno), deja de insistir media hora y avisa. La web lo
+  añade en «Placa y composición» y en el configurador, lo ajusta en «Luz, aire y bomba», explica en «Ahora»
+  por qué está parado y lo cuenta en la actividad y el consumo; `secado` en `/api/v1`, entidad nueva en Home
+  Assistant y escenario `deshumidificador-lleno` en el simulador. Con un firmware anterior solo se pierde esa
+  salida: las consignas y lo demás de la composición siguen igual. Sin probar aún con un aparato real.
+  Tamaño: 1381584 bytes de 1966080 (70,3 %).
 - (web) **setops se presenta para setas y para plantas.** Lo dicen el README, la portada, «Cómo
   empezar», el manifiesto y la app de Home Assistant. Los formularios, los avisos y los errores de un
   cultivo hablan con las palabras de su tipo: en una planta, los ejemplos son de plantas y no sale

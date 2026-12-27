@@ -51,6 +51,7 @@ export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCom
       ...(sondasSuelo.length > 0 ? { sondasSuelo } : {}),
       deposito: estado.sensores.deposito?.instalado === true,
       ...(estado.riego ? { riego: true } : {}),
+      ...(Object.values(estado.actuadores).some((a) => a.funcion === "secado" && a.instalado) ? { secado: true } : {}),
       ...(estado.sensores.bandeja ? { bandeja: true } : {}),
       conocido: true,
     };

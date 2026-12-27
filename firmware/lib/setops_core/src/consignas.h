@@ -32,7 +32,7 @@ struct Consignas {
   bool regula_temperatura = true;
   bool regula_renovacion = true;
   // Máximos opcionales (`humedad.maxima_pct` y `temperatura.maxima_c`): 0 es «sin máximo»
-  // (null en el JSON). Por encima la caja baja la medida, hoy solo ventilando (control.h). No
+  // (null en el JSON). Por encima la caja baja la medida, ventilando o (la humedad) secando (control.h). No
   // dependen de `regular`, que solo apaga lo que sube la variable: una caja sin niebla puede
   // tener máximo de humedad.
   double humedad_maxima_pct = 0;

@@ -821,6 +821,12 @@ export function FormularioComposicion({
               las salidas añadidas.
             </p>
           ) : null}
+          {valores.nueva.funcion === "secado" ? (
+            <p className="ayuda" data-ayuda-secado>
+              Seca cuando la humedad pasa de la «humedad máxima» de las consignas: sin ella no enciende. Va por un relé o por un
+              enchufe con relé, con su propia alimentación, nunca desde la placa. Como mucho un deshumidificador por caja.
+            </p>
+          ) : null}
           <CampoCasilla etiqueta="Se activa a nivel bajo">
             <input
               id="composicion-nueva-bajo"

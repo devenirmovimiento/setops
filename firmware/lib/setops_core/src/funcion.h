@@ -35,6 +35,8 @@ enum class Funcion : uint8_t {
   Rellenado,
   // Riego del suelo, por humedad o por horario (riego.h). Como mucho una.
   Riego,
+  // Deshumidificador: baja la humedad por encima de su máximo (secado.h). Como mucho uno.
+  Secado,
 };
 
 constexpr const char* ID_HUMEDAD = "humedad";
@@ -44,6 +46,7 @@ constexpr const char* ID_LUZ = "luz";
 constexpr const char* ID_RECIRCULACION = "recirculacion";
 constexpr const char* ID_RELLENADO = "rellenado";
 constexpr const char* ID_RIEGO = "riego";
+constexpr const char* ID_SECADO = "secado";
 
 const char* id_funcion(Funcion funcion);
 // false si el texto no es el id de ninguna función, ni siquiera de las previstas.
@@ -55,7 +58,7 @@ constexpr bool funcion_soportada(Funcion funcion) {
   return funcion == Funcion::Humedad || funcion == Funcion::Extraccion ||
          funcion == Funcion::Calor || funcion == Funcion::Luz ||
          funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado ||
-         funcion == Funcion::Riego;
+         funcion == Funcion::Riego || funcion == Funcion::Secado;
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus

@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -171,6 +171,9 @@ Uso: npm run simulador -- [opciones]
                       Imita un firmware anterior al 0.38.0: sin la capacidad «modelos_sensor» (el
                       sensor de temperatura y humedad es un SHT45 y la placa no dice modelos).
                       También lo hace --sin-riego.
+  --sin-secado        Imita un firmware anterior al 0.39.0: sin la capacidad «secado». También lo
+                      hace --sin-modelos-sensor. El deshumidificador se añade con --salida-extra
+                      deshumidificador:secado:PIN y seca por encima de la humedad máxima.
   --sensor-clima MODELO
                       El sensor de temperatura y humedad de la primera estación: sht45 (de
                       fábrica), sht31 o bme280, si no tiene otra composición guardada.
@@ -272,6 +275,7 @@ Mientras corre, escribe en la terminal:
   f foco / r foco     funde los focos (su salida sigue encendida) o los cambia
   f suelo / r suelo   suelta o conecta las sondas de humedad del suelo (con --sonda-suelo)
   f riego / r riego   deja la bomba de riego sin agua, o se la devuelve
+  f secado / r secado llena el depósito del deshumidificador (deja de secar), o lo vacía
   f bandeja / r bandeja  hay agua en la bandeja, o se vacía
   regar               moja la tierra (90 %)
   suelo aire / suelo agua / suelo tierra  dónde están las sondas, para calibrarlas
@@ -321,6 +325,7 @@ const { values } = parseArgs({
     "suelo-sin-calibrar": { type: "boolean", default: false },
     "sin-suelo": { type: "boolean", default: false },
     "sin-riego": { type: "boolean", default: false },
+    "sin-secado": { type: "boolean", default: false },
     "sin-modelos-sensor": { type: "boolean", default: false },
     "sensor-clima": { type: "string" },
     "sensor-co2": { type: "string" },
@@ -573,6 +578,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinSuelo: values["sin-suelo"],
     sinRiego: values["sin-riego"],
     sinModelosSensor: values["sin-modelos-sensor"],
+    sinSecado: values["sin-secado"],
     ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
     sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
@@ -690,10 +696,10 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.suelo.poner(donde[1] as DondeSonda);
     return console.log(`sondas de suelo: ${donde[1]}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|riego|bandeja)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|riego|bandeja|secado)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | f riego | r riego | f bandeja | r bandeja | regar | suelo aire|agua|tierra | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | f riego | r riego | f secado | r secado | f bandeja | r bandeja | regar | suelo aire|agua|tierra | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -722,6 +728,10 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "riego") {
     for (const sim of enMarcha) sim.estacion.riegoSinAgua = m[1] === "f";
     return console.log(m[1] === "f" ? "bomba de riego sin agua" : "bomba de riego con agua");
+  }
+  if (m[2] === "secado") {
+    for (const sim of enMarcha) sim.estacion.secadorLleno = m[1] === "f";
+    return console.log(m[1] === "f" ? "depósito del deshumidificador lleno" : "depósito del deshumidificador vacío");
   }
   if (m[2] === "bandeja") {
     for (const sim of enMarcha) sim.estacion.aguaEnBandeja = m[1] === "f";

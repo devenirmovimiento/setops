@@ -7,6 +7,7 @@ import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
 import { MODOS_RIEGO } from "./riego";
+import { esOrdenSecado } from "./secado";
 import { IDS_SONDAS_SUELO, esSondaSuelo, type CalibracionSuelo, type CalibracionesSuelo, type IdSondaSuelo } from "./suelo";
 import { leerRespuestaClave, type RespuestaClave } from "./clave";
 import { esModoManual } from "./manual";
@@ -45,6 +46,7 @@ import {
   type EstadoRiego,
   type NivelBandeja,
   type ParamRiego,
+  type ParamSecado,
   type PeticionHora,
   type InfoEstacion,
   type InfoOta,
@@ -635,6 +637,12 @@ function leerParamRiego(r: Record<string, unknown>): ParamRiego {
   };
 }
 
+function leerParamSecado(s: Record<string, unknown>): ParamSecado {
+  const orden = texto(s, "orden", "secado.");
+  if (!esOrdenSecado(orden)) throw new CampoInvalido("secado.orden no es ventilar_primero, solo_secar ni a_la_vez");
+  return { orden, max_s: numero(s, "max_s", "secado."), pausa_s: numero(s, "pausa_s", "secado.") };
+}
+
 /** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
 export function comprobarFunciones(v: unknown): FuncionesEstacion {
   return validar("/api/funciones", () => {
@@ -688,6 +696,8 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
       },
       // Opcional: solo con la capacidad `riego`.
       ...("riego" in v && v.riego !== null ? { riego: leerParamRiego(objeto(v, "riego")) } : {}),
+      // Y `secado`, con la suya.
+      ...("secado" in v && v.secado !== null ? { secado: leerParamSecado(objeto(v, "secado")) } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(potencias ? { potencias } : {}),
     };
