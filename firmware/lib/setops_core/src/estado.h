@@ -30,8 +30,11 @@ constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
 // Extracción encendida porque la medida pasa de su máximo (`humedad.maxima_pct`,
 // `temperatura.maxima_c`), y la recirculación mientras ventila por eso.
+// También el deshumidificador, por la humedad.
 constexpr const char* HUMEDAD_ALTA = "humedad_alta";
 constexpr const char* TEMPERATURA_ALTA = "temperatura_alta";
+// Deshumidificador apagado porque primero se intenta ventilando (secado.h).
+constexpr const char* VENTILANDO = "ventilando";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
 // atomizador con el depósito vacío según el sensor de nivel (deposito.h)
@@ -51,7 +54,8 @@ constexpr const char* SIN_CONTROL = "sin_control";
 constexpr const char* HORARIO = "horario";
 constexpr const char* FUERA_DE_HORARIO = "fuera_de_horario";
 constexpr const char* SIN_HORA = "sin_hora";
-// Recirculación: su ciclo periódico, o mientras nebuliza algún atomizador.
+// Recirculación: su ciclo periódico, o mientras nebuliza algún atomizador. `niebla` es también el
+// motivo del deshumidificador apagado porque nebuliza alguno.
 constexpr const char* RECIRCULACION = "recirculacion";
 constexpr const char* NIEBLA = "niebla";
 // Bomba de rellenado llenando el depósito (rellenado.h).

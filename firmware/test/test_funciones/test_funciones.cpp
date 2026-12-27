@@ -181,6 +181,11 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"riego\":{\"horas_min\":[480,500]}}", "riego.horas_min"},
       {"{\"riego\":{\"horas_min\":[1430,5]}}", "riego.horas_min"},
       {"{\"riego\":{\"litros\":1}}", "riego.litros"},
+      {"{\"secado\":{\"max_s\":7201}}", "secado.max_s"},
+      {"{\"secado\":{\"pausa_s\":179}}", "secado.pausa_s"},
+      {"{\"secado\":{\"orden\":\"secar\"}}", "secado.orden"},
+      {"{\"secado\":{\"orden\":1}}", "secado.orden"},
+      {"{\"secado\":{\"modo\":1}}", "secado.modo"},
       {"{\"luz\":3}", "luz"},
       {"{\"recirculacion\":{\"duracion_s\":1800}}", "recirculacion.duracion_s"},
       {"{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":901}}", "recirculacion.duracion_s"},
@@ -221,6 +226,9 @@ void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
   f.luz.apagar_min = 600;
   f.recirculacion.con_niebla = false;
   f.rellenado.max_s = 45;
+  f.secado.orden = OrdenSecado::ALaVez;
+  f.secado.max_s = 1800;
+  f.secado.pausa_s = 900;
   f.riego.modo = ModoRiego::Horario;
   f.riego.sonda = 1;
   f.riego.cuantas_horas = 2;
@@ -256,6 +264,7 @@ void test_get_y_put_de_funciones() {
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"riego\":{\"modo\":\"apagado\",\"sonda\":\"suelo_1\",\"umbral_pct\":30,\"dosis_s\":30,"
       "\"pausa_s\":1800,\"max_dia_s\":600,\"horas_min\":[]},"
+      "\"secado\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
       "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"

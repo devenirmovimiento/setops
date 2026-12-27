@@ -23,6 +23,7 @@ justo debajo, en «Variantes de caja».
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
+| Deshumidificador pequeño con interruptor mecánico, y un enchufe con relé (opcional) | — | Bajar la humedad cuando ventilar no basta | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -379,7 +380,7 @@ nada nuevo, es el ventilador de siempre (GPIO 27) y los añadidos de función «
 que consigue depende del aire de fuera y del caudal **real**, con el filtro y la salida puestos:
 
 - **Ventilar no enfría por debajo de la temperatura de la habitación ni seca por debajo de su
-  humedad.** Para eso haría falta un equipo de frío o un deshumidificador. La caja no mide el aire
+  humedad.** Para secar más hace falta un [deshumidificador](#deshumidificador-opcional); para enfriar, un equipo de frío. La caja no mide el aire
   de fuera: si tras tres ciclos la medida no baja, deja de insistir media hora y avisa.
 - **Por calor**, el caudal sale de los vatios que hay dentro (luz, ventiladores, bombas) y de
   cuántos grados se admiten sobre la habitación: `m³/h = W / (0,33 × °C de diferencia)`. Una luz
@@ -395,6 +396,49 @@ que consigue depende del aire de fuera y del caudal **real**, con el filtro y la
   aire. El caudal que anuncia un ventilador es sin filtro ni tubo; con ellos queda en una fracción.
 - Con la extracción a potencia reducida («Potencia del ventilador») el caudal baja también cuando
   enciende por un máximo.
+
+### Deshumidificador (opcional)
+
+Para cuando el aire de la habitación es tan húmedo que ventilar no baja la humedad de su máximo. Uno por
+caja, en una salida añadida de función «Secado», con el firmware 0.39.0 o posterior. Enciende al pasar de
+la **humedad máxima** de las consignas: sin ella, no enciende nunca.
+
+- **La placa solo da la orden: nunca lo alimenta.** Un deshumidificador pide de 20 a 300 W; ni el
+  ESP32, ni su placa de expansión, ni la fuente de 5 V de las cargas valen para eso. Lleva **su
+  propia alimentación**, y el GPIO mueve solo la entrada de un relé.
+- **De red (230 V)**: con un **enchufe con relé ya hecho y cerrado**, con marcado CE y entrada aislada que
+  admita 3,3 V, de corriente igual o mayor que la del aparato (un compresor pide varias veces la suya al
+  arrancar). No montes 230 V con un relé suelto en una placa abierta, y menos junto al agua. Lejos de
+  la niebla, y detrás de un diferencial.
+- **De 12 V (Peltier)**: con su fuente de 12 V y un relé (KY-019) o un MOSFET que aguante su corriente
+  en el cable de 12 V, con las masas unidas solo si es un MOSFET. Seca muy poco, unos cientos de
+  mililitros al día en el mejor caso: vale para una caja pequeña.
+- **Siempre todo o nada.** No admite PWM, tampoco con un MOSFET. Con un relé, al borne **NO**: si la
+  placa se queda sin corriente, el aparato se para.
+- **Interruptor mecánico**: tiene que arrancar solo al darle corriente. Casi todos los que llevan botón
+  electrónico o pantalla se quedan apagados tras un corte. Compruébalo en un enchufe antes de comprarlo, y
+  si trae higrostato propio, ponlo al mínimo o en continuo: manda la caja.
+- **Depósito o desagüe**: al llenarse, el aparato se para solo y la caja no lo ve. Si puedes, ponle el tubo
+  de desagüe a un cubo más bajo. Si seca tres veces su tiempo máximo sin bajar 2 puntos, la caja deja
+  de insistir media hora y avisa: «no consigue bajar la humedad».
+- **Calienta**: devuelve a la caja todo lo que consume y algo más. Se apaga al pasar la temperatura máxima
+  de las consignas y, siempre, a 35 °C. Si cabe fuera, mejor con dos tubos que dentro.
+- **Dónde**: lejos del SHT45 y sin soplarle encima, o la caja creerá que ya está seca.
+- **Con el ventilador**, en «Configuración», «Luz, aire y bomba»: primero ventilar y secar si no baja (de
+  fábrica), solo secar (si el aire de fuera es siempre más húmedo) o las dos a la vez.
+
+| Límite | De fábrica | Tope fijo en el firmware |
+|---|---|---|
+| Tiempo seguido secando | 60 min | 120 min como mucho |
+| Pausa al agotarlo | 10 min | 3 min como poco |
+| Apagado antes de volver a arrancar (compresor) | 3 min | 3 min, no se cambia |
+
+Nunca va a la vez que un atomizador, y se apaga si falla el SHT45. No tiene modo manual; su prueba son 5
+segundos, de una sola vez. El detalle, en [api.md](api.md), «Deshumidificador»; si no seca,
+[problemas.md](problemas.md).
+
+> **Sin probar con un aparato todavía.** La primera vez, quédate delante un par de ciclos: que arranca
+> solo, que para, y que respeta los 3 minutos.
 
 ### Ventilador interior de recirculación (opcional)
 
@@ -687,6 +731,8 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Válvula antirretorno del diámetro del tubo (con la bomba de riego) | 1 |
 | Bandeja en la que quepa una dosis entera (con la bomba de riego) | 1 |
 | Interruptor de flotador para la bandeja (opcional, muy recomendado con la bomba de riego) | 1 |
+| Deshumidificador con interruptor mecánico, con su propia alimentación (opcional) | 1 |
+| Enchufe con relé, de entrada aislada a 3,3 V (con el deshumidificador de red) | 1 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 
@@ -726,6 +772,7 @@ ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; 
 | Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
 | Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
 | Sondas de humedad del suelo (opcionales, entrada analógica; de fábrica, ninguna) | 34 y 35 recomendados; también 36, 39, 32 y 33 |
+| Relé del deshumidificador (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Bomba de riego y flotador de su bandeja (opcionales; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 | Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |

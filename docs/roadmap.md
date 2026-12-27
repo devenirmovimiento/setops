@@ -219,6 +219,7 @@ misma web. Las cajas de setas siguen igual.
 - [x] Tipo de cultivo (seta, planta, brotes, propagación) que decide las palabras y los módulos
 - [x] Consignas para plantas, lazos que se pueden apagar y piezas que la caja no lleva
 - [x] Máximos de humedad y de temperatura que encienden la extracción
+- [x] Deshumidificador para cuando ventilar no basta
 - [x] Luz con brillo por PWM, corte por temperatura y horario por fase
 - [x] Especies, perfiles y recetas de brotes, plantas y propagación, y cosechas por unidades
 - [x] Sensor de luz y sondas de humedad del suelo, informativos

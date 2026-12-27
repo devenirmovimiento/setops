@@ -150,6 +150,9 @@ constexpr const char* RIEGO = "riego";
 // Otros modelos de sensor: `sensores.sht45.modelo` en /api/composicion (SHT45, SHT31 o BME280),
 // y `modelo` de los dos sensores del lazo en GET /api/info (`sensores`) y GET /api/placa
 constexpr const char* MODELOS_SENSOR = "modelos_sensor";
+// Una salida de la función `secado` (deshumidificador), el grupo `secado` de /api/funciones, el
+// motivo `ventilando` y `humedad_alta` y `niebla` en esa salida
+constexpr const char* SECADO = "secado";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -190,7 +193,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::BH1750,
                                              capacidad::SUELO,
                                              capacidad::RIEGO,
-                                             capacidad::MODELOS_SENSOR};
+                                             capacidad::MODELOS_SENSOR,
+                                             capacidad::SECADO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

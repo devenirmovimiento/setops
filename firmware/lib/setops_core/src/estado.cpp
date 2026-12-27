@@ -562,6 +562,11 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
       sin_efecto_a_json(extra.id,
                         (std::string("El calentador ") + extra.id + " no sube la temperatura").c_str(),
                         extra.estado, fallos);
+    } else if (extra.funcion == Funcion::Secado) {
+      sin_efecto_a_json(extra.id,
+                        "El deshumidificador no baja la humedad: vacía su depósito y mira que esté "
+                        "encendido y la caja cerrada. Se vuelve a intentar cada 30 min",
+                        extra.estado, fallos);
     }
   }
   maximo_a_fallos("humedad_maxima",

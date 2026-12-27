@@ -290,7 +290,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -330,7 +330,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(42, lista.size());
+  TEST_ASSERT_EQUAL(43, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::SECADO, lista[42].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MODELOS_SENSOR, lista[41].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RIEGO, lista[40].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SUELO, lista[39].as<const char*>());
@@ -2033,6 +2034,38 @@ void test_probar_el_riego_con_sus_salvaguardas() {
   TEST_ASSERT_EQUAL(200, post_con_clave("/api/prueba", CINCO, CLAVE).codigo);
 }
 
+void test_probar_el_deshumidificador() {
+  const char* CLAVE = "Bearer clave-de-la-caja";
+  foto.cuantas_extras = 1;
+  foto.extras[0].id = "deshumidificador";
+  foto.extras[0].funcion = Funcion::Secado;
+  foto.extras[0].estado = EstadoActuador();
+  const char* UNO = "{\"actuador\":\"deshumidificador\",\"duracion_s\":1}";
+  // Dos encendidos seguidos no: su compresor necesita descansar.
+  espera_error(post_con_clave("/api/prueba",
+                              "{\"actuador\":\"deshumidificador\",\"duracion_s\":1,\"repeticiones\":2}",
+                              CLAVE),
+               422, "prueba_invalida");
+  foto.extras[0].estado.bloqueo_restante_s = 100;
+  espera_error(post_con_clave("/api/prueba", UNO, CLAVE), 409, "bloqueado");
+  foto.extras[0].estado.bloqueo_restante_s = 0;
+  foto.atomizador_b.encendido = true;
+  espera_error(post_con_clave("/api/prueba", UNO, CLAVE), 409, "con_niebla");
+  foto.atomizador_b.encendido = false;
+  TEST_ASSERT_EQUAL(200, post_con_clave("/api/prueba", UNO, CLAVE).codigo);
+  // No tiene modo manual.
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/manual";
+  p.cuerpo = "{\"deshumidificador\":\"encendido\"}";
+  p.longitud_cuerpo = p.cuerpo.size();
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.tiene_autorizacion = true;
+  p.autorizacion = CLAVE;
+  TEST_ASSERT_EQUAL(422, atender(p, entorno).codigo);
+}
+
 void test_el_riego_no_entra_en_el_modo_manual() {
   montar_riego(false);
   Peticion p;
@@ -3544,6 +3577,7 @@ int main(int, char**) {
   RUN_TEST(test_calibrar_las_sondas_de_suelo);
   RUN_TEST(test_quitar_el_bloqueo_del_riego);
   RUN_TEST(test_probar_el_riego_con_sus_salvaguardas);
+  RUN_TEST(test_probar_el_deshumidificador);
   RUN_TEST(test_el_riego_no_entra_en_el_modo_manual);
   RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);
