@@ -1608,7 +1608,7 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
   if (grupo === "luz") {
     // Los de una luz regulable solo vienen si el formulario los enseñaba.
     const regulable = Object.fromEntries((["brillo", "rampa", "corte"] as const).filter((k) => datos.has(k)).map((k) => [k, t(k)]));
-    return { encender: t("encender"), apagar: t("apagar"), ...regulable };
+    return { encender: t("encender"), apagar: t("apagar"), ...regulable, apagada: datos.get("apagada") !== null };
   }
   if (grupo === "potencias") {
     const prefijo = "potencia_";

@@ -2573,7 +2573,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Lo pone también un perfil que lleve horario de luz («Horario de luz de un perfil», abajo); lo
   que se cambie aquí después vale hasta el siguiente. Con la capacidad `luz_regulable`
   (firmware 0.34.0), también el brillo, los minutos de amanecer y atardecer y la temperatura que
-  la apaga (35 °C como mucho); si ninguna luz se regula por PWM, lo dice. **Potencia de los
+  la apaga (35 °C como mucho); si ninguna luz se regula por PWM, lo dice. Con `luz_apagada`
+  (firmware 0.43.0), «Siempre apagada», que conserva las horas. **Potencia de los
   ventiladores añadidos** (capacidad `potencia_propia`): una por cada uno de extracción o
   recirculación; la del de siempre sigue en «Instalación».
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
@@ -2723,8 +2724,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   web lo manda con `PUT /api/funciones` (grupo `luz`) justo antes que las consignas, solo si la
   placa tiene otro, y queda en los eventos de la caja (`funciones`). Si la caja no responde se
   reintenta todo junto. Si no tiene salida de luz, o la placa no admite el horario, recibe las
-  consignas igual y se dice: en el mensaje, o en la programación y su evento. La API no tiene
-  «siempre apagada»: se manda el tramo mínimo, de 12:00 a 12:01, y la interfaz lo dice. Las horas
+  consignas igual y se dice: en el mensaje, o en la programación y su evento. «Siempre
+  apagada» se manda con `luz.apagada` (capacidad `luz_apagada`, firmware 0.43.0); a uno anterior, el
+  tramo mínimo, de 12:00 a 12:01, y solo entonces la interfaz lo dice. Las horas
   de luz salen en la ficha del perfil, en las fases y el editor de cada receta y al empezar un
   cultivo; «Ahora» y el resumen del cultivo dicen las que tiene la caja y cuánto falta para el
   cambio («luz 18 h (06:00–00:00), se apaga en 3 h 20 min»). El ciclo día y noche no la cambia, y
@@ -5006,6 +5008,7 @@ npm run simulador -- --sin-suelo           # firmware anterior al 0.36.0: no con
 npm run simulador -- --sondas-agua --sonda-sustrato --clave-ota una-clave  # con sondas de pH y de conductividad del agua: el pH sube despacio y la EC, según se evapora el agua
 npm run simulador -- --agua-sin-calibrar --clave-ota una-clave  # las mismas, sin calibrar, para probar el asistente
 npm run simulador -- --sin-ph-ec           # firmware anterior al 0.42.0: no conoce las sondas del agua
+npm run simulador -- --sin-luz-apagada     # firmware anterior al 0.43.0: «siempre apagada» enciende la luz 1 min al día
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste

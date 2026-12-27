@@ -143,6 +143,35 @@ void test_el_horario_puede_cruzar_la_medianoche() {
   TEST_ASSERT_FALSE(luz_dentro(noche, 480));
 }
 
+void test_siempre_apagada_no_enciende_ningun_minuto() {
+  const Funciones fabrica = funciones_de_fabrica();
+  TEST_ASSERT_FALSE(fabrica.luz.apagada);
+  Funciones f;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"luz\":{\"apagada\":true}}", fabrica, f, errores));
+  TEST_ASSERT_TRUE(f.luz.apagada);
+  TEST_ASSERT_TRUE(f != fabrica);
+  // El tramo se conserva para cuando se quite.
+  TEST_ASSERT_EQUAL(480, f.luz.encender_min);
+  TEST_ASSERT_EQUAL(1200, f.luz.apagar_min);
+  for (int m = 0; m < MINUTOS_DIA; m++) {
+    TEST_ASSERT_FALSE(luz_dentro(f.luz, m));
+    TEST_ASSERT_EQUAL(0, brillo_luz_pct(f.luz, m * 60));
+  }
+  // Va y vuelve por la NVS; lo guardado por un firmware anterior, sin el campo, no la apaga.
+  Funciones leidas;
+  TEST_ASSERT_TRUE(funciones_desde_texto(serializar_funciones_para_anterior(f), leidas));
+  TEST_ASSERT_TRUE(leidas.luz.apagada);
+  TEST_ASSERT_TRUE(funciones_desde_texto("{\"luz\":{\"encender_min\":720,\"apagar_min\":721}}", leidas));
+  TEST_ASSERT_FALSE(leidas.luz.apagada);
+  // Cambiar solo las horas no la enciende; quitarla, sí.
+  Funciones otras;
+  TEST_ASSERT_TRUE(combinar("{\"luz\":{\"encender_min\":420}}", f, otras, errores));
+  TEST_ASSERT_TRUE(otras.luz.apagada);
+  TEST_ASSERT_TRUE(combinar("{\"luz\":{\"apagada\":false}}", otras, otras, errores));
+  TEST_ASSERT_TRUE(luz_dentro(otras.luz, 420));
+}
+
 void test_combinar_parcial_y_todo_o_nada() {
   Funciones actual = funciones_de_fabrica();
   Funciones nuevas;
@@ -166,6 +195,9 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"luz\":{\"encender_min\":-1}}", "luz.encender_min"},
       {"{\"luz\":{\"encender_min\":\"08:00\"}}", "luz.encender_min"},
       {"{\"luz\":{\"color\":1}}", "luz.color"},
+      {"{\"luz\":{\"apagada\":1}}", "luz.apagada"},
+      {"{\"luz\":{\"apagada\":\"si\"}}", "luz.apagada"},
+      {"{\"luz\":{\"apagada\":true,\"apagar_min\":480}}", "luz.apagar_min"},
       {"{\"pulverizado\":{}}", "pulverizado"},
       {"{\"co2\":{\"pulso_s\":11}}", "co2.pulso_s"},
       {"{\"co2\":{\"pausa_s\":119}}", "co2.pausa_s"},
@@ -276,7 +308,7 @@ void test_get_y_put_de_funciones() {
   Respuesta r = atender(p, entorno);
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200,\"brillo_pct\":100,\"rampa_min\":0,\"corte_c\":35},"
+      "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200,\"brillo_pct\":100,\"rampa_min\":0,\"corte_c\":35,\"apagada\":false},"
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"riego\":{\"modo\":\"apagado\",\"sonda\":\"suelo_1\",\"umbral_pct\":30,\"dosis_s\":30,"
@@ -860,6 +892,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
   RUN_TEST(test_el_horario_puede_cruzar_la_medianoche);
+  RUN_TEST(test_siempre_apagada_no_enciende_ningun_minuto);
   RUN_TEST(test_combinar_parcial_y_todo_o_nada);
   RUN_TEST(test_la_recirculacion_no_pasa_del_maximo_del_ventilador);
   RUN_TEST(test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido);

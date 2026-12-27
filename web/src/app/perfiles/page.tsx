@@ -15,7 +15,9 @@ import { Plegable } from "@/app/componentes/plegable";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
-import { NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
+import { listarEstaciones } from "@/lib/estaciones";
+import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
+import { hayCajaSinLuzApagada } from "@/lib/luz-caja";
 import { textoFranjaAgua } from "@/lib/franja-agua";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
 import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
@@ -137,7 +139,7 @@ function Usos({ usos }: { usos: UsosPerfil }) {
   );
 }
 
-function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
+function FichaPerfil({ perfil, usos, notaLuzApagada }: { perfil: Perfil; usos: UsosPerfil; notaLuzApagada: boolean }) {
   const id = idPropioDe(perfil.id);
   return (
     <Tarjeta
@@ -157,7 +159,7 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
       {perfil.luz ? (
         <p className="meta" data-con-luz>
           <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
-          {perfil.luz === "apagada" ? `: ${NOTA_LUZ_APAGADA}` : ""}.
+          {perfil.luz === "apagada" && notaLuzApagada ? ` (en ${CAJAS_SIN_LUZ_APAGADA}, ${NOTA_LUZ_APAGADA})` : ""}.
         </p>
       ) : null}
       {perfil.riego_umbral_pct != null ? (
@@ -244,6 +246,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
   const propios = perfiles.filter((p) => p.propio);
   const predefinidos = perfiles.filter((p) => !p.propio);
   const dePlantas = new Set(PERFILES_VEGETALES.map((p) => p.id));
+  const notaLuzApagada = hayCajaSinLuzApagada(listarEstaciones());
   const panel = panelPedido(parametros);
 
   // El panel pedido: alta (en blanco o copia de otro) o edición de un propio.
@@ -308,7 +311,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           ) : (
             <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
               {propios.map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
               ))}
             </ul>
           )}
@@ -328,7 +331,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             {predefinidos
               .filter((p) => !dePlantas.has(p.id))
               .map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
               ))}
           </ul>
         </Seccion>
@@ -351,7 +354,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             {predefinidos
               .filter((p) => dePlantas.has(p.id))
               .map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
               ))}
           </ul>
         </Seccion>
@@ -366,6 +369,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           parametros={parametros}
         >
           <FormularioPerfil
+            notaLuzApagada={notaLuzApagada}
             inicial={
               origen
                 ? valoresDePerfil(
@@ -450,7 +454,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
                   el siguiente cambio de día a noche (el horario de luz, solo en un cambio de fase). Para ponerlos ya, cárgalo y aplícalo desde las consignas de la caja.
                 </Aviso>
               ) : null}
-              <FormularioPerfil id={idPropioDe(editado.id)!} inicial={valoresDePerfil(editado, editado.nombre)} />
+              <FormularioPerfil id={idPropioDe(editado.id)!} inicial={valoresDePerfil(editado, editado.nombre)} notaLuzApagada={notaLuzApagada} />
             </>
           ) : (
             <EstadoVacio para="Solo se editan los perfiles propios.">

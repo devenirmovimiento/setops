@@ -328,6 +328,7 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
     case "horario":
       return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(ctx)}${brilloLuz(a, ctx)}`, tono: "activo" };
     case "fuera_de_horario":
+      if (ctx.funciones?.luz.apagada) return { frase: "Apagada: está puesta en «siempre apagada»", tono: "normal" };
       return { frase: `Apagada: fuera de su horario${tramoLuz(ctx) ? ` (enciende${tramoLuz(ctx)})` : ""}`, tono: "normal" };
     case "sin_hora":
       return {

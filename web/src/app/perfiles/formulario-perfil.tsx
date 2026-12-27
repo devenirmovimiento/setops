@@ -20,7 +20,7 @@ import {
 } from "@/lib/consignas-formulario";
 import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
 import { AYUDA_FRANJA_AGUA, CAMPOS_FRANJA } from "@/lib/franja-agua";
-import { MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
+import { CAJAS_SIN_LUZ_APAGADA, MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import { AyudaTermino } from "../componentes/ayuda-termino";
@@ -45,9 +45,12 @@ const CAMPOS_AGUA: { campo: string; etiqueta: string; unidad?: string }[] = [
 export function FormularioPerfil({
   id,
   inicial,
+  notaLuzApagada = false,
 }: {
   /** Número del perfil propio que se edita; sin él, es un alta. */ id?: number;
   inicial: ValoresPerfil;
+  /** Alguna caja no deja la luz apagada del todo (`hayCajaSinLuzApagada`): se dice qué hace. */
+  notaLuzApagada?: boolean;
 }) {
   const [estado, accion, enviando] = useActionState<EstadoPerfil | null, FormData>(guardarPerfilDePagina, null);
   // Tras un error se pinta lo escrito (el formulario se vuelve a montar con `key`).
@@ -174,7 +177,8 @@ export function FormularioPerfil({
         <fieldset data-grupo="luz">
           <legend>Luz</legend>
           <p className="ayuda">
-            <AyudaTermino clave="fotoperiodo" /> Se pone en la caja con las consignas, si tiene salida de luz. «Siempre apagada» no llega a serlo del todo: {NOTA_LUZ_APAGADA}.
+            <AyudaTermino clave="fotoperiodo" /> Se pone en la caja con las consignas, si tiene salida de luz.
+            {notaLuzApagada ? ` «Siempre apagada» no llega a serlo del todo en ${CAJAS_SIN_LUZ_APAGADA}: ${NOTA_LUZ_APAGADA}.` : ""}
           </p>
           <div className="campos">
             <Campo etiqueta="Qué hace con la luz" error={error("luz")}>

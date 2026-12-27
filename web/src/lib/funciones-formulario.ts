@@ -17,6 +17,7 @@ import {
   leerHoraMinuto,
   textoMinuto,
   tieneLuzRegulable,
+  admiteLuzApagada,
   validarFunciones,
 } from "./api-estacion/funciones";
 import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
@@ -37,6 +38,8 @@ export interface ValoresLuz {
   brillo?: string;
   rampa?: string;
   corte?: string;
+  /** Siempre apagada; solo con la capacidad `luz_apagada`. */
+  apagada?: boolean;
 }
 export interface ValoresRecirculacion {
   periodo_min: string;
@@ -125,6 +128,7 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       ...(tieneLuzRegulable(f)
         ? { brillo: String(f.luz.brillo_pct), rampa: String(f.luz.rampa_min), corte: String(f.luz.corte_c) }
         : {}),
+      ...(admiteLuzApagada(f) ? { apagada: f.luz.apagada } : {}),
     },
     recirculacion: {
       periodo_min: minutos(f.recirculacion.periodo_s),
@@ -156,6 +160,7 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "luz.brillo_pct": "Brillo",
   "luz.rampa_min": "Amanecer y atardecer",
   "luz.corte_c": "Se apaga por encima de",
+  "luz.apagada": "Siempre apagada",
   "recirculacion.periodo_s": "Cada",
   "recirculacion.duracion_s": "Durante",
   "recirculacion.con_niebla": "También mientras nebuliza",
@@ -265,6 +270,7 @@ export function leerGrupoFunciones(
         if (n !== null) cambio[campo] = n;
       }
     }
+    if (admiteLuzApagada(vistos) && tocado("apagada")) cambio.apagada = v.apagada === true;
   } else if (grupo === "potencias") {
     for (const id of Object.keys(vistos.potencias ?? {})) {
       if (typeof v[id] !== "string" || !tocado(id)) continue;
@@ -360,8 +366,9 @@ export function resumenBrillo(luz: FuncionesEstacion["luz"]): string | null {
   return partes.length > 0 ? partes.join(", ") : null;
 }
 
-/** «de 08:00 a 20:00 (12 h)», con el aviso si el tramo cruza la medianoche. */
+/** «de 08:00 a 20:00 (12 h)», con el aviso si el tramo cruza la medianoche, o «siempre apagada». */
 export function resumenLuz(luz: FuncionesEstacion["luz"]): string {
+  if (luz.apagada) return "siempre apagada";
   const tramo = duracionLuzMin(luz);
   const cruza = luz.apagar_min < luz.encender_min ? ", cruzando la medianoche" : "";
   return `de ${textoMinuto(luz.encender_min)} a ${textoMinuto(luz.apagar_min)} (${duracion(tramo * 60)}${cruza})`;

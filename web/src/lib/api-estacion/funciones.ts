@@ -35,6 +35,11 @@ export function tieneLuzRegulable(f: Pick<FuncionesEstacion, "luz">): boolean {
   return f.luz.brillo_pct !== undefined;
 }
 
+/** `true` si esas funciones son de un firmware con la capacidad `luz_apagada`. */
+export function admiteLuzApagada(f: Pick<FuncionesEstacion, "luz">): boolean {
+  return f.luz.apagada !== undefined;
+}
+
 /** Los de fábrica de un firmware sin las capacidades `ciclo`, `luz_regulable` ni `potencia_propia`. */
 export const FUNCIONES_DE_FABRICA: FuncionesEstacion = {
   luz: { encender_min: 8 * 60, apagar_min: 20 * 60 },
@@ -69,9 +74,9 @@ export function duracionLuzMin(luz: FuncionesEstacion["luz"]): number {
   return (((luz.apagar_min - luz.encender_min) % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
 }
 
-/** Si ese minuto del día cae dentro del tramo de luz: [encender, apagar). */
+/** Si a ese minuto del día toca luz: dentro del tramo, [encender, apagar), y sin `apagada`. */
 export function luzDentro(luz: FuncionesEstacion["luz"], minutoDelDia: number): boolean {
-  if (!Number.isInteger(minutoDelDia) || minutoDelDia < 0 || minutoDelDia >= MINUTOS_DIA) return false;
+  if (luz.apagada || !Number.isInteger(minutoDelDia) || minutoDelDia < 0 || minutoDelDia >= MINUTOS_DIA) return false;
   const desde = (((minutoDelDia - luz.encender_min) % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
   return desde < duracionLuzMin(luz);
 }
@@ -307,6 +312,11 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
       const ruta = `${g}.${campo}`;
       if (g === "recirculacion" && campo === "con_niebla") {
         if (typeof valor === "boolean") nuevas.recirculacion.con_niebla = valor;
+        else errores.push({ campo: ruta, motivo: "debe ser true o false" });
+        continue;
+      }
+      if (g === "luz" && campo === "apagada" && admiteLuzApagada(actual)) {
+        if (typeof valor === "boolean") nuevas.luz.apagada = valor;
         else errores.push({ campo: ruta, motivo: "debe ser true o false" });
         continue;
       }

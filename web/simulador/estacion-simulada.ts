@@ -439,6 +439,11 @@ export interface OpcionesSimulador {
    * También lo hacen `sinCo2` y los anteriores.
    */
   sinPhEc?: boolean;
+  /**
+   * Imita un firmware anterior al 0.43.0: sin la capacidad `luz_apagada`, y `/api/funciones` no trae
+   * `luz.apagada` (un `PUT` con ella responde `422`). También lo hacen `sinPhEc` y los anteriores.
+   */
+  sinLuzApagada?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1035,6 +1040,8 @@ export class EstacionSimulada {
   private bajoSueloFrio = false;
   /** Conoce las sondas del agua (capacidad `ph_ec`, firmware 0.42.0; opción `sinPhEc`). */
   readonly conPhEc: boolean;
+  /** Deja la luz siempre apagada (capacidad `luz_apagada`, firmware 0.43.0; opción `sinLuzApagada`). */
+  readonly conLuzApagada: boolean;
   /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
   readonly agua: AguaSimulada;
   /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
@@ -1256,13 +1263,16 @@ export class EstacionSimulada {
     if (this.conCo2) this.funciones.co2 = { ...CO2_DE_FABRICA };
     // Y las sondas del agua, después del CO₂.
     this.conPhEc = this.conCo2 && !(opciones.sinPhEc ?? false);
+    // Y la luz siempre apagada, después de las sondas del agua.
+    this.conLuzApagada = this.conPhEc && !(opciones.sinLuzApagada ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
+    if (this.conLuzApagada) this.funciones.luz.apagada = false;
     if (opciones.luzDeArranque) {
-      const { encender_min, apagar_min, ...regulable } = { ...this.funciones.luz, ...opciones.luzDeArranque };
-      this.funciones.luz = { encender_min, apagar_min, ...(this.conLuzRegulable ? regulable : {}) };
+      const { encender_min, apagar_min, apagada, ...regulable } = { ...this.funciones.luz, ...opciones.luzDeArranque };
+      this.funciones.luz = { encender_min, apagar_min, ...(this.conLuzRegulable ? regulable : {}), ...(this.conLuzApagada ? { apagada } : {}) };
     }
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
@@ -2252,6 +2262,7 @@ export class EstacionSimulada {
         ...(this.conFrio ? [CAPACIDADES.frio] : []),
         ...(this.conCo2 ? [CAPACIDADES.co2] : []),
         ...(this.conPhEc ? [CAPACIDADES.ph_ec] : []),
+        ...(this.conLuzApagada ? [CAPACIDADES.luz_apagada] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }

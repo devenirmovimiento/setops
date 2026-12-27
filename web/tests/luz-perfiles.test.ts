@@ -6,16 +6,16 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aplicarConsignas } from "@/lib/acciones-caja";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
-import { LUZ_REGULABLE_DE_FABRICA } from "@/lib/api-estacion/funciones";
+import { FUNCIONES_DE_FABRICA, LUZ_REGULABLE_DE_FABRICA, luzDentro } from "@/lib/api-estacion/funciones";
 import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
 import { guardarEstacion, listarEstaciones, type Estacion } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { nodosDeReceta } from "@/lib/flujo";
-import { TRAMO_LUZ_APAGADA, camposDeLuz, leerCamposLuz, textoHorarioLuz, validarHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import { NOTA_LUZ_APAGADA, TRAMO_LUZ_APAGADA, camposDeLuz, horarioDePlaca, leerCamposLuz, luzParaPlaca, textoHorarioLuz, validarHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { preverLote } from "@/lib/lotes";
-import { textoLuzDeCaja } from "@/lib/luz-caja";
+import { hayCajaSinLuzApagada, textoLuzDeCaja } from "@/lib/luz-caja";
 import { PERFILES_PREDEFINIDOS, PERFILES_SETAS, buscarPerfil, guardarPerfil, listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { archivoDePerfiles, importarPerfiles } from "@/lib/perfiles-archivo";
 import { Planificador, buscarProgramacion, programar } from "@/lib/programaciones";
@@ -34,7 +34,7 @@ const DIA = 86_400;
 const VEGETATIVO: HorarioLuz = { encender_min: 6 * 60, apagar_min: 0 };
 const FLORACION: HorarioLuz = { encender_min: 8 * 60, apagar_min: 20 * 60 };
 /** La luz de la placa con ese horario: el brillo, la rampa y el corte siguen como estaban, los de fábrica. */
-const enLaPlaca = (horario: HorarioLuz) => ({ ...LUZ_REGULABLE_DE_FABRICA, ...(horario as object) });
+const enLaPlaca = (horario: HorarioLuz) => ({ ...LUZ_REGULABLE_DE_FABRICA, apagada: false, ...(horario as object) });
 // Distintas de las que trae el simulador, para que haya algo que escribir.
 const CONSIGNAS = { ...PERFILES_PREDEFINIDOS[1].consignas, co2: { maximo_ppm: 1111 } };
 
@@ -44,12 +44,13 @@ let ahora: number;
 let alPonerLuz: ReturnType<typeof vi.fn<(id: number, f: unknown) => void>>;
 let planificador: Planificador;
 
-async function caja(conLuz: boolean, puerto = 0): Promise<{ sim: SimuladorEnMarcha; estacion: Estacion }> {
+async function caja(conLuz: boolean, puerto = 0, sinLuzApagada = false): Promise<{ sim: SimuladorEnMarcha; estacion: Estacion }> {
   const sim = await arrancarSimulador({
     nombre: conLuz ? "con-luz" : "sin-luz",
     host: "127.0.0.1",
     reloj: false,
     puerto,
+    sinLuzApagada,
     ...(conLuz ? { salidasExtra: [{ id: "luz_1", funcion: "luz" as const, pin: 13 }] } : {}),
   });
   sims.push(sim);
@@ -201,8 +202,7 @@ describe("cambio de fase programado", () => {
     const { sim: vuelta } = await caja(true, sim.puerto);
     ahora += 60;
     expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
-    // La API no tiene «siempre apagada»: se manda lo mínimo que admite, un minuto al día.
-    expect(vuelta.estacion.funciones.luz).toEqual(enLaPlaca(TRAMO_LUZ_APAGADA));
+    expect(vuelta.estacion.funciones.luz).toEqual({ ...enLaPlaca(TRAMO_LUZ_APAGADA), apagada: true });
   });
 
   it("con variante de noche, el ciclo que queda en la placa no pisa el horario de luz", async () => {
@@ -237,6 +237,57 @@ describe("cambio de fase programado", () => {
   });
 });
 
+describe("«siempre apagada»", () => {
+  const minutos = Array.from({ length: 1440 }, (_, m) => m);
+
+  it("con la capacidad `luz_apagada` la luz no enciende ningún minuto, y otro perfil la vuelve a encender", async () => {
+    const { sim, estacion } = await caja(true);
+    const r = await aplicarConsignas(estacion, {}, conLuz("Germinación", "apagada"));
+    expect(r).toMatchObject({ ok: true, mensaje: expect.stringContaining("Horario de luz: luz siempre apagada.") });
+    expect(sim.estacion.funciones.luz.apagada).toBe(true);
+    expect(minutos.filter((m) => luzDentro(sim.estacion.funciones.luz, m))).toEqual([]);
+    expect((await aplicarConsignas(estacion, {}, conLuz("Germinación", "apagada"))).mensaje).toContain("Ya tenía su horario de luz");
+    await aplicarConsignas(estacion, {}, conLuz("Vegetativo", VEGETATIVO));
+    expect(sim.estacion.funciones.luz).toEqual(enLaPlaca(VEGETATIVO));
+  });
+
+  it("a un firmware anterior le sigue mandando el tramo mínimo, sin el campo que no conoce", async () => {
+    const { sim, estacion } = await caja(true, 0, true);
+    expect((await aplicarConsignas(estacion, {}, conLuz("Germinación", "apagada"))).ok).toBe(true);
+    expect(sim.estacion.funciones.luz).toEqual({ ...LUZ_REGULABLE_DE_FABRICA, ...TRAMO_LUZ_APAGADA });
+    expect(minutos.filter((m) => luzDentro(sim.estacion.funciones.luz, m))).toEqual([720]);
+    await expect(new ClienteEstacion(estacion.direccion, { versionApi: 1 }).cambiarFunciones({ luz: { apagada: true } })).rejects.toMatchObject({
+      codigo: "funcion_invalida",
+    });
+  });
+
+  it("una placa actualizada con el tramo mínimo puesto pasa a apagada del todo al aplicar el perfil", async () => {
+    const { sim, estacion } = await caja(true);
+    Object.assign(sim.estacion.funciones.luz, TRAMO_LUZ_APAGADA);
+    expect(horarioDePlaca(sim.estacion.funciones.luz)).toEqual(TRAMO_LUZ_APAGADA);
+    expect((await aplicarConsignas(estacion, {}, conLuz("Germinación", "apagada"))).mensaje).toContain("Horario de luz: luz siempre apagada.");
+    expect(sim.estacion.funciones.luz.apagada).toBe(true);
+  });
+
+  it("va y vuelve entre el perfil y la placa, con la capacidad y sin ella", () => {
+    for (const conCapacidad of [true, false]) {
+      for (const luz of ["apagada", VEGETATIVO] as const) expect(horarioDePlaca(luzParaPlaca(luz, conCapacidad))).toEqual(luz);
+    }
+  });
+
+  it("la nota de «1 min al día» solo sale con un firmware anterior", async () => {
+    const estado = { actuadores: { luz_1: { funcion: "luz", encendido: false, motivo: "fuera_de_horario", instalado: true } } } as never;
+    const con = { luz: { ...FUNCIONES_DE_FABRICA.luz, apagada: true } };
+    expect(textoLuzDeCaja(estado, con, INICIO, "UTC")).toBe("luz siempre apagada");
+    expect(textoLuzDeCaja(estado, { luz: TRAMO_LUZ_APAGADA }, INICIO, "UTC")).toBe(`luz siempre apagada (${NOTA_LUZ_APAGADA})`);
+    const { estacion: nueva } = await caja(true);
+    expect(hayCajaSinLuzApagada([])).toBe(false);
+    expect(hayCajaSinLuzApagada([nueva])).toBe(false);
+    expect(hayCajaSinLuzApagada([nueva, { capacidades: ["luz"] }])).toBe(true);
+    expect(hayCajaSinLuzApagada([{ capacidades: ["consignas"] }])).toBe(false);
+  });
+});
+
 describe("a mano y por lotes", () => {
   it("se aplica con las consignas, aunque las consignas no cambien", async () => {
     const { sim, estacion } = await caja(true);
@@ -253,7 +304,7 @@ describe("a mano y por lotes", () => {
     const suyos = { brillo_pct: 60, rampa_min: 30, corte_c: 30 };
     await new ClienteEstacion(estacion.direccion, { versionApi: 1 }).cambiarFunciones({ luz: suyos });
     expect((await aplicarConsignas(estacion, {}, conLuz("Vegetativo", VEGETATIVO))).ok).toBe(true);
-    expect(sim.estacion.funciones.luz).toEqual({ ...(VEGETATIVO as object), ...suyos });
+    expect(sim.estacion.funciones.luz).toEqual({ ...(VEGETATIVO as object), ...suyos, apagada: false });
   });
 
   it("en una caja sin luz cambia las consignas y lo dice", async () => {

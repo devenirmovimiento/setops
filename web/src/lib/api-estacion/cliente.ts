@@ -767,6 +767,8 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
               corte_c: numero(luz, "corte_c", "luz."),
             }
           : {}),
+        // Y este, con la capacidad `luz_apagada`.
+        ...("apagada" in luz ? { apagada: booleano(luz, "apagada", "luz.") } : {}),
       },
       recirculacion: {
         periodo_s: numero(r, "periodo_s", "recirculacion."),

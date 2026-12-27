@@ -169,6 +169,23 @@ describe("la sección", () => {
     expect(h).not.toContain('data-funcion="rellenado"');
   });
 
+  it("«Siempre apagada» solo se ofrece si el firmware la tiene, y se guarda sin perder las horas", async () => {
+    await arrancar({ salidasExtra: [LUZ] });
+    sim.estacion.paso(1);
+    const { cambiarFunciones } = await acciones();
+    const seccion = (funciones: typeof FUNCIONES_DE_FABRICA) => html({ estacion, estado: sim.estacion.estado(), funciones, consignas: CONSIGNAS_DE_FABRICA });
+    expect(seccion(FUNCIONES_DE_FABRICA)).not.toContain('id="luz-apagada"');
+    expect(seccion(sim.estacion.funciones)).toContain('id="luz-apagada"');
+    const original = JSON.stringify(sim.estacion.funciones);
+    const r = await cambiarFunciones(null, formulario({ grupo: "luz", encender: "08:00", apagar: "20:00", apagada: "on", original }));
+    expect(r).toMatchObject({ ok: true, mensaje: expect.stringContaining("luz siempre apagada") });
+    expect(sim.estacion.funciones.luz).toMatchObject({ encender_min: 480, apagar_min: 1200, apagada: true });
+    expect(seccion(sim.estacion.funciones)).toContain(": siempre apagada");
+    const vuelta = await cambiarFunciones(null, formulario({ grupo: "luz", encender: "08:00", apagar: "20:00", original: JSON.stringify(sim.estacion.funciones) }));
+    expect(vuelta.ok).toBe(true);
+    expect(sim.estacion.funciones.luz.apagada).toBe(false);
+  });
+
   it("la bomba bloqueada enseña su estado con la causa y el botón de rearmar", async () => {
     await arrancar({ salidasExtra: [BOMBA], sensorDeposito: true, flotadorRoto: true });
     for (let i = 0; i < 40; i++) sim.estacion.paso(1);
