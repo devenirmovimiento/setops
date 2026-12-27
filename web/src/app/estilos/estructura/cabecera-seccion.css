@@ -42,6 +42,15 @@ body.con-barra .cabecera-seccion {
   }
 }
 
+/* Con pestañas, deslizar el dedo pasa de subsección (componentes/teclas-pestanas.tsx). Un Chrome
+   con pantalla táctil toma ese mismo gesto como «atrás»: sin esto haría las dos cosas y, en la
+   primera pestaña, se saldría de la página. Va en la raíz, que es donde el navegador lo mira. */
+@media (any-pointer: coarse) {
+  :root:has(.cabecera-seccion:not(.no-pegada) .pestanas) {
+    overscroll-behavior-x: none;
+  }
+}
+
 /* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su
    caja. */
 .cabecera-seccion.no-pegada {
