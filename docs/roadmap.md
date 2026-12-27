@@ -187,29 +187,76 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops»).
 
 - [x] Techo de temperatura para el calentador en modo manual (solo apaga; el valor lo aprueba el usuario)
-- [ ] Salud de los canales de aviso en «Sistema», y el informe, el resumen y las reglas que se reintentan
+- [x] Salud de los canales de aviso en «Sistema», y el informe, el resumen y las reglas que se reintentan
 - [x] Las copias de seguridad avisan cuando fallan o se atrasan, y se listan y descargan en «Sistema»
 - [x] Callar una regla de alerta en una caja
-- [ ] Diagnóstico de la placa: caídas de WiFi, fallos de sensor por tipo y recuperaciones del bus
+- [x] Diagnóstico de la placa: caídas de WiFi, fallos de sensor por tipo y recuperaciones del bus
 - [ ] La NVS no se reescribe con lo que no cambia
-- [ ] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa
-  sin responder están en «Composición de las estaciones» y ya tienen su tarea)
+- [x] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa
+  sin responder están en «Composición de las estaciones»)
 
 ## Muchas cajas
 
 Añadida el 2026-12-26: la web, pensada para 2 a 5 cajas, aguanta 30. Estado, umbrales y lo que
 queda en [interfaz/muchas-cajas.md](interfaz/muchas-cajas.md).
 
-- [x] Escenario de 30 cajas para la siembra, el simulador y las pruebas, con su línea base
-- [x] Zonas para agrupar las cajas por sala o estantería
-- [x] Barra lateral con zonas plegables, fijadas, filtro y tope
-- [x] Inicio con lo urgente arriba, cajas por gravedad y zona, y vista compacta
-- [x] `/estaciones` en tabla, con acciones sobre varias cajas
-- [x] Filtro por caja y zona en Cultivos, el tablero por fase, Tareas y las alertas
-- [x] Avisos agrupados y tope de mensajes por hora
-- [x] Consultas agregadas, sondeo con tope y retención recomendada
-- [x] Gráficas por zona y en rejilla, y vista de pared en mosaico
-- [x] Umbrales en un solo módulo y regresión visual del escenario
+- [x] Escala 1 — Escenario de 30 cajas para la siembra, el simulador y las pruebas, con su línea base
+- [x] Escala 2 — Zonas para agrupar las cajas por sala o estantería
+- [x] Escala 3 — Barra lateral con zonas plegables, fijadas, filtro y tope
+- [x] Escala 4 — Inicio con lo urgente arriba, cajas por gravedad y zona, y vista compacta
+- [x] Escala 5 — `/estaciones` en tabla, para ordenar, filtrar y comparar
+- [x] Escala 6 — Filtro por caja y zona en Cultivos, el tablero por fase, Tareas y las alertas
+- [x] Escala 7 — Acciones sobre varias cajas: perfil, pausa y firmware escalonado
+- [x] Escala 8 — Avisos agrupados y tope de mensajes por hora
+- [x] Escala 9 — Consultas agregadas, sondeo con tope y retención recomendada
+- [x] Escala 10 — Gráficas por zona y en rejilla, y vista de pared en mosaico
+- [x] Escala 11 — Umbrales en un solo módulo y regresión visual del escenario
+
+## Más allá de las setas
+
+Añadida el 2026-12-27: setops pasa a servir para cualquier vegetal con clima controlado y a
+escalar a decenas de cajas (arriba, «Muchas cajas»). Aquí y en las cuatro secciones siguientes,
+cada casilla es una tarea en Incubar (objetivo «Setops»).
+
+- [x] Vegetal 1 — Tipo de cultivo (seta, planta, brotes, propagación) que decide vocabulario y módulos
+- [x] Vegetal 2 — Especies propias como datos y especie explícita en cada receta
+- [x] Vegetal 3 — Clase explícita en cada fase de receta, en vez de adivinarla por el nombre
+- [x] Vegetal 4 — Cosecha por unidades, y origen, cierre e insumos también para plantas
+- [x] Vegetal 5 — Registro único de magnitudes para histórico, gráficas, alertas e integraciones
+- [x] Vegetal 6 — El asistente para empezar un cultivo se adapta al tipo
+- [x] Vegetal 7 — Especies, perfiles y recetas de serie para brotes, plantas y propagación
+- [x] Vegetal 8 — Simulador de cajas de plantas que transpiran, gastan CO₂ con luz y crecen
+- [ ] Vegetal 9 — Textos, portada, guía de construcción y demo: setops para setas y plantas
+
+## Clima
+
+- [x] Clima 1 — Atomizadores, ventilador, calentador y SCD40 que se pueden declarar no instalados
+- [x] Clima 2 — Rangos de consignas para plantas y lazos que se pueden apagar
+- [x] Clima 3 — Máximos de humedad y de temperatura que ventilan
+- [ ] Clima 4 — Firmware y web: deshumidificador para cuando ventilar no basta
+- [ ] Clima 5 — Firmware y web: salida de frío con protección de compresor
+- [ ] Clima 6 — Firmware y web: enriquecer CO₂ para plantas, con techo fijo y cortes de seguridad
+
+## Luz
+
+- [x] Luz 1 — Horario de luz por fase en perfiles y recetas
+- [x] Luz 2 — Brillo y rampa por PWM, corte por temperatura y potencia propia por ventilador
+
+## Sensores
+
+- [x] Sensores 1 — Sensor de luz BH1750, informativo
+- [x] Sensores 2 — Humedad del suelo con sondas capacitivas, informativa
+- [x] Sensores 3 — Otros modelos: SHT31, BME280 y SCD41
+- [ ] Sensores 4 — Firmware y web: pH y conductividad del agua para hidroponía (informativos)
+
+## Riego
+
+Límites aprobados el 2026-12-23. De fábrica: 30 s por riego, 30 min de pausa y 10 min de bomba al
+día. Topes fijos en el firmware: 120 s por riego, 10 min de pausa como poco y 20 min al día como
+mucho. Se bloquea tras 2 riegos seguidos sin efecto, y el flotador de bandeja es opcional.
+
+- [x] Riego 2 — Riego por bomba, por la humedad del suelo o por horario
+- [ ] Riego 3 — Probar el riego en banco con agua: máximos, tope diario y bloqueo
 
 ## Más allá de las setas
 
@@ -264,6 +311,7 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 
 - [x] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
 - [x] Guía de construcción de una estación dentro de la web
+- [x] Vigilancia del tamaño del firmware: la compilación avisa pasado el 80 % de su partición y falla pasado el 90 %
 
 ## Depende de pruebas físicas
 
@@ -278,6 +326,9 @@ o con el simulador.
 - [ ] Montar la primera caja y probarla 48 h
 - [ ] Poner la altitud y calibrar al aire libre el SCD40 de cada caja
 - [ ] Comprobar en una placa el techo del calentador en manual y la hora restaurada tras un reinicio por software
+- [ ] Probar en banco el riego con agua: máximos, tope diario y bloqueo (Riego 3)
+- [ ] Probar en banco el enriquecimiento de CO₂ con gas (Clima 6)
+- [ ] Calibrar las sondas de humedad del suelo, de pH y de conductividad
 
 ## Despliegue
 
@@ -298,4 +349,5 @@ Depende del servidor donde corra la web, no del código.
 | Internacionalización (i18n) | El proyecto es en español |
 | Cámara y fotos automáticas (timelapse con ESP32-CAM) | No hay hardware para ello; las fotos se suben a mano al diario |
 | Cuentas de usuario y permisos | La web es local y de una sola persona: basta la contraseña de acceso |
-| Encender actuadores a mano o por reglas de la web | El control vive en la placa; la única excepción es la prueba de salidas |
+| Encender actuadores por reglas de la web | El control vive en la placa: las reglas solo crean tareas, avisan o anotan. A mano solo se enciende con la prueba de salidas (unos segundos) y, desde el 2026-12-09, con el modo manual de las cuatro salidas de siempre, con sus salvaguardas |
+| Dosificar pH o nutrientes automáticamente | Por ahora solo se mide |
