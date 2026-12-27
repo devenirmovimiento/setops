@@ -37,6 +37,8 @@ enum class Funcion : uint8_t {
   Riego,
   // Deshumidificador: baja la humedad por encima de su máximo (secado.h). Como mucho uno.
   Secado,
+  // Aparato de frío: baja la temperatura por encima de su máximo (frio.h). Como mucho uno.
+  Frio,
 };
 
 constexpr const char* ID_HUMEDAD = "humedad";
@@ -47,6 +49,7 @@ constexpr const char* ID_RECIRCULACION = "recirculacion";
 constexpr const char* ID_RELLENADO = "rellenado";
 constexpr const char* ID_RIEGO = "riego";
 constexpr const char* ID_SECADO = "secado";
+constexpr const char* ID_FRIO = "frio";
 
 const char* id_funcion(Funcion funcion);
 // false si el texto no es el id de ninguna función, ni siquiera de las previstas.
@@ -58,11 +61,12 @@ constexpr bool funcion_soportada(Funcion funcion) {
   return funcion == Funcion::Humedad || funcion == Funcion::Extraccion ||
          funcion == Funcion::Calor || funcion == Funcion::Luz ||
          funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado ||
-         funcion == Funcion::Riego || funcion == Funcion::Secado;
+         funcion == Funcion::Riego || funcion == Funcion::Secado ||
+         funcion == Funcion::Frio;
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus
-// repeticiones: lo que calienta o moja, 5; lo demás, 10. Una luz declarada como que calienta
+// repeticiones: lo que calienta o moja, el deshumidificador y el frío, 5; lo demás, 10. Una luz declarada como que calienta
 // (`calienta` en la composición) también 5.
 constexpr uint32_t PRUEBA_MAXIMA_VENTILADOR_S = 10;
 constexpr uint32_t PRUEBA_MAXIMA_OTROS_S = 5;

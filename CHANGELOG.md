@@ -10,6 +10,19 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función
+  «Frío», una por caja y siempre todo o nada, que enfría al pasar de la temperatura máxima de las consignas
+  y para una banda por debajo. Se elige entre ventilar primero y enfriar si no baja (de fábrica), solo
+  enfriar o las dos cosas a la vez. En «Placa y composición» se dice si lleva compresor (de fábrica, sí):
+  entonces pasa siempre 3 min apagado antes de volver a arrancar, también tras un reinicio, y no para antes
+  de 2 min salvo por seguridad. Como mucho 60 min seguidos y 10 de pausa, con 120 min de tope fijo. Nunca va
+  a la vez que un calentador, no enfría a 8 °C o menos, se apaga si falla el SHT45, en pausa y fuera de
+  servicio, y no tiene modo manual. Si enfría y la temperatura no baja, deja de insistir media hora y
+  avisa. La web lo añade en «Placa y composición» y en el configurador, lo ajusta en «Luz, aire y bomba»,
+  explica en «Ahora» por qué está parado, lo cuenta en la actividad y el consumo y avisa antes de la
+  condensación, a 2 °C del punto de rocío; `frio` en `/api/v1`, entidad nueva en Home Assistant y escenario
+  `exterior-caluroso` en el simulador. Con un firmware anterior solo se pierde esa salida. Sin probar aún
+  con un aparato real. Tamaño: 1355399 bytes de 1966080 (68,9 %).
 - (firmware 0.39.0 y web) **Deshumidificador, para cuando ventilar no basta.** Una salida nueva de función
   «Secado», una por caja y siempre todo o nada, que seca al pasar de la humedad máxima de las consignas y
   para una banda por debajo. Se elige entre ventilar primero y secar si no baja (de fábrica), solo secar o

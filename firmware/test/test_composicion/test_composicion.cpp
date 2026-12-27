@@ -215,7 +215,7 @@ void test_json_de_la_api() {
       "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
-      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\",\"secado\"]}",
+      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\",\"secado\",\"frio\"]}",
       texto.c_str());
 }
 
@@ -352,7 +352,7 @@ void test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior() {
   TEST_ASSERT_EQUAL_STRING("bomba", leida.salidas[5].id.c_str());
   // Y este firmware, con una función aún más nueva, pierde solo esa salida.
   deserializeJson(documento, serializar_composicion(c));
-  documento["extras_nuevas"][0]["funcion"] = "frio";
+  documento["extras_nuevas"][0]["funcion"] = "pulverizado";
   std::string posterior;
   serializeJson(documento, posterior);
   TEST_ASSERT_TRUE(composicion_desde_texto(posterior, leida));
@@ -362,6 +362,52 @@ void test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior() {
   TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador_2\":{\"funcion\":\"secado\",\"pin\":17}}}", c, 0,
                              otra, bajo, errores));
   TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador\":{\"pide_pwm\":true}}}", c, 0, otra, bajo, errores));
+}
+
+void test_el_aparato_de_frio_y_la_vuelta_a_un_firmware_anterior() {
+  Composicion actual;
+  Composicion c;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"nevera\":{\"funcion\":\"frio\",\"pin\":13,\"conmutador\":\"rele\"},"
+                            "\"secador\":{\"funcion\":\"secado\",\"pin\":14},"
+                            "\"luz\":{\"funcion\":\"luz\",\"pin\":16}}}",
+                            actual, 0, c, bajo, errores));
+  // Sin decirlo es un compresor: lo que no estropea ningún aparato.
+  TEST_ASSERT_TRUE(c.salidas[4].funcion == Funcion::Frio);
+  TEST_ASSERT_TRUE(c.salidas[4].compresor);
+  Composicion otro;
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"nevera\":{\"aparato\":\"otro\"}}}", c, 0, otro, bajo, errores));
+  TEST_ASSERT_FALSE(otro.salidas[4].compresor);
+  TEST_ASSERT_TRUE(otro != c);
+  Composicion leida;
+  for (const Composicion* una : {&c, &otro}) {
+    TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(*una), leida));
+    TEST_ASSERT_TRUE(leida == *una);
+  }
+  // Lo que ve un firmware anterior al 0.39.0: `extras` sin funciones que no conozca.
+  JsonDocument documento;
+  deserializeJson(documento, serializar_composicion(otro));
+  TEST_ASSERT_EQUAL(1, documento["extras"].size());
+  TEST_ASSERT_TRUE(documento["extras"][0]["funcion"] == "luz");
+  TEST_ASSERT_TRUE(documento["extras_nuevas"][0]["aparato"] == "otro");
+  // Un aparato que no se entiende se trata como un compresor.
+  documento["extras_nuevas"][0]["aparato"] = "absorcion";
+  std::string raro;
+  serializeJson(documento, raro);
+  TEST_ASSERT_TRUE(composicion_desde_texto(raro, leida));
+  TEST_ASSERT_TRUE(leida.salidas[4].compresor);
+  // Uno solo, todo o nada, y `aparato` solo en él y con uno de sus dos valores.
+  for (const char* malo : {"{\"salidas\":{\"nevera_2\":{\"funcion\":\"frio\",\"pin\":17}}}",
+                           "{\"salidas\":{\"nevera\":{\"pide_pwm\":true}}}",
+                           "{\"salidas\":{\"nevera\":{\"aparato\":\"peltier\"}}}",
+                           "{\"salidas\":{\"nevera\":{\"aparato\":true}}}",
+                           "{\"salidas\":{\"luz\":{\"aparato\":\"otro\"}}}",
+                           "{\"salidas\":{\"luz\":{\"aparato\":\"compresor\"}}}"}) {
+    errores.clear();
+    TEST_ASSERT_FALSE_MESSAGE(combinar(malo, c, 0, leida, bajo, errores), malo);
+    TEST_ASSERT_EQUAL_MESSAGE(1, errores.size(), malo);
+  }
 }
 
 void test_nvs_ida_y_vuelta_con_pines_y_anadidas() {
@@ -743,6 +789,7 @@ int main(int, char**) {
   RUN_TEST(test_las_sondas_de_humedad_del_suelo);
   RUN_TEST(test_el_riego_y_el_flotador_de_la_bandeja);
   RUN_TEST(test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior);
+  RUN_TEST(test_el_aparato_de_frio_y_la_vuelta_a_un_firmware_anterior);
   RUN_TEST(test_nvs_ida_y_vuelta_con_pines_y_anadidas);
   RUN_TEST(test_quitar_una_anadida_y_las_de_siempre_no_se_quitan);
   RUN_TEST(test_combinar_rechaza_pines_ids_funciones_y_limites);

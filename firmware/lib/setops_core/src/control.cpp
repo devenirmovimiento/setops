@@ -482,9 +482,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       if (config_extras_[i].funcion != Funcion::Extraccion) continue;
       extrayendo = extrayendo || salidas_.extras[i].estado.encendido;
     }
-    // El deshumidificador también seca.
+    // El deshumidificador también seca, y el frío condensa (o moja, si es evaporativo).
     for (int i = 0; i < cuantas_extras_; i++) {
-      if (config_extras_[i].funcion != Funcion::Secado) continue;
+      if (config_extras_[i].funcion != Funcion::Secado && config_extras_[i].funcion != Funcion::Frio) {
+        continue;
+      }
       extrayendo = extrayendo || salidas_.extras[i].estado.encendido;
     }
     if (por_otro || extrayendo) {
@@ -530,6 +532,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                               temperatura_de_vuelta(consignas), ahora);
   if (maximo_humedad_.alta()) pide_humedad_ = false;
   if (maximo_temperatura_.alta()) pide_calor_ = false;
+  // Suelo fijo del frío. Sin lecturas se queda como estaba: el lazo ya no enfría.
+  if (entradas.sht45_ok) {
+    if (entradas.temperatura_c <= FRIO_SUELO_C) {
+      bajo_suelo_frio_ = true;
+    } else if (entradas.temperatura_c > FRIO_SUELO_C + HISTERESIS_SUELO_FRIO_C) {
+      bajo_suelo_frio_ = false;
+    }
+  }
+  // El calentador espera a que el compresor del frío cumpla su mínimo encendido (un cambio de
+  // consignas puede pedir calor justo después de enfriar). A mano o en prueba no espera: se apaga
+  // el frío.
+  if (mide_clima && !bajo_suelo_frio_ && frio_en_minimo(ahora)) pide_calor_ = false;
 
   // Con el autoajuste, la duración de cada ráfaga se calcula al empezarla.
   uint32_t rafaga_ahora = rafaga;
@@ -635,16 +649,16 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // atomizador o un calentador encendido a mano o en prueba no se ventila contra él.
   repartir_humedad(entradas);
   const bool por_humedad = maximo_humedad_.pide() && ventila_humedad_ && !atomizando;
-  const bool por_temperatura = maximo_temperatura_.pide() && !calentando;
-  // Con «solo secar», el máximo de humedad no es cosa del ventilador.
-  bool humedad_se_ventila = true;
-  for (int i = 0; i < cuantas_extras_; i++) {
-    if (config_extras_[i].funcion == Funcion::Secado && config_extras_[i].instalada &&
-        entradas.funciones.secado.orden == OrdenSecado::SoloSecar) {
-      humedad_se_ventila = false;
-    }
-  }
-  const bool hay_maximo = (consignas.hay_humedad_maxima() && humedad_se_ventila) || consignas.hay_temperatura_maxima();
+  repartir_temperatura(entradas, calentando);
+  const bool por_temperatura = maximo_temperatura_.pide() && ventila_temperatura_ && !calentando;
+  // Con «solo secar», el máximo de humedad no es cosa del ventilador; ni el de temperatura con
+  // «solo enfriar».
+  const bool humedad_se_ventila = unica_instalada(Funcion::Secado) < 0 ||
+                                  entradas.funciones.secado.orden != OrdenSecado::SoloSecar;
+  const bool temperatura_se_ventila = unica_instalada(Funcion::Frio) < 0 ||
+                                      entradas.funciones.frio.orden != OrdenFrio::SoloEnfriar;
+  const bool hay_maximo = (consignas.hay_humedad_maxima() && humedad_se_ventila) ||
+                          (consignas.hay_temperatura_maxima() && temperatura_se_ventila);
   if (!scd40_ok || en_pausa || !consignas.regula_co2) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
@@ -674,12 +688,13 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // Solo se querría ventilar por un máximo y se ha dejado de insistir: `sin_efecto`, con lo que
   // falta para el primer reintento.
   const bool humedad_desistida = ventila_humedad_ && maximo_humedad_.desistido();
-  const bool desistido = !pedido_lazo && (humedad_desistida || maximo_temperatura_.desistido());
+  const bool temperatura_desistida = ventila_temperatura_ && maximo_temperatura_.desistido();
+  const bool desistido = !pedido_lazo && (humedad_desistida || temperatura_desistida);
   uint32_t resto_desistido = 0;
   if (desistido) {
     resto_desistido = BLOQUEO_SIN_EFECTO_S;
     if (humedad_desistida) resto_desistido = maximo_humedad_.bloqueo_restante_s(ahora);
-    if (maximo_temperatura_.desistido()) {
+    if (temperatura_desistida) {
       resto_desistido = std::min(resto_desistido, maximo_temperatura_.bloqueo_restante_s(ahora));
     }
   }
@@ -739,15 +754,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   }
 
   // Cualquier ventilación del lazo cuenta para el vigilante, también la del CO2 o la renovación:
-  // el aire que entra es el mismo. Mientras seca el deshumidificador, la humedad no dice nada de ella.
+  // el aire que entra es el mismo. Mientras seca el deshumidificador, la humedad no dice nada de ella;
+  // ni la temperatura mientras enfría el aparato de frío.
   maximo_humedad_.anotar(renovando && !atomizando && ventila_humedad_, entradas.humedad_pct, ahora, max_ventilador,
                          BAJADA_MINIMA_HUMEDAD_PCT);
-  maximo_temperatura_.anotar(renovando && !calentando, entradas.temperatura_c, ahora,
+  maximo_temperatura_.anotar(renovando && !calentando && ventila_temperatura_, entradas.temperatura_c, ahora,
                              max_ventilador, BAJADA_MINIMA_TEMPERATURA_C);
   salidas_.humedad_maxima = humedad_se_ventila ? maximo_humedad_.estado() : EstadoMaximo();
-  salidas_.temperatura_maxima = maximo_temperatura_.estado();
+  salidas_.temperatura_maxima =
+      temperatura_se_ventila ? maximo_temperatura_.estado() : EstadoMaximo();
 
   decidir_secado(entradas, consignas, motivo_parada, atomizando);
+  decidir_frio(entradas, consignas, motivo_parada, calentando);
   decidir_luces(entradas, motivo_parada);
   // Mientras se extrae por un máximo, la recirculación mueve el aire de dentro hacia la salida.
   decidir_recirculacion(entradas, consignas, motivo_parada, atomizando,
@@ -760,6 +778,25 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   return salidas_;
 }
 
+int LazoControl::unica_instalada(Funcion funcion) const {
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].instalada && config_extras_[i].funcion == funcion) return i;
+  }
+  return -1;
+}
+
+bool LazoControl::hay_extraccion(const EntradasControl& entradas) const {
+  return (entradas.ventilador_instalado &&
+          entradas.manual.de(INDICE_VENTILADOR) == ModoManual::Auto) ||
+         unica_instalada(Funcion::Extraccion) >= 0;
+}
+
+bool LazoControl::frio_en_minimo(uint32_t ahora_s) const {
+  const int i = unica_instalada(Funcion::Frio);
+  return i >= 0 && config_extras_[i].compresor && frio_por_lazo_ && guarda_extras_[i].encendido() &&
+         guarda_extras_[i].encendido_s(ahora_s) < FRIO_MINIMO_ENCENDIDO_S;
+}
+
 // Quién baja la humedad por encima de su máximo (`secado.orden`). Sin deshumidificador montado,
 // ventilar, como siempre. En «ventilar primero» se pasa a secar cuando un ciclo entero de
 // ventilación no la ha bajado o no hay extracción que el lazo pueda usar, y se vuelve a ventilar si
@@ -767,14 +804,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 void LazoControl::repartir_humedad(const EntradasControl& entradas) {
   ventila_humedad_ = true;
   seca_humedad_ = false;
-  int secado = -1;
-  bool hay_extraccion =
-      entradas.ventilador_instalado && entradas.manual.de(INDICE_VENTILADOR) == ModoManual::Auto;
-  for (int i = 0; i < cuantas_extras_; i++) {
-    if (!config_extras_[i].instalada) continue;
-    if (config_extras_[i].funcion == Funcion::Extraccion) hay_extraccion = true;
-    if (config_extras_[i].funcion == Funcion::Secado && secado < 0) secado = i;
-  }
+  const int secado = unica_instalada(Funcion::Secado);
   if (secado < 0) return;
   const bool alta = entradas.sht45_ok && maximo_humedad_.alta();
   const bool puede = efecto_extras_[secado].permite(entradas.ahora_s) &&
@@ -788,7 +818,7 @@ void LazoControl::repartir_humedad(const EntradasControl& entradas) {
       seca_humedad_ = alta;
       break;
     case OrdenSecado::VentilarPrimero:
-      seca_humedad_ = alta && (!hay_extraccion || maximo_humedad_.no_basta());
+      seca_humedad_ = alta && (!hay_extraccion(entradas) || maximo_humedad_.no_basta());
       ventila_humedad_ = !seca_humedad_ || !puede;
       break;
   }
@@ -860,6 +890,121 @@ void LazoControl::decidir_secado(const EntradasControl& entradas, const Consigna
     const uint32_t reposo_ahora = estaba_encendido && !encendido ? SECADO_REPOSO_COMPRESOR_S : reposo;
     estado.bloqueo_restante_s = std::max(
         {estado.bloqueo_restante_s, efecto.bloqueo_restante_s(ahora), reposo_ahora});
+    estado.sin_efecto = efecto.sin_efecto();
+    estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
+    salidas_.extras[i].estado = estado;
+    salidas_.extras[i].potencia_pct = 0;
+  }
+}
+
+// Quién baja la temperatura por encima de su máximo (`frio.orden`): lo mismo que
+// repartir_humedad(). El frío no puede con un calentador encendido (a mano o en prueba), bajo su
+// suelo o si ya se dejó de insistir.
+void LazoControl::repartir_temperatura(const EntradasControl& entradas, bool calentando) {
+  ventila_temperatura_ = true;
+  enfria_temperatura_ = false;
+  const int frio = unica_instalada(Funcion::Frio);
+  if (frio < 0) return;
+  const bool alta = entradas.sht45_ok && maximo_temperatura_.alta();
+  const bool puede =
+      efecto_extras_[frio].permite(entradas.ahora_s) && !calentando && !bajo_suelo_frio_;
+  switch (entradas.funciones.frio.orden) {
+    case OrdenFrio::SoloEnfriar:
+      ventila_temperatura_ = false;
+      enfria_temperatura_ = alta;
+      break;
+    case OrdenFrio::ALaVez:
+      enfria_temperatura_ = alta;
+      break;
+    case OrdenFrio::VentilarPrimero:
+      enfria_temperatura_ = alta && (!hay_extraccion(entradas) || maximo_temperatura_.no_basta());
+      ventila_temperatura_ = !enfria_temperatura_ || !puede;
+      break;
+  }
+}
+
+// Aparato de frío (frio.h): todo o nada por encima de `temperatura.maxima_c` y hasta una banda por
+// debajo, cuando le toca (repartir_temperatura()). Va después de los calentadores: si calienta
+// alguno, también a mano o en prueba, se apaga en ese mismo ciclo. Con compresor, el mínimo apagado
+// vale también para una prueba, y el mínimo encendido, solo para lo que arranca el lazo: alarga el
+// tramo, pero no pasa por encima de ninguna salvaguarda. El vigilante es el del calentador con la
+// temperatura cambiada de signo.
+void LazoControl::decidir_frio(const EntradasControl& entradas, const Consignas& consignas,
+                               const char* motivo_parada, bool calentando) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  const ParamFrio& param = entradas.funciones.frio;
+  // Los topes, valga lo que valga lo guardado.
+  const uint32_t maximo =
+      segundos(std::min(std::max(param.max_s, FRIO_MAX_MINIMO_S), FRIO_MAX_MAXIMO_S));
+  const uint32_t pausa = segundos(std::max(param.pausa_s, FRIO_PAUSA_MINIMA_S));
+  const int elegida = unica_instalada(Funcion::Frio);
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Frio) continue;
+    // Como mucho una (composicion.h); si hubiera otra, apagada.
+    if (i != elegida) {
+      sin_instalar(i, ahora, maximo, pausa);
+      continue;
+    }
+    GuardaTiempo& guarda = guarda_extras_[i];
+    VigilanteEfecto& efecto = efecto_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    const bool helada = entradas.sht45_ok && bajo_suelo_frio_;
+    const bool pide_lazo = entradas.sht45_ok && !en_pausa && enfria_temperatura_;
+    const bool minimo = entradas.sht45_ok && !en_pausa && frio_en_minimo(ahora);
+    const bool pide = en_prueba ? mando == Mando::PruebaEncendida : pide_lazo || minimo;
+    // Lo que el compresor tiene que llevar apagado: su reposo o, si lo que le queda del tiempo
+    // máximo no da para el mínimo encendido, la pausa entera, que pone la cuenta a cero.
+    const uint32_t espera = !config_extras_[i].compresor ? 0
+                            : guarda.acumulado_s() + FRIO_MINIMO_ENCENDIDO_S > maximo
+                                ? pausa
+                                : FRIO_REPOSO_COMPRESOR_S;
+    const uint32_t apagado_s = ahora - frio_apagado_desde_s_;
+    const uint32_t reposo = guarda.encendido() || apagado_s >= espera ? 0 : espera - apagado_s;
+    const bool permitido = efecto.permite(ahora) && !helada && !calentando && reposo == 0;
+    const bool estaba_encendido = guarda.encendido();
+    const bool estaba_bloqueado = guarda.bloqueado();
+    const bool encendido = guarda.actualizar(pide && permitido, ahora, maximo, pausa);
+    const bool recien_apagado = estaba_encendido && !encendido;
+    if (recien_apagado) frio_apagado_desde_s_ = ahora;
+    if (!encendido || en_prueba) {
+      frio_por_lazo_ = false;
+    } else if (!estaba_encendido) {
+      frio_por_lazo_ = true;
+    }
+    if (en_prueba) {
+      // Nada que apuntar en el vigilante.
+    } else if (!consignas.hay_temperatura_maxima()) {
+      efecto.reiniciar();
+    } else if (encendido) {
+      efecto.encendido(-entradas.temperatura_c);
+    } else if (!estaba_bloqueado && guarda.bloqueado()) {
+      efecto.agotado(-entradas.temperatura_c, ahora, BAJADA_MINIMA_TEMPERATURA_C);
+    } else if (entradas.sht45_ok && !en_pausa && !maximo_temperatura_.alta()) {
+      efecto.en_consigna();
+    }
+    const char* motivo_frio =
+        encendido ? (en_prueba   ? motivo::PRUEBA
+                     : pide_lazo ? motivo::TEMPERATURA_ALTA
+                                 : motivo::MINIMO_COMPRESOR)
+        : en_pausa                            ? motivo_parada
+        : pide && helada                      ? motivo::TEMPERATURA_MINIMA
+        : efecto.bloqueado()                  ? motivo::SIN_EFECTO
+        : guarda.bloqueado()                  ? motivo::TIEMPO_MAXIMO
+        : pide && calentando                  ? motivo::CALENTANDO
+        : pide                                ? motivo::REPOSO
+        : en_prueba                           ? motivo::PRUEBA
+        : !consignas.hay_temperatura_maxima() ? motivo::SIN_REGULAR
+        : !entradas.sht45_ok                  ? motivo::FALLO_SENSOR
+        : maximo_temperatura_.alta()          ? motivo::VENTILANDO
+                                              : motivo::EN_CONSIGNA;
+    EstadoActuador estado = foto(guarda, ahora, motivo_frio);
+    // Lo que falta para poder arrancar: el mayor de los bloqueos, contando el del compresor.
+    const uint32_t reposo_ahora =
+        recien_apagado && config_extras_[i].compresor ? FRIO_REPOSO_COMPRESOR_S : reposo;
+    estado.bloqueo_restante_s =
+        std::max({estado.bloqueo_restante_s, efecto.bloqueo_restante_s(ahora), reposo_ahora});
     estado.sin_efecto = efecto.sin_efecto();
     estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
     salidas_.extras[i].estado = estado;

@@ -24,6 +24,7 @@ curl http://setops-caja1.local/api/estado
 - [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
 - [El deshumidificador no baja la humedad](#el-deshumidificador-no-baja-la-humedad)
+- [El aparato de frío no baja la temperatura](#el-aparato-de-frío-no-baja-la-temperatura)
 - [El riego está bloqueado o no riega](#el-riego-está-bloqueado-o-no-riega)
 - [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
 - [La estación se reinicia sola](#la-estación-se-reinicia-sola)
@@ -261,6 +262,30 @@ arranca al volver la corriente: hace falta uno de interruptor mecánico.
 
 Origen: [api.md](api.md) («Deshumidificador», en «Comportamiento ante fallos») y
 [hardware.md](hardware.md) («Deshumidificador»).
+
+## El aparato de frío no baja la temperatura
+
+**Síntoma.** La alerta «no consigue bajar la temperatura», o la temperatura pasa de su máximo y el aparato
+no arranca. «Ahora» dice el motivo en su fila.
+
+| Qué dice | Causa probable | Qué hacer |
+|---|---|---|
+| No consigue bajar la temperatura | El aparato apagado en su botón o por su propio termostato, su calor se queda dentro o en la misma habitación, la caja abierta, o es pequeño para esa caja | Pon su termostato al mínimo, mira que arranca al darle corriente y saca fuera su calor. La caja lo reintenta sola cada 30 min |
+| Las consignas no ponen temperatura máxima | Sin ella no enciende nunca | Ponla en «Consignas» |
+| Primero se ventila | Es lo normal: enfría si un ciclo de ventilador no la baja | Si fuera hace más calor que dentro, elige «Solo enfriar» en «Luz, aire y bomba» |
+| Su compresor descansa | Hace menos de 3 min que se apagó, o que arrancó la placa. Si le quedaba poco para su tiempo máximo, espera la pausa entera | Espera |
+| Ya no hace falta, pero su compresor gira al menos 2 min | Es su mínimo encendido | Nada: para solo |
+| Mientras calienta un calentador | Nunca van a la vez | Si pasa mucho, separa la temperatura máxima del objetivo |
+| Está en su suelo | La caja está a 8 °C o menos | Nada: no enfría más, diga lo que diga la consigna |
+
+**Enciende y apaga cada pocos minutos.** El aparato es grande para la caja: enfría una banda entera en el
+mínimo del compresor. Sube la banda de temperatura.
+
+**Gotea.** Enfriar condensa el agua del aire. Ponle desagüe y aleja la electrónica; la web avisa cuando la
+caja está a menos de 2 °C de su punto de rocío.
+
+Origen: [api.md](api.md) («Aparato de frío», en «Comportamiento ante fallos») y
+[hardware.md](hardware.md) («Aparato de frío»).
 
 ## El riego está bloqueado o no riega
 

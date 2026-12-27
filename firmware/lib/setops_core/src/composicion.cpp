@@ -28,6 +28,7 @@ constexpr const char* CAMPO_PIN_PULSO = "pin_pulso";
 constexpr const char* CAMPO_INSTALADA = "instalada";
 constexpr const char* CAMPO_PIDE_PWM = "pide_pwm";
 constexpr const char* CAMPO_CALIENTA = "calienta";
+constexpr const char* CAMPO_APARATO = "aparato";
 constexpr const char* CAMPO_INSTALADO = "instalado";
 constexpr const char* CAMPO_AUSENTES = "ausentes";
 constexpr const char* ID_SCD40 = "scd40";
@@ -143,7 +144,9 @@ bool leer_pide_pwm(JsonObjectConst datos, SalidaConfigurada& s) {
 // la composición entera en un firmware anterior, que se queda sin ninguna salida añadida y con los
 // pines de fábrica; una clave que no conoce, en cambio, la ignora: pierde solo esa salida. El riego
 // (0.37.0) sigue en `extras`, donde ya está guardado.
-bool funcion_en_nuevas(Funcion funcion) { return funcion == Funcion::Secado; }
+bool funcion_en_nuevas(Funcion funcion) {
+  return funcion == Funcion::Secado || funcion == Funcion::Frio;
+}
 
 void extra_a_json(const SalidaConfigurada& s, JsonObject extra) {
   extra["id"] = s.id;
@@ -155,6 +158,7 @@ void extra_a_json(const SalidaConfigurada& s, JsonObject extra) {
   extra["instalada"] = s.instalada;
   if (pide_pwm(s) != pide_pwm_de_fabrica(s.funcion)) extra[CAMPO_PIDE_PWM] = pide_pwm(s);
   if (s.calienta) extra[CAMPO_CALIENTA] = true;
+  if (s.funcion == Funcion::Frio) extra[CAMPO_APARATO] = s.compresor ? ID_COMPRESOR : ID_OTRO;
 }
 
 // Una salida añadida de lo guardado. false si falta algo o no vale.
@@ -180,6 +184,8 @@ bool leer_extra(JsonObjectConst extra, SalidaConfigurada& s) {
     if (!extra[CAMPO_CALIENTA].is<bool>()) return false;
     s.calienta = extra[CAMPO_CALIENTA].as<bool>();
   }
+  // Lo que no se entienda se trata como un compresor, que solo añade apagado y espera.
+  s.compresor = !(extra[CAMPO_APARATO] == ID_OTRO);
   return true;
 }
 
@@ -233,7 +239,8 @@ bool pide_pwm(const SalidaConfigurada& salida) {
 bool operator==(const SalidaConfigurada& a, const SalidaConfigurada& b) {
   return a.id == b.id && a.funcion == b.funcion && a.conmutador == b.conmutador &&
          a.activo_bajo == b.activo_bajo && a.pin == b.pin && a.pin_pulso == b.pin_pulso &&
-         a.instalada == b.instalada && pide_pwm(a) == pide_pwm(b) && a.calienta == b.calienta;
+         a.instalada == b.instalada && pide_pwm(a) == pide_pwm(b) && a.calienta == b.calienta &&
+         a.compresor == b.compresor;
 }
 
 Composicion::Composicion() {
@@ -380,6 +387,18 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
           break;
         }
       }
+    }
+    // Un solo aparato de frío, por lo mismo.
+    if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Frio) {
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].funcion == Funcion::Frio) {
+          errores.push_back({campo + "." + CAMPO_FUNCION, "como mucho una salida de frio"});
+          break;
+        }
+      }
+    }
+    if (!s.compresor && s.funcion != Funcion::Frio) {
+      errores.push_back({campo + "." + CAMPO_APARATO, "solo lo llevan las salidas de frio"});
     }
   }
   validar_usos_pin(usos_pin(composicion), errores);
@@ -614,6 +633,7 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
   bool fija = indice < SALIDAS_FIJAS;
   bool hay_funcion = false;
   bool hay_pin = false;
+  bool hay_aparato = false;
   for (JsonPairConst dato : datos) {
     std::string nombre = dato.key().c_str();
     std::string ruta = campo + "." + nombre;
@@ -643,7 +663,7 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       Funcion funcion = Funcion::Humedad;
       if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
         errores.push_back(
-            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego o secado"});
+            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado o frio"});
       } else if (!nueva && funcion != s.funcion) {
         errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
       } else if (!funcion_soportada(funcion)) {
@@ -660,6 +680,15 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       s.pide_pwm = pide ? 1 : 0;
     } else if (nombre == CAMPO_CALIENTA) {
       leer_bool(valor, ruta, s.calienta, errores);
+    } else if (nombre == CAMPO_APARATO) {
+      hay_aparato = true;
+      if (valor == ID_COMPRESOR) {
+        s.compresor = true;
+      } else if (valor == ID_OTRO) {
+        s.compresor = false;
+      } else {
+        errores.push_back({ruta, "debe ser compresor u otro"});
+      }
     } else {
       errores.push_back({ruta, "campo desconocido"});
     }
@@ -670,6 +699,10 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
   if (s.pide_pwm == 1 && !funcion_regulable(s.funcion)) {
     errores.push_back({campo + "." + CAMPO_PIDE_PWM,
                        "solo se regulan las salidas de extracción, recirculación y luz"});
+  }
+  // `otro` en una salida que no es de frío lo rechaza validar_composicion().
+  if (hay_aparato && s.compresor && s.funcion != Funcion::Frio) {
+    errores.push_back({campo + "." + CAMPO_APARATO, "solo lo llevan las salidas de frio"});
   }
 }
 
@@ -864,6 +897,7 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
     }
     if (funcion_regulable(s.funcion)) salida[CAMPO_PIDE_PWM] = pide_pwm(s);
     if (s.funcion == Funcion::Luz) salida[CAMPO_CALIENTA] = s.calienta;
+    if (s.funcion == Funcion::Frio) salida[CAMPO_APARATO] = s.compresor ? ID_COMPRESOR : ID_OTRO;
   }
   JsonObject sensores = destino[CAMPO_SENSORES].to<JsonObject>();
   sensores["deposito"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_deposito;
@@ -893,7 +927,7 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   JsonArray funciones = destino["funciones"].to<JsonArray>();
   const Funcion todas[] = {Funcion::Humedad, Funcion::Extraccion, Funcion::Calor,
                            Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado,
-                           Funcion::Riego, Funcion::Secado};
+                           Funcion::Riego, Funcion::Secado, Funcion::Frio};
   for (Funcion funcion : todas) {
     if (funcion_soportada(funcion)) funciones.add(id_funcion(funcion));
   }

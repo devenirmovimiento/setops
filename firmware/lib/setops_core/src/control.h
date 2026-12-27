@@ -10,6 +10,7 @@
 #include "autoajuste.h"
 #include "consignas.h"
 #include "estado.h"
+#include "frio.h"
 #include "funciones.h"
 #include "manual.h"
 #include "prueba.h"
@@ -64,6 +65,8 @@ class GuardaTiempo {
   bool bloqueado() const { return bloqueado_; }
   // Segundos que lleva encendido en este tramo; 0 si está apagado.
   uint32_t encendido_s(uint32_t ahora_s) const;
+  // Lo que ya llevaba gastado del máximo en tramos anteriores sin una pausa completa entre medias.
+  uint32_t acumulado_s() const { return acumulado_s_; }
   // Segundos de pausa de seguridad que le quedan; 0 si no está bloqueado.
   uint32_t bloqueo_restante_s(uint32_t ahora_s) const;
 
@@ -134,8 +137,8 @@ class VigilanteEfecto {
 };
 
 // El máximo de una variable (`humedad.maxima_pct`, `temperatura.maxima_c`): si hay que bajarla y
-// si lo que la baja lo consigue. La baja ventilar (el deshumidificador lleva su propio
-// VigilanteEfecto), que solo seca o enfría si el aire de fuera
+// si lo que la baja lo consigue. La baja ventilar (el deshumidificador y el aparato de
+// frío llevan su propio VigilanteEfecto), que solo seca o enfría si el aire de fuera
 // es más seco o más fresco, y la caja no lo mide: tras CICLOS_SIN_EFECTO ciclos de ventilación sin
 // que baje al menos la bajada mínima deja de insistir BLOQUEO_SIN_EFECTO_S. Es de la variable, no
 // de una salida: un ciclo es `tiempos_maximos.ventilador_s` de extracción, la hagan los
@@ -292,7 +295,7 @@ struct EntradasControl {
   // La misma hora en UTC y su día local (RelojPared), para el tope diario y la pausa del riego.
   int64_t utc_s = 0;
   int32_t dia_local = 0;
-  // Parámetros de la luz, la recirculación, la bomba de rellenado, el riego, el deshumidificador y la potencia de cada
+  // Parámetros de la luz, la recirculación, la bomba de rellenado, el riego, el deshumidificador, el frío y la potencia de cada
   // ventilador añadido (`/api/funciones`).
   Funciones funciones;
   // Si la caja tiene flotador (ajuste `deposito_sensor`) y si lleva 2 s seguidos con agua
@@ -347,6 +350,8 @@ struct ConfigExtraLazo {
   bool regulable = false;
   // Solo las de luz: un foco que calienta. Sin lecturas del SHT45 se apaga.
   bool calienta = false;
+  // Solo las de frío: lleva compresor (frio.h).
+  bool compresor = true;
 };
 
 // Copia la decisión del lazo a la fotografía que sirve /api/estado.
@@ -413,6 +418,16 @@ class LazoControl {
   void repartir_humedad(const EntradasControl& entradas);
   void decidir_secado(const EntradasControl& entradas, const Consignas& consignas,
                       const char* motivo_parada, bool atomizando);
+  // Lo mismo con la temperatura: ventilar, enfriar o los dos.
+  void repartir_temperatura(const EntradasControl& entradas, bool calentando);
+  void decidir_frio(const EntradasControl& entradas, const Consignas& consignas,
+                    const char* motivo_parada, bool calentando);
+  // Hay una extracción instalada que el lazo pueda usar.
+  bool hay_extraccion(const EntradasControl& entradas) const;
+  // La posición de la salida instalada de esa función (de las que hay como mucho una), o -1.
+  int unica_instalada(Funcion funcion) const;
+  // El compresor del frío, arrancado por el lazo, no ha cumplido su mínimo encendido.
+  bool frio_en_minimo(uint32_t ahora_s) const;
   void decidir_riego(const EntradasControl& entradas, const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
@@ -442,6 +457,14 @@ class LazoControl {
   bool ventila_humedad_ = true;
   bool seca_humedad_ = false;
   uint32_t secado_apagado_desde_s_ = 0;
+  // Lo mismo para la temperatura y el aparato de frío (repartir_temperatura()).
+  bool ventila_temperatura_ = true;
+  bool enfria_temperatura_ = false;
+  uint32_t frio_apagado_desde_s_ = 0;
+  // Lo arrancó el lazo, no una prueba: solo entonces vale el mínimo encendido.
+  bool frio_por_lazo_ = false;
+  // Por debajo del suelo fijo del frío (con su histéresis).
+  bool bajo_suelo_frio_ = false;
   bool hubo_renovacion_ = false;
   uint32_t renovacion_desde_s_ = 0;
   bool hubo_recirculacion_ = false;

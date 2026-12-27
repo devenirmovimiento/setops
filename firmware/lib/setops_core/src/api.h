@@ -153,6 +153,10 @@ constexpr const char* MODELOS_SENSOR = "modelos_sensor";
 // Una salida de la función `secado` (deshumidificador), el grupo `secado` de /api/funciones, el
 // motivo `ventilando` y `humedad_alta` y `niebla` en esa salida
 constexpr const char* SECADO = "secado";
+// Una salida de la función `frio` (con su `aparato` en /api/composicion), el grupo `frio` de
+// /api/funciones, los motivos `minimo_compresor`, `calentando` y `temperatura_minima` y
+// `temperatura_alta` y `ventilando` en esa salida
+constexpr const char* FRIO = "frio";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -194,7 +198,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::SUELO,
                                              capacidad::RIEGO,
                                              capacidad::MODELOS_SENSOR,
-                                             capacidad::SECADO};
+                                             capacidad::SECADO,
+                                             capacidad::FRIO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

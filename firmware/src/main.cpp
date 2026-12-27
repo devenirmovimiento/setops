@@ -603,6 +603,7 @@ void setup() {
       extras[cuantas].instalada = montada.salidas[i].instalada;
       extras[cuantas].regulable = salidas::regulable(i);
       extras[cuantas].calienta = montada.salidas[i].calienta;
+      extras[cuantas].compresor = montada.salidas[i].compresor;
       if (montada.salidas[i].funcion == setops::Funcion::Rellenado && montada.salidas[i].instalada) {
         hay_rellenado = true;
       }

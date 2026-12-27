@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -433,7 +433,7 @@ motivos, en [docs/api.md](../docs/api.md)):
   banda (motivos `humedad_alta` y `temperatura_alta`), con las guardas de siempre. Mientras, ni
   niebla (humedad) ni calor (temperatura). `VigilanteMaximo` (`control.h`) mira por variable si la
   medida baja y, si no, deja de insistir 30 min: no sabe quién la baja. El deshumidificador
-  (abajo) seca por el mismo máximo. Tests en `test_control` (que los lazos no se pelean y el vigilante)
+  y el aparato de frío (abajo) actúan por los mismos máximos. Tests en `test_control` (que los lazos no se pelean y el vigilante)
   y en `test_consignas` (la regla entre campos y la vuelta al 0.32.0).
 - **Atomizadores**: histéresis sobre la HR del SHT45. Los dos a la vez.
 - **Ventilador**: una renovación de aire por periodo (la primera, al arrancar) y extra
@@ -637,7 +637,7 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   existen siempre, en las posiciones 0 a 3, con su función fija; su polaridad sigue en
   `sal_bajo` y si hay calentador, en los ajustes. **Se pueden añadir** hasta seis más
   (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion`, `calor`, `luz`,
-  `recirculacion`, `rellenado` (una sola bomba, y solo con el flotador activado) `riego` (una sola) y `secado` (una sola), con un id
+  `recirculacion`, `rellenado` (una sola bomba, y solo con el flotador activado) `riego` (una sola), `secado` (una sola) y `frio` (una sola), con un id
   `[a-z][a-z0-9_]{1,15}` que no cambia.
 - **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
   en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
@@ -693,6 +693,17 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   humedad cambiada de signo. En la NVS la salida va en `extras_nuevas` de `compos`, que un firmware
   anterior no mira: conserva el resto de la composición. Tests en `test_secado` (cada salvaguarda),
   `test_funciones`, `test_composicion` y `test_api`. Cableado: `docs/hardware.md`, «Deshumidificador».
+- **Aparato de frío** (capacidad `frio`, 0.40.0; `lib/setops_core/src/frio.*` y `decidir_frio()` en
+  `control.cpp`): enfría por encima de `temperatura.maxima_c`; `repartir_temperatura()` decide si le toca a
+  la extracción, a él o a los dos según `frio.orden`. Los topes son constantes de `frio.h`: 120 min
+  seguidos, suelo de 8 °C y, con compresor (`aparato` de la composición), 3 min de reposo tras cada apagado y
+  tras arrancar la placa y 2 min encendido como poco. Ese mínimo encendido solo alarga lo que arranca el
+  lazo y cede ante todo lo demás; mientras dura, el calentador del lazo espera (`frio_en_minimo()`), y si no
+  cabe antes del tiempo máximo no se arranca. Se decide detrás de todos los calentadores, también los
+  manuales y los de prueba, y se apaga en el mismo ciclo si hay alguno encendido. Lleva su `GuardaTiempo` y
+  su `VigilanteEfecto`, con la temperatura cambiada de signo. En la NVS va en `extras_nuevas`, como el
+  deshumidificador. Tests en `test_frio` (cada salvaguarda), `test_funciones`, `test_composicion` y
+  `test_api`. Cableado: `docs/hardware.md`, «Aparato de frío».
 - **Ciclo día y noche de las consignas** (capacidad `ciclo`, 0.27.0): el grupo `ciclo` de
   `/api/funciones` (`CicloDiaNoche` en `funciones.h`) guarda si está activo, a qué minuto
   empiezan el día y la noche y unas consignas de noche completas, validadas enteras con las
@@ -802,4 +813,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_secado`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_secado`, `test_frio`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

@@ -57,6 +57,10 @@ constexpr const char* ID_MOSFET = "mosfet";
 constexpr const char* ID_RELE = "rele";
 constexpr const char* ID_SSR = "ssr";
 
+// Qué aparato mueve una salida de frío (`aparato`): con compresor, o cualquier otro.
+constexpr const char* ID_COMPRESOR = "compresor";
+constexpr const char* ID_OTRO = "otro";
+
 const char* id_conmutador(Conmutador conmutador);
 // false si el texto no es un id conocido.
 bool conmutador_desde_id(const std::string& id, Conmutador& conmutador);
@@ -104,6 +108,9 @@ struct SalidaConfigurada {
   int8_t pide_pwm = -1;
   // Solo las de luz: un foco que calienta la caja. Con el SHT45 caído se apaga (control.h).
   bool calienta = false;
+  // Solo las de frío: lleva un compresor, con sus mínimos encendido y apagado (frio.h). De fábrica
+  // sí: es lo que no estropea ningún aparato si la persona no lo ha dicho.
+  bool compresor = true;
 };
 
 // Si la salida pide PWM, dicho por la persona o por lo de fábrica de su función.
@@ -213,7 +220,7 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // (0.38.0) es el modelo del sensor de temperatura y humedad y solo va si no es el SHT45; un
 // firmware anterior no lo lee, le habla como a un SHT45 y lo da por caído: nada moja ni calienta.
 // `extras_nuevas` (0.39.0) solo va si hay alguna añadida de una función posterior al 0.38.0 (hoy,
-// `secado`): como en `extras`, con su `sitio` entre las añadidas. Un firmware anterior no la lee y
+// `secado` y, desde el 0.40.0, `frio`, con su `aparato`): como en `extras`, con su `sitio` entre las añadidas. Un firmware anterior no la lee y
 // conserva todo lo demás; el pin de esa salida queda sin configurar, en alta impedancia.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware

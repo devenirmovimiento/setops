@@ -33,6 +33,8 @@ int* pausa_riego(Funciones& f) { return &f.riego.pausa_s; }
 int* max_dia_riego(Funciones& f) { return &f.riego.max_dia_s; }
 int* max_secado(Funciones& f) { return &f.secado.max_s; }
 int* pausa_secado(Funciones& f) { return &f.secado.pausa_s; }
+int* max_frio(Funciones& f) { return &f.frio.max_s; }
+int* pausa_frio(Funciones& f) { return &f.frio.pausa_s; }
 int* dia_desde(Funciones& f) { return &f.ciclo.dia_desde_min; }
 int* noche_desde(Funciones& f) { return &f.ciclo.noche_desde_min; }
 
@@ -53,11 +55,13 @@ const CampoEntero CAMPOS[] = {
     {"riego", "max_dia_s", RIEGO_DIA_MINIMO_S, RIEGO_DIA_MAXIMO_S, max_dia_riego},
     {"secado", "max_s", SECADO_MAX_MINIMO_S, SECADO_MAX_MAXIMO_S, max_secado},
     {"secado", "pausa_s", SECADO_PAUSA_MINIMA_S, SECADO_PAUSA_MAXIMA_S, pausa_secado},
+    {"frio", "max_s", FRIO_MAX_MINIMO_S, FRIO_MAX_MAXIMO_S, max_frio},
+    {"frio", "pausa_s", FRIO_PAUSA_MINIMA_S, FRIO_PAUSA_MAXIMA_S, pausa_frio},
     {"ciclo", "dia_desde_min", 0, MINUTOS_DIA - 1, dia_desde},
     {"ciclo", "noche_desde_min", 0, MINUTOS_DIA - 1, noche_desde},
 };
 
-const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "secado", "ciclo"};
+const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "secado", "frio", "ciclo"};
 
 // Aparte de los de arriba: sus campos son los ids de los ventiladores añadidos.
 const char* const GRUPO_POTENCIAS = "potencias";
@@ -267,6 +271,14 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
         }
         continue;
       }
+      if (std::strcmp(nombre_grupo, "frio") == 0 && std::strcmp(nombre, "orden") == 0) {
+        if (!valor.is<const char*>() ||
+            !orden_frio_desde_id(valor.as<const char*>(), f.frio.orden)) {
+          errores.push_back({ruta(nombre_grupo, nombre),
+                             "debe ser ventilar_primero, solo_enfriar o a_la_vez"});
+        }
+        continue;
+      }
       const CampoEntero* campo = buscar(nombre_grupo, nombre);
       if (campo == nullptr) {
         if (estricto) errores.push_back({ruta(nombre_grupo, nombre), "campo desconocido"});
@@ -304,7 +316,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
          a.rellenado.max_s == b.rellenado.max_s && a.rellenado.pausa_s == b.rellenado.pausa_s &&
          a.rellenado.rellenados_dia_max == b.rellenado.rellenados_dia_max &&
-         a.riego == b.riego && a.secado == b.secado &&
+         a.riego == b.riego && a.secado == b.secado && a.frio == b.frio &&
          a.ciclo.activo == b.ciclo.activo && a.ciclo.dia_desde_min == b.ciclo.dia_desde_min &&
          a.ciclo.noche_desde_min == b.ciclo.noche_desde_min &&
          mismas_consignas(a.ciclo.noche, b.ciclo.noche);
@@ -473,6 +485,10 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   secado["orden"] = id_orden_secado(funciones.secado.orden);
   secado["max_s"] = funciones.secado.max_s;
   secado["pausa_s"] = funciones.secado.pausa_s;
+  JsonObject frio = destino["frio"].to<JsonObject>();
+  frio["orden"] = id_orden_frio(funciones.frio.orden);
+  frio["max_s"] = funciones.frio.max_s;
+  frio["pausa_s"] = funciones.frio.pausa_s;
   JsonObject ciclo = destino["ciclo"].to<JsonObject>();
   ciclo["activo"] = funciones.ciclo.activo;
   ciclo["dia_desde_min"] = funciones.ciclo.dia_desde_min;

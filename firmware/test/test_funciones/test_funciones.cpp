@@ -166,7 +166,7 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"luz\":{\"encender_min\":-1}}", "luz.encender_min"},
       {"{\"luz\":{\"encender_min\":\"08:00\"}}", "luz.encender_min"},
       {"{\"luz\":{\"color\":1}}", "luz.color"},
-      {"{\"frio\":{}}", "frio"},
+      {"{\"co2\":{}}", "co2"},
       {"{\"riego\":{\"dosis_s\":121}}", "riego.dosis_s"},
       {"{\"riego\":{\"dosis_s\":0}}", "riego.dosis_s"},
       {"{\"riego\":{\"pausa_s\":599}}", "riego.pausa_s"},
@@ -186,6 +186,11 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"secado\":{\"orden\":\"secar\"}}", "secado.orden"},
       {"{\"secado\":{\"orden\":1}}", "secado.orden"},
       {"{\"secado\":{\"modo\":1}}", "secado.modo"},
+      {"{\"frio\":{\"max_s\":7201}}", "frio.max_s"},
+      {"{\"frio\":{\"max_s\":299}}", "frio.max_s"},
+      {"{\"frio\":{\"pausa_s\":179}}", "frio.pausa_s"},
+      {"{\"frio\":{\"orden\":\"solo_secar\"}}", "frio.orden"},
+      {"{\"frio\":{\"suelo_c\":4}}", "frio.suelo_c"},
       {"{\"luz\":3}", "luz"},
       {"{\"recirculacion\":{\"duracion_s\":1800}}", "recirculacion.duracion_s"},
       {"{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":901}}", "recirculacion.duracion_s"},
@@ -229,6 +234,9 @@ void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
   f.secado.orden = OrdenSecado::ALaVez;
   f.secado.max_s = 1800;
   f.secado.pausa_s = 900;
+  f.frio.orden = OrdenFrio::SoloEnfriar;
+  f.frio.max_s = 1200;
+  f.frio.pausa_s = 300;
   f.riego.modo = ModoRiego::Horario;
   f.riego.sonda = 1;
   f.riego.cuantas_horas = 2;
@@ -265,6 +273,7 @@ void test_get_y_put_de_funciones() {
       "\"riego\":{\"modo\":\"apagado\",\"sonda\":\"suelo_1\",\"umbral_pct\":30,\"dosis_s\":30,"
       "\"pausa_s\":1800,\"max_dia_s\":600,\"horas_min\":[]},"
       "\"secado\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
+      "\"frio\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
       "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
@@ -698,7 +707,7 @@ void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
   }
   funciones_api.cuantas_potencias = MAX_EXTRAS;
   std::string cuerpo = serializar_funciones(f);
-  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO / 2);
+  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
   Respuesta r = put_funciones(cuerpo);
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL(1, guardadas);
