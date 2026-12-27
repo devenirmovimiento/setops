@@ -36,7 +36,7 @@ import { EstadoVacio } from "./compartidos";
 import { TablaDatos, type ColumnaTabla } from "./tabla";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
-const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr", riego: "hr" };
+const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr", riego: "hr", secado: "hr" };
 
 function tonoDe(id: string, r: ResumenActividad): string | undefined {
   const funcion = funcionDe(id, r.funciones[id]);

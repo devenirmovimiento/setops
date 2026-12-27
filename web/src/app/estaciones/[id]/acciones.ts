@@ -126,6 +126,7 @@ import {
   resumenBrillo,
   resumenLuz,
   resumenRiego,
+  resumenSecado,
   type GrupoFuncion,
   type ValoresFunciones,
 } from "@/lib/funciones-formulario";
@@ -1474,6 +1475,7 @@ const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
   recirculacion: CAPACIDADES.recirculacion,
   rellenado: CAPACIDADES.rellenado,
   riego: CAPACIDADES.riego,
+  secado: CAPACIDADES.secado,
   potencias: CAPACIDADES.potencia_propia,
 };
 
@@ -1482,6 +1484,7 @@ const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
   recirculacion: "la recirculación",
   rellenado: "la bomba de rellenado",
   riego: "el riego",
+  secado: "el deshumidificador",
   potencias: "la potencia de cada ventilador",
 };
 
@@ -1504,6 +1507,7 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
     const { hora_1, hora_2, hora_3, hora_4 } = Object.fromEntries(CAMPOS_HORA_RIEGO.map((k) => [k, t(k)]));
     return { modo: t("modo"), sonda: t("sonda"), umbral: t("umbral"), dosis_s: t("dosis_s"), pausa_min: t("pausa_min"), dia_min: t("dia_min"), hora_1, hora_2, hora_3, hora_4 };
   }
+  if (grupo === "secado") return { orden: t("orden"), max_min: t("max_min"), pausa_min: t("pausa_min") };
   return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
 }
 
@@ -1566,7 +1570,9 @@ export async function cambiarFunciones(
             ? `potencia de los ventiladores: ${Object.entries(nuevas.potencias ?? {}).map(([id, pct]) => `${nombreSalida(id)} al ${pct} %`).join(", ")}`
             : grupo === "riego" && nuevas.riego
               ? `riego: ${resumenRiego(nuevas.riego)}, ${duracion(nuevas.riego.pausa_s)} entre riegos, ${duracion(nuevas.riego.max_dia_s)} de bomba al día como mucho`
-              : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
+              : grupo === "secado" && nuevas.secado
+                ? `deshumidificador: ${resumenSecado(nuevas.secado)}`
+                : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
     try {
       anotarEvento(estacion.id, {
         tipo: "funciones",

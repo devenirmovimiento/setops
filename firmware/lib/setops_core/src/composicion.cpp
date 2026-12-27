@@ -1,5 +1,6 @@
 #include "composicion.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "polaridad.h"
@@ -16,6 +17,9 @@ constexpr const char* CAMPO_I2C = "i2c";
 constexpr const char* CAMPO_CONMUTADORES = "conmutadores";
 constexpr const char* CAMPO_FIJAS = "fijas";
 constexpr const char* CAMPO_EXTRAS = "extras";
+// Las añadidas de una función que un firmware anterior no conoce (funcion_en_nuevas()).
+constexpr const char* CAMPO_NUEVAS = "extras_nuevas";
+constexpr const char* CAMPO_SITIO = "sitio";
 constexpr const char* CAMPO_CONMUTADOR = "conmutador";
 constexpr const char* CAMPO_ACTIVO_BAJO = "activo_bajo";
 constexpr const char* CAMPO_FUNCION = "funcion";
@@ -132,6 +136,50 @@ bool leer_pide_pwm(JsonObjectConst datos, SalidaConfigurada& s) {
   if (valor.isNull()) return true;
   if (!valor.is<bool>()) return false;
   s.pide_pwm = valor.as<bool>() ? 1 : 0;
+  return true;
+}
+
+// Las funciones que se guardan aparte de `extras`. En `extras`, una función desconocida invalida
+// la composición entera en un firmware anterior, que se queda sin ninguna salida añadida y con los
+// pines de fábrica; una clave que no conoce, en cambio, la ignora: pierde solo esa salida. El riego
+// (0.37.0) sigue en `extras`, donde ya está guardado.
+bool funcion_en_nuevas(Funcion funcion) { return funcion == Funcion::Secado; }
+
+void extra_a_json(const SalidaConfigurada& s, JsonObject extra) {
+  extra["id"] = s.id;
+  extra["funcion"] = id_funcion(s.funcion);
+  extra["conmutador"] = id_conmutador(s.conmutador);
+  extra["activo_bajo"] = s.activo_bajo;
+  extra["pin"] = s.pin;
+  extra["pulso"] = s.pin_pulso;
+  extra["instalada"] = s.instalada;
+  if (pide_pwm(s) != pide_pwm_de_fabrica(s.funcion)) extra[CAMPO_PIDE_PWM] = pide_pwm(s);
+  if (s.calienta) extra[CAMPO_CALIENTA] = true;
+}
+
+// Una salida añadida de lo guardado. false si falta algo o no vale.
+bool leer_extra(JsonObjectConst extra, SalidaConfigurada& s) {
+  if (!extra["id"].is<const char*>()) return false;
+  s.id = extra["id"].as<const char*>();
+  if (!extra["funcion"].is<const char*>() ||
+      !funcion_desde_id(extra["funcion"].as<const char*>(), s.funcion)) {
+    return false;
+  }
+  if (!extra["conmutador"].is<const char*>() ||
+      !conmutador_desde_id(extra["conmutador"].as<const char*>(), s.conmutador)) {
+    return false;
+  }
+  if (!extra["activo_bajo"].is<bool>() || !extra["instalada"].is<bool>()) return false;
+  s.activo_bajo = extra["activo_bajo"].as<bool>();
+  s.instalada = extra["instalada"].as<bool>();
+  if (!entero_json(extra["pin"], s.pin)) return false;
+  if (!extra["pulso"].isNull() && !entero_json(extra["pulso"], s.pin_pulso)) return false;
+  if (s.pin_pulso < 0) s.pin_pulso = -1;
+  if (!leer_pide_pwm(extra, s)) return false;
+  if (!extra[CAMPO_CALIENTA].isNull()) {
+    if (!extra[CAMPO_CALIENTA].is<bool>()) return false;
+    s.calienta = extra[CAMPO_CALIENTA].as<bool>();
+  }
   return true;
 }
 
@@ -324,6 +372,15 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
         }
       }
     }
+    // Un solo deshumidificador: la humedad es una y sus ajustes también.
+    if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Secado) {
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].funcion == Funcion::Secado) {
+          errores.push_back({campo + "." + CAMPO_FUNCION, "como mucho una salida de secado"});
+          break;
+        }
+      }
+    }
   }
   validar_usos_pin(usos_pin(composicion), errores);
   return errores.size() == antes;
@@ -365,16 +422,14 @@ std::string serializar_composicion(const Composicion& composicion) {
   JsonArray extras = documento[CAMPO_EXTRAS].to<JsonArray>();
   for (int i = SALIDAS_FIJAS; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
     const SalidaConfigurada& s = composicion.salidas[i];
-    JsonObject extra = extras.add<JsonObject>();
-    extra["id"] = s.id;
-    extra["funcion"] = id_funcion(s.funcion);
-    extra["conmutador"] = id_conmutador(s.conmutador);
-    extra["activo_bajo"] = s.activo_bajo;
-    extra["pin"] = s.pin;
-    extra["pulso"] = s.pin_pulso;
-    extra["instalada"] = s.instalada;
-    if (pide_pwm(s) != pide_pwm_de_fabrica(s.funcion)) extra[CAMPO_PIDE_PWM] = pide_pwm(s);
-    if (s.calienta) extra[CAMPO_CALIENTA] = true;
+    if (!funcion_en_nuevas(s.funcion)) {
+      extra_a_json(s, extras.add<JsonObject>());
+      continue;
+    }
+    // Con su sitio entre las añadidas: de él depende el orden de la API y del historial.
+    JsonObject nueva = documento[CAMPO_NUEVAS].add<JsonObject>();
+    nueva[CAMPO_SITIO] = i - SALIDAS_FIJAS;
+    extra_a_json(s, nueva);
   }
   JsonObject sensores = documento[CAMPO_SENSORES].to<JsonObject>();
   sensores["deposito"] = composicion.pin_deposito;
@@ -446,31 +501,34 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
   if (!extras.isNull()) {
     if (!extras.is<JsonArrayConst>()) return false;
     for (JsonVariantConst valor : extras.as<JsonArrayConst>()) {
-      if (leida.cuantas >= MAX_SALIDAS || !valor.is<JsonObjectConst>()) return false;
-      JsonObjectConst extra = valor.as<JsonObjectConst>();
       SalidaConfigurada s;
-      if (!extra["id"].is<const char*>()) return false;
-      s.id = extra["id"].as<const char*>();
-      if (!extra["funcion"].is<const char*>() ||
-          !funcion_desde_id(extra["funcion"].as<const char*>(), s.funcion)) {
-        return false;
-      }
-      if (!extra["conmutador"].is<const char*>() ||
-          !conmutador_desde_id(extra["conmutador"].as<const char*>(), s.conmutador)) {
-        return false;
-      }
-      if (!extra["activo_bajo"].is<bool>() || !extra["instalada"].is<bool>()) return false;
-      s.activo_bajo = extra["activo_bajo"].as<bool>();
-      s.instalada = extra["instalada"].as<bool>();
-      if (!entero_json(extra["pin"], s.pin)) return false;
-      if (!extra["pulso"].isNull() && !entero_json(extra["pulso"], s.pin_pulso)) return false;
-      if (s.pin_pulso < 0) s.pin_pulso = -1;
-      if (!leer_pide_pwm(extra, s)) return false;
-      if (!extra[CAMPO_CALIENTA].isNull()) {
-        if (!extra[CAMPO_CALIENTA].is<bool>()) return false;
-        s.calienta = extra[CAMPO_CALIENTA].as<bool>();
-      }
+      if (leida.cuantas >= MAX_SALIDAS || !valor.is<JsonObjectConst>()) return false;
+      if (!leer_extra(valor.as<JsonObjectConst>(), s)) return false;
       leida.salidas[leida.cuantas++] = s;
+    }
+  }
+  JsonVariantConst nuevas = documento[CAMPO_NUEVAS];
+  if (!nuevas.isNull()) {
+    if (!nuevas.is<JsonArrayConst>()) return false;
+    for (JsonVariantConst valor : nuevas.as<JsonArrayConst>()) {
+      if (!valor.is<JsonObjectConst>()) return false;
+      JsonObjectConst nueva = valor.as<JsonObjectConst>();
+      SalidaConfigurada s;
+      // De una función que llegó después de este firmware: sin ella, su pin queda en alta
+      // impedancia y lo demás sigue.
+      if (nueva[CAMPO_FUNCION].is<const char*>() &&
+          !funcion_desde_id(nueva[CAMPO_FUNCION].as<const char*>(), s.funcion)) {
+        continue;
+      }
+      int sitio = 0;
+      if (leida.cuantas >= MAX_SALIDAS || !leer_extra(nueva, s) ||
+          !entero_json(nueva[CAMPO_SITIO], sitio) || sitio < 0) {
+        return false;
+      }
+      const int i = std::min(SALIDAS_FIJAS + sitio, leida.cuantas);
+      for (int j = leida.cuantas; j > i; j--) leida.salidas[j] = leida.salidas[j - 1];
+      leida.salidas[i] = s;
+      leida.cuantas++;
     }
   }
   JsonVariantConst sensores = documento[CAMPO_SENSORES];
@@ -585,7 +643,7 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       Funcion funcion = Funcion::Humedad;
       if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
         errores.push_back(
-            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado o riego"});
+            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego o secado"});
       } else if (!nueva && funcion != s.funcion) {
         errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
       } else if (!funcion_soportada(funcion)) {
@@ -835,7 +893,7 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   JsonArray funciones = destino["funciones"].to<JsonArray>();
   const Funcion todas[] = {Funcion::Humedad, Funcion::Extraccion, Funcion::Calor,
                            Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado,
-                           Funcion::Riego};
+                           Funcion::Riego, Funcion::Secado};
   for (Funcion funcion : todas) {
     if (funcion_soportada(funcion)) funciones.add(id_funcion(funcion));
   }

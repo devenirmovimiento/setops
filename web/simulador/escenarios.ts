@@ -13,6 +13,7 @@ export const ESCENARIOS = {
   "cable-scl-suelto": "cada 10 min, el cable SCL se suelta 2 min: no contesta ningún sensor y sale «bus_scl_sin_subida»",
   "riego-sin-agua": "riega por humedad con la bomba en seco: la tierra no se moja y a los dos riegos queda bloqueado",
   "sonda-fuera-de-la-maceta": "riega por humedad con la sonda al aire: se moja la tierra, pero la sonda no lo ve y a los dos riegos queda bloqueado",
+  "deshumidificador-lleno": "fuera hay más humedad que la máxima: ventilar no basta, pasa a secar con el depósito lleno y acaba avisando de que no la baja",
 } as const;
 
 export type NombreEscenario = keyof typeof ESCENARIOS;
@@ -112,6 +113,9 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
       break;
     case "sonda-fuera-de-la-maceta":
       e.suelo.poner("aire");
+      break;
+    case "deshumidificador-lleno":
+      e.secadorLleno = true;
       break;
     // `deposito-que-se-vacia` no necesita guion: es un depósito pequeño desde el arranque.
     default:

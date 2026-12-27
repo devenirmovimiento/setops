@@ -539,6 +539,8 @@ export function porQueTiempoMaximo(funcion: FuncionSalida | null): string {
       return "la recirculación no para; revisa su ciclo";
     case "rellenado":
       return "la bomba no llena el depósito; revisa el flotador y el agua de reserva";
+    case "secado":
+      return "seca sin parar y la humedad no baja de su máximo; vacía su depósito y mira que la caja cierre bien";
     case "riego":
       return "el riego no para a su tiempo; revisa la bomba y lo que la conmuta";
     default:
@@ -991,10 +993,12 @@ export class MotorAlertas {
         const deMaximo = esFalloDeMaximo(f);
         // Sin sonda o con agua en la bandeja no se riega, que es lo seguro; lo demás sigue.
         const deRiego = f.sensor === ORIGEN_RIEGO || f.sensor === ORIGEN_BANDEJA;
+        // El deshumidificador que no seca (casi siempre, el depósito lleno): lo demás sigue.
+        const deSecado = f.codigo === CODIGO_SIN_EFECTO && estado.actuadores[f.sensor]?.funcion === "secado";
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego || deSecado ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
@@ -1006,6 +1010,8 @@ export class MotorAlertas {
               ? "riego por humedad sin su sonda"
               : f.sensor === ORIGEN_BANDEJA
               ? "agua en la bandeja del riego"
+              : deSecado
+              ? `${nombreOrigenFallo(f.sensor).toLowerCase()} no consigue bajar la humedad`
               : deMaximo
               ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO

@@ -140,7 +140,7 @@ export function FormularioConfigurador({
               Función de la salida nueva
             </label>
             <select id="cfg-nueva" name="nueva" defaultValue="luz">
-              {FUNCIONES_SALIDA.filter((f) => f !== "riego" || !c.salidas.some((s) => s.funcion === "riego")).map((f) => (
+              {FUNCIONES_SALIDA.filter((f) => (f !== "riego" && f !== "secado") || !c.salidas.some((s) => s.funcion === f)).map((f) => (
                 <option key={f} value={f}>
                   {NOMBRES_FUNCION[f]}
                 </option>

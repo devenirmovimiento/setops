@@ -55,7 +55,7 @@ import {
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, regula, sinLazos, sinMaximos, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
-import { VigilanteMaximo } from "./maximos-clima";
+import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
 import { SONDA_SIMULADA, SueloSimulado } from "./suelo";
 import { IDS_SONDAS_SUELO, combinarCalibraciones, type CalibracionesSuelo } from "../src/lib/api-estacion/suelo";
 import {
@@ -79,6 +79,7 @@ import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { BombaRiego, RANGOS_RIEGO, RIEGO_DE_FABRICA, type EntradasRiego } from "../src/lib/api-estacion/riego";
+import { RANGOS_SECADO, SECADO_DE_FABRICA, SECADO_REPOSO_COMPRESOR_S } from "../src/lib/api-estacion/secado";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
@@ -155,6 +156,15 @@ import {
   type SensorId,
   type DetalleError,
 } from "../src/lib/api-estacion/tipos";
+import {
+  COMPOSICION_DE_SECADO,
+  SECADO_CONSTANTE_S,
+  SECADO_C_POR_S,
+  SECADO_DE_ESCENARIO,
+  SECADO_SUELO_PCT,
+  motivoSecadoApagado,
+  repartirHumedad,
+} from "./secado";
 import { CAUDAL_RIEGO_ML_S, COMPOSICION_DE_RIEGO, fallosDeRiego } from "./riego";
 import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, esEscenarioDeRiego, type NombreEscenario } from "./escenarios";
 import {
@@ -398,6 +408,11 @@ export interface OpcionesSimulador {
    * los anteriores.
    */
   sinModelosSensor?: boolean;
+  /**
+   * Imita un firmware anterior al 0.39.0: sin la capacidad `secado`, sin salidas de esa función y las
+   * funciones sin su grupo. También lo hacen `sinModelosSensor` y los anteriores.
+   */
+  sinSecado?: boolean;
   /** El sensor de temperatura y humedad declarado y montado (solo sin nada válido en `archivoComposicion`). */
   sensorClima?: ModeloClima;
   /** El sensor de CO₂ que hay montado: la placa lo identifica. De fábrica, un SCD40. */
@@ -969,6 +984,14 @@ export class EstacionSimulada {
   readonly conRiego: boolean;
   /** Conoce otros modelos de sensor (capacidad `modelos_sensor`, firmware 0.38.0; opción `sinModelosSensor`). */
   readonly conModelosSensor: boolean;
+  /** Conoce el deshumidificador (capacidad `secado`, firmware 0.39.0; opción `sinSecado`). */
+  readonly conSecado: boolean;
+  /** El depósito del deshumidificador está lleno: gira y calienta, pero no seca. Se cambia con «f secado». */
+  secadorLleno = false;
+  /** `uptime_s` en que se apagó por última vez, o el arranque: desde ahí descansa el compresor. */
+  private secadoApagadoDesde_s = 0;
+  /** Le toca al deshumidificador bajar la humedad (`seca_humedad_`). */
+  private secaHumedad = false;
   /** El sensor de CO₂ montado. */
   private readonly modeloCo2: "scd40" | "scd41";
   /** El riego; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
@@ -1163,6 +1186,9 @@ export class EstacionSimulada {
     this.conRiego = this.conSuelo && !(opciones.sinRiego ?? false);
     // Y los modelos de sensor, después del riego.
     this.conModelosSensor = this.conRiego && !(opciones.sinModelosSensor ?? false);
+    // Y el deshumidificador, después de los modelos.
+    this.conSecado = this.conModelosSensor && !(opciones.sinSecado ?? false);
+    if (this.conSecado) this.funciones.secado = { ...SECADO_DE_FABRICA };
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
@@ -1244,9 +1270,17 @@ export class EstacionSimulada {
         this.funciones.riego!.modo = "humedad";
         this.suelo.sondas.suelo_1.agua_pct = this.suelo.sondas.suelo_2.agua_pct = 28;
       }
+      // El del deshumidificador lleno: fuera hay más humedad que la máxima, así que ventilar no basta.
+      const deSecado = this.conSecado && this.escenario === "deshumidificador-lleno";
+      if (deSecado) {
+        this.funciones.secado = { ...SECADO_DE_ESCENARIO };
+        this.consignas.humedad.maxima_pct ??= 96;
+        this.exterior = { humedad_pct: 99, ...this.exterior };
+      }
+      const deEscenario = deRiego ? COMPOSICION_DE_RIEGO.salidasExtra : deSecado ? COMPOSICION_DE_SECADO : undefined;
       this.modelo = this.leerComposicionGuardada(
         opciones.conmutadores,
-        deRiego && !opciones.salidasExtra?.length ? COMPOSICION_DE_RIEGO.salidasExtra : opciones.salidasExtra,
+        deEscenario && !opciones.salidasExtra?.length ? deEscenario : opciones.salidasExtra,
         deRiego && Object.keys(opciones.sondasSuelo ?? {}).length === 0
           ? { ...opciones, sondasSuelo: COMPOSICION_DE_RIEGO.sondasSuelo }
           : opciones,
@@ -1428,7 +1462,7 @@ export class EstacionSimulada {
   /** Las funciones con las que deja crear salidas (`funciones` de `/api/composicion`). */
   funcionesSoportadas(): FuncionSalida[] {
     if (!this.conHora) return [...FUNCIONES_BASICAS];
-    return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => f !== "riego" || this.conRiego)];
+    return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => (f !== "riego" || this.conRiego) && (f !== "secado" || this.conSecado))];
   }
 
   /** La salida de la bomba de rellenado montada, si la hay (como mucho una). */
@@ -1439,6 +1473,23 @@ export class EstacionSimulada {
   /** La salida de riego montada, si la hay (como mucho una). */
   riegoMontado(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
     return this.conRiego ? this.extras.find((e) => e.funcion === "riego" && e.a.instalado) : undefined;
+  }
+
+  /** El deshumidificador montado, si lo hay (como mucho uno). */
+  secadoMontado(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
+    return this.conSecado ? this.extras.find((e) => e.funcion === "secado" && e.a.instalado) : undefined;
+  }
+
+  /** Lo que le falta al compresor para poder arrancar: vale también para una prueba y tras un reinicio. */
+  private reposoCompresor_s(): number {
+    if (this.secadoMontado()?.a.encendido) return 0;
+    return Math.max(0, SECADO_REPOSO_COMPRESOR_S - (this.uptime_s - this.secadoApagadoDesde_s));
+  }
+
+  /** Algún atomizador encendido: por el lazo, a mano o en prueba. */
+  private nebuliza(): boolean {
+    const { atomizador_a, atomizador_b } = this.actuadores;
+    return atomizador_a.encendido || atomizador_b.encendido || this.extras.some((e) => e.funcion === "humedad" && e.a.encendido);
   }
 
   /** `POST /api/riego/desbloquear` ya autorizado. Lanza si la «NVS» no deja. */
@@ -1892,6 +1943,10 @@ export class EstacionSimulada {
         return no("tope_diario", "La prueba no cabe en el tope de riego de hoy. No se ha encendido nada");
       }
     }
+    const secado = this.funcionDe(actuador) === "secado";
+    if (secado && this.nebuliza()) {
+      return no("con_niebla", "Hay un atomizador encendido; espera a que termine para probar el deshumidificador. No se ha encendido nada");
+    }
     // Una salida a mano no se prueba: primero hay que devolverla a `auto`. Como en api.cpp,
     // detrás del depósito y la bomba bloqueada y delante de la prueba en curso.
     if (this.conManual && this.manual[actuador as IdActuador] !== undefined && this.manual[actuador as IdActuador] !== "auto") {
@@ -1900,8 +1955,9 @@ export class EstacionSimulada {
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
-    if (a.bloqueo_restante_s > 0) {
-      return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(a.bloqueo_restante_s)} s`);
+    const bloqueo_s = Math.max(a.bloqueo_restante_s, secado ? this.reposoCompresor_s() : 0);
+    if (bloqueo_s > 0) {
+      return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(bloqueo_s)} s`);
     }
     const fin_s = this.finPrueba_s[actuador];
     if (fin_s !== undefined && this.uptime_s < fin_s + PRUEBA_ESPERA_S) {
@@ -2021,6 +2077,7 @@ export class EstacionSimulada {
         ...(this.conSuelo ? [CAPACIDADES.suelo] : []),
         ...(this.conRiego ? [CAPACIDADES.riego] : []),
         ...(this.conModelosSensor ? [CAPACIDADES.modelos_sensor] : []),
+        ...(this.conSecado ? [CAPACIDADES.secado] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2101,6 +2158,8 @@ export class EstacionSimulada {
     this.renovacionPendiente = false;
     this.pruebaEnCurso = null;
     this.finPrueba_s = {};
+    // No se sabe cuándo se apagó el compresor: descansa desde el arranque.
+    this.secadoApagadoDesde_s = 0;
     // El modo manual vive en RAM: todo vuelve a `auto`. El último error de la NVS también se olvida.
     this.manual = { ...MANUAL_DE_ARRANQUE };
     this.ultimoErrorNvs = null;
@@ -2756,6 +2815,7 @@ export class EstacionSimulada {
     const plantas = this.plantas();
     const produccionCo2 = plantas ? 0 : PRODUCCION_CO2_PPM_S[this.micelio];
     const fuga = this.cupula ? FUGA_CON_CUPULA : 1;
+    const secador = this.secadoMontado()?.a.encendido === true;
     if (this.fisica === "realista") {
       const aire = pasoRealista(
         this,
@@ -2765,6 +2825,8 @@ export class EstacionSimulada {
           potenciaVentilador: this.potenciaVentilador_pct() / 100,
           calentador: calentador.encendido,
           calorLuces_c_s: this.calorDeLuces_c_s(),
+          secando: secador && !this.secadorLleno,
+          calorSecado_c_s: secador ? SECADO_C_POR_S : 0,
           puertaAbierta: this.puertaAbierta,
           produccionCo2_ppm_s: produccionCo2,
           plantas,
@@ -2779,10 +2841,11 @@ export class EstacionSimulada {
     } else {
       // Física de juguete.
       const flujos = plantas ? flujosPlantas(this, plantas) : null;
+      const antes_pct = this.humedad_pct;
       const saturacion = saturacion_g_m3(this.temperatura_c);
       const aire = caudalVentilador(ventilador.encendido, this.potenciaVentilador_pct() / 100);
       this.humedad_pct += dt * (0.35 * nieblaQueLlega - 0.25 * aire - FUGA_JUGUETE_POR_S * fuga * (this.humedad_pct - exterior.humedad_pct));
-      this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) + this.calorDeLuces_c_s() - 0.002 * (this.temperatura_c - exterior.temperatura_c));
+      this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) + this.calorDeLuces_c_s() + (secador ? SECADO_C_POR_S : 0) - 0.002 * (this.temperatura_c - exterior.temperatura_c));
       this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
       if (flujos) {
         // Las plantas, y la fuga que devuelve el CO₂ que gastan: con setas esta física no la cuenta.
@@ -2794,8 +2857,13 @@ export class EstacionSimulada {
         this.temperatura_c -= dt * PUERTA_CALOR_POR_S * (this.temperatura_c - exterior.temperatura_c);
         this.co2_ppm -= dt * PUERTA_POR_S * (this.co2_ppm - exterior.co2_ppm);
       }
-      // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente.
-      this.humedad_pct = Math.min(99.5, Math.max(exterior.humedad_pct, this.humedad_pct));
+      // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente. El
+      // deshumidificador sí, y desde ahí la fuga la devuelve poco a poco.
+      const suelo_pct = this.secadoMontado() ? Math.min(exterior.humedad_pct, antes_pct) : exterior.humedad_pct;
+      this.humedad_pct = Math.min(99.5, Math.max(suelo_pct, this.humedad_pct));
+      if (secador && !this.secadorLleno) {
+        this.humedad_pct -= Math.max(0, this.humedad_pct - SECADO_SUELO_PCT) * (1 - Math.exp(-dt / SECADO_CONSTANTE_S));
+      }
       this.co2_ppm = Math.max(plantas ? 0 : exterior.co2_ppm, this.co2_ppm);
     }
 
@@ -2945,6 +3013,8 @@ export class EstacionSimulada {
       Object.assign(this.actuadores[id], antes[i]);
       this.aplicarManual(id, dt);
     });
+    // Detrás del modo manual: un atomizador encendido a mano también lo apaga.
+    if (this.conSecado) this.controlarSecado(dt, parada);
   }
 
   /**
@@ -3180,6 +3250,59 @@ export class EstacionSimulada {
     this.controlarRiego(dt, parada, tramoPrueba);
   }
 
+  /** El deshumidificador, como `decidir_secado` del firmware. A quién le toca lo dejó dicho `controlarClima`. */
+  private controlarSecado(dt: number, parada: string | null): void {
+    const e = this.secadoMontado();
+    if (!e) return;
+    const { a } = e;
+    const param = this.funciones.secado!;
+    const hayMaxima = maximoDe(this.consignasEnVigor(), "humedad") !== null;
+    const sht = this.sensorOk("sht45");
+    const humedad = this.sht45Corregido().humedad_pct;
+    const vigente = this.pruebaVigente();
+    // La pausa cancela la prueba; fuera de servicio sí se prueba.
+    const enPrueba = vigente?.actuador === e.id && parada !== MOTIVO_PAUSA;
+    const caliente = sht && (this.maximoTemperatura.alta || this.sobreTecho);
+    const pide = enPrueba || (sht && parada === null && this.secaHumedad);
+    const atomizando = this.nebuliza();
+    if (!enPrueba && !hayMaxima) {
+      conEfecto(a);
+      if (a.bloqueoLargo) {
+        a.bloqueoLargo = false;
+        a.bloqueo_restante_s = 0;
+      }
+    }
+    const quiere = pide && !caliente && !atomizando && this.reposoCompresor_s() === 0;
+    // El efecto es que baje: la humedad, con el signo cambiado. Parado por otra cosa no demuestra nada.
+    const volvio = !enPrueba && sht && parada === null && !this.maximoHumedad.alta;
+    const efecto = !enPrueba && (quiere || volvio) ? { valor: -humedad, subidaMinima: BAJADA_MINIMA.humedad } : undefined;
+    const estaba = a.encendido;
+    this.mandar(
+      a,
+      quiere,
+      enPrueba ? MOTIVO_PRUEBA : MOTIVO_HUMEDAD_ALTA,
+      "en_consigna",
+      Math.min(param.max_s, RANGOS_SECADO.max_s[1]),
+      dt,
+      efecto,
+      Math.max(param.pausa_s, RANGOS_SECADO.pausa_s[0]),
+    );
+    if (estaba && !a.encendido) this.secadoApagadoDesde_s = this.uptime_s;
+    if (a.encendido) return;
+    a.motivo = motivoSecadoApagado({
+      parada,
+      pide,
+      caliente,
+      sinEfecto: a.bloqueoLargo,
+      bloqueado: a.bloqueo_restante_s > 0,
+      atomizando,
+      enPrueba,
+      hayMaxima,
+      sht,
+      alta: this.maximoHumedad.alta,
+    });
+  }
+
   /** El riego, como `decidir_riego` del firmware: lo decide `BombaRiego` y la guarda de tiempo lo acota. */
   private controlarRiego(dt: number, parada: string | null, tramoPrueba: (id: string) => boolean | null): void {
     this.leerBandeja();
@@ -3255,6 +3378,19 @@ export class EstacionSimulada {
     altos.forEach((m, i) => m.decidir(c, sht && parada === null, medidas[i], this.uptime_s));
     this.motivoMaximo = null;
     this.desistido_s = 0;
+    const secado = this.secadoMontado();
+    const reparto = secado
+      ? repartirHumedad({
+          orden: this.funciones.secado!.orden,
+          alta: sht && this.maximoHumedad.alta,
+          hayExtraccion:
+            (ventilador.instalado && (!this.conManual || this.manual.ventilador === "auto")) ||
+            this.extras.some((e) => e.funcion === "extraccion" && e.a.instalado),
+          noBasta: this.maximoHumedad.noBasta,
+          puede: !secado.a.bloqueoLargo && !this.maximoTemperatura.alta && !this.sobreTecho,
+        })
+      : { ventila: true, seca: false };
+    this.secaHumedad = reparto.seca;
     if (parada !== null) {
       const m = c.tiempos_maximos;
       this.mandar(atomizador_a, false, "", parada, m.atomizadores_s, dt);
@@ -3340,7 +3476,8 @@ export class EstacionSimulada {
       const nebulizando = [atomizador_a, atomizador_b, ...this.extras.filter((e) => e.funcion === "humedad").map((e) => e.a)].filter(
         (a) => a.encendido,
       );
-      const extrayendo = ventilador.encendido || this.extras.some((e) => e.funcion === "extraccion" && e.a.encendido);
+      // El deshumidificador también seca.
+      const extrayendo = ventilador.encendido || this.extras.some((e) => (e.funcion === "extraccion" || e.funcion === "secado") && e.a.encendido);
       if (extrayendo || nebulizando.some((a) => a.motivo === MOTIVO_MANUAL || a.motivo === MOTIVO_PRUEBA)) this.aprendido.cancelar();
       else this.aprendido.observar(lectura.humedad_pct, nebulizando.length > 0, this.uptime_s, reposo_s);
     } else {
@@ -3444,9 +3581,9 @@ export class EstacionSimulada {
     const encendida = (a: Actuador, f: FuncionSalida) => a.encendido || deFuncion(f).some((x) => x.encendido);
     const atomizando = atomizador_a.encendido || encendida(atomizador_b, "humedad");
     const calentando = encendida(calentador, "calor");
-    const porHumedad = this.maximoHumedad.pide && !atomizando;
+    const porHumedad = this.maximoHumedad.pide && reparto.ventila && !atomizando;
     const porTemperatura = this.maximoTemperatura.pide && !calentando;
-    const hayMaximo = maximoDe(c, "humedad") !== null || maximoDe(c, "temperatura") !== null;
+    const hayMaximo = (maximoDe(c, "humedad") !== null && !this.soloSeca()) || maximoDe(c, "temperatura") !== null;
     const renueva = regula(c, "renovacion");
     const parado =
       !regula(c, "co2") && !renueva && !hayMaximo ? MOTIVO_SIN_REGULAR : hayMaximo && !sht ? "fallo_sensor" : "en_consigna";
@@ -3462,7 +3599,7 @@ export class EstacionSimulada {
             : "renovacion";
       this.mandar(a, pedido, motivo, parado, c.tiempos_maximos.ventilador_s, dt);
       // Solo se ventilaría por un máximo y se ha dejado de insistir.
-      const desistidos = altos.filter((m) => m.desistido);
+      const desistidos = altos.filter((m) => m.desistido && (m !== this.maximoHumedad || reparto.ventila));
       if (!pedido && desistidos.length > 0 && a.instalado) {
         a.motivo = CODIGO_SIN_EFECTO;
         this.desistido_s = Math.min(...desistidos.map((m) => m.bloqueoRestante_s(this.uptime_s)));
@@ -3474,7 +3611,7 @@ export class EstacionSimulada {
       deFuncion("extraccion").filter((a) => !enPrueba(a, c.tiempos_maximos.ventilador_s) && extraer(a)).length > 0;
     /** Lo que ha hecho la extracción: lo mira el vigilante de los máximos y lo acompaña la recirculación. */
     const terminar = (extrayendo: boolean) => {
-      this.maximoHumedad.anotar(extrayendo && !atomizando, medidas[0], this.uptime_s, c.tiempos_maximos.ventilador_s);
+      this.maximoHumedad.anotar(extrayendo && !atomizando && reparto.ventila, medidas[0], this.uptime_s, c.tiempos_maximos.ventilador_s);
       this.maximoTemperatura.anotar(extrayendo && !calentando, medidas[1], this.uptime_s, c.tiempos_maximos.ventilador_s);
       this.motivoMaximo = !extrayendo ? null : porHumedad ? MOTIVO_HUMEDAD_ALTA : porTemperatura ? MOTIVO_TEMPERATURA_ALTA : null;
       return null;
@@ -3491,12 +3628,18 @@ export class EstacionSimulada {
     return terminar(extraccion() || elDeSiempre);
   }
 
+  /** Lleva deshumidificador y seca sin ventilar: la extracción no mira la humedad máxima. */
+  private soloSeca(): boolean {
+    return this.secadoMontado() !== undefined && this.funciones.secado!.orden === "solo_secar";
+  }
+
   /** El tiempo máximo de una función, de `tiempos_maximos` (y de `/api/funciones` la luz y la bomba). */
   private maximoDe(funcion: FuncionSalida): number {
     const m = this.consignasEnVigor().tiempos_maximos;
     if (funcion === "luz") return LUZ_MAXIMA_S;
     if (funcion === "rellenado") return this.funciones.rellenado.max_s;
     if (funcion === "riego") return RANGOS_RIEGO.dosis_s[1];
+    if (funcion === "secado") return this.funciones.secado!.max_s;
     return funcion === "extraccion" || funcion === "recirculacion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
   }
 
@@ -3605,6 +3748,8 @@ export class EstacionSimulada {
             MENSAJES_SIN_EFECTO[id as IdActuador] ??
             (funcion === "calor"
               ? `El calentador ${id} no sube la temperatura: revisa su alimentación`
+              : funcion === "secado"
+              ? `El deshumidificador no baja la humedad: vacía su depósito y mira que esté encendido y la caja cerrada. Se vuelve a intentar cada 30 min`
               : `El atomizador ${id} no sube la humedad: revisa el agua del depósito`),
           desde_s: a.sinEfectoDesde_s,
         });
@@ -3620,7 +3765,11 @@ export class EstacionSimulada {
         motivo: a.motivo,
         encendido_s: a.encendido_s,
         bloqueo_restante_s:
-          funcion === "extraccion" && a.motivo === CODIGO_SIN_EFECTO ? Math.max(a.bloqueo_restante_s, this.desistido_s) : a.bloqueo_restante_s,
+          funcion === "secado" && a.instalado
+            ? Math.max(a.bloqueo_restante_s, this.reposoCompresor_s())
+            : funcion === "extraccion" && a.motivo === CODIGO_SIN_EFECTO
+              ? Math.max(a.bloqueo_restante_s, this.desistido_s)
+              : a.bloqueo_restante_s,
         // Con `piezas_ausentes`, una de las cuatro de siempre sin instalar no tiene pin: sin `salida`.
         ...(this.conPrueba && !(this.conPiezasAusentes && !a.instalado && (IDS_ACTUADOR as readonly string[]).includes(id))
           ? {
@@ -3635,7 +3784,7 @@ export class EstacionSimulada {
     }
 
     for (const m of [this.maximoHumedad, this.maximoTemperatura]) {
-      const fallo = m.fallo();
+      const fallo = m === this.maximoHumedad && this.soloSeca() ? null : m.fallo();
       if (fallo) fallos.push(fallo);
     }
 

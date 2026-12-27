@@ -15,6 +15,7 @@
 #include "prueba.h"
 #include "rellenado.h"
 #include "riego.h"
+#include "secado.h"
 #include "ventilador.h"
 
 namespace setops {
@@ -118,6 +119,8 @@ class VigilanteEfecto {
   // Desde el primer bloqueo hasta que se compruebe que vuelve a tener efecto,
   // reintentos incluidos: es lo que se cuenta en `fallos` de /api/estado.
   bool sin_efecto() const { return sin_efecto_; }
+  // El último ciclo al máximo no movió la variable (o está en el bloqueo largo).
+  bool fallo_un_ciclo() const { return ciclos_ > 0 || bloqueado_; }
   uint32_t sin_efecto_desde_s() const { return sin_efecto_desde_s_; }
 
  private:
@@ -131,7 +134,8 @@ class VigilanteEfecto {
 };
 
 // El máximo de una variable (`humedad.maxima_pct`, `temperatura.maxima_c`): si hay que bajarla y
-// si lo que la baja lo consigue. Hoy la baja ventilar, que solo seca o enfría si el aire de fuera
+// si lo que la baja lo consigue. La baja ventilar (el deshumidificador lleva su propio
+// VigilanteEfecto), que solo seca o enfría si el aire de fuera
 // es más seco o más fresco, y la caja no lo mide: tras CICLOS_SIN_EFECTO ciclos de ventilación sin
 // que baje al menos la bajada mínima deja de insistir BLOQUEO_SIN_EFECTO_S. Es de la variable, no
 // de una salida: un ciclo es `tiempos_maximos.ventilador_s` de extracción, la hagan los
@@ -151,6 +155,8 @@ class VigilanteMaximo {
   bool pide() const { return alta_ && !efecto_.bloqueado(); }
   // Hay que bajarla, pero se dejó de insistir.
   bool desistido() const { return alta_ && efecto_.bloqueado(); }
+  // Se lleva al menos un ciclo entero ventilando sin que baje.
+  bool no_basta() const { return alta_ && efecto_.fallo_un_ciclo(); }
   uint32_t bloqueo_restante_s(uint32_t ahora_s) const {
     return efecto_.bloqueo_restante_s(ahora_s);
   }
@@ -286,7 +292,7 @@ struct EntradasControl {
   // La misma hora en UTC y su día local (RelojPared), para el tope diario y la pausa del riego.
   int64_t utc_s = 0;
   int32_t dia_local = 0;
-  // Parámetros de la luz, la recirculación, la bomba de rellenado, el riego y la potencia de cada
+  // Parámetros de la luz, la recirculación, la bomba de rellenado, el riego, el deshumidificador y la potencia de cada
   // ventilador añadido (`/api/funciones`).
   Funciones funciones;
   // Si la caja tiene flotador (ajuste `deposito_sensor`) y si lleva 2 s seguidos con agua
@@ -403,6 +409,10 @@ class LazoControl {
                              const char* motivo_parada, bool atomizando,
                              const char* motivo_maximo);
   void decidir_rellenado(const EntradasControl& entradas, const char* motivo_parada);
+  // Antes que el ventilador: quién baja la humedad en este ciclo, ventilar, secar o los dos.
+  void repartir_humedad(const EntradasControl& entradas);
+  void decidir_secado(const EntradasControl& entradas, const Consignas& consignas,
+                      const char* motivo_parada, bool atomizando);
   void decidir_riego(const EntradasControl& entradas, const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
@@ -427,6 +437,11 @@ class LazoControl {
   bool co2_alto_ = false;
   VigilanteMaximo maximo_humedad_;
   VigilanteMaximo maximo_temperatura_;
+  // Reparto del ciclo (repartir_humedad()) y desde cuándo está apagado el deshumidificador: 0, el
+  // arranque, porque no se sabe cuándo paró antes de él.
+  bool ventila_humedad_ = true;
+  bool seca_humedad_ = false;
+  uint32_t secado_apagado_desde_s_ = 0;
   bool hubo_renovacion_ = false;
   uint32_t renovacion_desde_s_ = 0;
   bool hubo_recirculacion_ = false;

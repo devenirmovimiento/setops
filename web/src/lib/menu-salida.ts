@@ -19,6 +19,7 @@ import {
 } from "./api-estacion/tipos";
 import { duracion } from "./duracion";
 import type { Estacion } from "./estaciones";
+import { clase } from "./explicacion";
 import type { Conexion } from "./recolector";
 
 // Lo mismo que `tieneCapacidad` y `avisoIncompatible` de estaciones.ts, aquí para que este
@@ -39,7 +40,12 @@ export interface OpcionesSalida {
   /** Modo manual: solo las cuatro de siempre, con la capacidad `manual` (firmware 0.22.0). `null`: esta salida no lo tiene. */
   manual: Disponible<{ modo: ModoManual; instalada: boolean }> | null;
   /** Prueba de 5 s o de tres parpadeos, con la capacidad `prueba`. `pega`: por qué no ahora (minutos, no segundos). `null`: sin la capacidad. */
-  prueba: Disponible<{ pega: string | null; enCurso: boolean }> | null;
+  prueba: Disponible<{
+    pega: string | null;
+    enCurso: boolean;
+    /** Solo «Encender 5 s»: un deshumidificador no se parpadea, su compresor descansa 3 min entre dos encendidos. */
+    sinParpadeo?: boolean;
+  }> | null;
 }
 
 type EstacionMenu = Pick<Estacion, "id" | "capacidades" | "version_api">;
@@ -66,6 +72,10 @@ export function impedimentoPrueba(estado: EstadoMenu, id: string, fueraPermitida
   // A mano no se prueba: la estación respondería 409 `manual`.
   const modo = esIdFijo(id) ? estado.manual?.[id as IdActuador] : undefined;
   if (modo && modo !== "auto") return "está a mano: vuelve a «Auto» para probarla";
+  if (a.funcion === "secado") {
+    if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "atomizador" && x.encendido)) return "hay un atomizador encendido";
+    if (a.bloqueo_restante_s > 0) return `su compresor descansa ${duracion(a.bloqueo_restante_s)}`;
+  }
   if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
   return null;
 }
@@ -112,6 +122,7 @@ export function opcionesSalida(
           disponible: true,
           pega: impedimentoPrueba(estado!, id, tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio)),
           enCurso: estado!.prueba?.activa === true && estado!.prueba.actuador === id,
+          ...(a?.funcion === "secado" ? { sinParpadeo: true } : {}),
         };
   }
 

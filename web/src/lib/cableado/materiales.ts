@@ -176,6 +176,17 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     });
   }
 
+  if (salidas.some((s) => cargaDe(s).id === "enchufe-rele")) {
+    anadir({
+      clave: "aparato-secado",
+      grupo: "cargas",
+      nombre: "Deshumidificador con interruptor mecánico",
+      cantidad: 1,
+      uso: "Se enchufa al enchufe con relé: seca la caja cuando ventilar no basta",
+      nota: "Tiene que arrancar solo al darle corriente: uno con botón electrónico se queda apagado. Con compresor, el enchufe tiene que aguantar su arranque.",
+    });
+  }
+
   // Conmutación: un módulo por salida, y lo que pide cada uno.
   const porModulo = new Map<string, SalidaDeCaja[]>();
   for (const s of salidas) {

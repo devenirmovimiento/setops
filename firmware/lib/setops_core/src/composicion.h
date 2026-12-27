@@ -212,6 +212,9 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // firmware anterior: las añadidas quedan sin configurar, en alta impedancia. `sensores.clima`
 // (0.38.0) es el modelo del sensor de temperatura y humedad y solo va si no es el SHT45; un
 // firmware anterior no lo lee, le habla como a un SHT45 y lo da por caído: nada moja ni calienta.
+// `extras_nuevas` (0.39.0) solo va si hay alguna añadida de una función posterior al 0.38.0 (hoy,
+// `secado`): como en `extras`, con su `sitio` entre las añadidas. Un firmware anterior no la lee y
+// conserva todo lo demás; el pin de esa salida queda sin configurar, en alta impedancia.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,

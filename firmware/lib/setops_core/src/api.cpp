@@ -908,7 +908,12 @@ bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada&
                                    : PRUEBA_MAXIMA_VENTILADOR_S;
     duracion_leida = leer_entero(valor_duracion, "duracion_s", 1, maximo_s, duracion_s, errores);
   }
-  if (hay_salida && duracion_leida && repeticiones_leidas &&
+  if (hay_salida && repeticiones_leidas && salida.funcion == Funcion::Secado && repeticiones != 1) {
+    errores.push_back({"repeticiones", "un deshumidificador se prueba de una sola vez: su compresor "
+                                       "necesita " +
+                                           std::to_string(SECADO_REPOSO_COMPRESOR_S) +
+                                           " s apagado antes de volver a arrancar"});
+  } else if (hay_salida && duracion_leida && repeticiones_leidas &&
       !prueba_valida(salida.funcion, duracion_s, repeticiones, salida.calienta)) {
     errores.push_back(
         {"repeticiones", "duracion_s por repeticiones no puede pasar de " +
@@ -984,6 +989,19 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
         static_cast<uint32_t>(foto.riego_param.max_dia_s)) {
       return respuesta_error(409, "tope_diario",
                              "La prueba no cabe en el tope de riego de hoy. No se ha encendido nada");
+    }
+  }
+  // El deshumidificador no se enciende contra la niebla (tampoco lo haría el lazo).
+  if (salida.funcion == Funcion::Secado) {
+    bool niebla = foto.atomizador_a.encendido || foto.atomizador_b.encendido;
+    for (int i = 0; i < foto.cuantas_extras && i < MAX_EXTRAS; i++) {
+      niebla = niebla ||
+               (foto.extras[i].funcion == Funcion::Humedad && foto.extras[i].estado.encendido);
+    }
+    if (niebla) {
+      return respuesta_error(409, "con_niebla",
+                             "Hay un atomizador encendido; espera a que termine para probar el "
+                             "deshumidificador. No se ha encendido nada");
     }
   }
   // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.

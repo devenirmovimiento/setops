@@ -138,6 +138,7 @@ raíz; un test comprueba que no se separan.
 | Calentador de tela | Temperatura | Histéresis, con tiempo máximo encendido de seguridad |
 | Luz (opcional) | Fotoperiodo | Horario en la placa, con brillo por PWM; se apaga si la caja se calienta de más |
 | Extracción por un máximo (opcional) | Humedad y temperatura altas | El mismo ventilador, al pasar el máximo de las consignas |
+| Deshumidificador (opcional) | Humedad alta | Al pasar el máximo, si ventilar no basta; nunca a la vez que la niebla |
 | Bomba de riego (opcional) | Humedad del suelo | Dosis fija al secarse la tierra o a unas horas, con topes fijos |
 
 Valores de partida para fructificación (gírgola u ostra, *Pleurotus*): HR 85–95 %,

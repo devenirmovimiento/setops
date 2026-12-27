@@ -60,6 +60,7 @@ Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Li
 | Sonda capacitiva de humedad del suelo + resistencia de 1 MΩ (opcional; para macetas) | hasta 2 | Avisa de cuándo regar, o riega con la bomba |
 | Bomba de riego de 5 V, tubo, válvula antirretorno y bandeja (opcional; para una maceta) | 1 | Riega sola por la humedad del suelo o a unas horas |
 | Interruptor de flotador para la bandeja (opcional, muy recomendado con la bomba) | 1 | No regar si la bandeja tiene agua |
+| Deshumidificador pequeño con interruptor mecánico y enchufe con relé (opcional) | 1 | Secar si ventilar no baja la humedad |
 
 La electrónica, sacada de los mismos datos que el esquema del paso 7:
 
@@ -112,6 +113,7 @@ Un armario de cultivo o un mueble forrado de blanco, con macetas. La luz calient
 | Caja de plástico para la electrónica | 1 | Fuera del armario |
 | Módulo BH1750 (opcional) | 1 | Luz que llega a las hojas: solo informa |
 | Bomba de riego de 5 V con tubo y antirretorno, y flotador de bandeja (opcionales) | 1 de cada | Regar sola una maceta: paso 6 |
+| Deshumidificador con su enchufe con relé (opcional) | 1 | Si la habitación es muy húmeda: paso 6 |
 
 - La **extracción**, arriba y sacando aire: el caliente se acumula ahí. Pon un **máximo** de temperatura y de humedad en las consignas para que encienda al pasarlos. El ventilador USB de la lista mueve poco aire: vale para unos pocos vatios de luz. Con más, calcula el caudal en `docs/hardware.md`, «Ventilar por humedad o por calor», y elige el ventilador por ese número.
 - La **luz**, de tensión constante (12 V) si quieres regular su brillo. Su fuente, fuera del armario. Por encima de 35 °C la placa la apaga.
@@ -181,6 +183,14 @@ Si añades una **luz**, pon su fuente y su driver fuera de la caja. Con un relé
   - Un **flotador en la bandeja**, a un GPIO libre y a GND, **cerrado en seco**: al revés que el del depósito. Con agua, o con el cable suelto, no riega. Sin él la caja no se entera de que rebosa.
 
   En el [configurador](/referencia/cableado) sale todo con su esquema al añadir una salida de «Riego». El detalle, en `docs/hardware.md`, «Riego con una bomba».
+
+- **Deshumidificador (opcional)**: para una habitación tan húmeda que ventilar no basta. Seca al pasar de la humedad máxima de las consignas (firmware 0.39.0 o posterior).
+  - Lleva **su propia alimentación**: la placa solo mueve el relé, nunca lo alimenta. Si es de red, con un **enchufe con relé ya hecho y cerrado**, no con un relé suelto, y lejos del agua.
+  - De **interruptor mecánico**: tiene que arrancar solo al darle corriente. Los de botón electrónico se quedan apagados.
+  - Con el **desagüe a un cubo más bajo**, si lo trae. Con el depósito lleno se para solo, y la caja avisa de que no baja la humedad.
+  - Lejos del SHT45 y sin soplarle encima. Calienta la caja: si cabe fuera, mejor.
+
+  En el [configurador](/referencia/cableado) sale al añadir una salida de «Secado». El detalle, en `docs/hardware.md`, «Deshumidificador».
 
 **Si la tuya no lleva todo.** Un propagador de esquejes o una bandeja de brotes puede no tener atomizadores, ventilador, calentador o sensor de CO₂: sáltate lo que no montes. El sensor de temperatura y humedad es obligatorio: un SHT45 o, en su lugar, un SHT31. También vale un BME280, pero no para setas: pierde precisión por encima del 80 % de humedad. Un SCD41 vale igual que el SCD40. En el [configurador](/referencia/cableado) desmarca «La caja lleva…» de cada pieza y el esquema, la lista y los pasos salen sin ella; al ponerla en marcha se declara también en la placa (paso 9). Con los atomizadores declarados «no instalados» la caja no nebuliza nunca, aunque la consigna de humedad de fábrica sea del 90 %: esa consigna es para setas. Para plantas con niebla, baja la humedad objetivo (desde el 30 %) o marca «No regular la humedad» en «Cambiar consignas» **antes** de enchufar los atomizadores (firmware 0.32.0 o posterior).
 

@@ -32,6 +32,11 @@
   no suben la humedad del suelo (sin sonda no se sabe, y la web lo avisa); no riega con la sonda en
   fallo (por humedad), sin agua, con agua en la bandeja, en pausa ni fuera de servicio, y no entra en
   el modo manual. Esos topes son fijos en el código: no los amplíes ni los hagas configurables por encima.
+  El deshumidificador (función `secado`, aprobada por el usuario el 2026-12-23) seca 120 min seguidos como
+  mucho y pasa siempre 3 min apagado antes de volver a arrancar, también en una prueba y tras un reinicio
+  (su compresor); nunca va a la vez que un atomizador; se apaga con el SHT45 caído, por encima de la
+  temperatura máxima (35 °C de tope fijo), en pausa y fuera de servicio; deja de insistir si no baja la
+  humedad, y no entra en el modo manual.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

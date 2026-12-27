@@ -215,7 +215,7 @@ void test_json_de_la_api() {
       "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
-      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\"]}",
+      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\",\"secado\"]}",
       texto.c_str());
 }
 
@@ -319,6 +319,49 @@ void test_el_riego_y_el_flotador_de_la_bandeja() {
   // Necesita la resistencia a positivo (el 34 no la tiene) y un pin para él solo.
   TEST_ASSERT_FALSE(combinar("{\"sensores\":{\"bandeja\":{\"pin\":34}}}", c, 0, leida, bajo, errores));
   TEST_ASSERT_FALSE(combinar("{\"sensores\":{\"bandeja\":{\"pin\":13}}}", c, 0, leida, bajo, errores));
+}
+
+void test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior() {
+  Composicion actual;
+  TEST_ASSERT_TRUE(serializar_composicion(actual).find("extras_nuevas") == std::string::npos);
+  Composicion c;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  // Entre dos añadidas de siempre: conserva su sitio, del que depende el historial.
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":13},"
+                            "\"secador\":{\"funcion\":\"secado\",\"pin\":14,\"conmutador\":\"rele\","
+                            "\"activo_bajo\":true},"
+                            "\"bomba\":{\"funcion\":\"riego\",\"pin\":16}}}",
+                            actual, 0, c, bajo, errores));
+  TEST_ASSERT_TRUE(c.salidas[5].funcion == Funcion::Secado);
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(c), leida));
+  TEST_ASSERT_TRUE(leida == c);
+  // Lo que ve un firmware anterior: `extras` no trae ninguna función que no conozca.
+  JsonDocument documento;
+  deserializeJson(documento, serializar_composicion(c));
+  TEST_ASSERT_EQUAL(2, documento["extras"].size());
+  for (JsonObjectConst extra : documento["extras"].as<JsonArrayConst>()) {
+    TEST_ASSERT_TRUE(extra["funcion"] != "secado");
+  }
+  documento.remove("extras_nuevas");
+  std::string anterior;
+  serializeJson(documento, anterior);
+  TEST_ASSERT_TRUE(composicion_desde_texto(anterior, leida));
+  TEST_ASSERT_EQUAL(6, leida.cuantas);
+  TEST_ASSERT_EQUAL_STRING("bomba", leida.salidas[5].id.c_str());
+  // Y este firmware, con una función aún más nueva, pierde solo esa salida.
+  deserializeJson(documento, serializar_composicion(c));
+  documento["extras_nuevas"][0]["funcion"] = "frio";
+  std::string posterior;
+  serializeJson(documento, posterior);
+  TEST_ASSERT_TRUE(composicion_desde_texto(posterior, leida));
+  TEST_ASSERT_EQUAL(6, leida.cuantas);
+  // Uno solo, y todo o nada.
+  Composicion otra;
+  TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador_2\":{\"funcion\":\"secado\",\"pin\":17}}}", c, 0,
+                             otra, bajo, errores));
+  TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador\":{\"pide_pwm\":true}}}", c, 0, otra, bajo, errores));
 }
 
 void test_nvs_ida_y_vuelta_con_pines_y_anadidas() {
@@ -699,6 +742,7 @@ int main(int, char**) {
   RUN_TEST(test_migracion_desde_la_composicion_del_0_21_0);
   RUN_TEST(test_las_sondas_de_humedad_del_suelo);
   RUN_TEST(test_el_riego_y_el_flotador_de_la_bandeja);
+  RUN_TEST(test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior);
   RUN_TEST(test_nvs_ida_y_vuelta_con_pines_y_anadidas);
   RUN_TEST(test_quitar_una_anadida_y_las_de_siempre_no_se_quitan);
   RUN_TEST(test_combinar_rechaza_pines_ids_funciones_y_limites);

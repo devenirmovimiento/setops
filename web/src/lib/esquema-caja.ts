@@ -54,12 +54,14 @@ const ZONAS: Record<Clase, { eje: "x" | "y"; desde: number; hasta: number; fijo:
   bomba: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 200, fijo: 30 },
   // Fuera, a la izquierda, por encima de la de rellenado: riega el sustrato por un tubo.
   riego: { eje: "y", desde: CAJA.y + 89, hasta: CAJA.y + 119, fijo: 30 },
+  // Fuera, a la izquierda y arriba: toma y devuelve el aire de la caja por un conducto.
+  secado: { eje: "y", desde: CAJA.y + 30, hasta: CAJA.y + 50, fijo: 30 },
   // Lo que la web no sabe qué es: fuera, a la derecha, abajo.
   otro: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 220, fijo: 370 },
 };
 
 /** Orden de las clases en el texto: como se leen en la caja, del agua al aire. */
-const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "otro"];
+const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "secado", "otro"];
 
 /** Una salida tal como la sabe quien pinta el esquema. */
 export interface SalidaEsquema {
@@ -133,6 +135,7 @@ const NOMBRE_CLASE: Record<Clase, [string, string]> = {
   recirculacion: ["ventilador interior", "ventiladores interiores"],
   bomba: ["bomba de rellenado", "bombas de rellenado"],
   riego: ["bomba de riego", "bombas de riego"],
+  secado: ["deshumidificador", "deshumidificadores"],
   otro: ["otra salida", "otras salidas"],
 };
 
@@ -186,7 +189,8 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
     deClase.forEach((s, i) => {
       const nombre = nombreSalida(s.id);
       const [x, y] = z.eje === "x" ? [posiciones[i], z.fijo] : [z.fijo, posiciones[i]];
-      const rotulo = deClase.length > 1 ? rotuloCorto(nombre) : nombre;
+      // «Deshumidificador» entero no cabe junto al borde del dibujo en un móvil de 320 px.
+      const rotulo = c === "secado" ? "Secador" : deClase.length > 1 ? rotuloCorto(nombre) : nombre;
       const a = enVivo ? s.actuador : undefined;
       if (a && contexto) {
         const { tono } = explicarActuador(s.id, a, contexto);
