@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Cuatro detalles de aspecto.** Las alertas dicen «Atomizador A sin efecto», con su letra (y «sonda
+  de pH», con sus mayúsculas); en la tabla de «Estaciones» y en la pared en mosaico ya nada se sale de su
+  sitio a 1440 px; y con un máximo de CO₂ alto, como el de incubar, una lectura normal ya no se pinta fuera
+  de la escala.
 - (web) **La demo ya no se da por caída mientras siembra.** Con 60 días de histórico tarda más de un minuto
   en responder, y la comprobación de salud de la imagen Docker solo esperaba unos 20 s antes de contar
   fallos. Ahora espera 300 s; a una web normal no la retrasa. La siembra tarda además un 13 % menos.

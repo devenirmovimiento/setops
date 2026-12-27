@@ -116,6 +116,7 @@ import {
   esFalloDeCorteDeLuz,
   esFalloDeMaximo,
   fueraDeServicio,
+  enMinuscula,
   nombreOrigenFallo,
   nombreSalida,
   temperaturaSustrato,
@@ -1020,7 +1021,7 @@ export class MotorAlertas {
           regla: "tiempo_maximo",
           clave: actuador,
           gravedad: "aviso",
-          titulo: `${nombre.toLowerCase()} en tiempo máximo una y otra vez`,
+          titulo: `${enMinuscula(nombre)} en tiempo máximo una y otra vez`,
           mensaje: `${nombre} ha llegado a su tiempo máximo encendido ${cuantas} veces en ${duracion(this.config.tiempoMaximoVentanaMs)}: ${porQueTiempoMaximo(funcion)}`,
         });
       }
@@ -1062,7 +1063,7 @@ export class MotorAlertas {
               : deLuz
               ? "fallo del sensor de luz"
               : deSuelo
-              ? `fallo de la ${nombreOrigenFallo(f.sensor).toLowerCase()}`
+              ? `fallo de la ${enMinuscula(nombreOrigenFallo(f.sensor))}`
               : f.sensor === ORIGEN_RIEGO
               ? "riego por humedad sin su sonda"
               : f.sensor === ORIGEN_BANDEJA
@@ -1070,13 +1071,13 @@ export class MotorAlertas {
               : deCo2
               ? "no se dosifica CO₂: su medida no vale"
               : deSecado
-              ? `${nombreOrigenFallo(f.sensor).toLowerCase()} no consigue bajar la humedad`
+              ? `${enMinuscula(nombreOrigenFallo(f.sensor))} no consigue bajar la humedad`
               : deFrio
               ? "el aparato de frío no consigue bajar la temperatura"
               : deMaximo
               ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
-              ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
+              ? `${enMinuscula(nombreOrigenFallo(f.sensor))} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
                 ? "depósito sin agua"
               : f.codigo === CODIGO_SIN_FLOTADOR
@@ -1172,7 +1173,7 @@ export class MotorAlertas {
             regla,
             clave: f.sensor,
             gravedad: "aviso",
-            titulo: `${nombreSalida(f.sensor).toLowerCase()} apagada por temperatura alta`,
+            titulo: `${enMinuscula(nombreSalida(f.sensor))} apagada por temperatura alta`,
             mensaje:
               `${nombreSalida(f.sensor)} está apagada dentro de su horario porque la caja ${corte !== undefined ? `ha pasado de ${n(corte, 0)} °C` : "está demasiado caliente"}` +
               `${t !== null ? ` (ahora ${n(t, 1)} °C)` : ""}. Vuelve sola al enfriarse: revisa la ventilación, el brillo y dónde va el foco`,

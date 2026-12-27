@@ -671,6 +671,38 @@ describe("la web con 30 cajas", () => {
   }
 
   // La última: añade diez cajas a la base (y las quita).
+  it.skipIf(!navegador)("a 1440 px no se sale nada: ni las cifras de la tesela del mosaico ni las celdas de la tabla de estaciones", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    // Lo que pasa del borde de contenido (sin el relleno) de su caja, con medio píxel de margen.
+    const salidos = (caja: string, dentro: string) =>
+      p.locator(caja).evaluateAll(
+        (cajas, dentro) =>
+          cajas.flatMap((c) => {
+            const estilo = getComputedStyle(c);
+            const tope = c.getBoundingClientRect().right - parseFloat(estilo.paddingRight) - parseFloat(estilo.borderRightWidth);
+            return [...c.querySelectorAll(dentro)]
+              .filter((x) => x.getBoundingClientRect().right > tope + 0.5)
+              .map((x) => `${x.textContent} (${(x.getBoundingClientRect().right - tope).toFixed(1)} px)`);
+          }),
+        dentro,
+      );
+    try {
+      await p.goto(`${e.url}/pared?densidad=mosaico`, { waitUntil: "load" });
+      await expect.poll(() => p.locator("[data-mosaico][data-columnas]").count()).toBe(1);
+      expect(await p.locator("[data-medida-tesela] dd").count()).toBe(90);
+      expect(await salidos("[data-mosaico] [data-nivel]", "[data-medida-tesela] dd")).toEqual([]);
+      // Y el título de cada medida, entero.
+      expect(await p.locator("[data-medida-tesela] dt").evaluateAll((ts) => ts.filter((t) => t.scrollWidth > t.clientWidth).length)).toBe(0);
+      await p.goto(`${e.url}/estaciones?ver=tabla`, { waitUntil: "load" });
+      expect(await p.locator("[data-fila-caja]").count()).toBe(30);
+      expect(await salidos("[data-tabla-estaciones] th[data-columna]", "a, a *")).toEqual([]);
+      expect(await salidos("[data-fila-caja] td", "time")).toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  });
+
   it.skipIf(!navegador)("la pared en mosaico enseña 30 y 40 cajas a la vez, sin rotar ni cortar nada, con las que piden algo primero", { timeout: 180_000 }, async () => {
     const db = new DatabaseSync(e.base);
     db.exec("PRAGMA busy_timeout = 5000");

@@ -40,7 +40,7 @@ import { ALERTAS_POR_DEFECTO, fueraDeBanda } from "../src/lib/alertas";
 import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
 import { abrirBaseDeDatos } from "../src/lib/db";
 import { PAUSA_MAXIMA_S } from "../src/lib/api-estacion/pausa";
-import { nombreOrigenFallo } from "../src/lib/api-estacion/tipos";
+import { enMinuscula, nombreOrigenFallo } from "../src/lib/api-estacion/tipos";
 import { anotar, cambiarPlazas, PLAZAS } from "../src/lib/cultivos";
 import { recalcularEquipo } from "../src/lib/equipo";
 import { guardarEstacion } from "../src/lib/estaciones";
@@ -145,7 +145,7 @@ function sembrarAlertas(estacionId: number, caja: CajaEscenario, sim: EstacionSi
   for (const f of estado.fallos) {
     const titulo =
       f.codigo === "sin_efecto"
-        ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
+        ? `${enMinuscula(nombreOrigenFallo(f.sensor))} sin efecto`
         : f.codigo === "sin_agua"
           ? "depósito sin agua"
           : `fallo del sensor ${f.sensor.toUpperCase()}`;

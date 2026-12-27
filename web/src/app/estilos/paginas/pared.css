@@ -264,7 +264,7 @@ html[data-demo] .pared {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  padding: var(--espacio-2) var(--espacio-4);
+  padding: var(--espacio-2) var(--espacio-3);
   border: var(--grosor-medio) solid var(--borde-sutil);
   border-radius: var(--radio);
   background: var(--superficie-elevada);
@@ -293,16 +293,22 @@ html[data-demo] .pared {
 .pared-tesela dl {
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: space-evenly;
 }
 
 .pared-tesela-medida {
   display: flex;
   justify-content: space-between;
-  gap: var(--espacio-3);
+  gap: var(--espacio-2);
 }
 
+/* Si no caben los dos, se recorta el título: la cifra no se sale nunca de la tesela. */
 .pared-tesela-medida dt {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--texto-secundario);
 }
 

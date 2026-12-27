@@ -11,7 +11,9 @@
   gap: 0 var(--espacio-5);
 }
 
-/* Con todas sus columnas no baja de aquí: si no cabe, se desplaza dentro de su caja. */
+/* Los anchos fijos dejan entero el contenido más largo de cada columna: «Temperatura» con su
+   flecha de orden, «ahora mismo»… Lo que sobra es de los cultivos, cuyos chips se recortan.
+   Con todas sus columnas no baja de aquí: si no cabe, se desplaza dentro de su caja. */
 .tabla-estaciones table {
   min-width: 71rem;
 }
@@ -32,12 +34,16 @@
   width: 7.5rem;
 }
 
-.tabla-estaciones thead th:is([data-columna="humedad"], [data-columna="co2"]) {
+.tabla-estaciones thead th[data-columna="humedad"] {
+  width: 5.75rem;
+}
+
+.tabla-estaciones thead th[data-columna="co2"] {
   width: 5.5rem;
 }
 
 .tabla-estaciones thead th[data-columna="temperatura"] {
-  width: 6.25rem;
+  width: 7.25rem;
 }
 
 .tabla-estaciones thead th[data-columna="alertas"] {
@@ -49,7 +55,7 @@
 }
 
 .tabla-estaciones thead th[data-columna="lectura"] {
-  width: 6rem;
+  width: 6.5rem;
 }
 
 /* Lo que en la tabla dice el título de su columna: solo en la ficha. */

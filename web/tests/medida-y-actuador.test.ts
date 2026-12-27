@@ -8,7 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Consignas, EstadoActuador as DatosActuador } from "@/lib/api-estacion/tipos";
-import { bandaDe, estadoMedida, indicadorFranja, tendencia, UMBRAL_TENDENCIA } from "@/lib/medida";
+import { bandaDe, escalaFranja, estadoMedida, indicadorFranja, tendencia, UMBRAL_TENDENCIA } from "@/lib/medida";
 import { contextoDe, estadoSalida, motivoBreve } from "@/lib/explicacion";
 import { GrupoMedidas, Medida } from "@/app/componentes/medida";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
@@ -70,6 +70,13 @@ describe("estado e indicador de franja (src/lib/medida.ts)", () => {
     const casiSaturada = indicadorFranja("humedad", "Humedad", 99, "%", 1, { ...CONSIGNAS, humedad: { objetivo_pct: 97, banda_pct: 2 } })!;
     expect(casiSaturada.hasta).toBeLessThanOrEqual(100);
     expect(casiSaturada.fueraDeEscala).toBeNull();
+    // Con un máximo de incubación, el aire de casi fuera es una lectura normal y cabe; con uno
+    // corriente, la escala sigue empezando en el 40 % del máximo.
+    const incubando = indicadorFranja("co2", "CO₂", 565, "ppm", 0, { ...CONSIGNAS, co2: { ...CONSIGNAS.co2, maximo_ppm: 5000 } })!;
+    expect(incubando.fueraDeEscala).toBeNull();
+    expect(incubando.valor).toBeGreaterThan(0);
+    expect(incubando.valor).toBeLessThan(incubando.hasta);
+    expect(escalaFranja("co2", CONSIGNAS)).toEqual({ min: 320, max: 1200 });
     // Una banda de 0 no se vuelve un punto: la escala tiene un mínimo.
     const sinBanda = indicadorFranja("temperatura", "Temperatura", 20, "°C", 1, { ...CONSIGNAS, temperatura: { objetivo_c: 20, banda_c: 0 } })!;
     expect([sinBanda.desde, sinBanda.objetivo, sinBanda.hasta]).toEqual([50, 50, 50]);

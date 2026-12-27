@@ -26,7 +26,7 @@ import {
 } from "@/lib/api-estacion/composicion";
 import { pruebaMaxima_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { salidasDe } from "@/lib/api-estacion/salidas";
-import { CAPACIDADES, nombreOrigenFallo, nombreSalida } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, enMinuscula, nombreOrigenFallo, nombreSalida } from "@/lib/api-estacion/tipos";
 import { arrancarSimulador, EstacionSimulada, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
 const CLAVE = "clave-de-la-caja";
@@ -64,6 +64,14 @@ describe("ids de salida añadida", () => {
     expect(nombreSalida("luz_cultivo")).toBe("Luz cultivo");
     expect(nombreSalida("calentador")).toBe("Calentador");
     expect(nombreOrigenFallo("atomizador_c")).toBe("Atomizador C");
+    // En mitad de una frase baja solo la inicial: la letra de la salida y las siglas se quedan.
+    expect(["atomizador_a", "atomizador_c", "valvula_co2", "ph", "sht45"].map((id) => enMinuscula(nombreOrigenFallo(id)))).toEqual([
+      "atomizador A",
+      "atomizador C",
+      "válvula de CO₂",
+      "sonda de pH",
+      "SHT45",
+    ]);
     expect(nombreOrigenFallo("composicion")).toBe("Composición");
     expect(nombreOrigenFallo("sht45")).toBe("SHT45");
   });
