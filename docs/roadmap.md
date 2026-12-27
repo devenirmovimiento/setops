@@ -191,7 +191,7 @@ Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops�
 - [x] Las copias de seguridad avisan cuando fallan o se atrasan, y se listan y descargan en «Sistema»
 - [x] Callar una regla de alerta en una caja
 - [x] Diagnóstico de la placa: caídas de WiFi, fallos de sensor por tipo y recuperaciones del bus
-- [ ] La NVS no se reescribe con lo que no cambia
+- [x] La NVS no se reescribe con lo que no cambia
 - [x] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa
   sin responder están en «Composición de las estaciones»)
 

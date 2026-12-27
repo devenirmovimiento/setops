@@ -120,6 +120,30 @@ bool igual_guardado(const char* clave, const std::string& texto) {
   return setops::texto_ya_guardado(hay, hay ? preferencias.getString(clave, "").c_str() : "", texto);
 }
 
+// Escribe el texto solo si la clave no lo guarda ya.
+bool escribir_str_si_cambia(const char* clave, const char* valor) {
+  return igual_guardado(clave, valor) || escribir_str(clave, valor);
+}
+
+// Lo mismo con un número. El valor por defecto de la lectura es distinto del nuevo: si no se
+// puede leer, no pasa por igual y se escribe.
+bool escribir_u8_si_cambia(const char* clave, uint8_t valor) {
+  uint8_t otro = static_cast<uint8_t>(~valor);
+  if (setops::numero_ya_guardado(preferencias.isKey(clave), preferencias.getUChar(clave, otro),
+                                 valor)) {
+    return true;
+  }
+  return escribir_u8(clave, valor);
+}
+
+bool escribir_u32_si_cambia(const char* clave, uint32_t valor) {
+  if (setops::numero_ya_guardado(preferencias.isKey(clave), preferencias.getUInt(clave, ~valor),
+                                 valor)) {
+    return true;
+  }
+  return escribir_u32(clave, valor);
+}
+
 std::string leer_texto(const char* clave) {
   return preferencias.isKey(clave) ? preferencias.getString(clave, "").c_str() : "";
 }
@@ -336,12 +360,12 @@ bool leer_wifi(String& ssid, String& clave) {
 }
 
 bool guardar_wifi(const String& ssid, const String& clave) {
-  if (!escribir_str(CLAVE_WIFI_SSID, ssid.c_str())) return false;
+  if (!escribir_str_si_cambia(CLAVE_WIFI_SSID, ssid.c_str())) return false;
   if (clave.length() == 0) {
     // Red abierta: no se guarda una clave vacía, se borra la que hubiera.
     return borrar_clave(CLAVE_WIFI_CLAVE);
   }
-  return escribir_str(CLAVE_WIFI_CLAVE, clave.c_str());
+  return escribir_str_si_cambia(CLAVE_WIFI_CLAVE, clave.c_str());
 }
 
 setops::Ajustes leer_ajustes() {
@@ -395,9 +419,9 @@ bool guardar_instalacion(bool calentador_instalado, uint8_t salidas_activas_bajo
 bool leer_fuera_de_servicio() { return preferencias.getBool(CLAVE_FUERA_DE_SERVICIO, false); }
 
 bool guardar_fuera_de_servicio(bool fuera) {
-  // Se escribe siempre el valor (no se borra la clave al volver a servicio): así releerlo
+  // Se guarda el valor también al volver a servicio (no se borra la clave): así releerlo
   // distingue «guardado» de «no se pudo escribir».
-  if (!escribir_u8(CLAVE_FUERA_DE_SERVICIO, fuera ? 1 : 0)) return false;
+  if (!escribir_u8_si_cambia(CLAVE_FUERA_DE_SERVICIO, fuera ? 1 : 0)) return false;
   return preferencias.getBool(CLAVE_FUERA_DE_SERVICIO, !fuera) == fuera;
 }
 
@@ -409,7 +433,7 @@ std::string leer_clave_ota() {
 
 bool guardar_clave_ota(const std::string& clave) {
   if (!setops::clave_ota_valida(clave)) return false;
-  if (!escribir_str(CLAVE_OTA, clave.c_str())) return false;
+  if (!escribir_str_si_cambia(CLAVE_OTA, clave.c_str())) return false;
   if (leer_clave_ota() != clave) return false;
   // Con una guardada la marca ya no pinta nada (la guardada manda): si no se pudiera borrar,
   // no cambia qué contraseña vale.
@@ -434,7 +458,7 @@ bool guardar_api_protegida(bool protegida) {
   if (!protegida) {
     return !preferencias.isKey(CLAVE_API_PROTEGIDA) || preferencias.remove(CLAVE_API_PROTEGIDA);
   }
-  return escribir_u8(CLAVE_API_PROTEGIDA, 1);
+  return escribir_u8_si_cambia(CLAVE_API_PROTEGIDA, 1);
 }
 
 setops::RegistroArranques leer_registro() {
@@ -460,7 +484,7 @@ bool leer_uptime(uint32_t& uptime_s) {
 }
 
 bool guardar_uptime(uint32_t uptime_s) {
-  return escribir_u32(CLAVE_UPTIME, uptime_s);
+  return escribir_u32_si_cambia(CLAVE_UPTIME, uptime_s);
 }
 
 }  // namespace almacen
