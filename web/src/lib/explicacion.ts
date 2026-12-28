@@ -5,7 +5,7 @@
 
 import { duracion } from "./duracion";
 import { maximoDe as maximoQueVentila, minimoCo2, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
-import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, textoMinuto } from "./api-estacion/funciones";
+import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, luzDeSalida, textoMinuto } from "./api-estacion/funciones";
 import { CO2_DUDOSO_PPM, CO2_TECHO_PPM, textoCausaCo2 } from "./api-estacion/co2";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import { FRIO_MINIMO_ENCENDIDO_S, FRIO_SUELO_C } from "./api-estacion/frio";
@@ -291,8 +291,7 @@ function maximoDe(c: Clase, consignas: Consignas | null | undefined): number | n
 }
 
 /** «de 08:00 a 20:00», o nada sin los parámetros leídos. */
-function tramoLuz(ctx: ContextoExplicacion): string {
-  const l = ctx.funciones?.luz;
+function tramoLuz(l: FuncionesEstacion["luz"] | undefined): string {
   return l ? ` de ${textoMinuto(l.encender_min)} a ${textoMinuto(l.apagar_min)}` : "";
 }
 
@@ -300,9 +299,8 @@ function tramoLuz(ctx: ContextoExplicacion): string {
  * «, al 60 %» y, en el amanecer o el atardecer, por qué es menos que el brillo de día. Nada con la
  * luz al 100 % o con un firmware que no dice su potencia.
  */
-function brilloLuz(a: EstadoActuador, ctx: ContextoExplicacion): string {
+function brilloLuz(a: EstadoActuador, l: FuncionesEstacion["luz"] | undefined): string {
   if (a.potencia_pct === undefined || a.potencia_pct >= 100) return "";
-  const l = ctx.funciones?.luz;
   const enRampa = l?.brillo_pct !== undefined && (l.rampa_min ?? 0) > 0 && a.potencia_pct < l.brillo_pct;
   return `, al ${a.potencia_pct} %${enRampa ? ` (amanece o atardece: de día va al ${l!.brillo_pct} %)` : ""}`;
 }
@@ -323,13 +321,14 @@ function cicloRecirculacion(ctx: ContextoExplicacion): string {
  * Las frases propias de la luz, la recirculación y la bomba de rellenado. `null` si el motivo
  * es de los comunes (pausa, prueba, tiempo máximo…), que se explican como en las demás.
  */
-function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+function explicarFuncion(id: string, c: "luz" | "recirculacion" | "bomba", a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+  const l = ctx.funciones ? luzDeSalida(ctx.funciones, id) : undefined;
   switch (a.motivo) {
     case "horario":
-      return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(ctx)}${brilloLuz(a, ctx)}`, tono: "activo" };
+      return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(l)}${brilloLuz(a, l)}`, tono: "activo" };
     case "fuera_de_horario":
-      if (ctx.funciones?.luz.apagada) return { frase: "Apagada: está puesta en «siempre apagada»", tono: "normal" };
-      return { frase: `Apagada: fuera de su horario${tramoLuz(ctx) ? ` (enciende${tramoLuz(ctx)})` : ""}`, tono: "normal" };
+      if (l?.apagada) return { frase: "Apagada: está puesta en «siempre apagada»", tono: "normal" };
+      return { frase: `Apagada: fuera de su horario${tramoLuz(l) ? ` (enciende${tramoLuz(l)})` : ""}`, tono: "normal" };
     case "sin_hora":
       return {
         frase: "Apagada: la placa no tiene hora (tras un reinicio, hasta que la web se la ponga en el siguiente sondeo)",
@@ -784,7 +783,7 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
   const c = clase(id, a.funcion);
   if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };
   if (c === "luz" || c === "recirculacion" || c === "bomba") {
-    const propia = explicarFuncion(c, a, ctx);
+    const propia = explicarFuncion(id, c, a, ctx);
     if (propia) return propia;
   }
   if (c === "riego") {

@@ -15,21 +15,23 @@ import {
   RANGOS_LUZ_REGULABLE,
   duracionLuzMin,
   leerHoraMinuto,
+  luzDeSalida,
   textoMinuto,
   tieneLuzRegulable,
   admiteLuzApagada,
+  combinarFunciones,
   validarFunciones,
 } from "./api-estacion/funciones";
-import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
+import { enMinuscula, nombreSalida, type DetalleError, type ProgramaLuz, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
 import { CO2_TECHO_PPM, RANGOS_CO2 } from "./api-estacion/co2";
 import { RANGOS_FRIO, esOrdenFrio } from "./api-estacion/frio";
 import { RANGOS_SECADO, esOrdenSecado } from "./api-estacion/secado";
 import { MOTIVO_MAX_DIA, MOTIVO_SEPARACION, MOTIVO_SIN_HORAS, RANGOS_RIEGO, RIEGO_HORAS_MAXIMAS, RIEGO_VENTANA_HORA_MIN, textoSondaRiego } from "./api-estacion/riego";
 import { duracion } from "./duracion";
 
-/** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`. */
-export type GrupoFuncion = GrupoFunciones | "riego" | "secado" | "frio" | "co2" | "potencias";
-export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2", "potencias"];
+/** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`, y `luces`, con `luz_por_canal`. */
+export type GrupoFuncion = GrupoFunciones | "riego" | "secado" | "frio" | "co2" | "potencias" | "luces";
+export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2", "potencias", "luces"];
 
 export interface ValoresLuz {
   encender: string;
@@ -40,6 +42,19 @@ export interface ValoresLuz {
   corte?: string;
   /** Siempre apagada; solo con la capacidad `luz_apagada`. */
   apagada?: boolean;
+}
+/** Cómo va una luz en su formulario: con el horario común, con el suyo o siempre apagada. */
+export const MODOS_PROGRAMA_LUZ = [
+  { id: "comun", texto: "Con el horario común" },
+  { id: "propia", texto: "Con su propio horario" },
+  { id: "apagada", texto: "Siempre apagada" },
+] as const;
+export interface ValoresLuzPropia {
+  modo: string;
+  encender: string;
+  apagar: string;
+  brillo: string;
+  rampa: string;
 }
 export interface ValoresRecirculacion {
   periodo_min: string;
@@ -91,6 +106,8 @@ export interface ValoresFunciones {
   co2: ValoresCo2;
   /** Por el id de cada ventilador añadido. */
   potencias: Record<string, string>;
+  /** Por el id de cada luz. */
+  luces: Record<string, ValoresLuzPropia>;
 }
 
 function minutos(s: number): string {
@@ -150,6 +167,22 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       caudal: f.co2 ? String(f.co2.caudal_l_h) : "",
     },
     potencias: Object.fromEntries(Object.entries(f.potencias ?? {}).map(([id, pct]) => [id, String(pct)])),
+    // La que sigue la común enseña sus valores: de ahí parte si estrena los suyos.
+    luces: Object.fromEntries(
+      Object.entries(f.luces ?? {}).map(([id, propia]) => {
+        const l = luzDeSalida(f, id);
+        return [
+          id,
+          {
+            modo: propia === null ? "comun" : propia.apagada ? "apagada" : "propia",
+            encender: textoMinuto(l.encender_min),
+            apagar: textoMinuto(l.apagar_min),
+            brillo: String(l.brillo_pct ?? 100),
+            rampa: String(l.rampa_min ?? 0),
+          },
+        ];
+      }),
+    ),
   };
 }
 
@@ -188,6 +221,11 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
 
 /** El motivo de la estación (o de la validación espejo) dicho para la persona. */
 export function mensajeDeDetalleFunciones(d: DetalleError): string {
+  const deLuz = /^luces\.([^.]+)(?:\.(.+))?$/.exec(d.campo);
+  if (deLuz) {
+    const suya = deLuz[2] ? ETIQUETAS_FUNCIONES[`luz.${deLuz[2]}`] : undefined;
+    return `${nombreSalida(deLuz[1])}${suya ? `, ${enMinuscula(suya)}` : ""}: ${d.motivo}`;
+  }
   const etiqueta =
     ETIQUETAS_FUNCIONES[d.campo] ?? (d.campo.startsWith("potencias.") ? nombreSalida(d.campo.slice("potencias.".length)) : undefined);
   let motivo = d.motivo;
@@ -231,6 +269,49 @@ function entero(texto: string, campo: string, errores: DetalleError[], escala = 
   return v;
 }
 
+/** Lo que cambia de la programación de cada luz: `null` la devuelve a la común; lo no tocado no va. */
+function leerLuces(valores: ValoresFunciones["luces"], vistos: FuncionesEstacion, errores: DetalleError[]): NonNullable<FuncionesParciales["luces"]> {
+  const base = valoresFuncionesDe(vistos).luces;
+  const cambio: NonNullable<FuncionesParciales["luces"]> = {};
+  for (const [id, b] of Object.entries(base)) {
+    const v = valores[id];
+    if (!v) continue;
+    const estrena = b.modo === "comun";
+    if (v.modo === "comun") {
+      if (!estrena) cambio[id] = null;
+      continue;
+    }
+    const suyo: Partial<ProgramaLuz> = {};
+    if (v.modo !== "apagada" && v.modo !== "propia") {
+      errores.push({ campo: `luces.${id}`, motivo: "elige cómo va" });
+      continue;
+    }
+    if (estrena || v.modo !== b.modo) suyo.apagada = v.modo === "apagada";
+    // Apagada del todo, el resto se queda como estaba.
+    if (v.modo === "propia") {
+      for (const [k, campo] of [
+        ["encender", "encender_min"],
+        ["apagar", "apagar_min"],
+        ["brillo", "brillo_pct"],
+        ["rampa", "rampa_min"],
+      ] as const) {
+        if (!estrena && v[k].trim() === b[k].trim()) continue;
+        const ruta = `luces.${id}.${campo}`;
+        if (k === "encender" || k === "apagar") {
+          const m = leerHoraMinuto(v[k]);
+          if (m === null) errores.push({ campo: ruta, motivo: "escribe una hora como 08:00" });
+          else suyo[campo] = m;
+        } else {
+          const n = entero(v[k], ruta, errores);
+          if (n !== null) suyo[campo] = n;
+        }
+      }
+    }
+    if (Object.keys(suyo).length > 0) cambio[id] = suyo;
+  }
+  return cambio;
+}
+
 /**
  * Lee lo escrito en el formulario de un grupo frente a lo que la persona vio (`vistos`, los de
  * la estación al cargar) y devuelve lo que cambia y cómo quedarían todos, validado como la
@@ -244,6 +325,13 @@ export function leerGrupoFunciones(
   maxVentilador_s?: number | null,
 ): LecturaGrupo {
   const errores: DetalleError[] = [];
+  if (grupo === "luces") {
+    const luces = leerLuces(valores as ValoresFunciones["luces"], vistos, errores);
+    if (errores.length > 0) return { ok: false, detalles: errores };
+    if (Object.keys(luces).length === 0) return { ok: true, cambio: {}, funciones: vistos };
+    const r = combinarFunciones(vistos, { luces }, maxVentilador_s ?? Number.MAX_SAFE_INTEGER);
+    return r.ok ? { ok: true, cambio: { luces }, funciones: r.funciones } : r;
+  }
   const base = valoresFuncionesDe(vistos)[grupo] as unknown as Record<string, string | boolean>;
   const v = valores as unknown as Record<string, string | boolean>;
   const tocado = (k: string) => (typeof v[k] === "string" ? (v[k] as string).trim() !== (base[k] as string).trim() : v[k] !== base[k]);
@@ -374,6 +462,13 @@ export function resumenLuz(luz: FuncionesEstacion["luz"]): string {
   return `de ${textoMinuto(luz.encender_min)} a ${textoMinuto(luz.apagar_min)} (${duracion(tramo * 60)}${cruza})`;
 }
 
+/** «Luz azul de 06:00 a 22:00 (16 h), al 60 %; Luz roja con el horario común»: cómo va cada luz. */
+export function resumenLuces(f: Pick<FuncionesEstacion, "luz" | "luces">): string {
+  return Object.entries(f.luces ?? {})
+    .map(([id, propia]) => `${nombreSalida(id)} ${propia ? [resumenLuz(propia), propia.apagada ? null : resumenBrillo(propia)].filter(Boolean).join(", ") : "con el horario común"}`)
+    .join("; ");
+}
+
 /** «30 s si la sonda 1 baja del 30 %», «30 s a las 08:00 y 20:00» o «apagado». */
 export function resumenRiego(r: NonNullable<FuncionesEstacion["riego"]>): string {
   if (r.modo === "humedad") return `${r.dosis_s} s si ${textoSondaRiego(r.sonda)} baja del ${r.umbral_pct} %`;
@@ -423,6 +518,7 @@ export const AYUDAS_FUNCIONES = {
   max: `De ${RANGOS_FUNCIONES.rellenado.max_s[0]} a ${RANGOS_FUNCIONES.rellenado.max_s[1]} s.`,
   pausa: `De ${RANGOS_FUNCIONES.rellenado.pausa_s[0] / 60} a ${RANGOS_FUNCIONES.rellenado.pausa_s[1] / 60} min.`,
   brillo: `De ${RANGOS_LUZ_REGULABLE.brillo_pct[0]} a ${RANGOS_LUZ_REGULABLE.brillo_pct[1]} %. Solo en las luces reguladas por PWM; las demás van a tope.`,
+  brillo_propio: `De ${RANGOS_LUZ_REGULABLE.brillo_pct[0]} a ${RANGOS_LUZ_REGULABLE.brillo_pct[1]} %.`,
   rampa: `De 0 (sin rampa) a ${RANGOS_LUZ_REGULABLE.rampa_min[1]} min, dentro del horario: sube al encender y baja antes de apagar.`,
   corte: `De ${RANGOS_LUZ_REGULABLE.corte_c[0]} a ${RANGOS_LUZ_REGULABLE.corte_c[1]} °C, que es el tope. Vuelve sola ${HISTERESIS_CORTE_LUZ_C} °C por debajo.`,
   potencia: `De ${VENTILADOR_POTENCIA_MINIMA_PCT} a ${VENTILADOR_POTENCIA_MAXIMA_PCT} %, de ${VENTILADOR_POTENCIA_PASO_PCT} en ${VENTILADOR_POTENCIA_PASO_PCT}.`,

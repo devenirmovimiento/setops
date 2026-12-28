@@ -61,7 +61,7 @@ describe("exportar", () => {
     expect(a.version).toBe(VERSION_ARCHIVO_PERFILES);
     expect(a.exportado_en).toBe("2026-12-22T10:00:00.000Z");
     expect(a.perfiles).toEqual([
-      { nombre: "Colonización lenta", descripcion: "", consignas: { ...DIA, co2: { maximo_ppm: 4000 } }, noche: null, luz: null, riego_umbral_pct: null, agua: null },
+      { nombre: "Colonización lenta", descripcion: "", consignas: { ...DIA, co2: { maximo_ppm: 4000 } }, noche: null, luz: null, riego_umbral_pct: null, agua: null, luces: null },
       {
         nombre: "Fructi fresca",
         descripcion: "Para el invierno.",
@@ -70,6 +70,7 @@ describe("exportar", () => {
         luz: null,
         riego_umbral_pct: null,
         agua: null,
+        luces: null,
       },
     ]);
     expect(JSON.stringify(a)).not.toMatch(/"id"|propio:/);
@@ -177,7 +178,7 @@ describe("importar", () => {
     };
     importarPerfiles(JSON.stringify(archivo), {}, destino);
     expect(listarPerfilesPropios(destino)).toEqual([
-      { id: "propio:1", nombre: "Con extras", descripcion: "", propio: true, consignas: DIA, noche: null, luz: null, riego_umbral_pct: null, agua: null },
+      { id: "propio:1", nombre: "Con extras", descripcion: "", propio: true, consignas: DIA, noche: null, luz: null, riego_umbral_pct: null, agua: null, luces: null },
     ]);
   });
 
@@ -191,7 +192,7 @@ describe("importar", () => {
     ["de otro formato", () => JSON.stringify({ formato: "otra-cosa", version: 1, perfiles: [] }), /no es un paquete de perfiles de SetOps/],
     ["que es una receta", () => JSON.stringify({ formato: "setops-receta", version: 1, fases: [] }), /es una receta, no un paquete de perfiles/],
     ["que es una lista", () => "[1, 2]", /no es un paquete de perfiles/],
-    ["de otra versión", () => JSON.stringify({ ...paquete2(), version: 5 }), /otra versión del formato \(5\).*solo lee hasta la 4/],
+    ["de otra versión", () => JSON.stringify({ ...paquete2(), version: 6 }), /otra versión del formato \(6\).*solo lee hasta la 5/],
     ["sin versión", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, perfiles: [] }), /sin versión/],
     ["sin lista de perfiles", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, version: 1, perfiles: {} }), /«perfiles» tiene que ser una lista/],
     ["sin ningún perfil", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, version: 1, perfiles: [] }), /no trae ningún perfil/],

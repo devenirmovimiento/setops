@@ -210,6 +210,7 @@ para que la web no tenga que deducirlo de `version`:
 | `co2` | CO₂ para plantas (desde el 0.41.0): una salida de la función `co2`, `co2.minimo_ppm` en las consignas (también en `ciclo.noche`), el grupo `co2` de `/api/funciones` y de `GET /api/estado`, `POST /api/co2/desbloquear`, los motivos `co2_bajo`, `sin_luz`, `lectura_dudosa` y `sin_extraccion`, y los fallos con el id de esa salida (ver «CO₂ para plantas» en las salvaguardas). Sin ella la función, el grupo y `co2.minimo_ppm` responden `422` |
 | `ph_ec` | Sondas de pH y de conductividad del agua, solo informativas (desde el 0.42.0): los grupos `sensores.ph` y `sensores.ec` de `GET /api/estado` y `GET /api/placa` si la placa las encuentra, sus fallos, el ajuste `sonda_sustrato_en` de `/api/ajustes` y `/api/calibracion/agua`. No van en la composición ni hay que activarlas, y no hay ninguna salida que dosifique. Sin ella no salen, el ajuste responde `422` y la ruta, `404` |
 | `luz_apagada` | Luz siempre apagada (desde el 0.43.0): `luz.apagada` en `GET` y `PUT /api/funciones`. Sin ella el campo no sale y responde `422`: lo más parecido es el tramo mínimo, de 1 min al día |
+| `luz_por_canal` | Una programación por cada luz (desde el 0.44.0): el grupo `luces` de `/api/funciones`, con su horario, su brillo, su rampa y su `apagada`. Sin ella el grupo no sale y responde `422`: todas las luces siguen `luz` |
 
 Reglas:
 
@@ -2005,6 +2006,9 @@ composición o las funciones con el anterior, que escribe solo los campos que co
 y sigue el tramo guardado: 1 min al día si la apagó un perfil de la web, o las horas de antes si se
 marcó en «Luz, aire y bomba». Pon antes el tramo que quieras.
 
+**Volver a un firmware anterior al 0.44.0 con luces programadas por separado.** Ese firmware ignora
+`luces`: todas siguen `luz`, con su horario y su brillo, también las que estaban apagadas por su cuenta.
+
 **Volver a un firmware anterior al 0.37.0 con riego.** Ese firmware no conoce la función `riego` y da
 por inválida la composición que tenga una salida de ella (abajo): arranca con las cuatro de siempre
 en sus **pines de fábrica** y deja **todas** las añadidas, la bomba de riego incluida, sin configurar,
@@ -2115,6 +2119,10 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
     }
   },
   "potencias": { "extractor": 100, "aire": 60 },
+  "luces": {
+    "luz_azul": { "encender_min": 480, "apagar_min": 1200, "brillo_pct": 60, "rampa_min": 0, "apagada": false },
+    "luz_roja": null
+  },
   "riego": {
     "modo": "apagado", "sonda": "suelo_1", "umbral_pct": 30,
     "dosis_s": 30, "pausa_s": 1800, "max_dia_s": 600, "horas_min": []
@@ -2133,6 +2141,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `luz.rampa_min` | 0–120 | 0 | Minutos de amanecer y de atardecer, **dentro** del tramo: sube desde el 1 % al encender y baja hasta apagar. Si no caben las dos, cada una se queda en medio tramo. `0`, sin rampa. No hace nada en una luz que no se regula |
 | `luz.corte_c` | 20–35 | 35 | Temperatura del SHT45, en grados enteros, por encima de la que se apagan todas las luces, reguladas o no; vuelven 2 °C por debajo. 35 es el tope fijo (ver «Luz» en las salvaguardas) |
 | `luz.apagada` | booleano | `false` | Con `true` la luz está **siempre apagada**: no enciende ningún minuto, con el motivo `fuera_de_horario`. El tramo se conserva, se sigue validando y vuelve a contar con `false`; cambiar solo las horas no la enciende. La prueba de salida sí la enciende. Solo con `luz_apagada` |
+| `luces.<id>` | `null` u objeto | `null` | La programación propia de cada luz de la composición en uso; cualquier otro id, `422`. `null`: sigue `luz` entera. Un objeto lleva `encender_min`, `apagar_min`, `brillo_pct`, `rampa_min` y `apagada`, con los rangos de `luz`, y es parcial: la que aún seguía la común parte de sus valores (ya con lo que cambie `luz` en la misma petición, y sin heredar `apagada`); `null` la devuelve a la común. `corte_c` es siempre el común (`422` aquí). `luz.apagada` solo vale para las que siguen la común. Solo con `luz_por_canal` |
 | `recirculacion.periodo_s` | 60–86400 | 1800 | Cada cuánto empieza un ciclo |
 | `recirculacion.duracion_s` | 5–3600 | 120 | Lo que dura. Menor que `periodo_s` y no mayor que `tiempos_maximos.ventilador_s` de las consignas en el momento del `PUT` (si luego se baja esa consigna, el tiempo máximo la corta igual) |
 | `recirculacion.con_niebla` | booleano | `true` | También mientras nebuliza algún atomizador (motivo `niebla`) |
@@ -2174,6 +2183,11 @@ también en los cambios de fase. Un perfil «siempre apagada» manda `apagada: t
 tramo mínimo, y la luz enciende ese minuto. Uno con horario manda `apagada: false` con sus horas. Tras
 actualizar el firmware, una placa con el tramo mínimo lo sigue teniendo hasta que se le vuelva a
 aplicar el perfil.
+
+Escribe `luces` desde el mismo sitio y al aplicar un perfil que lleve el brillo de cada tipo de luz. El
+tipo lo dice el id de la salida, que para la placa es un nombre más: `luz_azul`, `luz_roja`,
+`luz_calida` y `luz_fria`, con `_2`, `_3`… si hay varias iguales. El CO₂ para plantas cuenta como «con luz»
+si alguna está encendida dentro de su horario.
 
 #### Ciclo día y noche de las consignas (grupo `ciclo`)
 

@@ -255,6 +255,8 @@ export const CAPACIDADES = {
   ph_ec: "ph_ec",
   /** Luz siempre apagada (firmware 0.43.0): `luz.apagada` en `/api/funciones`. */
   luz_apagada: "luz_apagada",
+  /** Programación propia de cada luz (firmware 0.44.0): `luces` en `/api/funciones`. */
+  luz_por_canal: "luz_por_canal",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -490,15 +492,20 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   calentador: "Calentador",
   frio: "Frío",
   valvula_co2: "Válvula de CO₂",
+  luz_calida: "Luz cálida",
+  luz_fria: "Luz fría",
 };
 
 /**
  * Nombre para la persona de una salida: el de `NOMBRES_ACTUADOR` o, el de una añadida, su id
- * legible («atomizador_c» → «Atomizador C», «ventilador_2» → «Ventilador 2»).
+ * legible («atomizador_c» → «Atomizador C», «ventilador_2» → «Ventilador 2», «luz_calida_2» →
+ * «Luz cálida 2»).
  */
 export function nombreSalida(id: string): string {
   const conocido = NOMBRES_ACTUADOR[id];
   if (conocido) return conocido;
+  const numerada = /^(.+)_(\d+)$/.exec(id);
+  if (numerada && NOMBRES_ACTUADOR[numerada[1]]) return `${NOMBRES_ACTUADOR[numerada[1]]} ${numerada[2]}`;
   const palabras = id.split("_").filter(Boolean);
   if (palabras.length === 0) return id;
   return palabras
@@ -1056,6 +1063,20 @@ export interface FuncionesEstacion {
    * pasos de 5. Solo con la capacidad `potencia_propia`.
    */
   potencias?: Record<string, number>;
+  /**
+   * La programación propia de cada luz por su id, o `null` si sigue la común (`luz`). El corte por
+   * temperatura es siempre el común. Solo con la capacidad `luz_por_canal`.
+   */
+  luces?: Record<string, ProgramaLuz | null>;
+}
+
+/** La programación propia de una luz (`luces.<id>` de `/api/funciones`): los campos de `luz` sin el corte. */
+export interface ProgramaLuz {
+  encender_min: number;
+  apagar_min: number;
+  brillo_pct: number;
+  rampa_min: number;
+  apagada: boolean;
 }
 
 /** Los grupos de `/api/funciones` que tienen todos los firmwares con ese recurso. */
@@ -1091,6 +1112,7 @@ export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEsta
   frio?: Partial<ParamFrio>;
   co2?: Partial<ParamCo2>;
   potencias?: Record<string, number>;
+  luces?: Record<string, Partial<ProgramaLuz> | null>;
 };
 
 export interface EstadoEstacion {

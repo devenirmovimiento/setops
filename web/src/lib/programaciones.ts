@@ -417,7 +417,7 @@ export class Planificador {
         db,
       );
       const actuales = await cliente.consignas();
-      const planLuz = await prepararLuz(estacion.id, cliente, perfil);
+      const planLuz = await prepararLuz(estacion, cliente, perfil);
       const planRiego = await prepararRiego(estacion.id, cliente, perfil);
       const ponerExtras = async () => {
         const luz = planLuz && (await planLuz.aplicar({ ahora_s: this.ahora(), db }));

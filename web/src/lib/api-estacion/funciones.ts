@@ -10,7 +10,7 @@ import { aplicarCo2, validarCo2 } from "./co2";
 import { aplicarFrio, validarFrio } from "./frio";
 import { aplicarRiego, validarRiego } from "./riego";
 import { aplicarSecado, validarSecado } from "./secado";
-import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
+import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones, ProgramaLuz } from "./tipos";
 
 export const MINUTOS_DIA = 1440;
 /** La luz enciende como mucho 20 h seguidas al día (y como poco 1 min). */
@@ -38,6 +38,15 @@ export function tieneLuzRegulable(f: Pick<FuncionesEstacion, "luz">): boolean {
 /** `true` si esas funciones son de un firmware con la capacidad `luz_apagada`. */
 export function admiteLuzApagada(f: Pick<FuncionesEstacion, "luz">): boolean {
   return f.luz.apagada !== undefined;
+}
+
+/**
+ * El horario que sigue la luz con ese id (`horario_de_luz` del firmware): el suyo o, si no tiene, el
+ * común con su `apagada`. El corte por temperatura es siempre el común.
+ */
+export function luzDeSalida(f: Pick<FuncionesEstacion, "luz" | "luces">, id: string): FuncionesEstacion["luz"] {
+  const propia = f.luces?.[id];
+  return propia ? { ...propia, corte_c: f.luz.corte_c } : f.luz;
 }
 
 /** Los de fábrica de un firmware sin las capacidades `ciclo`, `luz_regulable` ni `potencia_propia`. */
@@ -113,6 +122,75 @@ function potenciaValida(v: unknown): v is number {
   );
 }
 
+const MOTIVO_TRAMO_LUZ = "la luz debe estar encendida entre 1 min y 20 h al día";
+
+/** Rango de cada campo de `luces.<id>`: los de `luz` sin el corte, que es común. */
+const RANGOS_PROGRAMA_LUZ = {
+  ...RANGOS_FUNCIONES.luz,
+  brillo_pct: RANGOS_LUZ_REGULABLE.brillo_pct,
+  rampa_min: RANGOS_LUZ_REGULABLE.rampa_min,
+} as const;
+
+function tramoLuzValido(luz: FuncionesEstacion["luz"]): boolean {
+  const tramo = duracionLuzMin(luz);
+  return tramo >= LUZ_TRAMO_MINIMO_MIN && tramo <= LUZ_TRAMO_MAXIMO_MIN;
+}
+
+/** Lo que no vale de la programación propia de una luz. */
+function validarProgramaLuz(id: string, p: ProgramaLuz): DetalleError[] {
+  const errores = Object.entries(RANGOS_PROGRAMA_LUZ).flatMap(([campo, [minimo, maximo]]) => {
+    const valor = p[campo as keyof typeof RANGOS_PROGRAMA_LUZ];
+    return Number.isInteger(valor) && valor >= minimo && valor <= maximo
+      ? []
+      : [{ campo: `luces.${id}.${campo}`, motivo: `debe estar entre ${minimo} y ${maximo}` }];
+  });
+  return errores.length > 0 || tramoLuzValido(p) ? errores : [{ campo: `luces.${id}.apagar_min`, motivo: MOTIVO_TRAMO_LUZ }];
+}
+
+/**
+ * Un `luces` parcial sobre `nuevas`, como `aplicar_luces` del firmware: `null` devuelve la luz a la
+ * común, y la que estrena programación parte de la común, sin su `apagada`.
+ */
+function aplicarLuces(nuevas: FuncionesEstacion, datos: Record<string, unknown>): DetalleError[] {
+  const errores: DetalleError[] = [];
+  const luces = nuevas.luces!;
+  for (const [id, valor] of Object.entries(datos)) {
+    const ruta = `luces.${id}`;
+    if (!Object.hasOwn(luces, id)) {
+      errores.push({ campo: ruta, motivo: "no es una luz de esta caja" });
+      continue;
+    }
+    if (valor === null) {
+      luces[id] = null;
+      continue;
+    }
+    if (!esObjeto(valor)) {
+      errores.push({ campo: ruta, motivo: "debe ser un objeto o null" });
+      continue;
+    }
+    const { encender_min, apagar_min, brillo_pct = LUZ_REGULABLE_DE_FABRICA.brillo_pct, rampa_min = 0 } = nuevas.luz;
+    const p: ProgramaLuz = luces[id] ? { ...luces[id] } : { encender_min, apagar_min, brillo_pct, rampa_min, apagada: false };
+    const suyos: DetalleError[] = [];
+    for (const [campo, v] of Object.entries(valor)) {
+      const donde = `${ruta}.${campo}`;
+      if (campo === "apagada") {
+        if (typeof v === "boolean") p.apagada = v;
+        else suyos.push({ campo: donde, motivo: "debe ser true o false" });
+      } else if (!Object.hasOwn(RANGOS_PROGRAMA_LUZ, campo)) {
+        suyos.push({ campo: donde, motivo: campo === "corte_c" ? "el corte por temperatura es común: va en luz.corte_c" : "campo desconocido" });
+      } else if (typeof v !== "number" || !Number.isInteger(v)) {
+        suyos.push({ campo: donde, motivo: "debe ser un número entero" });
+      } else {
+        p[campo as keyof typeof RANGOS_PROGRAMA_LUZ] = v;
+      }
+    }
+    if (suyos.length === 0) suyos.push(...validarProgramaLuz(id, p));
+    if (suyos.length === 0) luces[id] = p;
+    errores.push(...suyos);
+  }
+  return errores;
+}
+
 /** «08:00» de un minuto del día. */
 export function textoMinuto(minuto: number): string {
   const m = ((Math.round(minuto) % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
@@ -156,10 +234,8 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
     if (!potenciaValida(pct)) errores.push({ campo: `potencias.${id}`, motivo: MOTIVO_POTENCIA });
   }
   if (errores.length > 0) return errores;
-  const tramo = duracionLuzMin(f.luz);
-  if (tramo < LUZ_TRAMO_MINIMO_MIN || tramo > LUZ_TRAMO_MAXIMO_MIN) {
-    errores.push({ campo: "luz.apagar_min", motivo: "la luz debe estar encendida entre 1 min y 20 h al día" });
-  }
+  if (!tramoLuzValido(f.luz)) errores.push({ campo: "luz.apagar_min", motivo: MOTIVO_TRAMO_LUZ });
+  for (const [id, p] of Object.entries(f.luces ?? {})) if (p) errores.push(...validarProgramaLuz(id, p));
   if (f.recirculacion.duracion_s >= f.recirculacion.periodo_s) {
     errores.push({ campo: "recirculacion.duracion_s", motivo: "debe ser menor que periodo_s" });
   }
@@ -299,6 +375,8 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
       }
       continue;
     }
+    // Solo con la capacidad `luz_por_canal`: al final, porque parte de la común ya cambiada.
+    if (grupo === "luces" && nuevas.luces) continue;
     if (!(GRUPOS as readonly string[]).includes(grupo)) {
       errores.push({ campo: grupo, motivo: "grupo desconocido" });
       continue;
@@ -335,6 +413,10 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
         (nuevas[g] as Record<string, number | boolean>)[campo] = valor;
       }
     }
+  }
+  if ("luces" in cuerpo && nuevas.luces) {
+    if (esObjeto(cuerpo.luces)) errores.push(...aplicarLuces(nuevas, cuerpo.luces));
+    else errores.push({ campo: "luces", motivo: "debe ser un objeto" });
   }
   if (errores.length > 0) return { ok: false, detalles: errores };
   const finales = validarFunciones(nuevas, maxVentilador_s);

@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import type { HorarioLuz } from "./horario-luz";
+import type { LucesPerfil } from "./luces-perfil";
 import { listarPerfiles, type Perfil } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, type Programacion } from "./programaciones";
 import {
@@ -69,7 +70,7 @@ export interface SalidaFlujo {
 }
 
 /** Lo que el flujo enseña de cada perfil, por su id. */
-export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz" | "riego_umbral_pct" | "agua">>;
+export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz" | "luces" | "riego_umbral_pct" | "agua">>;
 
 export interface NodoFlujo {
   /** Posición de la fase en la receta, desde 0. */
@@ -83,6 +84,8 @@ export interface NodoFlujo {
   perfil_nombre: string;
   /** El horario de luz de su perfil, si lleva. */
   luz?: HorarioLuz | null;
+  /** El brillo de cada tipo de luz, si lo dice. */
+  luces?: LucesPerfil | null;
   /** Su umbral de riego, si lleva. */
   riego_umbral_pct?: number | null;
   /** Su franja de pH y EC del agua, si lleva. */
@@ -103,6 +106,7 @@ export function nodosDeReceta(receta: Receta, perfiles: PerfilesDeFlujo): NodoFl
     perfil: f.perfil,
     perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "perfil que ya no existe",
     luz: perfiles.get(f.perfil)?.luz ?? null,
+    luces: perfiles.get(f.perfil)?.luces ?? null,
     riego_umbral_pct: perfiles.get(f.perfil)?.riego_umbral_pct ?? null,
     agua: perfiles.get(f.perfil)?.agua ?? null,
     cultivos: [],

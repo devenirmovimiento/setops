@@ -58,6 +58,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
+import { hayLucesDeColores } from "@/lib/luces-instaladas";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPO_POR_DEFECTO, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
 import { seEnsenaElTipo } from "../componentes/chip-tipo";
@@ -263,8 +264,9 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const desdePedido = /^\d{4}-\d{2}-\d{2}$/.test(uno("desde") ?? "") ? uno("desde")! : null;
   const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
 
-  const perfilesEnteros = listarPerfiles();
-  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz, riego_umbral_pct: p.riego_umbral_pct, agua: p.agua }));
+  const deColores = hayLucesDeColores();
+  const perfilesEnteros = listarPerfiles().map((p) => (deColores ? p : { ...p, luces: null }));
+  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz, luces: p.luces, riego_umbral_pct: p.riego_umbral_pct, agua: p.agua }));
   const nombres: PerfilesDeFlujo = new Map(perfiles.map((p) => [p.id, p]));
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();

@@ -19,6 +19,8 @@ import {
 import { CO2_MARGEN_PPM, CO2_PULSOS_SIN_SUBIDA, CO2_TECHO_PPM } from "./api-estacion/co2";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
 import { leerCamposLuz, type HorarioLuz } from "./horario-luz";
+import { CAMPOS_LUCES, campoLuz, leerCamposLuces, type LucesPerfil } from "./luces-perfil";
+import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "./tipos-luz";
 import { CAMPOS_FRANJA, leerCamposFranja, type FranjaAgua } from "./franja-agua";
 import { CAMPO_UMBRAL_RIEGO, leerCampoUmbral } from "./umbral-riego";
 
@@ -315,6 +317,8 @@ export interface PerfilDelFormulario {
   noche: { activa: boolean; dia_desde: string; noche_desde: string; consignas: ConsignasParciales } | null;
   /** El horario de luz (`null`, no la toca), o `undefined` si el formulario no lo trae. */
   luz: HorarioLuz | null | undefined;
+  /** El brillo de cada tipo de luz (`null`, no las distingue), o `undefined` si el formulario no lo trae. */
+  luces: LucesPerfil | null | undefined;
   /** El umbral de riego (`null`, no toca el riego), o `undefined` si el formulario no lo trae. */
   riego_umbral_pct: number | null | undefined;
   /** La franja del agua (`null`, sin ella), o `undefined` si el formulario no la trae. */
@@ -327,7 +331,8 @@ export interface PerfilDelFormulario {
  * Lee un formulario de perfil: los campos de un perfil por su ruta (`humedad.objetivo_pct`…), la
  * casilla `noche_activa` (valor `si`), las horas `noche.dia_desde` y `noche.noche_desde` y los
  * campos de noche con el prefijo `noche.`; y el horario de luz, en `luz_modo`, `luz.encender_min` y
- * `luz.apagar_min` (src/lib/horario-luz.ts); y el umbral de riego, en `riego_umbral_pct`
+ * `luz.apagar_min` (src/lib/horario-luz.ts); el brillo de cada tipo de luz, en `luces.*`
+ * (src/lib/luces-perfil.ts); y el umbral de riego, en `riego_umbral_pct`
  * (src/lib/umbral-riego.ts); y la franja del agua, en `CAMPOS_FRANJA` (src/lib/franja-agua.ts). Lo usan «Guardar como perfil propio» de una estación y
  * la página «Perfiles», que tienen los mismos campos.
  */
@@ -358,15 +363,17 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
       ? { activa, dia_desde: texto("noche.dia_desde"), noche_desde: texto("noche.noche_desde"), consignas: leidoNoche.cambio }
       : null;
   const luz = datos.has("luz_modo") ? leerCamposLuz(texto("luz_modo"), texto("luz.encender_min"), texto("luz.apagar_min")) : null;
+  const luces = datos.has(campoLuz("azul")) ? leerCamposLuces(texto, luz?.ok ? luz.luz : null) : null;
   const riego = datos.has(CAMPO_UMBRAL_RIEGO) ? leerCampoUmbral(texto(CAMPO_UMBRAL_RIEGO)) : null;
   const agua = datos.has(CAMPOS_FRANJA.ph.minimo) ? leerCamposFranja(texto) : null;
   return {
     consignas: leido.cambio,
     noche,
     luz: luz?.ok ? luz.luz : undefined,
+    luces: luces?.ok ? luces.luces : undefined,
     riego_umbral_pct: riego?.ok ? riego.umbral : undefined,
     agua: agua?.ok ? agua.franja : undefined,
-    errores: [...leido.errores, ...(luz && !luz.ok ? luz.detalles : []), ...(riego && !riego.ok ? riego.detalles : []), ...(agua && !agua.ok ? agua.detalles : []), ...erroresNoche],
+    errores: [...leido.errores, ...(luz && !luz.ok ? luz.detalles : []), ...(luces && !luces.ok && luz?.ok !== false ? luces.detalles : []), ...(riego && !riego.ok ? riego.detalles : []), ...(agua && !agua.ok ? agua.detalles : []), ...erroresNoche],
   };
 }
 
@@ -506,6 +513,9 @@ export function mensajeDeDetalle(d: DetalleError): string {
   // Su horario de luz.
   if (d.campo === "luz.encender_min") return `Enciende la luz: ${d.motivo}`;
   if (d.campo === "luz.apagar_min") return `Apaga la luz: ${d.motivo}`;
+  if (d.campo === CAMPOS_LUCES.encender) return `Encienden las luces de color: ${d.motivo}`;
+  if (d.campo === CAMPOS_LUCES.apagar) return `Apagan las luces de color: ${d.motivo}`;
+  for (const t of TIPOS_LUZ) if (d.campo === campoLuz(t)) return `${DATOS_TIPO_LUZ[t].nombre}: ${d.motivo}`;
   if (d.campo === CAMPO_UMBRAL_RIEGO) return `Umbral de riego: ${d.motivo}`;
   if (d.campo === CAMPOS_FRANJA.ph.minimo) return `pH mínimo: ${d.motivo}`;
   if (d.campo === CAMPOS_FRANJA.ph.maximo) return `pH máximo: ${d.motivo}`;

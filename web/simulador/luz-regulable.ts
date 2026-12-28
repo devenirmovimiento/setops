@@ -42,6 +42,11 @@ export function repartirPotencias(
   );
 }
 
+/** La programación de cada luz de la composición: la suya si la tenía; si no, `null` (`ajustar_luces`). */
+export function repartirLuces(salidas: readonly SalidaModelo[], antes: FuncionesEstacion["luces"]): NonNullable<FuncionesEstacion["luces"]> {
+  return Object.fromEntries(salidas.filter((s) => s.funcion === "luz").map((s) => [s.id, antes?.[s.id] ?? null]));
+}
+
 /** Las funciones con el brillo, la rampa y el corte de fábrica. */
 export function conLuzRegulable(f: FuncionesEstacion): FuncionesEstacion {
   return { ...f, luz: { ...f.luz, ...LUZ_REGULABLE_DE_FABRICA } };

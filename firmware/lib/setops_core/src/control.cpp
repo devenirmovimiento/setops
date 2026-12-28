@@ -1026,8 +1026,8 @@ void LazoControl::decidir_frio(const EntradasControl& entradas, const Consignas&
   }
 }
 
-// Luz: encendida dentro de su horario si la placa tiene hora, a su brillo y con su rampa si se
-// regula por PWM. La pausa de mantenimiento no la apaga (quien abre la caja necesita ver); fuera
+// Luz: encendida dentro de su horario (el suyo o el común, horario_de_luz()) si la placa tiene
+// hora, a su brillo y con su rampa si se regula por PWM. La pausa de mantenimiento no la apaga (quien abre la caja necesita ver); fuera
 // de servicio sí. El SHT45 solo puede apagarla: por encima de `luz.corte_c` (también en una
 // prueba, con histéresis) y, si está declarada como que calienta, sin lecturas. Si el sensor cae
 // con la luz cortada, sigue cortada hasta que vuelva a medir. Sin hora, apagada (`sin_hora`): es el estado seguro y se arregla en el
@@ -1035,8 +1035,6 @@ void LazoControl::decidir_frio(const EntradasControl& entradas, const Consignas&
 void LazoControl::decidir_luces(const EntradasControl& entradas, const char* motivo_parada) {
   const uint32_t ahora = entradas.ahora_s;
   const bool fuera = entradas.fuera_de_servicio;
-  const bool dentro =
-      entradas.hora_valida && luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia);
   if (entradas.sht45_ok) {
     const double corte = std::min<double>(entradas.funciones.luz.corte_c, TEMPERATURA_TECHO_LUZ_C);
     if (entradas.temperatura_c > corte) {
@@ -1045,14 +1043,16 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
       sobre_corte_luz_ = false;
     }
   }
-  const int brillo = brillo_luz_pct(entradas.funciones.luz,
-                                    entradas.minuto_del_dia * 60 + entradas.segundo_del_minuto);
   for (int i = 0; i < cuantas_extras_; i++) {
     if (config_extras_[i].funcion != Funcion::Luz) continue;
     if (!config_extras_[i].instalada) {
       sin_instalar(i, ahora, LUZ_MAXIMA_S, LUZ_PAUSA_S);
       continue;
     }
+    const HorarioLuz horario = horario_de_luz(entradas.funciones, config_extras_[i].id);
+    const bool dentro = entradas.hora_valida && luz_dentro(horario, entradas.minuto_del_dia);
+    const int brillo =
+        brillo_luz_pct(horario, entradas.minuto_del_dia * 60 + entradas.segundo_del_minuto);
     GuardaTiempo& guarda = guarda_extras_[i];
     const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
     const bool en_prueba = mando != Mando::Lazo;
@@ -1076,7 +1076,7 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
     // En una prueba, el brillo de día: a la hora que sea y sin rampa.
     extra.potencia_pct = !encendida                     ? 0
                          : !config_extras_[i].regulable ? LUZ_BRILLO_MAXIMO_PCT
-                         : en_prueba                    ? entradas.funciones.luz.brillo_pct
+                         : en_prueba                    ? horario.brillo_pct
                                                         : brillo;
     const bool corte = !en_prueba && !encendida && motivo_luz == motivo::SOBRETEMPERATURA;
     if (corte && !extra.corte) extra.corte_desde_s = ahora;
@@ -1269,7 +1269,10 @@ void LazoControl::decidir_co2(const EntradasControl& entradas, const Consignas& 
   for (int i = 0; i < cuantas_extras_; i++) {
     if (config_extras_[i].funcion != Funcion::Luz || !config_extras_[i].instalada) continue;
     hay_luces = true;
-    alguna_luz = alguna_luz || salidas_.extras[i].estado.encendido;
+    alguna_luz = alguna_luz ||
+                 (salidas_.extras[i].estado.encendido &&
+                  luz_dentro(horario_de_luz(entradas.funciones, config_extras_[i].id),
+                             entradas.minuto_del_dia));
   }
   bool atendida = false;
   for (int i = 0; i < cuantas_extras_; i++) {
@@ -1291,8 +1294,10 @@ void LazoControl::decidir_co2(const EntradasControl& entradas, const Consignas& 
     e.sensor_ok = entradas.scd40_instalado && entradas.scd40_ok;
     e.co2_ppm = entradas.co2_ppm;
     e.autocalibracion = entradas.co2_autocalibracion;
-    e.luz = entradas.hora_valida && luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia) &&
-            (!hay_luces || alguna_luz);
+    // Con luces, alguna encendida dentro de su horario; sin ninguna, manda el horario común.
+    e.luz = entradas.hora_valida &&
+            (hay_luces ? alguna_luz
+                       : luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia));
     e.hay_extraccion = hay_extraccion(entradas);
     e.ventilando = ventilando_;
     e.minimo_ppm = consignas.co2_minimo_ppm;

@@ -113,6 +113,28 @@ describe("esquema de la caja según su composición (src/lib/esquema-caja.ts)", 
     );
   });
 
+  it("cuatro luces de colores: cada una con su tipo y su rótulo sobre la tapa, y el ventilador interior no las pisa", () => {
+    const luz = (encendido: boolean) => salida(encendido, encendido ? "horario" : "fuera_de_horario", { funcion: "luz" });
+    const sinLuz = Object.fromEntries(Object.entries(OCHO.actuadores as Record<string, EstadoActuador>).filter(([id]) => id !== "luz"));
+    const caja = conActuadores({ ...sinLuz, luz_azul: luz(true), luz_roja: luz(false), luz_calida: luz(true), luz_fria: luz(true) });
+    const e = esquemaDeEstado(caja, contextoDe(caja, CONSIGNAS));
+    const luces = e.piezas.filter((p) => p.clase === "luz");
+    expect(luces.map((p) => [p.tipoLuz, p.rotulo, p.rotuloArriba])).toEqual([
+      ["azul", "Azul", true],
+      ["roja", "Roja", true],
+      ["calida", "Cálida", true],
+      ["fria", "Fría", true],
+    ]);
+    const otras = e.piezas.filter((p) => p.clase !== "luz");
+    expect(otras.every((p) => !p.rotuloArriba && p.tipoLuz === null)).toBe(true);
+    for (const l of luces) {
+      expect(l.x).toBeGreaterThan(0);
+      expect(l.x).toBeLessThan(ANCHO_ESQUEMA);
+      for (const o of [...otras, ...luces.filter((x) => x !== l)]) expect(Math.hypot(o.x - l.x, o.y - l.y), `${l.id}/${o.id}`).toBeGreaterThanOrEqual(30);
+    }
+    expect(e.resumen).toContain("4 luces (azul, roja, cálida y fría)");
+  });
+
   it("sin luz: ni pieza de luz ni haz", () => {
     const e = esquema(CUATRO);
     expect(e.piezas.some((p) => p.clase === "luz")).toBe(false);

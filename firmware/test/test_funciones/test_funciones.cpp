@@ -321,7 +321,7 @@ void test_get_y_put_de_funciones() {
       "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
-      "\"pausa_s\":300}}},\"potencias\":{}}",
+      "\"pausa_s\":300}}},\"potencias\":{},\"luces\":{}}",
       r.cuerpo.c_str());
   r = put_funciones("{\"luz\":{\"encender_min\":420}}");
   TEST_ASSERT_EQUAL(200, r.codigo);

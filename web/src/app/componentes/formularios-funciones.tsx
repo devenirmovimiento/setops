@@ -7,14 +7,17 @@
 import { useActionState, useState, type ReactElement, type ReactNode } from "react";
 import { duracion } from "@/lib/duracion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
+import { DATOS_TIPO_LUZ, tipoDeLuz } from "@/lib/tipos-luz";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import type { EstadoRellenado, FuncionesEstacion, NivelDeposito } from "@/lib/api-estacion/tipos";
 import {
   AYUDAS_FUNCIONES,
+  MODOS_PROGRAMA_LUZ,
   leerGrupoFunciones,
   mensajeDeDetalleFunciones,
   valoresFuncionesDe,
   type GrupoFuncion,
+  type ValoresLuzPropia,
   type ValoresFunciones,
 } from "@/lib/funciones-formulario";
 import {
@@ -27,6 +30,7 @@ import { Explicacion, MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { BarraAplicar } from "./barra-aplicar";
 import { Campo as CampoPrimitiva, CampoCasilla } from "./campo";
+import { IconoSalida } from "./estado-actuador";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 import { useBaseEditable } from "./usar-base-editable";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -99,9 +103,12 @@ export function FormularioLuz({
   estacionId,
   funciones,
   regulada,
+  comun = false,
 }: {
   estacionId: number;
   funciones: FuncionesEstacion;
+  /** Hay luces que se programan aparte: este horario es el de las que siguen el común. */
+  comun?: boolean;
   /** Si alguna luz de la caja se regula por PWM; sin saberlo, `undefined`. */
   regulada?: boolean;
 }) {
@@ -113,7 +120,7 @@ export function FormularioLuz({
       <input type="hidden" name="grupo" value="luz" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
       <fieldset>
-        <legend>{v.brillo === undefined ? "Horario de la luz" : "Horario y brillo de la luz"}</legend>
+        <legend>{v.brillo === undefined ? "Horario de la luz" : comun ? "Horario y brillo comunes" : "Horario y brillo de la luz"}</legend>
         <div className="campos">
           <Campo id="luz-encender" etiqueta="Enciende a las" ayuda="Hora local de la web." errores={f.errorDe("luz.encender_min")} cambiado={v.encender !== f.valoresBase.encender}>
             <input
@@ -208,6 +215,96 @@ export function FormularioLuz({
           ) : null}
         </Explicacion>
       </fieldset>
+      <BarraAplicar
+        enviando={f.enviando}
+        modificado={f.modificado}
+        cambios={cambiosDe(f.valores, f.valoresBase)}
+        errores={f.hayErrores}
+        deshacer={() => f.setValores(f.valoresBase)}
+      />
+      <MensajeResultado resultado={f.resultado} />
+    </form>
+  );
+}
+
+/**
+ * La programación de cada luz (capacidad `luz_por_canal`): con el horario común, con el suyo (horas,
+ * brillo y rampa) o siempre apagada. Todas en un formulario, para repartir el brillo de una vez.
+ */
+export function FormularioLuces({
+  estacionId,
+  funciones,
+  sinRegular = [],
+}: {
+  estacionId: number;
+  funciones: FuncionesEstacion;
+  /** Las que no se regulan por PWM: van al 100 % y sin rampa. */
+  sinRegular?: readonly string[];
+}) {
+  const f = useFormularioGrupo("luces", funciones);
+  const cambiar = (id: string, cambio: Partial<ValoresLuzPropia>) => f.setValores((x) => ({ ...x, [id]: { ...x[id], ...cambio } }));
+  return (
+    <form {...f.accion} className="formulario-consignas" data-funcion="luces" noValidate>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <input type="hidden" name="grupo" value="luces" />
+      <input type="hidden" name="original" value={JSON.stringify(f.base)} />
+      <p className="ayuda">
+        Programa cada luz por su lado: sus horas, su brillo y su amanecer. El corte por temperatura es el mismo para todas y se
+        pone en el horario común.
+      </p>
+      {Object.entries(f.valores).map(([id, v]) => {
+        const b = f.valoresBase[id];
+        const tipo = tipoDeLuz(id);
+        const campo = (k: keyof ValoresLuzPropia) => ({
+          id: `luces-${id}-${k}`,
+          name: `luz_${k}:${id}`,
+          value: v[k],
+          onChange: (e: { target: { value: string } }) => cambiar(id, { [k]: e.target.value }),
+        });
+        const cambiado = (k: keyof ValoresLuzPropia) => v.modo !== b.modo || v[k] !== b[k];
+        return (
+          <fieldset key={id} data-programa-luz={id}>
+            <legend>
+              <IconoSalida id={id} funcion="luz" /> {nombreSalida(id)}
+              {tipo ? <span className="ayuda"> · {DATOS_TIPO_LUZ[tipo].emite}</span> : null}
+            </legend>
+            <div className="campos">
+              <Campo id={`luces-${id}-modo`} etiqueta="Cómo va" ayuda={undefined} errores={f.errorDe(`luces.${id}`)} cambiado={v.modo !== b.modo}>
+                <select {...campo("modo")}>
+                  {MODOS_PROGRAMA_LUZ.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.texto}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              {v.modo === "propia" ? (
+                <>
+                  <Campo id={`luces-${id}-encender`} etiqueta="Enciende a las" ayuda={undefined} errores={f.errorDe(`luces.${id}.encender_min`)} cambiado={cambiado("encender")}>
+                    <input {...campo("encender")} type="time" step={60} />
+                  </Campo>
+                  <Campo id={`luces-${id}-apagar`} etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} errores={f.errorDe(`luces.${id}.apagar_min`)} cambiado={cambiado("apagar")}>
+                    <input {...campo("apagar")} type="time" step={60} />
+                  </Campo>
+                  <Campo
+                    id={`luces-${id}-brillo`}
+                    etiqueta="Brillo"
+                    unidad="%"
+                    ayuda={sinRegular.includes(id) ? "No se regula por PWM: va al 100 %. Se cambia en «Placa y composición»." : AYUDAS_FUNCIONES.brillo_propio}
+                    errores={f.errorDe(`luces.${id}.brillo_pct`)}
+                    cambiado={cambiado("brillo")}
+                  >
+                    <input {...campo("brillo")} inputMode="numeric" autoComplete="off" />
+                  </Campo>
+                  <Campo id={`luces-${id}-rampa`} etiqueta="Amanecer y atardecer" unidad="min" ayuda={AYUDAS_FUNCIONES.rampa} errores={f.errorDe(`luces.${id}.rampa_min`)} cambiado={cambiado("rampa")}>
+                    <input {...campo("rampa")} inputMode="numeric" autoComplete="off" />
+                  </Campo>
+                </>
+              ) : null}
+            </div>
+          </fieldset>
+        );
+      })}
       <BarraAplicar
         enviando={f.enviando}
         modificado={f.modificado}

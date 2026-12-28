@@ -460,6 +460,11 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
     // La cifra de una tesela (32 px, seminegra: texto grande) va del color de su magnitud.
     [s, "superficie-hundida", "cifra de una tesela"],
   ]),
+  ...(["luz-azul", "luz-roja", "luz-calida", "luz-fria"] as const).flatMap((l): [string, string, string][] => [
+    [l, "superficie-papel", "una luz en el esquema de la caja y su uso"],
+    [l, "superficie-hundida", "el icono de una luz en su lista"],
+    [l, "exito-fondo", "el icono de una luz encendida en su lista"],
+  ]),
   ...(["categoria-1", "categoria-2", "categoria-3", "categoria-4"] as const).map((c): [string, string, string] => [
     c,
     "superficie-papel",

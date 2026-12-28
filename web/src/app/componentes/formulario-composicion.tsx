@@ -69,6 +69,7 @@ import { AvisoSeguridadCo2 } from "./aviso-co2";
 import { Chip } from "./chip";
 import { Plegable } from "./plegable";
 import { useAccionFormulario } from "./usar-accion-formulario";
+import { DATOS_TIPO_LUZ, TIPOS_LUZ, idDeTipoLuz, tipoDeLuz, type TipoLuz } from "@/lib/tipos-luz";
 
 interface Base {
   composicion: ComposicionEstacion;
@@ -846,6 +847,30 @@ export function FormularioComposicion({
               </select>
             </Campo>
           </div>
+          {valores.nueva.funcion === "luz" ? (
+            <Campo
+              etiqueta="Color de la luz"
+              ayuda="Pone el id, y con él la web la distingue en el dibujo de la caja, en su uso y en los perfiles. Una salida por color: se añaden de una en una."
+            >
+              <select
+                id="composicion-nueva-tipo-luz"
+                value={tipoDeLuz(valores.nueva.id) ?? ""}
+                onChange={(e) =>
+                  setValores((v) => {
+                    const tipo = (e.target.value || null) as TipoLuz | null;
+                    return { ...v, nueva: { ...v.nueva, id: idDeTipoLuz(tipo, v.salidas.map((s) => s.id)), ...(tipo ? { pidePwm: true } : {}) } };
+                  })
+                }
+              >
+                <option value="">Blanca, o sin distinguir</option>
+                {TIPOS_LUZ.map((t) => (
+                  <option key={t} value={t}>
+                    {DATOS_TIPO_LUZ[t].corto} ({DATOS_TIPO_LUZ[t].emite})
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          ) : null}
           {valores.nueva.funcion === "rellenado" ? (
             <p className={alcance.depositoSensor === false ? "error" : "ayuda"} data-bomba-flotador>
               La bomba de rellenado se para con el flotador del depósito: la estación no la deja montar sin él

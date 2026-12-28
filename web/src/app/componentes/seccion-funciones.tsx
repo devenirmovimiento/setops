@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import { maximoDe, minimoCo2 } from "@/lib/api-estacion/consignas";
+import { luzDeSalida } from "@/lib/api-estacion/funciones";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import { textoEstadoCo2 } from "@/lib/api-estacion/co2";
@@ -25,11 +26,11 @@ import {
 import { duracion } from "@/lib/duracion";
 import { enlaceCon } from "@/lib/vista";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import { resumenBrillo, resumenLuz } from "@/lib/funciones-formulario";
+import { resumenBrillo, resumenLuces, resumenLuz } from "@/lib/funciones-formulario";
 import { rutaPagina, rutaSeccion } from "@/lib/secciones-estacion";
 import Link from "./enlace";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
-import { FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
+import { FormularioLuces, FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
 import { FormularioRiego } from "./formulario-riego";
 import { FormularioSecado } from "./formulario-secado";
 import { FormularioCo2 } from "./formulario-co2";
@@ -120,17 +121,34 @@ export function SeccionFunciones({
       const nombres = suyas.map((s) => s.nombre).join(", ");
       if (g === "luz") {
         const sinHora = estado.hora && !estado.hora.valida;
+        const programables = tieneCapacidad(estacion, CAPACIDADES.luz_por_canal) ? suyas.filter((s) => funciones.luces?.[s.id] !== undefined) : [];
+        const propias = programables.some((s) => funciones.luces?.[s.id]);
+        const encendidaAlguna = suyas.some((s) => !luzDeSalida(funciones, s.id).apagada);
         return (
           <div key={g} className="bloque-funcion pila" data-bloque-funcion="luz">
             <p className="meta">
-              {nombres}: {funciones.luz.apagada ? "" : "encendida "}{[resumenLuz(funciones.luz), resumenBrillo(funciones.luz)].filter(Boolean).join(", ")}.
-              {sinHora && !funciones.luz.apagada ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
+              {propias ? (
+                <span data-resumen-luces>{resumenLuces(funciones)}. Horario común: </span>
+              ) : (
+                `${nombres}: `
+              )}
+              {funciones.luz.apagada ? "" : "encendida "}{[resumenLuz(funciones.luz), resumenBrillo(funciones.luz)].filter(Boolean).join(", ")}.
+              {sinHora && encendidaAlguna ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
             </p>
             <FormularioLuz
               estacionId={estacion.id}
               funciones={funciones}
+              comun={programables.length > 1 || propias}
               {...(composicion ? { regulada: suyas.some((s) => composicion.salidas[s.id]?.pwm) } : {})}
             />
+            {/* Con una sola luz sobra: su horario es el común, salvo que ya tenga el suyo. */}
+            {programables.length > 1 || propias ? (
+              <FormularioLuces
+                estacionId={estacion.id}
+                funciones={funciones}
+                sinRegular={composicion ? programables.filter((s) => !composicion.salidas[s.id]?.pwm).map((s) => s.id) : []}
+              />
+            ) : null}
           </div>
         );
       }
@@ -245,7 +263,7 @@ export function SeccionFunciones({
       ayuda={
         <Ayuda>
           Ajustes de la caja que no dependen del cultivo: se guardan en la placa, se aplican sin reiniciar y los perfiles
-          no los tocan, salvo el horario de la luz si el perfil lleva uno.
+          no los tocan, salvo la luz: su horario y el brillo de cada color, si el perfil los lleva.
         </Ayuda>
       }
     >

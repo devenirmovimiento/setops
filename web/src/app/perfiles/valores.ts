@@ -6,6 +6,7 @@ import { CONSIGNAS_DE_FABRICA, LAZOS } from "@/lib/api-estacion/consignas";
 import { CAMPOS, esDePerfil, rutaNoRegular, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
 import { camposDeFranja } from "@/lib/franja-agua";
 import { camposDeLuz } from "@/lib/horario-luz";
+import { camposDeLuces } from "@/lib/luces-perfil";
 import { DIA_DESDE_POR_DEFECTO_MIN, NOCHE_DESDE_POR_DEFECTO_MIN, type Perfil } from "@/lib/perfiles";
 import { CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import type { ValoresPerfil } from "./acciones";
@@ -27,7 +28,7 @@ function campos(consignas: ConsignasPerfil, prefijo = ""): ValoresPerfil {
  * variante de noche, la de partida: las mismas consignas, de 8:00 a 20:00 y desactivada.
  */
 export function valoresDePerfil(
-  perfil: Pick<Perfil, "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua" | "descripcion">,
+  perfil: Pick<Perfil, "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua" | "luces" | "descripcion">,
   nombre: string,
 ): ValoresPerfil {
   const noche = perfil.noche;
@@ -36,6 +37,7 @@ export function valoresDePerfil(
     descripcion: perfil.descripcion,
     ...campos(perfil.consignas),
     ...camposDeLuz(perfil.luz),
+    ...camposDeLuces(perfil.luces),
     [CAMPO_UMBRAL_RIEGO]: perfil.riego_umbral_pct == null ? "" : String(perfil.riego_umbral_pct),
     ...camposDeFranja(perfil.agua),
     noche_activa: noche?.activa ? "si" : "",

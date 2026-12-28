@@ -377,6 +377,21 @@ su propia fuente y la masa común, en una salida con MOSFET o relé.
 - **Cuatro canales PWM** para toda la caja, entre ventiladores y luces. Si no llegan, la web dice
   cuáles lo piden y se desmarca la que no haga falta regular.
 
+**Varias luces de colores** (firmware 0.44.0). Azul (460 nm), roja (620–660 nm), blanca cálida (3000 K) y
+blanca fría (6500 K), cada una en su salida, con su horario y su brillo:
+
+- **Un MOSFET por color**, de canal N y nivel lógico, montado como arriba: 100–220 Ω en la puerta y 10 kΩ de
+  puerta a masa en cada uno, para que ninguna encienda mientras la placa arranca. El `+` de todas las tiras
+  va a la fuente y cada `−`, a su drenador.
+- **Pines**: cualquiera libre de 13, 16, 17, 18, 19 y 23. El 14 y el 12 no: cambian de estado al arrancar.
+- **Los cuatro canales PWM** se los llevan ellas si las cuatro se regulan: el ventilador tiene que ir
+  entonces por relé, o una de ellas todo o nada.
+- **La fuente**, para la suma de las cuatro a la vez, con su fusible y la masa común con el ESP32. Si las
+  tiras son de tensiones distintas, una fuente para cada tensión, todas con la masa común.
+- **En la web**, «Placa y composición», «Añadir una salida»: función «Luz» y su color, que pone el id
+  (`luz_azul`, `luz_roja`, `luz_calida`, `luz_fria`). Dalas de alta con ellas ya cableadas y prueba cada una.
+- El azul intenso daña la vista: no lo mires de frente y apágalo para trabajar dentro.
+
 **Una luz calienta.** Por encima de la temperatura de corte (35 °C como mucho, y se puede bajar)
 se apagan todas las luces y vuelven 2 °C por debajo. Si es un foco que calienta la caja, marca «Es un
 foco que calienta la caja»: así se apaga también cuando falla el SHT45. Pon el driver y la fuente

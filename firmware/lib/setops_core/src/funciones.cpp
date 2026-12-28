@@ -74,6 +74,9 @@ const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "sec
 // Aparte de los de arriba: sus campos son los ids de los ventiladores añadidos.
 const char* const GRUPO_POTENCIAS = "potencias";
 
+// Y este: sus campos son los ids de las luces, cada uno con su programación o `null`.
+const char* const GRUPO_LUCES = "luces";
+
 const char* const PREFIJO_NOCHE = "ciclo.noche";
 
 // Pasa a `errores` los de unas consignas de noche, con su campo detrás de `ciclo.noche.`.
@@ -165,6 +168,130 @@ void aplicar_potencias(Funciones& f, JsonVariantConst grupo, bool estricto,
   }
 }
 
+LuzSalida* buscar_luz(Funciones& f, const char* id) {
+  for (int i = 0; i < f.cuantas_luces && i < MAX_EXTRAS; i++) {
+    if (std::strcmp(f.luces[i].id, id) == 0) return &f.luces[i];
+  }
+  return nullptr;
+}
+
+void poner_id(LuzSalida& luz, const char* id) {
+  std::strncpy(luz.id, id, sizeof(luz.id) - 1);
+  luz.id[sizeof(luz.id) - 1] = '\0';
+}
+
+struct CampoLuz {
+  const char* nombre;
+  int minimo;
+  int maximo;
+  int HorarioLuz::*valor;
+};
+
+const CampoLuz CAMPOS_LUZ[] = {
+    {"encender_min", 0, MINUTOS_DIA - 1, &HorarioLuz::encender_min},
+    {"apagar_min", 0, MINUTOS_DIA - 1, &HorarioLuz::apagar_min},
+    {"brillo_pct", LUZ_BRILLO_MINIMO_PCT, LUZ_BRILLO_MAXIMO_PCT, &HorarioLuz::brillo_pct},
+    {"rampa_min", 0, LUZ_RAMPA_MAXIMA_MIN, &HorarioLuz::rampa_min},
+};
+
+const char* const MOTIVO_TRAMO_LUZ = "la luz debe estar encendida entre 1 min y 20 h al día";
+
+bool tramo_luz_valido(const HorarioLuz& horario) {
+  const int tramo = duracion_luz_min(horario);
+  return tramo >= LUZ_TRAMO_MINIMO_MIN && tramo <= LUZ_TRAMO_MAXIMO_MIN;
+}
+
+// Los campos de la programación de una luz, sobre la que ya tiene en `horario`.
+void aplicar_campos_luz(HorarioLuz& horario, JsonObjectConst campos, const std::string& base,
+                        bool estricto, std::vector<DetalleError>& errores) {
+  for (JsonPairConst dato : campos) {
+    const char* nombre = dato.key().c_str();
+    const std::string donde = base + "." + nombre;
+    JsonVariantConst valor = dato.value();
+    if (std::strcmp(nombre, "apagada") == 0) {
+      if (valor.is<bool>()) {
+        horario.apagada = valor.as<bool>();
+      } else {
+        errores.push_back({donde, "debe ser true o false"});
+      }
+      continue;
+    }
+    const CampoLuz* campo = nullptr;
+    for (const CampoLuz& c : CAMPOS_LUZ) {
+      if (std::strcmp(c.nombre, nombre) == 0) campo = &c;
+    }
+    if (campo == nullptr) {
+      if (estricto) {
+        errores.push_back({donde, std::strcmp(nombre, "corte_c") == 0
+                                      ? "el corte por temperatura es común: va en luz.corte_c"
+                                      : "campo desconocido"});
+      }
+      continue;
+    }
+    const double numero = valor.is<double>() && !valor.is<bool>() ? valor.as<double>() : NAN;
+    if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+      errores.push_back({donde, "debe ser un número entero"});
+    } else if (numero < campo->minimo || numero > campo->maximo) {
+      errores.push_back({donde, "debe estar entre " + std::to_string(campo->minimo) + " y " +
+                                    std::to_string(campo->maximo)});
+    } else {
+      horario.*(campo->valor) = static_cast<int>(std::lround(numero));
+    }
+  }
+}
+
+// `luces`: con `estricto` (la API), solo las de las luces de la caja (ajustar_luces() les pone su
+// elemento al arrancar); `null` la devuelve a la programación común y un objeto parcial cambia la
+// suya, que parte de la común si no tenía. Al leer la NVS se crean, y una que no se entiende se
+// ignora: esa luz sigue la común.
+void aplicar_luces(Funciones& f, JsonVariantConst grupo, bool estricto,
+                   std::vector<DetalleError>& errores) {
+  if (!grupo.is<JsonObjectConst>()) {
+    if (estricto) errores.push_back({GRUPO_LUCES, "debe ser un objeto"});
+    return;
+  }
+  for (JsonPairConst dato : grupo.as<JsonObjectConst>()) {
+    const char* id = dato.key().c_str();
+    const std::string donde = ruta(GRUPO_LUCES, id);
+    LuzSalida* luz = buscar_luz(f, id);
+    if (luz == nullptr && estricto) {
+      errores.push_back({donde, "no es una luz de esta caja"});
+      continue;
+    }
+    if (dato.value().isNull()) {
+      if (luz != nullptr) {
+        luz->propia = false;
+        luz->horario = HorarioLuz();
+      }
+      continue;
+    }
+    if (!dato.value().is<JsonObjectConst>()) {
+      if (estricto) errores.push_back({donde, "debe ser un objeto o null"});
+      continue;
+    }
+    HorarioLuz horario = luz != nullptr && luz->propia ? luz->horario : f.luz;
+    // La que estrena la suya no hereda `luz.apagada`: si se le da programación, es para encenderla.
+    if (luz == nullptr || !luz->propia) horario.apagada = false;
+    horario.corte_c = LUZ_CORTE_MAXIMO_C;
+    std::vector<DetalleError> suyos;
+    aplicar_campos_luz(horario, dato.value().as<JsonObjectConst>(), donde, estricto, suyos);
+    if (suyos.empty() && !tramo_luz_valido(horario)) {
+      suyos.push_back({donde + ".apagar_min", MOTIVO_TRAMO_LUZ});
+    }
+    if (!suyos.empty()) {
+      if (estricto) errores.insert(errores.end(), suyos.begin(), suyos.end());
+      continue;
+    }
+    if (luz == nullptr) {
+      if (!id_salida_valido(id) || f.cuantas_luces >= MAX_EXTRAS) continue;
+      luz = &f.luces[f.cuantas_luces++];
+      poner_id(*luz, id);
+    }
+    luz->propia = true;
+    luz->horario = horario;
+  }
+}
+
 // Los campos del riego que no son un número. false si `nombre` no es ninguno de ellos.
 bool aplicar_riego(ParamRiego& riego, const char* nombre, JsonVariantConst valor,
                    std::vector<DetalleError>& errores) {
@@ -222,6 +349,8 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
       aplicar_potencias(f, grupo.value(), estricto, errores);
       continue;
     }
+    // Las luces, al final: la que estrena programación parte de la común ya cambiada.
+    if (std::strcmp(nombre_grupo, GRUPO_LUCES) == 0) continue;
     if (!es_grupo(nombre_grupo)) {
       if (estricto) errores.push_back({nombre_grupo, "grupo desconocido"});
       continue;
@@ -313,6 +442,17 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
     }
   }
   if (noche_ilegible) f.ciclo = CicloDiaNoche();
+  for (JsonPairConst grupo : cambios) {
+    if (std::strcmp(grupo.key().c_str(), GRUPO_LUCES) == 0) {
+      aplicar_luces(f, grupo.value(), estricto, errores);
+    }
+  }
+}
+
+bool mismo_horario(const HorarioLuz& a, const HorarioLuz& b) {
+  return a.encender_min == b.encender_min && a.apagar_min == b.apagar_min &&
+         a.brillo_pct == b.brillo_pct && a.rampa_min == b.rampa_min && a.corte_c == b.corte_c &&
+         a.apagada == b.apagada;
 }
 
 }  // namespace
@@ -325,9 +465,14 @@ bool operator==(const Funciones& a, const Funciones& b) {
       return false;
     }
   }
-  return a.luz.brillo_pct == b.luz.brillo_pct && a.luz.rampa_min == b.luz.rampa_min &&
-         a.luz.corte_c == b.luz.corte_c && a.luz.encender_min == b.luz.encender_min && a.luz.apagar_min == b.luz.apagar_min &&
-         a.luz.apagada == b.luz.apagada &&
+  if (a.cuantas_luces != b.cuantas_luces) return false;
+  for (int i = 0; i < a.cuantas_luces && i < MAX_EXTRAS; i++) {
+    if (std::strcmp(a.luces[i].id, b.luces[i].id) != 0 || a.luces[i].propia != b.luces[i].propia ||
+        !mismo_horario(a.luces[i].horario, b.luces[i].horario)) {
+      return false;
+    }
+  }
+  return mismo_horario(a.luz, b.luz) &&
          a.recirculacion.periodo_s == b.recirculacion.periodo_s &&
          a.recirculacion.duracion_s == b.recirculacion.duracion_s &&
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
@@ -384,6 +529,39 @@ int brillo_luz_pct(const HorarioLuz& horario, int segundo_del_dia) {
   return std::max(1, (horario.brillo_pct * al_borde_s + rampa_s / 2) / rampa_s);
 }
 
+HorarioLuz horario_de_luz(const Funciones& funciones, const std::string& id) {
+  for (int i = 0; i < funciones.cuantas_luces && i < MAX_EXTRAS; i++) {
+    const LuzSalida& luz = funciones.luces[i];
+    if (!luz.propia || id != luz.id) continue;
+    HorarioLuz horario = luz.horario;
+    horario.corte_c = funciones.luz.corte_c;
+    return horario;
+  }
+  return funciones.luz;
+}
+
+bool ajustar_luces(const Composicion& composicion, Funciones& funciones) {
+  LuzSalida nuevas[MAX_EXTRAS];
+  int cuantas = 0;
+  int propias = 0;
+  for (int i = SALIDAS_FIJAS; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    if (s.funcion != Funcion::Luz) continue;
+    LuzSalida& luz = nuevas[cuantas++];
+    const LuzSalida* antes = buscar_luz(funciones, s.id.c_str());
+    if (antes != nullptr) luz = *antes;
+    poner_id(luz, s.id.c_str());
+    if (luz.propia) propias++;
+  }
+  int propias_antes = 0;
+  for (int i = 0; i < funciones.cuantas_luces && i < MAX_EXTRAS; i++) {
+    if (funciones.luces[i].propia) propias_antes++;
+  }
+  for (int i = 0; i < MAX_EXTRAS; i++) funciones.luces[i] = nuevas[i];
+  funciones.cuantas_luces = cuantas;
+  return propias != propias_antes;
+}
+
 int potencia_de(const Funciones& funciones, const std::string& id) {
   for (int i = 0; i < funciones.cuantas_potencias && i < MAX_EXTRAS; i++) {
     if (id == funciones.potencias[i].id) {
@@ -426,10 +604,8 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
     }
   }
   if (errores.size() != antes) return false;
-  int tramo = duracion_luz_min(funciones.luz);
-  if (tramo < LUZ_TRAMO_MINIMO_MIN || tramo > LUZ_TRAMO_MAXIMO_MIN) {
-    errores.push_back({"luz.apagar_min", "la luz debe estar encendida entre 1 min y 20 h al día"});
-  }
+  // Las de `luces` ya vienen validadas una a una (aplicar_luces()).
+  if (!tramo_luz_valido(funciones.luz)) errores.push_back({"luz.apagar_min", MOTIVO_TRAMO_LUZ});
   if (funciones.recirculacion.duracion_s >= funciones.recirculacion.periodo_s) {
     errores.push_back({"recirculacion.duracion_s", "debe ser menor que periodo_s"});
   }
@@ -525,6 +701,17 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   for (int i = 0; i < funciones.cuantas_potencias && i < MAX_EXTRAS; i++) {
     potencias[funciones.potencias[i].id] = funciones.potencias[i].pct;
   }
+  JsonObject luces = destino[GRUPO_LUCES].to<JsonObject>();
+  for (int i = 0; i < funciones.cuantas_luces && i < MAX_EXTRAS; i++) {
+    const LuzSalida& s = funciones.luces[i];
+    if (!s.propia) {
+      luces[s.id] = nullptr;
+      continue;
+    }
+    JsonObject propia = luces[s.id].to<JsonObject>();
+    for (const CampoLuz& campo : CAMPOS_LUZ) propia[campo.nombre] = s.horario.*(campo.valor);
+    propia["apagada"] = s.horario.apagada;
+  }
 }
 
 std::string serializar_funciones(const Funciones& funciones) {
@@ -543,6 +730,14 @@ std::string serializar_funciones_para_anterior(const Funciones& funciones) {
   quitar_nuevos(documento["ciclo"]["noche"]);
   // Sin repartir todavía (ajustar_potencias()): que se note al volver a leerlo.
   if (!funciones.hay_potencias) documento.remove(GRUPO_POTENCIAS);
+  // Solo las que tienen la suya: las demás se vuelven a poner al arrancar (ajustar_luces()).
+  JsonObject luces = documento[GRUPO_LUCES];
+  bool alguna = false;
+  for (int i = 0; i < funciones.cuantas_luces && i < MAX_EXTRAS; i++) {
+    if (funciones.luces[i].propia) alguna = true;
+    else luces.remove(funciones.luces[i].id);
+  }
+  if (!alguna) documento.remove(GRUPO_LUCES);
   std::string texto;
   serializeJson(documento, texto);
   return texto;

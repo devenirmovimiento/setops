@@ -10,6 +10,25 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.35.0 — 2026-12-28
+
+- (web) **Luces de colores.** Al añadir una luz en «Placa y composición» se elige si es azul, roja, blanca
+  cálida o blanca fría. Cada una sale con su color y su nombre en el dibujo de la caja, en la lista de
+  salidas y en su actividad, donde queda registrado su uso como el de cualquier salida.
+- (web) **Cada luz con su programación** (firmware 0.44.0 o posterior): en Configuración, «Luz, aire y bomba»,
+  cada una sigue el horario común, lleva sus horas, su brillo y su amanecer, o queda siempre apagada.
+- (web) **Los perfiles reparten el brillo entre las luces** (migración 68). Los de serie lo traen según el
+  cultivo y la fase, y las recetas lo aplican en cada cambio de fase. Solo actúa en las cajas con luces de
+  esos colores: si las tienes, revisa el brillo que pone cada perfil, que es un punto de partida.
+
+## Firmware 0.44.0 — 2026-12-28
+
+- (firmware 0.44.0 y web) **Programación propia de cada luz.** Hasta ahora todas las luces de una caja
+  compartían horario y brillo. Ahora cada una puede llevar sus horas, su brillo, su rampa, o quedarse
+  apagada; las que no se toquen siguen como estaban. El corte por temperatura sigue siendo el mismo para
+  todas. Si vuelves a un firmware anterior, todas siguen el horario común.
+  Tamaño: 1427712 bytes de 1966080 (72,6 %).
+
 ## Web 0.34.0 — 2026-12-28
 
 - (web) **Restablecer la instalación**, en Sistema › Ajustes: borra por partes lo que guarda la web, para

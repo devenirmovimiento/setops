@@ -19,6 +19,8 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
 import { hayCajaSinLuzApagada } from "@/lib/luz-caja";
 import { textoFranjaAgua } from "@/lib/franja-agua";
+import { textoLucesPerfil } from "@/lib/luces-perfil";
+import { hayLucesDeColores } from "@/lib/luces-instaladas";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
 import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
@@ -139,7 +141,7 @@ function Usos({ usos }: { usos: UsosPerfil }) {
   );
 }
 
-function FichaPerfil({ perfil, usos, notaLuzApagada }: { perfil: Perfil; usos: UsosPerfil; notaLuzApagada: boolean }) {
+function FichaPerfil({ perfil, usos, notaLuzApagada, deColores }: { perfil: Perfil; usos: UsosPerfil; notaLuzApagada: boolean; deColores: boolean }) {
   const id = idPropioDe(perfil.id);
   return (
     <Tarjeta
@@ -160,6 +162,11 @@ function FichaPerfil({ perfil, usos, notaLuzApagada }: { perfil: Perfil; usos: U
         <p className="meta" data-con-luz>
           <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
           {perfil.luz === "apagada" && notaLuzApagada ? ` (en ${CAJAS_SIN_LUZ_APAGADA}, ${NOTA_LUZ_APAGADA})` : ""}.
+        </p>
+      ) : null}
+      {perfil.luces && (perfil.propio || deColores) ? (
+        <p className="meta" data-con-luces>
+          En una caja con luces de esos colores: <strong>{textoLucesPerfil(perfil.luces)}</strong>.
         </p>
       ) : null}
       {perfil.riego_umbral_pct != null ? (
@@ -247,6 +254,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
   const predefinidos = perfiles.filter((p) => !p.propio);
   const dePlantas = new Set(PERFILES_VEGETALES.map((p) => p.id));
   const notaLuzApagada = hayCajaSinLuzApagada(listarEstaciones());
+  const deColores = hayLucesDeColores();
   const panel = panelPedido(parametros);
 
   // El panel pedido: alta (en blanco o copia de otro) o edición de un propio.
@@ -311,7 +319,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           ) : (
             <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
               {propios.map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
               ))}
             </ul>
           )}
@@ -331,7 +339,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             {predefinidos
               .filter((p) => !dePlantas.has(p.id))
               .map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
               ))}
           </ul>
         </Seccion>
@@ -354,7 +362,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             {predefinidos
               .filter((p) => dePlantas.has(p.id))
               .map((p) => (
-                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} />
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
               ))}
           </ul>
         </Seccion>

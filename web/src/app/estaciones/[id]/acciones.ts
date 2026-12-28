@@ -131,12 +131,14 @@ import {
   leerGrupoFunciones,
   mensajeDeDetalleFunciones,
   resumenBrillo,
+  resumenLuces,
   resumenCo2,
   resumenFrio,
   resumenLuz,
   resumenRiego,
   resumenSecado,
   type GrupoFuncion,
+  type ValoresLuzPropia,
   type ValoresFunciones,
 } from "@/lib/funciones-formulario";
 import {
@@ -242,7 +244,7 @@ export async function cambiarConsignas(
   const conLuz = String(datos.get("perfil_luz") ?? "");
   const perfil = conLuz ? buscarPerfil(conLuz) : null;
   if (conLuz && !perfil) return fallo("El perfil cargado ya no existe: recarga la página.");
-  if (Object.keys(cambio).length === 0 && !perfil?.luz && perfil?.riego_umbral_pct == null) {
+  if (Object.keys(cambio).length === 0 && !perfil?.luz && !perfil?.luces && perfil?.riego_umbral_pct == null) {
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
@@ -263,7 +265,7 @@ export async function guardarPerfilPropio(
   const leido = leerPerfilDeFormulario(datos);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua, leido.luces);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
@@ -1590,6 +1592,7 @@ const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
   frio: CAPACIDADES.frio,
   co2: CAPACIDADES.co2,
   potencias: CAPACIDADES.potencia_propia,
+  luces: CAPACIDADES.luz_por_canal,
 };
 
 const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
@@ -1601,6 +1604,7 @@ const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
   frio: "el aparato de frío",
   co2: "la válvula de CO₂",
   potencias: "la potencia de cada ventilador",
+  luces: "la programación de cada luz",
 };
 
 /** Los valores del formulario de un grupo, en texto, como los escribe la persona. */
@@ -1615,6 +1619,15 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
     const prefijo = "potencia_";
     return Object.fromEntries(
       [...datos.keys()].filter((k) => k.startsWith(prefijo)).map((k) => [k.slice(prefijo.length), t(k)]),
+    );
+  }
+  if (grupo === "luces") {
+    const ids = [...datos.keys()].flatMap((k) => /^luz_modo:(.+)$/.exec(k)?.[1] ?? []);
+    return Object.fromEntries(
+      ids.map((id): [string, ValoresLuzPropia] => {
+        const campo = (k: keyof ValoresLuzPropia) => t(`luz_${k}:${id}`);
+        return [id, { modo: campo("modo"), encender: campo("encender"), apagar: campo("apagar"), brillo: campo("brillo"), rampa: campo("rampa") }];
+      }),
     );
   }
   if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
@@ -1682,6 +1695,8 @@ export async function cambiarFunciones(
         ? `luz ${[resumenLuz(nuevas.luz), resumenBrillo(nuevas.luz)].filter(Boolean).join(", ")}${nuevas.luz.corte_c !== undefined ? `, corte a ${nuevas.luz.corte_c} °C` : ""}`
         : grupo === "recirculacion"
           ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
+          : grupo === "luces"
+          ? `luces: ${resumenLuces(nuevas)}`
           : grupo === "potencias"
             ? `potencia de los ventiladores: ${Object.entries(nuevas.potencias ?? {}).map(([id, pct]) => `${nombreSalida(id)} al ${pct} %`).join(", ")}`
             : grupo === "riego" && nuevas.riego

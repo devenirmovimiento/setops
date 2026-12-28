@@ -472,6 +472,124 @@ void test_la_composicion_guardada_va_y_vuelve_y_la_antigua_no_cambia() {
   TEST_ASSERT_TRUE(antigua.find("calienta") == std::string::npos);
 }
 
+// --- Programación propia de cada luz (`luces`) ---
+
+// Dos luces en el lazo (las posiciones 0 y 1), la segunda con lo que diga `luces`.
+void dos_luces() {
+  ConfigExtraLazo extras[2];
+  const char* const ids[] = {"luz_azul", "luz_roja"};
+  for (int i = 0; i < 2; i++) {
+    extras[i].id = ids[i];
+    extras[i].funcion = Funcion::Luz;
+    extras[i].regulable = true;
+    std::strcpy(entradas.funciones.luces[i].id, ids[i]);
+  }
+  entradas.funciones.cuantas_luces = 2;
+  lazo->configurar_extras(extras, 2);
+}
+
+void test_cada_luz_sigue_su_programacion_y_la_que_no_tiene_la_comun() {
+  dos_luces();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(poner("{\"luces\":{\"luz_roja\":{\"encender_min\":1080,\"apagar_min\":1320,"
+                         "\"brillo_pct\":40}}}",
+                         entradas.funciones, entradas.funciones, errores));
+  a_las(12 * 60);
+  const SalidasControl& de_dia = ciclo(1);
+  TEST_ASSERT_EQUAL(100, de_dia.extras[0].potencia_pct);
+  TEST_ASSERT_FALSE(de_dia.extras[1].estado.encendido);
+  TEST_ASSERT_EQUAL_STRING(motivo::FUERA_DE_HORARIO, de_dia.extras[1].estado.motivo);
+  a_las(21 * 60);
+  const SalidasControl& de_noche = ciclo(2);
+  TEST_ASSERT_FALSE(de_noche.extras[0].estado.encendido);
+  TEST_ASSERT_TRUE(de_noche.extras[1].estado.encendido);
+  TEST_ASSERT_EQUAL(40, de_noche.extras[1].potencia_pct);
+  TEST_ASSERT_EQUAL_STRING(motivo::HORARIO, de_noche.extras[1].estado.motivo);
+}
+
+void test_la_programacion_propia_no_salta_ninguna_salvaguarda() {
+  dos_luces();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(poner("{\"luces\":{\"luz_azul\":{},\"luz_roja\":{\"brillo_pct\":50}}}",
+                         entradas.funciones, entradas.funciones, errores));
+  a_las(12 * 60);
+  TEST_ASSERT_TRUE(ciclo(1).extras[1].estado.encendido);
+  // El corte por temperatura es el común y las apaga todas.
+  entradas.funciones.luz.corte_c = 28;
+  entradas.temperatura_c = 28.5;
+  for (int i = 0; i < 2; i++) {
+    TEST_ASSERT_FALSE(ciclo(2).extras[i].estado.encendido);
+    TEST_ASSERT_EQUAL_STRING(motivo::SOBRETEMPERATURA, ciclo(2).extras[i].estado.motivo);
+  }
+  entradas.temperatura_c = 22;
+  TEST_ASSERT_TRUE(ciclo(3).extras[1].estado.encendido);
+  // `luz.apagada` es de la común: las que tienen la suya llevan su propia `apagada`.
+  entradas.funciones.luz.apagada = true;
+  entradas.funciones.luces[1].horario.apagada = true;
+  TEST_ASSERT_TRUE(ciclo(4).extras[0].estado.encendido);
+  TEST_ASSERT_FALSE(ciclo(4).extras[1].estado.encendido);
+  entradas.hora_valida = false;
+  for (int i = 0; i < 2; i++) {
+    TEST_ASSERT_EQUAL_STRING(motivo::SIN_HORA, ciclo(5).extras[i].estado.motivo);
+  }
+}
+
+void test_luces_ida_y_vuelta_y_lo_que_no_vale() {
+  Funciones f = funciones_de_fabrica();
+  TEST_ASSERT_FALSE(ajustar_luces(con_extras(), f));
+  TEST_ASSERT_EQUAL(1, f.cuantas_luces);
+  std::vector<DetalleError> errores;
+  // Sin la suya, no se guarda nada nuevo.
+  TEST_ASSERT_NULL(strstr(serializar_funciones_para_anterior(f).c_str(), "luces"));
+  TEST_ASSERT_NOT_NULL(strstr(serializar_funciones(f).c_str(), "\"luces\":{\"luz_1\":null}"));
+  // La que estrena la suya parte de la común, con lo que cambie en la misma petición.
+  Funciones nuevas;
+  TEST_ASSERT_TRUE(poner("{\"luces\":{\"luz_1\":{\"brillo_pct\":30}},\"luz\":{\"encender_min\":360,"
+                         "\"apagada\":true}}",
+                         f, nuevas, errores));
+  TEST_ASSERT_TRUE(nuevas.luces[0].propia);
+  TEST_ASSERT_EQUAL(360, nuevas.luces[0].horario.encender_min);
+  TEST_ASSERT_EQUAL(30, nuevas.luces[0].horario.brillo_pct);
+  TEST_ASSERT_FALSE(nuevas.luces[0].horario.apagada);
+  TEST_ASSERT_FALSE(horario_de_luz(nuevas, "luz_1").apagada);
+  TEST_ASSERT_TRUE(horario_de_luz(nuevas, "luz_9").apagada);
+  TEST_ASSERT_TRUE(nuevas != f);
+  Funciones leidas;
+  TEST_ASSERT_TRUE(funciones_desde_texto(serializar_funciones_para_anterior(nuevas), leidas));
+  TEST_ASSERT_TRUE(leidas.luces[0].propia);
+  TEST_ASSERT_EQUAL(30, leidas.luces[0].horario.brillo_pct);
+  TEST_ASSERT_FALSE(ajustar_luces(con_extras(), leidas));
+  TEST_ASSERT_TRUE(leidas.luces[0].propia);
+  // De vuelta a la común.
+  Funciones vuelta;
+  TEST_ASSERT_TRUE(poner("{\"luces\":{\"luz_1\":null}}", nuevas, vuelta, errores));
+  TEST_ASSERT_FALSE(vuelta.luces[0].propia);
+  // La de una salida que ya no es una luz se olvida.
+  TEST_ASSERT_TRUE(ajustar_luces(Composicion(), nuevas));
+  TEST_ASSERT_EQUAL(0, nuevas.cuantas_luces);
+  for (const char* malo : {
+           "{\"luces\":7}", "{\"luces\":null}", "{\"luces\":{\"luz_9\":null}}",
+           "{\"luces\":{\"aire\":{\"brillo_pct\":50}}}", "{\"luces\":{\"luz_1\":5}}",
+           "{\"luces\":{\"luz_1\":{\"brillo_pct\":4}}}", "{\"luces\":{\"luz_1\":{\"corte_c\":30}}}",
+           "{\"luces\":{\"luz_1\":{\"rampa_min\":121}}}", "{\"luces\":{\"luz_1\":{\"apagada\":1}}}",
+           "{\"luces\":{\"luz_1\":{\"apagar_min\":480}}}",
+           "{\"luces\":{\"luz_1\":{\"encender_min\":0,\"apagar_min\":1201}}}"}) {
+    TEST_ASSERT_FALSE_MESSAGE(poner(malo, f, nuevas, errores), malo);
+    TEST_ASSERT_TRUE(errores.size() == 1);
+  }
+}
+
+void test_una_programacion_guardada_ilegible_deja_la_comun() {
+  Funciones f;
+  TEST_ASSERT_TRUE(funciones_desde_texto(
+      "{\"luz\":{\"brillo_pct\":70},\"luces\":{\"luz_1\":{\"brillo_pct\":300},"
+      "\"ID MALO\":{},\"luz_azul\":{\"brillo_pct\":20,\"de_otro\":1}}}",
+      f));
+  TEST_ASSERT_EQUAL(1, f.cuantas_luces);
+  TEST_ASSERT_EQUAL(70, horario_de_luz(f, "luz_1").brillo_pct);
+  TEST_ASSERT_EQUAL(20, horario_de_luz(f, "luz_azul").brillo_pct);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_brillo_y_rampa_dentro_del_tramo);
@@ -492,6 +610,10 @@ int main() {
   RUN_TEST(test_cada_ventilador_gira_a_la_suya);
   RUN_TEST(test_la_potencia_unica_se_migra_a_todos);
   RUN_TEST(test_potencias_ida_y_vuelta_y_lo_que_no_vale);
+  RUN_TEST(test_cada_luz_sigue_su_programacion_y_la_que_no_tiene_la_comun);
+  RUN_TEST(test_la_programacion_propia_no_salta_ninguna_salvaguarda);
+  RUN_TEST(test_luces_ida_y_vuelta_y_lo_que_no_vale);
+  RUN_TEST(test_una_programacion_guardada_ilegible_deja_la_comun);
   RUN_TEST(test_unas_potencias_guardadas_ilegibles_no_tiran_lo_demas);
   RUN_TEST(test_la_luz_y_la_recirculacion_solo_se_regulan_si_lo_piden);
   RUN_TEST(test_un_rele_no_recibe_pwm_aunque_lo_pida);

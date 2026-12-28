@@ -55,7 +55,7 @@ import {
 } from "../src/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, regula, sinLazos, sinMaximos, sinMinimoCo2, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
-import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
+import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirLuces, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
 import { AguaSimulada, DIRECCIONES_AGUA } from "./agua";
 import { leerCalibracionAgua } from "../src/lib/api-estacion/agua";
@@ -78,7 +78,7 @@ import {
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
 import { AutoajusteRafaga, REPOSO_AUTO_S } from "./autoajuste";
-import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
+import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, luzDeSalida, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { BombaRiego, RANGOS_RIEGO, RIEGO_DE_FABRICA, type EntradasRiego } from "../src/lib/api-estacion/riego";
@@ -444,6 +444,11 @@ export interface OpcionesSimulador {
    * `luz.apagada` (un `PUT` con ella responde `422`). También lo hacen `sinPhEc` y los anteriores.
    */
   sinLuzApagada?: boolean;
+  /**
+   * Imita un firmware anterior al 0.44.0: sin la capacidad `luz_por_canal`, y `/api/funciones` no trae
+   * `luces` (todas las luces siguen el mismo horario). También lo hacen `sinLuzApagada` y los anteriores.
+   */
+  sinLuzPorCanal?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1042,6 +1047,8 @@ export class EstacionSimulada {
   readonly conPhEc: boolean;
   /** Deja la luz siempre apagada (capacidad `luz_apagada`, firmware 0.43.0; opción `sinLuzApagada`). */
   readonly conLuzApagada: boolean;
+  /** Programa cada luz por su lado (capacidad `luz_por_canal`, firmware 0.44.0; opción `sinLuzPorCanal`). */
+  readonly conLuzPorCanal: boolean;
   /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
   readonly agua: AguaSimulada;
   /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
@@ -1265,6 +1272,8 @@ export class EstacionSimulada {
     this.conPhEc = this.conCo2 && !(opciones.sinPhEc ?? false);
     // Y la luz siempre apagada, después de las sondas del agua.
     this.conLuzApagada = this.conPhEc && !(opciones.sinLuzApagada ?? false);
+    // Y la programación de cada luz, después de la luz siempre apagada.
+    this.conLuzPorCanal = this.conLuzApagada && !(opciones.sinLuzPorCanal ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -1720,6 +1729,10 @@ export class EstacionSimulada {
         this.funciones.potencias,
         this.ajustes.ventilador_potencia_pct ?? 100,
       );
+    }
+    // Y cada luz, con su programación si la tenía.
+    if (this.conLuzPorCanal && !(this.composicionInvalida && this.funciones.luces)) {
+      this.funciones.luces = repartirLuces(this.modeloEnPines.salidas, this.funciones.luces);
     }
   }
 
@@ -2263,6 +2276,7 @@ export class EstacionSimulada {
         ...(this.conCo2 ? [CAPACIDADES.co2] : []),
         ...(this.conPhEc ? [CAPACIDADES.ph_ec] : []),
         ...(this.conLuzApagada ? [CAPACIDADES.luz_apagada] : []),
+        ...(this.conLuzPorCanal ? [CAPACIDADES.luz_por_canal] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -3365,16 +3379,17 @@ export class EstacionSimulada {
 
     // Luz: con hora, dentro de su horario. La pausa no la apaga; fuera de servicio, sí.
     const minuto = this.reloj.minutoDelDia(this.uptime_s);
-    const dentro = minuto !== null && luzDentro(this.funciones.luz, minuto);
     const sht = this.sensorOk("sht45");
     if (this.conLuzRegulable) this.corteDeLuz.decidir(sht ? this.sht45Corregido().temperatura_c : null, this.funciones.luz.corte_c);
     const cortada = this.conLuzRegulable && this.corteDeLuz.activo;
     const segundo = minuto === null ? -1 : minuto * 60 + (((this.reloj.epoch_s(this.uptime_s)! % 60) + 60) % 60);
     for (const e of this.extras.filter((x) => x.funcion === "luz")) {
+      const horario = luzDeSalida(this.funciones, e.id);
+      const dentro = minuto !== null && luzDentro(horario, minuto);
       const p = tramoPrueba(e.id);
       if (p !== null) {
         // En una prueba, al brillo de día y sin rampa. El corte manda también en ella.
-        this.brilloLuces[e.id] = this.funciones.luz.brillo_pct ?? 100;
+        this.brilloLuces[e.id] = horario.brillo_pct ?? 100;
         delete this.luzCortadaDesde_s[e.id];
         const apagada = fuera ? parada! : p ? MOTIVO_SOBRETEMPERATURA : MOTIVO_PRUEBA;
         this.mandar(e.a, p && !cortada, MOTIVO_PRUEBA, apagada, LUZ_MAXIMA_S, dt, undefined, LUZ_PAUSA_S);
@@ -3391,7 +3406,7 @@ export class EstacionSimulada {
             : aCiegas
               ? "fallo_sensor"
               : MOTIVO_SOBRETEMPERATURA;
-      this.brilloLuces[e.id] = brilloLuzPct(this.funciones.luz, segundo);
+      this.brilloLuces[e.id] = brilloLuzPct(horario, segundo);
       this.mandar(e.a, !fuera && dentro && !aCiegas && !cortada, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, LUZ_PAUSA_S);
       if (fuera && e.a.instalado) e.a.motivo = parada!;
       if (e.a.instalado && e.a.motivo === MOTIVO_SOBRETEMPERATURA) this.luzCortadaDesde_s[e.id] ??= this.uptime_s;
@@ -3649,7 +3664,11 @@ export class EstacionSimulada {
       permiso: parada === null && !enPrueba && a.bloqueo_restante_s === 0,
       co2_ppm: this.conScd40 && this.sensorOk("scd40") ? this.co2Medido_ppm() : null,
       autocalibracion: this.ajustes.co2_autocalibracion,
-      luz: minuto !== null && luzDentro(this.funciones.luz, minuto) && (luces.length === 0 || luces.some((x) => x.a.encendido)),
+      luz:
+        minuto !== null &&
+        (luces.length === 0
+          ? luzDentro(this.funciones.luz, minuto)
+          : luces.some((x) => x.a.encendido && luzDentro(luzDeSalida(this.funciones, x.id), minuto))),
       hayExtraccion: this.hayExtraccion,
       ventilando,
       minimo_ppm: minimoCo2(this.consignasEnVigor()),

@@ -168,6 +168,9 @@ constexpr const char* CO2 = "co2";
 constexpr const char* PH_EC = "ph_ec";
 // Luz siempre apagada: `luz.apagada` (true o false) en /api/funciones
 constexpr const char* LUZ_APAGADA = "luz_apagada";
+// Programación propia de cada luz (horario, brillo, rampa y apagada): `luces.<id>` en
+// /api/funciones. La que no la tiene (`null`) sigue la común, `luz`.
+constexpr const char* LUZ_POR_CANAL = "luz_por_canal";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -213,7 +216,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::FRIO,
                                              capacidad::CO2,
                                              capacidad::PH_EC,
-                                             capacidad::LUZ_APAGADA};
+                                             capacidad::LUZ_APAGADA,
+                                             capacidad::LUZ_POR_CANAL};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

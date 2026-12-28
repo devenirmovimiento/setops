@@ -32,6 +32,23 @@
   border-radius: var(--radio-pequeno);
 }
 
+/* El color de cada tipo de luz (src/lib/tipos-luz.ts), donde haya que distinguirlas. */
+[data-luz="azul"] {
+  --color-luz: var(--luz-azul);
+}
+
+[data-luz="roja"] {
+  --color-luz: var(--luz-roja);
+}
+
+[data-luz="calida"] {
+  --color-luz: var(--luz-calida);
+}
+
+[data-luz="fria"] {
+  --color-luz: var(--luz-fria);
+}
+
 .icono-salida {
   width: 1.15em;
   height: 1.15em;
@@ -174,6 +191,22 @@
 .estado-actuador.tono-activo .icono-salida {
   color: var(--exito);
   font-weight: var(--peso-medio);
+}
+
+/* En el título de un grupo de campos, en la línea del nombre. */
+legend > .icono-salida {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+
+legend > .icono-salida[data-luz] {
+  color: var(--color-luz);
+}
+
+/* Una luz de color, encendida o no, en el suyo. */
+.estado-actuador .icono-salida[data-luz],
+.estado-actuador-punto .icono-salida[data-luz] {
+  color: var(--color-luz);
 }
 
 .estado-actuador.tono-alerta {
@@ -407,6 +440,28 @@
   color: var(--aviso);
 }
 
+/* Las de color, con el suyo: el borde y el icono también apagadas; el relleno y el haz, encendidas. */
+.pieza-caja[data-luz] {
+  color: var(--color-luz);
+}
+
+.pieza-caja[data-luz] .pieza-fondo {
+  stroke: var(--color-luz);
+}
+
+.pieza-caja[data-luz]:is([data-estado-salida="encendido"], [data-estado-salida="en prueba"]) {
+  color: var(--color-luz);
+}
+
+.pieza-caja[data-luz]:is([data-estado-salida="encendido"], [data-estado-salida="en prueba"]) .pieza-fondo {
+  fill: color-mix(in srgb, var(--color-luz) 24%, var(--superficie-papel));
+  stroke: var(--color-luz);
+}
+
+.pieza-caja[data-luz]:is([data-estado-salida="encendido"], [data-estado-salida="en prueba"]) .pieza-haz {
+  fill: color-mix(in srgb, var(--color-luz) 26%, transparent);
+}
+
 .pieza-caja:is([data-clase="ventilador"], [data-clase="recirculacion"]):is([data-estado-salida="encendido"], [data-estado-salida="en prueba"]) .pieza-giro {
   animation: girar var(--mov-pulso) var(--curva) infinite;
 }
@@ -580,7 +635,7 @@
 
   /* Con la letra más grande, el rótulo de la luz, bajo su pieza, pisaba el del SHT45: va a su
      derecha, a la altura del círculo (en unidades del viewBox, como el resto del dibujo). */
-  .pieza-caja[data-clase="luz"] .pieza-rotulo {
+  .pieza-caja[data-clase="luz"] .pieza-rotulo:not([data-rotulo-pieza="arriba"]) {
     text-anchor: start;
     transform: translate(20px, -22px);
   }

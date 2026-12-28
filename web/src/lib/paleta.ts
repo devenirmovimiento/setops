@@ -80,6 +80,17 @@ export const GRUPOS_PALETA = {
       "serie-vpd": { claro: "#6b4a8e", oscuro: "#bea5e4" },
     },
   },
+  luces: {
+    nota:
+      "Un color por tipo de luz (src/lib/tipos-luz.ts): el que se ve encendida, para distinguirlas en el esquema de la " +
+      "caja, en su lista y en su uso. Siempre con su nombre al lado. 3:1 sobre papel y sobre lo hundido.",
+    colores: {
+      "luz-azul": { claro: "#1f4fd8", oscuro: "#8fb0ff" },
+      "luz-roja": { claro: "#c4183c", oscuro: "#ff8099" },
+      "luz-calida": { claro: "#a35a00", oscuro: "#ffc163" },
+      "luz-fria": { claro: "#4a6f92", oscuro: "#cfe4ff" },
+    },
+  },
   categorias: {
     nota:
       "Categorías: lo que no es una magnitud y necesita un color por elemento (una caja en el explorador, un " +

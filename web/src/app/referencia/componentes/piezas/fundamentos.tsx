@@ -54,6 +54,15 @@ export const GRUPOS_COLOR: readonly Grupo[] = [
     ],
   },
   {
+    titulo: "Un color por tipo de luz (esquema de la caja, lista de salidas, uso)",
+    tokens: [
+      ["luz-azul", "luz azul"],
+      ["luz-roja", "luz roja"],
+      ["luz-calida", "luz blanca cálida"],
+      ["luz-fria", "luz blanca fría"],
+    ],
+  },
+  {
     titulo: "Categorías (una caja, un cultivo, una especie, un tipo de evento)",
     tokens: [
       ["categoria-1", "la primera"],

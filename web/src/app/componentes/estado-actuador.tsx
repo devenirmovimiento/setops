@@ -23,6 +23,7 @@ import { EtiquetaEstado } from "./etiqueta-estado";
 import { MenuSalida } from "./menu-salida";
 import { Plegable } from "./plegable";
 import { clases, type TonoChip } from "./tono";
+import { tipoDeLuz } from "@/lib/tipos-luz";
 
 /** El tono de cada estado de una salida en su `EtiquetaEstado`: el color acompaña a la forma. */
 const TONO_ESTADO_SALIDA: Record<ReturnType<typeof estadoSalida>, TonoChip> = {
@@ -121,13 +122,14 @@ export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
   ),
 };
 
-/** El icono de la función de una salida: decorativo, el nombre va al lado. */
+/** El icono de la función de una salida, con el color de la luz si se sabe: decorativo, el nombre va al lado. */
 export function IconoSalida({ id, funcion }: { id: string; funcion?: string }) {
   const c = clase(id, funcion);
   return (
     <svg
       className="icono-salida"
       data-icono-salida={c}
+      data-luz={(c === "luz" ? tipoDeLuz(id) : null) ?? undefined}
       viewBox="0 0 20 20"
       width="20"
       height="20"

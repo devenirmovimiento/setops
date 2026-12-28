@@ -46,6 +46,7 @@ function Pieza({ p, enVivo, menu }: { p: PiezaEsquema; enVivo: boolean; menu: Me
       transform={`translate(${p.x} ${p.y})`}
       data-pieza={p.id}
       data-clase={p.clase}
+      data-luz={p.tipoLuz ?? undefined}
       data-estado-salida={p.estado ?? undefined}
       data-tono={p.tono ?? undefined}
       data-con-menu={conMenu ? "" : undefined}
@@ -81,7 +82,7 @@ function Pieza({ p, enVivo, menu }: { p: PiezaEsquema; enVivo: boolean; menu: Me
           {FORMA_ESTADO_SALIDA[p.estado]}
         </text>
       ) : null}
-      <text className="pieza-rotulo" data-rotulo-pieza y={R + 12} fontSize={ROTULO} textAnchor="middle" aria-hidden="true">
+      <text className="pieza-rotulo" data-rotulo-pieza={p.rotuloArriba ? "arriba" : "abajo"} y={p.rotuloArriba ? -R - 9 : R + 12} fontSize={ROTULO} textAnchor="middle" aria-hidden="true">
         {p.rotulo}
       </text>
       {conMenu ? (
