@@ -264,7 +264,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
 
   const perfilesEnteros = listarPerfiles();
-  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz, riego_umbral_pct: p.riego_umbral_pct, agua: p.agua }));
+  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz, luces: p.luces, riego_umbral_pct: p.riego_umbral_pct, agua: p.agua }));
   const nombres: PerfilesDeFlujo = new Map(perfiles.map((p) => [p.id, p]));
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();

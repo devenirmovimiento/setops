@@ -8,6 +8,7 @@ import { RANGOS_RIEGO } from "./api-estacion/riego";
 import type { DetalleError } from "./api-estacion/tipos";
 import { textoFranjaAgua, type FranjaAgua } from "./franja-agua";
 import { textoHorarioLuz, type HorarioLuz } from "./horario-luz";
+import { textoLucesPerfil, type LucesPerfil } from "./luces-perfil";
 
 /** El campo del umbral en los formularios de perfil y en los errores. */
 export const CAMPO_UMBRAL_RIEGO = "riego_umbral_pct";
@@ -39,6 +40,7 @@ export function textoUmbralRiego(umbral: number): string {
 /** Lo que puede llevar un perfil además de las consignas. */
 export interface ExtrasPerfil {
   luz?: HorarioLuz | null;
+  luces?: LucesPerfil | null;
   riego_umbral_pct?: number | null;
   agua?: FranjaAgua | null;
 }
@@ -51,6 +53,7 @@ export interface ExtrasPerfil {
 export function extrasDePerfil(p: ExtrasPerfil | null | undefined): string {
   return [
     p?.luz ? textoHorarioLuz(p.luz) : "",
+    p?.luces ? textoLucesPerfil(p.luces) : "",
     p?.riego_umbral_pct != null ? textoUmbralRiego(p.riego_umbral_pct) : "",
     p?.agua ? textoFranjaAgua(p.agua) : "",
   ]
@@ -58,7 +61,10 @@ export function extrasDePerfil(p: ExtrasPerfil | null | undefined): string {
     .join(" · ");
 }
 
-/** El nombre de un perfil en un desplegable, con sus horas de luz, su umbral de riego y su franja del agua si los lleva. */
+/**
+ * El nombre de un perfil en un desplegable, con sus horas de luz, su umbral de riego y su franja del agua
+ * si los lleva. El brillo de cada luz no cabe: sale en su ficha y en la receta.
+ */
 export function nombreConExtras(p: { nombre: string } & ExtrasPerfil): string {
-  return [p.nombre, extrasDePerfil(p)].filter(Boolean).join(" · ");
+  return [p.nombre, extrasDePerfil({ ...p, luces: null })].filter(Boolean).join(" · ");
 }

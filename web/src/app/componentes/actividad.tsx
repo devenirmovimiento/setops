@@ -27,6 +27,7 @@ import {
 } from "@/lib/actividad";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
+import { tipoDeLuz } from "@/lib/tipos-luz";
 import { ANCHO_ESTRECHO, MARGENES, escalaVertical, geometria, redondear, type Geometria, type PuntoLectura } from "@/lib/grafica";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeX, EjeY, LineaBase, SinDatos, TablaGrafica } from "./primitivas-grafica";
@@ -35,12 +36,13 @@ import { Aviso, ListaAvisos } from "./aviso";
 import { EstadoVacio } from "./compartidos";
 import { TablaDatos, type ColumnaTabla } from "./tabla";
 
-/** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
+/** Tono de las barras de cada salida: el de la magnitud que mueve (por su función) o, en una luz de color, el suyo. */
 const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr", riego: "hr", secado: "hr", frio: "temp", co2: "co2" };
 
 function tonoDe(id: string, r: ResumenActividad): string | undefined {
   const funcion = funcionDe(id, r.funciones[id]);
-  return funcion === null ? undefined : TONO[funcion];
+  const tipo = funcion === "luz" ? tipoDeLuz(id) : null;
+  return tipo ? `luz-${tipo}` : funcion === null ? undefined : TONO[funcion];
 }
 
 function porcentaje(ciclo: number): string {

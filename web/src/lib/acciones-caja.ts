@@ -56,7 +56,7 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
-  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "riego_umbral_pct"> | null = null,
+  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "luces" | "riego_umbral_pct"> | null = null,
   { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
@@ -73,7 +73,7 @@ export async function aplicarConsignas(
     if (!aceptaCo2 && minimoCo2(actuales) === null && minimoCo2(pedido) !== null) return no(MENSAJE_FALTA_ACEPTAR_CO2);
     const previa = combinarYValidar(actuales, pedido);
     if (!sinCambios && !previa.ok) return no("Hay consignas fuera de rango; no se ha cambiado nada.", previa.detalles);
-    const plan = perfil && (await prepararLuz(estacion.id, cliente, perfil));
+    const plan = perfil && (await prepararLuz(estacion, cliente, perfil));
     const planRiego = perfil && (await prepararRiego(estacion.id, cliente, perfil));
     luz = plan && (await plan.aplicar());
     if (luz?.estado === "puesta") recolector().anotarFunciones(estacion.id, luz.funciones);

@@ -64,6 +64,23 @@
   --serie: var(--serie-vpd);
 }
 
+/* El uso de una luz de color (`tonoDe`, componentes/actividad.tsx). */
+.grafica.luz-azul {
+  --serie: var(--luz-azul);
+}
+
+.grafica.luz-roja {
+  --serie: var(--luz-roja);
+}
+
+.grafica.luz-calida {
+  --serie: var(--luz-calida);
+}
+
+.grafica.luz-fria {
+  --serie: var(--luz-fria);
+}
+
 .grafica .nota-grafica {
   margin: var(--espacio-1) 0 0;
 }

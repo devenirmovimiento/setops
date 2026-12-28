@@ -1711,6 +1711,15 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 68,
+    nombre: "brillo de cada tipo de luz en los perfiles",
+    sql: `
+      -- El brillo de las luces azul, roja, cálida y fría que un perfil pone en la caja que las lleve
+      -- (src/lib/luces-perfil.ts), en JSON. NULL (todos los que había): no las distingue.
+      ALTER TABLE perfiles ADD COLUMN luces TEXT;
+    `,
+  },
 ];
 
 /**

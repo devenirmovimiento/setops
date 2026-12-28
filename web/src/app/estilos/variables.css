@@ -108,6 +108,13 @@
   --serie-co2: #7c5c14;
   --serie-temp: #a8412a;
   --serie-vpd: #6b4a8e;
+  /* Un color por tipo de luz (src/lib/tipos-luz.ts): el que se ve encendida, para
+     distinguirlas en el esquema de la caja, en su lista y en su uso. Siempre con su nombre
+     al lado. 3:1 sobre papel y sobre lo hundido. */
+  --luz-azul: #1f4fd8;
+  --luz-roja: #c4183c;
+  --luz-calida: #a35a00;
+  --luz-fria: #4a6f92;
   /* Categorías: lo que no es una magnitud y necesita un color por elemento (una caja en el
      explorador, un cultivo al comparar, una especie apilada, un tipo de evento del
      calendario). Tonos distintos de los de las magnitudes, para no confundirlos; siempre con
@@ -417,6 +424,10 @@
     --serie-co2: light-dark(#7c5c14, #d8b46a);
     --serie-temp: light-dark(#a8412a, #f09574);
     --serie-vpd: light-dark(#6b4a8e, #bea5e4);
+    --luz-azul: light-dark(#1f4fd8, #8fb0ff);
+    --luz-roja: light-dark(#c4183c, #ff8099);
+    --luz-calida: light-dark(#a35a00, #ffc163);
+    --luz-fria: light-dark(#4a6f92, #cfe4ff);
     --categoria-1: light-dark(#22685f, #72c6b9);
     --categoria-2: light-dark(#93315a, #eb93b8);
     --categoria-3: light-dark(#4a5a6f, #a9b7c8);

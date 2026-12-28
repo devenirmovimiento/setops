@@ -26,7 +26,8 @@ import { cambiosPendientes, camposDe, diferencias, mensajeDeDetalle, valoresDesd
 import { avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCapacidad, type Estacion } from "./estaciones";
 import { actualizacionPara, actualizarAlDisponible, firmwareDisponible, type FirmwareDisponible } from "./firmware-disponible";
 import { horarioDePlaca, mismoHorario, textoHorarioLuz } from "./horario-luz";
-import { tieneLuz } from "./luz-caja";
+import { textoLucesDeCaja, tiposDeLuces } from "./luces-perfil";
+import { cambioDeLuzDePerfil, tieneLuz } from "./luz-caja";
 import { tieneRiego } from "./riego-caja";
 import type { OpcionesActualizacion } from "./ota";
 import type { Perfil } from "./perfiles";
@@ -156,6 +157,12 @@ export async function preverLote(orden: OrdenLote, estaciones: readonly Estacion
           if (!mismoHorario(ahora, luz)) cambios.push(`Horario de luz: ${textoHorarioLuz(ahora)} → ${textoHorarioLuz(luz)}`);
         } else if (luz) {
           notas.push(`Se pone también su horario de luz (${textoHorarioLuz(luz)}), si tiene salida de luz.`);
+        }
+        // Las luces de colores, solo en una caja que las tenga y las programe por separado.
+        const deLuz = vivo.funciones && estado && tieneLuz(estado) ? cambioDeLuzDePerfil(vivo.funciones, orden.perfil) : null;
+        if (deLuz?.reparto && deLuz.cambio?.luces) cambios.push(`Luces: ${textoLucesDeCaja(vivo.funciones!)} → ${deLuz.reparto}`);
+        else if (!vivo.funciones && estado && orden.perfil.luces && tiposDeLuces(Object.keys(estado.actuadores)).length > 0) {
+          notas.push("Se pone también el brillo de cada luz del perfil, si su firmware las programa por separado.");
         }
         const umbral = orden.perfil.riego_umbral_pct ?? null;
         const puesto = vivo.funciones?.riego?.umbral_pct;

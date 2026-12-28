@@ -20,6 +20,7 @@ import { etiquetaFase, previsualizar, type VistaPrevia } from "./grafo-receta";
 import { leerCantidad, textoCantidad, type UnidadInsumo } from "./inventario-formato";
 import type { ValoresOrigen } from "./origen-formulario";
 import type { HorarioLuz } from "./horario-luz";
+import type { LucesPerfil } from "./luces-perfil";
 import { faltasDeCaja, type EquipoCaja, type FaltaEnCaja } from "./necesidades-receta";
 import { listarPerfiles, type Perfil } from "./perfiles";
 import { listarProgramaciones } from "./programaciones";
@@ -529,6 +530,8 @@ export interface FaseResumen {
   perfil: string;
   /** El horario de luz de su perfil, si lleva. */
   luz: HorarioLuz | null;
+  /** El brillo de cada tipo de luz, si lo dice. */
+  luces: LucesPerfil | null;
   /** Su umbral de riego, si lleva. */
   riego_umbral_pct: number | null;
   /** Su franja de pH y EC del agua, si lleva. */
@@ -570,7 +573,7 @@ export function resumenAsistente(
   manda: boolean,
   ahora_s: number,
   zona: string,
-  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "riego_umbral_pct" | "agua">>)[],
+  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "luces" | "riego_umbral_pct" | "agua">>)[],
 ): ResumenAsistente {
   if (!receta || receta.fases.length === 0) {
     return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0 };
@@ -584,6 +587,7 @@ export function resumenAsistente(
     dias: p.dias,
     perfil: nombrePerfil(receta.fases[p.nodo].perfil),
     luz: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luz ?? null,
+    luces: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luces ?? null,
     riego_umbral_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.riego_umbral_pct ?? null,
     agua: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.agua ?? null,
     espera: p.espera && p.espera.tipo !== "cierre" ? p.espera.texto : null,

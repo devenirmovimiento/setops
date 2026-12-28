@@ -278,6 +278,7 @@ describe("por HTTP", () => {
       luz: { ...FUNCIONES_DE_FABRICA.luz, ...LUZ_REGULABLE_DE_FABRICA, apagada: false },
       ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) },
       potencias: {},
+      luces: {},
       riego: RIEGO_DE_FABRICA,
       secado: SECADO_DE_FABRICA,
       frio: FRIO_DE_FABRICA,

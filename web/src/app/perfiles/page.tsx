@@ -19,6 +19,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
 import { hayCajaSinLuzApagada } from "@/lib/luz-caja";
 import { textoFranjaAgua } from "@/lib/franja-agua";
+import { textoLucesPerfil } from "@/lib/luces-perfil";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
 import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
@@ -160,6 +161,11 @@ function FichaPerfil({ perfil, usos, notaLuzApagada }: { perfil: Perfil; usos: U
         <p className="meta" data-con-luz>
           <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
           {perfil.luz === "apagada" && notaLuzApagada ? ` (en ${CAJAS_SIN_LUZ_APAGADA}, ${NOTA_LUZ_APAGADA})` : ""}.
+        </p>
+      ) : null}
+      {perfil.luces ? (
+        <p className="meta" data-con-luces>
+          En una caja con luces de esos colores: <strong>{textoLucesPerfil(perfil.luces)}</strong>.
         </p>
       ) : null}
       {perfil.riego_umbral_pct != null ? (

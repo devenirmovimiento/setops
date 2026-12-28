@@ -4,6 +4,8 @@
 // fase, también los de una receta (src/lib/programaciones.ts).
 //
 // - Un perfil sin horario de luz no la toca: ni la lee.
+// - Con brillo para cada tipo de luz (src/lib/luces-perfil.ts), en una caja que los tenga y con la
+//   capacidad `luz_por_canal`, cada luz recibe el suyo. En las demás no se hace ni se dice nada.
 // - Si la caja no tiene salida de luz, no es un fallo: se dice y se sigue con las consignas.
 // - Se escribe antes que las consignas. Si la caja no responde, quien llama reintenta todo, y lo
 //   que ya se puso no se repite: se compara con lo que tiene la placa.
@@ -11,15 +13,16 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion, type ClienteEstacion } from "./api-estacion/cliente";
-import { admiteLuzApagada, cambioDeFunciones, combinarFunciones } from "./api-estacion/funciones";
+import { admiteLuzApagada, cambioDeFunciones, combinarFunciones, luzDeSalida } from "./api-estacion/funciones";
 import { salidasInstaladas } from "./api-estacion/salidas";
-import { CAPACIDADES, type EstadoEstacion, type FuncionesEstacion } from "./api-estacion/tipos";
+import { CAPACIDADES, enMinuscula, type EstadoEstacion, type FuncionesEstacion, type FuncionesParciales } from "./api-estacion/tipos";
 import { tramoEn } from "./ciclo";
 import { duracion } from "./duracion";
 import { tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento } from "./eventos";
 import { mensajeDeDetalleFunciones } from "./funciones-formulario";
-import { NOTA_LUZ_APAGADA, horarioDePlaca, luzParaPlaca, textoHorarioLuz } from "./horario-luz";
+import { NOTA_LUZ_APAGADA, horarioDePlaca, luzParaPlaca, mismoHorario, textoHorarioLuz } from "./horario-luz";
+import { lucesDePerfil, textoLucesDeCaja, textoLucesPerfil, tiposDeLuces } from "./luces-perfil";
 import type { Perfil } from "./perfiles";
 
 /** ¿Lleva la caja alguna salida de luz montada? */
@@ -46,28 +49,55 @@ export interface PlanLuz {
 }
 
 /**
- * Lee cómo está la luz de la caja y prepara el horario del perfil, sin escribir nada; `null` si
- * el perfil no lleva. Lanza `ErrorEstacion` si la caja no responde.
+ * Lo que un perfil cambia en las luces de una caja con esas funciones, y lo que pide, dicho para la
+ * persona; `null` si no pide nada que esta caja pueda hacer. Lo usan `prepararLuz` y la vista previa
+ * de las acciones por lotes.
+ */
+export function cambioDeLuzDePerfil(
+  actuales: FuncionesEstacion,
+  perfil: Pick<Perfil, "luz" | "luces">,
+): { cambio: FuncionesParciales | null; pedido: string; reparto: string } | null {
+  const { luz } = perfil;
+  const tipos = tiposDeLuces(Object.keys(actuales.luces ?? {}));
+  const luces = tipos.length > 0 ? (perfil.luces ?? null) : null;
+  if (luz === null && !luces) return null;
+  const comun = luz === null ? null : cambioDeFunciones(actuales, { luz: luzParaPlaca(luz, admiteLuzApagada(actuales)) });
+  const propias = lucesDePerfil(actuales, { luz, luces }, { ...actuales.luz, ...comun?.luz });
+  const reparto = luces ? textoLucesPerfil(luces, tipos) : "";
+  return {
+    cambio: comun || propias ? { ...comun, ...(propias ? { luces: propias } : {}) } : null,
+    pedido: [luz === null ? "" : textoHorarioLuz(luz), reparto].filter(Boolean).join("; "),
+    reparto,
+  };
+}
+
+/**
+ * Lee cómo está la luz de la caja y prepara el horario del perfil y el brillo de cada tipo de luz,
+ * sin escribir nada; `null` si el perfil no lleva ninguno que valga en esta caja. Lanza `ErrorEstacion` si la caja no responde.
  */
 export async function prepararLuz(
-  estacionId: number,
+  estacion: Pick<Estacion, "id" | "capacidades">,
   cliente: ClienteEstacion,
-  perfil: Pick<Perfil, "id" | "nombre" | "luz">,
+  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "luces">,
 ): Promise<PlanLuz | null> {
   const { luz } = perfil;
-  if (luz === null) return null;
-  const pedido = textoHorarioLuz(luz);
+  // Sin horario, solo interesan las luces de colores: a una caja que no las programa por separado ni se le pregunta.
+  if (luz === null && (!perfil.luces || !tieneCapacidad(estacion, CAPACIDADES.luz_por_canal))) return null;
   const listo = (r: ResultadoLuz): PlanLuz => ({ aplicar: async () => r });
   if (!tieneLuz(await cliente.estado())) {
-    return listo({ estado: "sin_luz", texto: `La caja no tiene salida de luz: el horario del perfil (${pedido}) no se aplica.` });
+    if (luz === null) return null;
+    return listo({ estado: "sin_luz", texto: `La caja no tiene salida de luz: el horario del perfil (${textoHorarioLuz(luz)}) no se aplica.` });
   }
+  const actuales = await cliente.funciones();
+  const deLuz = cambioDeLuzDePerfil(actuales, perfil);
+  if (!deLuz) return null;
+  const { cambio, pedido, reparto } = deLuz;
+  const deQue = luz === null ? "Las luces" : "Horario de luz";
   const rechazada = (motivo: string): ResultadoLuz => ({
     estado: "rechazada",
-    texto: `La estación no admite el horario de luz del perfil (${pedido}): ${motivo}. Sigue con el que tenía.`,
+    texto: `La estación no admite ${luz === null ? "las luces" : "el horario de luz"} del perfil (${pedido}): ${motivo}. Sigue con el que tenía.`,
   });
-  const actuales = await cliente.funciones();
-  const cambio = cambioDeFunciones(actuales, { luz: luzParaPlaca(luz, admiteLuzApagada(actuales)) });
-  if (!cambio) return listo({ estado: "igual", funciones: actuales, texto: `Ya tenía su horario de luz: ${pedido}.` });
+  if (!cambio) return listo({ estado: "igual", funciones: actuales, texto: luz === null ? `Ya tenía sus luces así: ${pedido}.` : `Ya tenía su horario de luz: ${pedido}.` });
   const previa = combinarFunciones(actuales, cambio, Number.MAX_SAFE_INTEGER);
   if (!previa.ok) return listo(rechazada(previa.detalles.map(mensajeDeDetalleFunciones).join("; ")));
   return {
@@ -83,13 +113,14 @@ export async function prepararLuz(
         throw e;
       }
       try {
+        const antes = [luz === null ? "" : textoHorarioLuz(horarioDePlaca(actuales.luz)), reparto ? textoLucesDeCaja(actuales) : ""].filter(Boolean).join("; ");
         anotarEvento(
-          estacionId,
+          estacion.id,
           {
             tipo: "funciones",
             gravedad: "info",
-            mensaje: `Horario de luz del perfil «${perfil.nombre}»: ${pedido} (antes, ${textoHorarioLuz(horarioDePlaca(actuales.luz))})`,
-            datos: { grupo: "luz", perfil: perfil.id, anterior: actuales.luz, nuevo: nuevas.luz },
+            mensaje: `${deQue} del perfil «${perfil.nombre}»: ${pedido} (antes, ${antes})`,
+            datos: { grupo: "luz", perfil: perfil.id, anterior: actuales.luz, nuevo: nuevas.luz, ...(cambio.luces ? { luces: { anterior: actuales.luces, nuevo: nuevas.luces } } : {}) },
           },
           ahora_s,
           db,
@@ -98,7 +129,7 @@ export async function prepararLuz(
         // El cambio ya está en la placa: no se informa como fallo.
         console.error(`[setops] No se ha podido anotar el cambio de la luz: ${(e as Error).message}`);
       }
-      return { estado: "puesta", funciones: nuevas, texto: `Horario de luz: ${pedido}.` };
+      return { estado: "puesta", funciones: nuevas, texto: `${luz === null ? "Luces" : "Horario de luz"}: ${pedido}.` };
     },
   };
 }
@@ -106,19 +137,26 @@ export async function prepararLuz(
 /**
  * «luz 18 h (06:00–00:00), se apaga en 3 h 20 min»: el horario que tiene la caja y cuánto falta
  * para el cambio. Sin cuenta atrás si ahora no la manda el horario (a mano, fuera de servicio, sin
- * hora…). `null` si la caja no lleva luz o no se ha leído su horario.
+ * hora…). Si las luces van cada una a su hora, el de cada una, sin cuenta atrás. `null` si la caja no
+ * lleva luz o no se ha leído su horario.
  */
 export function textoLuzDeCaja(
   estado: Pick<EstadoEstacion, "actuadores"> | null | undefined,
-  funciones: Pick<FuncionesEstacion, "luz"> | null | undefined,
+  funciones: Pick<FuncionesEstacion, "luz" | "luces"> | null | undefined,
   ahora_s: number,
   zona: string,
 ): string | null {
   if (!estado || !funciones || !tieneLuz(estado)) return null;
-  const horario = horarioDePlaca(funciones.luz);
+  const luces = salidasInstaladas(estado).filter((s) => s.funcion === "luz");
+  const deCada = luces.map((s) => ({ nombre: enMinuscula(s.nombre), horario: horarioDePlaca(luzDeSalida(funciones, s.id)) }));
+  // Las apagadas del todo no cambian la cuenta: manda el horario de las que encienden.
+  const conHoras = deCada.filter((l) => l.horario !== "apagada");
+  const horario = (conHoras[0] ?? deCada[0]).horario;
+  if (conHoras.some((l) => !mismoHorario(l.horario, horario))) {
+    return deCada.map((l) => `${l.nombre}, ${textoHorarioLuz(l.horario).replace(/^luz /, "")}`).join("; ");
+  }
   const texto = textoHorarioLuz(horario);
   if (horario === "apagada") return admiteLuzApagada(funciones) ? texto : `${texto} (${NOTA_LUZ_APAGADA})`;
-  const luces = salidasInstaladas(estado).filter((s) => s.funcion === "luz");
   const porHorario = luces.every((s) => ["horario", "fuera_de_horario"].includes(estado.actuadores[s.id]?.motivo));
   if (!porHorario) return texto;
   // Con los límites reales del día, como el ciclo día y noche: vale también al cambiar la hora.

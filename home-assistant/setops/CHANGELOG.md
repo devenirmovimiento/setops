@@ -6,6 +6,10 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.35.0 — 2026-12-28
+
+- Sin cambios propios de la app: luces de colores, cada una con su programación (firmware 0.44.0 en la caja).
+
 ## 0.34.0 — 2026-12-28
 
 - Sin cambios propios de la app: restablecer la instalación, registro de errores para enviar por correo y la

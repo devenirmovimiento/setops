@@ -2595,7 +2595,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   que se cambie aquí después vale hasta el siguiente. Con la capacidad `luz_regulable`
   (firmware 0.34.0), también el brillo, los minutos de amanecer y atardecer y la temperatura que
   la apaga (35 °C como mucho); si ninguna luz se regula por PWM, lo dice. Con `luz_apagada`
-  (firmware 0.43.0), «Siempre apagada», que conserva las horas. **Potencia de los
+  (firmware 0.43.0), «Siempre apagada», que conserva las horas. **Cada luz** (capacidad
+  `luz_por_canal`, firmware 0.44.0; con dos luces o más): con el horario común, con el suyo (horas,
+  brillo y rampa) o siempre apagada. El color de cada una (`src/lib/tipos-luz.ts`) lo dice su id, que
+  pone «Color de la luz» al añadir la salida, y con él se pintan en el dibujo de la caja, en la lista
+  de salidas y en su actividad. **Potencia de los
   ventiladores añadidos** (capacidad `potencia_propia`): una por cada uno de extracción o
   recirculación; la del de siempre sigue en «Instalación».
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
@@ -2752,6 +2756,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   cultivo; «Ahora» y el resumen del cultivo dicen las que tiene la caja y cuánto falta para el
   cambio («luz 18 h (06:00–00:00), se apaga en 3 h 20 min»). El ciclo día y noche no la cambia, y
   trasladar un cultivo de caja tampoco.
+- **Brillo de cada luz de un perfil** (`src/lib/luces-perfil.ts`; columna `luces` de `perfiles`,
+  migración 68): qué brillo lleva la luz azul, la roja, la cálida y la fría en esa fase (de 5 a 100 %, o
+  0, apagada) y, si el perfil no lleva horario de luz, a qué horas. Solo se aplica, junto al horario, en
+  las cajas con luces de esos tipos y firmware con `luz_por_canal`; en las demás no hace nada. Los de
+  serie lo traen: los de setas usan poca luz azul y blanca fría en fructificación y ninguna en
+  incubación, sin tocar el horario común; los de plantas reparten las cuatro según la fase. Los
+  porcentajes son **criterio nuestro**, un punto de partida: las fuentes dicen el efecto de cada
+  color, no un porcentaje de unas tiras cuya potencia no se conoce.
 - **Página «Perfiles»** (`/perfiles`, subsección de Cultivos junto a «Especies y recetas»,
   enlazada también desde «Perfiles propios» del formulario de consignas): todos los perfiles,
   los propios primero, cada uno con sus valores, su noche y dónde se usa (las recetas, con sus
@@ -3851,10 +3863,17 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | AB-P*, HK-P* | Gobierno de Alberta, [*Production of Sweet Bell Peppers*](https://www.alberta.ca/production-of-sweet-bell-peppers), y AFCD de Hong Kong, [*Greenhouse News*](https://www.afcd.gov.hk/english/publications/publications_agr/files/greenhouse_news_aug02.pdf) |
   | OSU-G | Oregon State University Extension, [*Soil Temperature Conditions for Vegetable Seed Germination*](https://extension.oregonstate.edu/catalog/soil-temperature-conditions-vegetable-seed-germination) |
   | MSU-E* | Michigan State University Extension, [*Managing the Cuttings Environment*](https://www.canr.msu.edu/uploads/resources/pdfs/9_-_managing_the_cuttings_environment.pdf) y [*Improve Rooting*](https://www.canr.msu.edu/uploads/resources/pdfs/improve-rooting.pdf) |
+  | WANG-S* | Wang y otros, 2020, [*AMB Express*](https://amb-express.springeropen.com/track/pdf/10.1186/s13568-020-0951-x): en gírgola el azul (430–470 nm) agranda el sombrero y el rojo (610–640 nm) lo frena un poco |
+  | PD-S* | De Bonis y otros, 2025, [*Frontiers in Horticulture*](https://www.frontiersin.org/journals/horticulture/articles/10.3389/fhort.2025.1720226/full): más cosecha de setas con azul, rojo y azul o blanco que con rojo o a oscuras |
+  | SHI-S* | Shiitake, costra parda y cosecha con luz azul: [PMC7100940](https://pmc.ncbi.nlm.nih.gov/articles/PMC7100940/), [PMC7267012](https://pmc.ncbi.nlm.nih.gov/articles/PMC7267012/) y [PMC11494199](https://pmc.ncbi.nlm.nih.gov/articles/PMC11494199/) |
+  | MSU-L* | Knight y Runkle, Michigan State University, [*Light quality*](https://www.canr.msu.edu/floriculture/uploads/files/Light%20quality%20article,%20Knight%20and%20Runkle.pdf): el azul frena el estirado |
+  | BSS-P*, WUR-P* | Pimiento: sin azul crece menos ([*Annals of Botany* 79:273](https://academic.oup.com/aob/article/79/3/273/2587590)) y con mucho azul frente al rojo cuaja menos ([Wageningen](https://edepot.wur.nl/662546)) |
   | PU-E | Purdue Extension, [HO-235](https://ag.purdue.edu/department/hla/extension/extension-publications-library/ext-pubs/ho-235-w.html) (flor de Pascua: de ahí solo salen las etapas) |
   | MT-E* | Montana State University Extension, [*Cloning at Home*](https://www.montana.edu/extension/lila_extn/winter2026/cloningathome.html) |
   | USU-S, CL-S | Utah State University Extension, [*Starting Vegetable Seeds Indoors*](https://extension.usu.edu/yardandgarden/research/starting-vegetable-seeds-indoors-seeding-culture-and-transplanting), y Clemson HGIC, [*Starting Seeds Indoors*](https://hgic.clemson.edu/factsheet/starting-seeds-indoors/) |
   | CU-S*, UMD-S* | Cornell Cooperative Extension, [*Indoor Vegetable Seed Starting*](https://blogs.cornell.edu/gblblog/files/2022/04/Factsheet-Indoor-Vegetable-Seed-Starting-2-pgs-2.pdf), y University of Maryland Extension, [*Care of Vegetable Seedlings*](https://extension.umd.edu/resource/care-vegetable-seedlings) |
+
+  Sin fuente para el color de la luz en melena de león ni en el enraizado de esquejes: ahí es criterio nuestro.
 
   Estos perfiles no limitan el CO₂ y, salvo los esquejes bajo cúpula, no regulan la humedad: valen
   en una caja sin atomizadores ni sensor de CO₂. Llevan horario de luz y máximos que ventilan, así
@@ -5054,6 +5073,7 @@ npm run simulador -- --sondas-agua --sonda-sustrato --clave-ota una-clave  # con
 npm run simulador -- --agua-sin-calibrar --clave-ota una-clave  # las mismas, sin calibrar, para probar el asistente
 npm run simulador -- --sin-ph-ec           # firmware anterior al 0.42.0: no conoce las sondas del agua
 npm run simulador -- --sin-luz-apagada     # firmware anterior al 0.43.0: «siempre apagada» enciende la luz 1 min al día
+npm run simulador -- --sin-luz-por-canal   # firmware anterior al 0.44.0: todas las luces siguen el mismo horario
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste

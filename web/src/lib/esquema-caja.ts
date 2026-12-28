@@ -8,6 +8,7 @@
 // El dibujo no enciende nada ni lleva a nada que encienda: es una imagen del estado.
 
 import { nombreSalida, type EstadoActuador, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { nombreCortoLuz, tipoDeLuz, type TipoLuz } from "@/lib/tipos-luz";
 import {
   clase,
   estadoSalida,
@@ -64,6 +65,13 @@ const ZONAS: Record<Clase, { eje: "x" | "y"; desde: number; hasta: number; fijo:
   otro: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 220, fijo: 370 },
 };
 
+/**
+ * Las luces cuando son varias y tienen tipo, o son tres o más: ocupan todo el techo, con el rótulo por
+ * encima de la tapa, y el ventilador interior baja un poco para dejarles sitio.
+ */
+const LUCES_ANCHAS = { eje: "x", desde: CAJA.x + 20, hasta: CAJA.x + CAJA.ancho - 12, fijo: CAJA.y + 18 } as const;
+const BAJADA_RECIRCULACION = 28;
+
 /** Orden de las clases en el texto: como se leen en la caja, del agua al aire. */
 const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "secado", "frio", "co2", "otro"];
 
@@ -95,6 +103,10 @@ export interface PiezaEsquema {
   nombre: string;
   /** Lo que se lee bajo el icono: el nombre o, si hay varias de su clase, lo que las distingue. */
   rotulo: string;
+  /** El rótulo va por encima de la pieza, no debajo: las luces cuando ocupan todo el techo. */
+  rotuloArriba: boolean;
+  /** Una luz de un color conocido (src/lib/tipos-luz.ts), que se pinta con él. */
+  tipoLuz: TipoLuz | null;
   clase: Clase;
   x: number;
   y: number;
@@ -186,35 +198,33 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
     porClase.set(c, [...(porClase.get(c) ?? []), s]);
   }
   const enVivo = contexto !== undefined && montadas.some((s) => s.actuador !== undefined);
+  const luces = porClase.get("luz") ?? [];
+  const anchas = luces.length >= 3 || (luces.length === 2 && luces.some((s) => tipoDeLuz(s.id)));
   const piezas: PiezaEsquema[] = [];
   for (const c of ORDEN_CLASES) {
     const deClase = porClase.get(c) ?? [];
     if (deClase.length === 0) continue;
-    const z = ZONAS[c];
+    const z = c === "luz" && anchas ? LUCES_ANCHAS : c === "recirculacion" && anchas ? { ...ZONAS[c], fijo: ZONAS[c].fijo + BAJADA_RECIRCULACION } : ZONAS[c];
     const posiciones = repartir(z.desde, z.hasta, deClase.length);
     deClase.forEach((s, i) => {
       const nombre = nombreSalida(s.id);
       const [x, y] = z.eje === "x" ? [posiciones[i], z.fijo] : [z.fijo, posiciones[i]];
       // «Deshumidificador» entero no cabe junto al borde del dibujo en un móvil de 320 px.
-      const rotulo = c === "secado" ? "Secador" : c === "frio" ? "Frío" : c === "co2" ? "CO₂" : deClase.length > 1 ? rotuloCorto(nombre) : nombre;
+      const rotulo = c === "secado" ? "Secador" : c === "frio" ? "Frío" : c === "co2" ? "CO₂" : deClase.length > 1 ? ((c === "luz" ? nombreCortoLuz(s.id) : null) ?? rotuloCorto(nombre)) : nombre;
+      const comun = { id: s.id, nombre, rotulo, rotuloArriba: c === "luz" && anchas, tipoLuz: c === "luz" ? tipoDeLuz(s.id) : null, clase: c, x, y };
       const a = enVivo ? s.actuador : undefined;
       if (a && contexto) {
         const { tono } = explicarActuador(s.id, a, contexto);
         const motivo = motivoBreve(s.id, a, contexto);
         piezas.push({
-          id: s.id,
-          nombre,
-          rotulo,
-          clase: c,
-          x,
-          y,
+          ...comun,
           estado: estadoSalida(a),
           tono,
           motivo,
           texto: `${nombre}: ${textoEstado(a)} (${motivo})`,
         });
       } else {
-        piezas.push({ id: s.id, nombre, rotulo, clase: c, x, y, estado: null, tono: null, motivo: null, texto: nombre });
+        piezas.push({ ...comun, estado: null, tono: null, motivo: null, texto: nombre });
       }
     });
   }
@@ -253,7 +263,10 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
           ORDEN_CLASES.flatMap((c) => {
             const n = porClase.get(c)?.length ?? 0;
             if (n === 0) return [];
-            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "riego" || c === "co2" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}` : `${n} ${NOMBRE_CLASE[c][1]}`];
+            // «4 luces (azul, roja, cálida y fría)»: de qué color es cada una, si se sabe.
+            const cortos = c === "luz" ? luces.map((s) => nombreCortoLuz(s.id)?.toLowerCase()) : [];
+            const colores = cortos.length > 0 && cortos.every((x) => x !== undefined) ? ` (${lista(cortos)})` : "";
+            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "riego" || c === "co2" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}${colores}` : `${n} ${NOMBRE_CLASE[c][1]}${colores}`];
           }),
         )}`;
   const partesSensores = [...dibujados.map((s) => s.texto), ...(deposito ? [deposito.texto] : [])];

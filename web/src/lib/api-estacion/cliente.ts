@@ -755,6 +755,30 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
           .map((id) => [id, numero(p, id, "potencias.")]),
       );
     }
+    // Opcional: solo con la capacidad `luz_por_canal`. Una programación por luz, o `null`.
+    let luces: FuncionesEstacion["luces"];
+    if ("luces" in v && v.luces !== null) {
+      const l = objeto(v, "luces");
+      luces = Object.fromEntries(
+        Object.keys(l)
+          .filter(idSalidaValido)
+          .map((id) => {
+            if (l[id] === null) return [id, null];
+            const propia = objeto(l, id, "luces.");
+            const ruta = `luces.${id}.`;
+            return [
+              id,
+              {
+                encender_min: numero(propia, "encender_min", ruta),
+                apagar_min: numero(propia, "apagar_min", ruta),
+                brillo_pct: numero(propia, "brillo_pct", ruta),
+                rampa_min: numero(propia, "rampa_min", ruta),
+                apagada: booleano(propia, "apagada", ruta),
+              },
+            ];
+          }),
+      );
+    }
     return {
       luz: {
         encender_min: numero(luz, "encender_min", "luz."),
@@ -788,6 +812,7 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
       ...("co2" in v && v.co2 !== null ? { co2: leerParamCo2(objeto(v, "co2")) } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(potencias ? { potencias } : {}),
+      ...(luces ? { luces } : {}),
     };
   });
 }

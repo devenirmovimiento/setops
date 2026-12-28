@@ -21,6 +21,8 @@ import {
 import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
 import { AYUDA_FRANJA_AGUA, CAMPOS_FRANJA } from "@/lib/franja-agua";
 import { CAJAS_SIN_LUZ_APAGADA, MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
+import { AYUDA_LUCES_PERFIL, CAMPOS_LUCES, campoLuz } from "@/lib/luces-perfil";
+import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "@/lib/tipos-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import { AyudaTermino } from "../componentes/ayuda-termino";
@@ -195,6 +197,24 @@ export function FormularioPerfil({
             </Campo>
             <Campo etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} error={error("luz.apagar_min")}>
               <input id={`${sufijo}-luz-apagar`} name="luz.apagar_min" type="time" step={60} defaultValue={v["luz.apagar_min"] ?? ""} />
+            </Campo>
+          </div>
+        </fieldset>
+
+        <fieldset data-grupo="luces">
+          <legend>Brillo de cada luz</legend>
+          <p className="ayuda">{AYUDA_LUCES_PERFIL}</p>
+          <div className="campos">
+            {TIPOS_LUZ.map((t) => (
+              <Campo key={t} etiqueta={DATOS_TIPO_LUZ[t].nombre} unidad="%" ayuda={DATOS_TIPO_LUZ[t].emite} error={error(campoLuz(t))}>
+                <input id={`${sufijo}-luces-${t}`} name={campoLuz(t)} inputMode="numeric" autoComplete="off" defaultValue={v[campoLuz(t)] ?? ""} />
+              </Campo>
+            ))}
+            <Campo etiqueta="Encienden a las" ayuda="Vacías las dos, las horas de la luz del perfil." error={error(CAMPOS_LUCES.encender)}>
+              <input id={`${sufijo}-luces-encender`} name={CAMPOS_LUCES.encender} type="time" step={60} defaultValue={v[CAMPOS_LUCES.encender] ?? ""} />
+            </Campo>
+            <Campo etiqueta="Apagan a las" error={error(CAMPOS_LUCES.apagar)}>
+              <input id={`${sufijo}-luces-apagar`} name={CAMPOS_LUCES.apagar} type="time" step={60} defaultValue={v[CAMPOS_LUCES.apagar] ?? ""} />
             </Campo>
           </div>
         </fieldset>
