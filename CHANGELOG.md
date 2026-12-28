@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.31.0 — 2026-12-28
+
 - (web) **Cuatro detalles de aspecto.** Las alertas dicen «Atomizador A sin efecto», con su letra (y «sonda
   de pH», con sus mayúsculas); en la tabla de «Estaciones» y en la pared en mosaico ya nada se sale de su
   sitio a 1440 px; y con un máximo de CO₂ alto, como el de incubar, una lectura normal ya no se pinta fuera
@@ -17,10 +19,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **La demo ya no se da por caída mientras siembra.** Con 60 días de histórico tarda más de un minuto
   en responder, y la comprobación de salud de la imagen Docker solo esperaba unos 20 s antes de contar
   fallos. Ahora espera 300 s; a una web normal no la retrasa. La siembra tarda además un 13 % menos.
-- (firmware 0.43.1) **La placa no vuelve a guardar lo que no cambia.** Repetir en el portal la misma WiFi, la
-  misma contraseña de actualización o la casilla del token ya no manda otra escritura a la memoria, ni
-  tampoco el contador de tiempo encendida al arrancar si ya estaba a cero. Lo demás funciona igual.
-  Tamaño: 1422320 bytes de 1966080 (72,3 %).
 - (firmware 0.43.0 y web) **«Siempre apagada» ya apaga la luz del todo.** La placa exigía al menos un
   minuto de luz al día, así que un perfil de germinación o de incubación la encendía a las 12:00. Con el
   firmware nuevo no enciende ningún minuto, y se puede marcar también en «Luz, aire y bomba» sin perder
@@ -108,6 +106,106 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   y calor), gasta CO₂ con la luz encendida, lo produce a oscuras y crece con los días. Tres cajas ya
   montadas, `--escenario armario-plantas`, `propagador` y `microgreens`, que también se siembran con
   `npm run sembrar -- --escenario`. Las cajas de setas se comportan igual que antes.
+- (firmware 0.37.0 y web) **Riego por bomba, por la humedad del suelo o por horario.** Una salida
+  nueva de función «Riego», una por caja, que viene apagada. Da una dosis fija al bajar la sonda de su
+  umbral o a unas horas (hasta cuatro al día, también sin sonda). Topes fijos en el firmware: 120 s por
+  dosis, 10 min de pausa como poco y 20 min de bomba al día como mucho, pruebas incluidas. Si dos riegos
+  seguidos no suben la humedad se bloquea, también tras un reinicio, hasta que alguien lo quite en
+  «Mantenimiento» con la contraseña de actualización. No riega con la sonda en fallo (por humedad), sin
+  agua en el depósito, con agua en la bandeja (flotador opcional), en pausa ni fuera de servicio, y no
+  tiene modo manual. La web lo añade en «Placa y composición» y en el configurador, lo ajusta en
+  «Configuración», dice en «Ahora» por qué no riega, cuenta el agua (caudal en ml por minuto) y avisa del
+  bloqueo (`riego_bloqueado`, grave) y del tope del día (`riego_tope`); `SETOPS_ALERTA_RIEGO_MIN`. Un perfil puede
+  llevar su umbral de riego, que se pone en cada cambio de fase (paquete de perfiles, versión 3).
+  Entidades nuevas en Home Assistant y `riego` y `bandeja` en `/api/v1`. Con un firmware anterior, una
+  caja con salida de riego deja todas las salidas añadidas sin conectar (`docs/api.md`). Una salida añadida
+  ya no puede llamarse `riego` ni `bandeja`. Tamaño: 1370608 bytes de 1966080 (69,7 %).
+- (firmware 0.36.0 y web) **Humedad del suelo con sondas capacitivas, opcionales e informativas.**
+  Hasta dos por caja, a 3,3 V y en pines del ADC1; por primera vez valen para algo los GPIO 34, 35,
+  36 y 39. Su pin se elige en «Placa y composición» y el asistente de «Mantenimiento» las calibra
+  con dos medidas, al aire y en agua (`PUT /api/calibracion/suelo`, con la contraseña de
+  actualización). Una sonda suelta o con una lectura imposible sale como fallo de esa sonda y deja de
+  dar porcentaje; ninguna salida la mira. La web enseña la humedad en «Ahora», la dibuja en
+  «Histórico» y en el explorador y la saca en los CSV, `/api/v1`, Prometheus, Home Assistant y las
+  reglas. Aviso nuevo, `suelo_seco`: menos del 30 % durante 30 min, para regar a mano; se ajusta con
+  `SETOPS_ALERTA_SUELO_PCT` y `SETOPS_ALERTA_SUELO_MIN` y se puede callar en una caja. El historial
+  de 24 h de la placa no la guarda. Una salida añadida ya no puede llamarse `suelo_1` ni `suelo_2`.
+  Tamaño: 1347104 bytes de 1966080 (68,5 %).
+
+## Firmware 0.43.1 — 2026-12-28
+
+Incluye las versiones 0.36.0 a 0.43.0, que no se publicaron por separado.
+
+- (firmware 0.43.1) **La placa no vuelve a guardar lo que no cambia.** Repetir en el portal la misma WiFi, la
+  misma contraseña de actualización o la casilla del token ya no manda otra escritura a la memoria, ni
+  tampoco el contador de tiempo encendida al arrancar si ya estaba a cero. Lo demás funciona igual.
+  Tamaño: 1422320 bytes de 1966080 (72,3 %).
+- (firmware 0.43.0 y web) **«Siempre apagada» ya apaga la luz del todo.** La placa exigía al menos un
+  minuto de luz al día, así que un perfil de germinación o de incubación la encendía a las 12:00. Con el
+  firmware nuevo no enciende ningún minuto, y se puede marcar también en «Luz, aire y bomba» sin perder
+  las horas. Tras actualizar, vuelve a aplicar el perfil en las cajas que ya lo tuvieran. Con un firmware
+  anterior sigue ese minuto al día, y la web lo dice. Tamaño: 1421984 bytes de 1966080 (72,3 %).
+- (firmware 0.42.0 y web) **pH y conductividad del agua, para hidroponía.** Dos sondas opcionales, con los
+  circuitos EZO de Atlas Scientific en el bus I²C: la placa las encuentra sola y, sin ellas, nada cambia ni
+  da fallo. Solo informan: no hay ninguna salida que dosifique. La lectura se compensa con la sonda de
+  temperatura si se dice que está en el agua («Dónde está la sonda», en los ajustes de la instalación; de
+  fábrica, en el sustrato) y, si no, a 25 °C. La web las enseña en «Ahora», las guarda, las pinta y las
+  exporta; las calibra paso a paso en «Mantenimiento», con la contraseña de actualización y un
+  recordatorio cada 60 días; y avisa si el agua lleva 30 min fuera de la franja de pH o de conductividad
+  del perfil (nueva y opcional; la traen los de lechuga, albahaca y pimiento) o si una sonda está sin
+  calibrar. También en `/api/v1`, Prometheus, Home Assistant y el simulador (`--sondas-agua`). No van en el
+  historial que guarda la placa: si la web está apagada, esos minutos quedan sin pH ni conductividad. Con un
+  firmware anterior solo se pierden esas dos medidas. Sin probar aún con sondas reales. Tamaño: 1421664
+  bytes de 1966080 (72,3 %).
+- (firmware 0.41.0 y web) **CO₂ para plantas, con techo fijo y cortes de seguridad.** Una salida nueva de
+  función «CO₂», una por caja, para la electroválvula normalmente cerrada de una botella con regulador. Por
+  debajo del «CO₂ mínimo» de las consignas (nuevo y opcional, de 600 a 1200 ppm, a 200 del máximo como poco)
+  da pulsos cortos y espera a que el sensor lo note. El CO₂ es un gas asfixiante, así que los límites son
+  fijos: 10 s por pulso, 2 min entre dos, 30 min de válvula abierta al día y nada por encima de 1500 ppm,
+  donde además ventila. Solo dosifica con la luz encendida según su horario y sin ventilar; se queda cerrada
+  sin sensor, con una lectura dudosa, sin hora, en pausa, fuera de servicio y al arrancar, y se bloquea hasta
+  que una persona lo quite, con la contraseña de actualización, si 5 pulsos no suben el CO₂. Pide extracción
+  instalada, no tiene modo manual y su prueba dura 2 s como mucho. La web hace aceptar un aviso de seguridad
+  al activarlo, enseña los límites en «Luz, aire y bomba», explica en «Ahora» por qué está cerrada, estima el
+  gas gastado, la añade en el configurador y avisa del bloqueo, del tope del día y, sin poder callarlo, de más
+  de 2000 ppm en la caja («ventila la habitación»); `valvula_co2` en `/api/v1`, entidades nuevas en Home
+  Assistant y escenarios `enriquecer-co2`, `botella-vacia` y `fuga-co2` en el simulador. Con un firmware
+  anterior solo se pierde esa salida. Sin probar aún con gas. Tamaño: 1370395 bytes de 1966080 (69,7 %).
+- (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función
+  «Frío», una por caja y siempre todo o nada, que enfría al pasar de la temperatura máxima de las consignas
+  y para una banda por debajo. Se elige entre ventilar primero y enfriar si no baja (de fábrica), solo
+  enfriar o las dos cosas a la vez. En «Placa y composición» se dice si lleva compresor (de fábrica, sí):
+  entonces pasa siempre 3 min apagado antes de volver a arrancar, también tras un reinicio, y no para antes
+  de 2 min salvo por seguridad. Como mucho 60 min seguidos y 10 de pausa, con 120 min de tope fijo. Nunca va
+  a la vez que un calentador, no enfría a 8 °C o menos, se apaga si falla el SHT45, en pausa y fuera de
+  servicio, y no tiene modo manual. Si enfría y la temperatura no baja, deja de insistir media hora y
+  avisa. La web lo añade en «Placa y composición» y en el configurador, lo ajusta en «Luz, aire y bomba»,
+  explica en «Ahora» por qué está parado, lo cuenta en la actividad y el consumo y avisa antes de la
+  condensación, a 2 °C del punto de rocío; `frio` en `/api/v1`, entidad nueva en Home Assistant y escenario
+  `exterior-caluroso` en el simulador. Con un firmware anterior solo se pierde esa salida. Sin probar aún
+  con un aparato real. Tamaño: 1355399 bytes de 1966080 (68,9 %).
+- (firmware 0.39.0 y web) **Deshumidificador, para cuando ventilar no basta.** Una salida nueva de función
+  «Secado», una por caja y siempre todo o nada, que seca al pasar de la humedad máxima de las consignas y
+  para una banda por debajo. Se elige entre ventilar primero y secar si no baja (de fábrica), solo secar o
+  las dos cosas a la vez. Como mucho 60 min seguidos y 10 de pausa, con 120 min de tope fijo, y siempre 3
+  min apagado antes de volver a arrancar, por su compresor. Nunca va a la vez que un atomizador; se apaga
+  si falla el SHT45, si la temperatura pasa de su máximo, en pausa y fuera de servicio, y no tiene modo
+  manual. Si seca y la humedad no baja (depósito lleno), deja de insistir media hora y avisa. La web lo
+  añade en «Placa y composición» y en el configurador, lo ajusta en «Luz, aire y bomba», explica en «Ahora»
+  por qué está parado y lo cuenta en la actividad y el consumo; `secado` en `/api/v1`, entidad nueva en Home
+  Assistant y escenario `deshumidificador-lleno` en el simulador. Con un firmware anterior solo se pierde esa
+  salida: las consignas y lo demás de la composición siguen igual. Sin probar aún con un aparato real.
+  Tamaño: 1381584 bytes de 1966080 (70,3 %).
+- (firmware 0.38.0 y web) **Sensores de otros modelos: SHT31, BME280 y SCD41.** El de temperatura y
+  humedad puede ser un SHT31 o un BME280 en lugar del SHT45: se declara en «Placa y composición»,
+  «Modelo de los sensores», porque el SHT31 comparte la dirección 0x44 con el SHT45. Sigue siendo
+  obligatorio y con las mismas salvaguardas: si falla, o si el montado no es el declarado, se apagan la
+  niebla y el calor. El SCD41 vale en lugar del SCD40 y la placa lo reconoce sola. La presión del BME280
+  corrige el sensor de CO₂ en lugar de la altitud; el BME280 no se recomienda para setas, porque pierde
+  precisión en humedad alta. `/api/info` y `/api/placa` dicen el modelo (capacidad `modelos_sensor`) y la
+  web lo enseña en la ficha de la placa, el catálogo de piezas y el configurador de cableado. Sin probar
+  aún con sensores reales. Con un firmware anterior, una caja con SHT31 o BME280 se queda sin niebla ni
+  calor (`docs/api.md`). Tamaño: 1377568 bytes de 1966080 (70,1 %).
 - (firmware 0.37.0 y web) **Riego por bomba, por la humedad del suelo o por horario.** Una salida
   nueva de función «Riego», una por caja, que viene apagada. Da una dosis fija al bajar la sonda de su
   umbral o a unas horas (hasta cuatro al día, también sin sonda). Topes fijos en el firmware: 120 s por
