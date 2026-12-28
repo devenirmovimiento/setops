@@ -173,6 +173,9 @@ constexpr const char* LUZ_APAGADA = "luz_apagada";
 constexpr const char* LUZ_POR_CANAL = "luz_por_canal";
 // Lo que hace la placa para volver a la WiFi: `red.recuperacion` en GET /api/placa
 constexpr const char* RECUPERACION_RED = "recuperacion_red";
+// Encender o apagar una luz a mano un tiempo (GET y PUT /api/luces), el grupo `luces_a_mano` de
+// GET /api/estado y el motivo `manual` en las luces
+constexpr const char* LUCES_A_MANO = "luces_a_mano";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -220,7 +223,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::PH_EC,
                                              capacidad::LUZ_APAGADA,
                                              capacidad::LUZ_POR_CANAL,
-                                             capacidad::RECUPERACION_RED};
+                                             capacidad::RECUPERACION_RED,
+                                             capacidad::LUCES_A_MANO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -345,6 +349,9 @@ struct Entorno {
   // Modo manual de las cuatro salidas de siempre (GET y PUT /api/manual); el lazo lo mira en
   // cada ciclo. En RAM. PUT pide siempre `clave_actualizacion`, como POST /api/prueba.
   ModosManuales* manual = nullptr;
+  // Luces a mano (GET y PUT /api/luces), por su posición entre las salidas añadidas, con el reloj
+  // `reloj_s`. En RAM. PUT pide siempre `clave_actualizacion`.
+  LucesAMano* luces_a_mano = nullptr;
   // El código del ESP-IDF del último fallo al escribir en la NVS (`ESP_FAIL`...), o vacío si
   // no lo hay o no se sabe: va en `detalles` de los 500 por no poder guardar.
   std::function<std::string()> error_nvs;
@@ -384,7 +391,7 @@ struct Entorno {
 };
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
-// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave`,
+// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/luces`, `PUT /api/clave`,
 // `PUT /api/calibracion/suelo`, `POST /api/calibracion/agua`,
 // `POST /api/riego/desbloquear` y `POST /api/co2/desbloquear` no pasan por aquí: siempre piden la contraseña de actualización
 // (ota.h y `Entorno::clave_actualizacion`).

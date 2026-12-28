@@ -5,11 +5,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { VALORES_PUNTO_AGUA, nombreSondaAgua, type PeticionCalibracionAgua } from "./api-estacion/agua";
 import type { CalibracionSuelo, IdSondaSuelo } from "./api-estacion/suelo";
-import { nombreSalida, nombreSondaSuelo, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
+import { nombreSalida, nombreSondaSuelo, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type LuzAMano, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { LAZOS, regula } from "./api-estacion/consignas";
 import { CAMPOS, CONMUTADORES, etiquetaDe, formatearValor, textoSinValor, valorConUnidad } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
+import { duracion } from "./duracion";
 import { avisarCambio } from "./en-vivo-servidor";
 
 export type GravedadEvento = "info" | "aviso" | "grave";
@@ -523,6 +524,28 @@ export function anotarManual(
   return anotarEvento(
     estacionId,
     { tipo: "manual", gravedad: modo === "encendido" ? "aviso" : "info", mensaje, datos: { origen, actuador, modo } },
+    ts_s,
+    db,
+  );
+}
+
+/** Apunta que alguien enciende o apaga una luz a mano desde la web, o la devuelve a su horario. */
+export function anotarLuzAMano(
+  estacionId: number,
+  id: string,
+  luz: LuzAMano,
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const nombre = nombreSalida(id);
+  const brillo = luz.modo === "encendido" && luz.brillo_pct !== null && luz.brillo_pct < 100 ? ` al ${luz.brillo_pct} %` : "";
+  const mensaje =
+    luz.modo === "auto"
+      ? `${nombre} vuelve a su horario desde la web`
+      : `${nombre} ${luz.modo === "encendido" ? "encendida" : "apagada"} a mano desde la web${brillo}, durante ${duracion(luz.restante_s)}`;
+  return anotarEvento(
+    estacionId,
+    { tipo: "manual", gravedad: "info", mensaje, datos: { origen: "web", actuador: id, modo: luz.modo, duracion_s: luz.restante_s, brillo_pct: luz.brillo_pct } },
     ts_s,
     db,
   );

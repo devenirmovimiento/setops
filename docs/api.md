@@ -107,6 +107,8 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `POST` | `/api/prueba` | Encender una salida unos segundos para comprobar el cableado (con contraseña) |
 | `GET` | `/api/manual` | Modo de cada salida de siempre: automático, encendida o apagada a mano |
 | `PUT` | `/api/manual` | Encender o apagar a mano una salida, sin tiempo máximo, o devolverla a automático (con contraseña) |
+| `GET` | `/api/luces` | Cada luz: si sigue su horario o está encendida o apagada a mano, y cuánto le queda |
+| `PUT` | `/api/luces` | Encender o apagar una o varias luces a mano un tiempo, o devolverlas a su horario (con contraseña) |
 | `PUT` | `/api/clave` | Cambiar o quitar la contraseña de actualización (con la actual) |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
@@ -212,6 +214,7 @@ para que la web no tenga que deducirlo de `version`:
 | `luz_apagada` | Luz siempre apagada (desde el 0.43.0): `luz.apagada` en `GET` y `PUT /api/funciones`. Sin ella el campo no sale y responde `422`: lo más parecido es el tramo mínimo, de 1 min al día |
 | `luz_por_canal` | Una programación por cada luz (desde el 0.44.0): el grupo `luces` de `/api/funciones`, con su horario, su brillo, su rampa y su `apagada`. Sin ella el grupo no sale y responde `422`: todas las luces siguen `luz` |
 | `recuperacion_red` | Lo que hace la placa para volver a la WiFi (desde el 0.45.0): el grupo `red.recuperacion` de `GET /api/placa`, con los reintentos, los reinicios de la radio, el último error, los aparatos conectados al portal y la última caída larga, que sobrevive a un reinicio y a un corte de luz. Sin ella el grupo no sale |
+| `luces_a_mano` | Encender o apagar una luz a mano un tiempo (desde el 0.46.0): `GET` y `PUT /api/luces`, el grupo `luces_a_mano` de `GET /api/estado`, el motivo `manual` en las luces y el `409 manual` al probar una luz que está a mano |
 
 Reglas:
 
@@ -489,6 +492,10 @@ fallo:
 | `autoajuste.aprendida` | booleano | Si hay al menos una medida desde el arranque |
 | `autoajuste.ciclos` | entero | Ráfagas medidas desde el arranque |
 | `autoajuste.rafaga_s` | entero | Lo que duró (o dura) la última ráfaga calculada; `0` si aún ninguna |
+| `luces_a_mano` | objeto | Lo pedido a mano para cada luz instalada (`PUT /api/luces`), el último grupo. Solo con la capacidad `luces_a_mano` y alguna luz en la caja. Ejemplo: `{"luz_fria": {"modo": "encendido", "restante_s": 873, "brillo_pct": 100}, "luz_roja": {"modo": "auto", "restante_s": 0, "brillo_pct": null}}` |
+| `luces_a_mano.<id>.modo` | string | `auto` (sigue su horario), `encendido` o `apagado`. Es lo pedido: lo que hace de verdad, y por qué, sigue en `actuadores.<id>` |
+| `luces_a_mano.<id>.restante_s` | entero | Segundos hasta que vuelva sola a su horario; `0` en `auto` |
+| `luces_a_mano.<id>.brillo_pct` | entero \| null | El brillo pedido, solo en `encendido`; una luz que no se regula por PWM va al 100 % |
 | `manual.<id>` | string | `auto` (decide el lazo), `encendido` o `apagado` (a mano). Es lo pedido: lo que hace de verdad la salida, y por qué, sigue en `actuadores.<id>` (un atomizador en `encendido` con el SHT45 caído va apagado con `fallo_sensor`) |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`,
@@ -514,7 +521,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados salvo las luces, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua`, `sobretemperatura` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
-| `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
+| `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual`. **Luz** (capacidad `luces_a_mano`): encendida o apagada a mano un tiempo (`PUT /api/luces`), también en pausa y fuera de servicio; encendida, `tiempo_maximo`, `fallo_sensor` (si `calienta`) y `sobretemperatura` mandan sobre él |
 | `sobretemperatura` | apagado | Calentador (o un calentador añadido) encendido a mano (`PUT /api/manual`) o por una prueba de salida, apagado porque el SHT45 marca más del techo de 35 °C; vuelve a encender lo pedido por debajo de 34 °C (ver «Techo de temperatura» en las salvaguardas). Manda sobre `manual` y `prueba` con la salida pedida encendida y sobre los bloqueos; `pausa`, `fallo_sensor` y, en una prueba, `fuera_de_servicio` mandan sobre él. Nunca con el lazo en automático. Desde el 0.24.0. **Luz** (capacidad `luz_regulable`): apagada dentro de su horario, o en su prueba, porque el SHT45 ha pasado de `luz.corte_c`; vuelve sola 2 °C por debajo. Manda sobre `horario` y `prueba`; `fuera_de_servicio`, `sin_hora`, `fuera_de_horario` y `fallo_sensor`, sobre él |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`) o, con algún máximo de humedad o temperatura, con el SHT45 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`). En una luz declarada `calienta`, dentro de su horario con el SHT45 caído |
 | `sin_regular` | apagado | Las consignas apagan su lazo (`regular: false`): atomizadores con `humedad`, calentador con `temperatura` y ventilador con `co2` y `renovacion` apagados a la vez y sin ningún máximo de humedad ni de temperatura (con uno de los dos encendido, `en_consigna`). Manda sobre `fallo_sensor`, `reposo` y `en_consigna`; los demás motivos de apagado mandan sobre él. No es un fallo. Solo con la capacidad `lazos_apagables` |
@@ -809,6 +816,14 @@ desactivar desde la API:
     `/api/composicion` (`fallo_sensor`); las demás siguen con su horario, salvo que ya estuvieran
     cortadas: entonces siguen apagadas hasta una lectura buena. Declara `calienta` en un foco o en
     una tira que caliente la caja de verdad.
+  - **A mano** (capacidad `luces_a_mano`, desde el 0.46.0; decisión del usuario del 2026-12-28):
+    `PUT /api/luces` enciende o apaga una luz un tiempo, para revisar el cultivo o fotografiarlo, a
+    cualquier hora, sin hora de pared, en pausa de mantenimiento y fuera de servicio. **Siempre
+    termina**: como mucho a las 20 h, y entonces vuelve sola a su horario. No salta nada de lo de
+    arriba: ni el corte por temperatura, ni el SHT45 caído en las que `calienta`, ni las 20 h seguidas,
+    que cuentan también lo que ya llevaba por su horario. Fuera de su horario no cuenta como «con luz»
+    para el CO₂. Vive en RAM: un reinicio la devuelve a su horario. Pide siempre la contraseña de
+    actualización.
 - **Recirculación** (capacidad `recirculacion`): `duracion_s` cada `periodo_s` (la primera
   nada más arrancar) y, con `con_niebla`, mientras nebuliza algún atomizador. **No depende
   de ningún sensor**: sigue con el SHT45 y el SCD40 caídos. Apagada en pausa de mantenimiento
@@ -2741,7 +2756,7 @@ petición vale pero ahora no se puede:
 | `con_calor` | El aparato de frío, con un calentador encendido: nunca van a la vez |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |
-| `manual` | La salida está en modo manual (`PUT /api/manual`): hay que devolverla a `auto` antes de probarla. Desde el 0.22.0 |
+| `manual` | La salida está en modo manual (`PUT /api/manual`): hay que devolverla a `auto` antes de probarla. Desde el 0.22.0. Lo mismo una luz a mano (`PUT /api/luces`), desde el 0.46.0 |
 | `rellenado_bloqueado` | La bomba de rellenado está bloqueada (`rellenado.estado: "bloqueada"`): hay que revisar el depósito y rearmarla (`POST /api/rellenado/rearmar`) antes de probarla |
 | `riego_bloqueado` | El riego está bloqueado (`riego.estado: "bloqueado"`): hay que quitar antes el bloqueo (`POST /api/riego/desbloquear`) |
 | `bandeja_con_agua` | El riego, con agua en la bandeja (`sensores.bandeja.ok: false`) |
@@ -2768,7 +2783,7 @@ En todos los casos no se ha encendido nada.
 Modo manual de las cuatro salidas de siempre (`atomizador_a`, `atomizador_b`, `ventilador`
 y `calentador`): encenderlas o apagarlas a mano, sin límite de tiempo, hasta devolverlas al
 lazo. Solo con la capacidad `manual` (desde el 0.22.0). Las salidas añadidas de la
-composición no tienen modo manual. Qué salvaguardas siguen mandando, en «Modo manual» de
+composición no tienen modo manual; las luces, sí, el suyo: [`/api/luces`](#get-apiluces-y-put-apiluces). Qué salvaguardas siguen mandando, en «Modo manual» de
 «Comportamiento ante fallos (salvaguardas)».
 
 `GET /api/manual` responde `200` con el modo de cada una, lo mismo que el grupo `manual` de
@@ -2810,6 +2825,41 @@ no_instalado` al pedir `encendido` para el calentador en una caja sin él
 Con una salida en manual, `POST /api/prueba` de esa salida responde `409 manual`: primero
 hay que devolverla a `auto`. Se comprueba después de `sin_agua` y `rellenado_bloqueado` y
 antes de los demás `409` de la prueba.
+
+### `GET /api/luces` y `PUT /api/luces`
+
+Encender o apagar a mano cualquier luz de la caja el tiempo que haga falta, para revisar el cultivo o
+fotografiarlo, y que vuelva sola a su horario. Solo con la capacidad `luces_a_mano` (desde el 0.46.0).
+Qué salvaguardas siguen mandando, en «Luz» de «Comportamiento ante fallos (salvaguardas)».
+
+`GET /api/luces` responde `200` con cada luz instalada, lo mismo que el grupo `luces_a_mano` de
+`GET /api/estado`; en una caja sin luces, `{}`.
+
+`PUT /api/luces` cambia las que lleve el cuerpo y deja las demás como estaban:
+
+```http
+PUT /api/luces HTTP/1.1
+Authorization: Bearer <contraseña de actualización>
+Content-Type: application/json
+
+{ "luz_fria": { "modo": "encendido", "duracion_s": 900, "brillo_pct": 100 }, "luz_roja": { "modo": "apagado", "duracion_s": 900 } }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `<id>` | objeto | El id de una luz instalada de la composición en uso. Al menos una |
+| `<id>.modo` | string | Obligatorio: `auto` (vuelve ya a su horario), `encendido` o `apagado` |
+| `<id>.duracion_s` | entero | Opcional, de 10 a 72000 (20 h); sin él, 72000. No va con `auto`. Repetir la petición empieza a contar de nuevo |
+| `<id>.brillo_pct` | entero | Opcional, de 1 a 100; sin él, 100. Solo con `encendido`; no hace nada en una luz que no se regula por PWM |
+
+Responde `200` con todas las luces, como `GET`. Se aplica en la siguiente vuelta del lazo
+(milisegundos), sin rampa. No se guarda en NVS.
+
+**Pide siempre la contraseña de actualización**, como `PUT /api/manual` y con los mismos errores en el
+mismo orden: `405` (`Allow: GET, PUT`), `503 ocupado`, `403 manual_desactivado`, `401 no_autorizado`,
+`400`, `413`, `415` y `422 luces_invalidas` si el cuerpo va vacío, nombra algo que no es una luz
+instalada, o un campo falta, sobra o está fuera de rango (`detalles` dice cuál). Todo o nada: si algo no
+vale, no cambia ninguna.
 
 ### `PUT /api/clave`
 
@@ -2985,14 +3035,14 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, en `PUT /api/manual`, en `PUT /api/clave`, en `POST /api/riego/desbloquear`, en `POST /api/co2/desbloquear`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, en `PUT /api/manual`, en `PUT /api/luces`, en `PUT /api/clave`, en `POST /api/riego/desbloquear`, en `POST /api/co2/desbloquear`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |
-| 403 | `manual_desactivado` | `PUT /api/manual` en una estación sin contraseña de actualización |
+| 403 | `manual_desactivado` | `PUT /api/manual` o `PUT /api/luces` en una estación sin contraseña de actualización |
 | 403 | `clave_desactivada` | `PUT /api/clave` en una estación sin contraseña de actualización: no hay nada que cambiar |
 | 403 | `riego_protegido` | `POST /api/riego/desbloquear` en una estación sin contraseña de actualización |
 | 403 | `co2_protegido` | `POST /api/co2/desbloquear` en una estación sin contraseña de actualización |
@@ -3019,6 +3069,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `nombre_invalido` | Lo mismo en `PUT /api/nombre` |
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
 | 422 | `manual_invalido` | Lo mismo en `PUT /api/manual` |
+| 422 | `luces_invalidas` | Lo mismo en `PUT /api/luces` |
 | 422 | `clave_invalida` | `PUT /api/clave` sin `nueva`, con otro campo o con una contraseña nueva que no cumple las reglas |
 | 429 | `demasiados_intentos` | `PUT /api/clave` tras 5 intentos seguidos con la contraseña mala: no se admite otro durante 60 s. Lleva `Retry-After` |
 | 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |

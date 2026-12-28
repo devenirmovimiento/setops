@@ -88,6 +88,7 @@ import { RANGOS_SECADO, SECADO_DE_FABRICA, SECADO_REPOSO_COMPRESOR_S } from "../
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
+import { LUZ_A_MANO_S, validarLuces } from "../src/lib/api-estacion/luces-a-mano";
 import { MANUAL_DE_ARRANQUE, validarManual } from "../src/lib/api-estacion/manual";
 import { CAMPO_NVS } from "../src/lib/api-estacion/nvs";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
@@ -155,7 +156,10 @@ import {
   type Pausa,
   type Prueba,
   type CambioNombre,
+  type CambioLuces,
   type CambioManual,
+  type LucesAMano,
+  type ModoManual,
   type ErrorNvs,
   type EstadoAutoajuste,
   type ModosManual,
@@ -455,6 +459,11 @@ export interface OpcionesSimulador {
    * trae `red.recuperacion`. También lo hacen `sinLuzPorCanal` y los anteriores.
    */
   sinRecuperacionRed?: boolean;
+  /**
+   * Imita un firmware anterior al 0.46.0: sin la capacidad `luces_a_mano`, sin `/api/luces` ni el grupo
+   * `luces_a_mano` de `/api/estado`. También lo hacen `sinRecuperacionRed` y los anteriores.
+   */
+  sinLucesAMano?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1061,6 +1070,10 @@ export class EstacionSimulada {
   readonly conLuzPorCanal: boolean;
   /** Cuenta lo que hace para volver a la WiFi (capacidad `recuperacion_red`, firmware 0.45.0; opción `sinRecuperacionRed`). */
   readonly conRecuperacionRed: boolean;
+  /** Enciende y apaga luces a mano un tiempo (capacidad `luces_a_mano`, firmware 0.46.0; opción `sinLucesAMano`). */
+  readonly conLucesAMano: boolean;
+  /** `PUT /api/luces`: lo pedido y hasta qué `uptime_s`. En RAM: un reinicio las devuelve a su horario. */
+  private lucesPedidas: Record<string, { modo: ModoManual; hasta_s: number; brillo_pct: number }> = {};
   /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
   readonly agua: AguaSimulada;
   /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
@@ -1287,6 +1300,7 @@ export class EstacionSimulada {
     // Y la programación de cada luz, después de la luz siempre apagada.
     this.conLuzPorCanal = this.conLuzApagada && !(opciones.sinLuzPorCanal ?? false);
     this.conRecuperacionRed = this.conLuzPorCanal && !(opciones.sinRecuperacionRed ?? false);
+    this.conLucesAMano = this.conRecuperacionRed && !(opciones.sinLucesAMano ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -2159,6 +2173,9 @@ export class EstacionSimulada {
     if (this.conManual && this.manual[actuador as IdActuador] !== undefined && this.manual[actuador as IdActuador] !== "auto") {
       return no("manual", "Esa salida está en modo manual; devuélvela a automático antes de probarla. No se ha encendido nada");
     }
+    if (this.luzPedida(actuador)) {
+      return no("manual", "Esa luz está a mano; devuélvela a automático antes de probarla. No se ha encendido nada");
+    }
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
@@ -2219,6 +2236,7 @@ export class EstacionSimulada {
       if (nueva === null) {
         this.tokenEnEscrituras = false;
         this.manual = { ...MANUAL_DE_ARRANQUE };
+        this.lucesPedidas = {};
         if (this.pruebaEnCurso) {
           this.finPrueba_s[this.pruebaEnCurso.actuador] = this.uptime_s;
           this.pruebaEnCurso = null;
@@ -2291,6 +2309,7 @@ export class EstacionSimulada {
         ...(this.conLuzApagada ? [CAPACIDADES.luz_apagada] : []),
         ...(this.conLuzPorCanal ? [CAPACIDADES.luz_por_canal] : []),
         ...(this.conRecuperacionRed ? [CAPACIDADES.recuperacion_red] : []),
+        ...(this.conLucesAMano ? [CAPACIDADES.luces_a_mano] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2378,6 +2397,7 @@ export class EstacionSimulada {
     this.bajoSueloFrio = false;
     // El modo manual vive en RAM: todo vuelve a `auto`. El último error de la NVS también se olvida.
     this.manual = { ...MANUAL_DE_ARRANQUE };
+    this.lucesPedidas = {};
     this.ultimoErrorNvs = null;
     // Lo aprendido y la ráfaga a medias, también en RAM.
     this.aprendido = new AutoajusteRafaga();
@@ -3356,6 +3376,42 @@ export class EstacionSimulada {
     };
   }
 
+  /** Lo pedido a mano para esa luz si aún le queda tiempo; si no, `null`. */
+  private luzPedida(id: string): { modo: ModoManual; hasta_s: number; brillo_pct: number } | null {
+    const l = this.lucesPedidas[id];
+    return l && l.hasta_s > this.uptime_s ? l : null;
+  }
+
+  /** Las luces montadas, por su id. */
+  lucesMontadas(): string[] {
+    return this.extras.filter((e) => e.funcion === "luz" && e.a.instalado).map((e) => e.id);
+  }
+
+  /** `GET` y `PUT /api/luces`, y el grupo `luces_a_mano` de `/api/estado`. */
+  lucesAMano(): LucesAMano {
+    return Object.fromEntries(
+      this.lucesMontadas().map((id) => {
+        const l = this.luzPedida(id);
+        return [
+          id,
+          l
+            ? { modo: l.modo, restante_s: Math.ceil(l.hasta_s - this.uptime_s), brillo_pct: l.modo === "encendido" ? l.brillo_pct : null }
+            : { modo: "auto", restante_s: 0, brillo_pct: null },
+        ];
+      }),
+    );
+  }
+
+  /** `PUT /api/luces` con un cuerpo ya validado: se aplica en el acto. */
+  cambiarLuces(cambio: CambioLuces): LucesAMano {
+    for (const [id, l] of Object.entries(cambio)) {
+      if (l.modo === "auto") delete this.lucesPedidas[id];
+      else this.lucesPedidas[id] = { modo: l.modo, hasta_s: this.uptime_s + (l.duracion_s ?? LUZ_A_MANO_S[1]), brillo_pct: l.brillo_pct ?? 100 };
+    }
+    this.controlar(0);
+    return this.lucesAMano();
+  }
+
   /** `GET` y `PUT /api/manual`, y el grupo `manual` de `/api/estado`. */
   modosManual(): ModosManual {
     return { ...this.manual };
@@ -3436,6 +3492,16 @@ export class EstacionSimulada {
     for (const e of this.extras.filter((x) => x.funcion === "luz")) {
       const horario = luzDeSalida(this.funciones, e.id);
       const dentro = minuto !== null && luzDentro(horario, minuto);
+      const aMano = this.luzPedida(e.id);
+      if (aMano) {
+        // A mano: a la hora que sea, también en pausa y fuera de servicio, con los mismos cortes.
+        const ciega = this.calienta(e.id) && !sht;
+        const pide = aMano.modo === "encendido";
+        this.brilloLuces[e.id] = aMano.brillo_pct;
+        delete this.luzCortadaDesde_s[e.id];
+        this.mandar(e.a, pide && !cortada && !ciega, MOTIVO_MANUAL, !pide ? MOTIVO_MANUAL : ciega ? "fallo_sensor" : MOTIVO_SOBRETEMPERATURA, LUZ_MAXIMA_S, dt, undefined, LUZ_PAUSA_S);
+        continue;
+      }
       const p = tramoPrueba(e.id);
       if (p !== null) {
         // En una prueba, al brillo de día y sin rampa. El corte manda también en ella.
@@ -4388,6 +4454,7 @@ export class EstacionSimulada {
       ...(this.conManual ? { manual: this.modosManual() } : {}),
       // Detrás del modo manual, como en el firmware.
       ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),
+      ...(this.conLucesAMano && this.lucesMontadas().length > 0 ? { luces_a_mano: this.lucesAMano() } : {}),
     };
   }
 }
@@ -4566,6 +4633,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conCo2 ? { "/api/co2/desbloquear": ["POST"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
       ...(estacion.conManual ? { "/api/manual": ["GET", "PUT"] } : {}),
+      ...(estacion.conLucesAMano ? { "/api/luces": ["GET", "PUT"] } : {}),
       ...(estacion.conCambiarClave ? { "/api/clave": ["PUT"] } : {}),
     };
     const permitidos = rutas[ruta];
@@ -4591,6 +4659,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/hora") return enviar(res, 200, estacion.hora());
       if (ruta === "/api/funciones") return enviar(res, 200, estacion.funciones);
       if (ruta === "/api/manual") return enviar(res, 200, estacion.modosManual());
+      if (ruta === "/api/luces") return enviar(res, 200, estacion.lucesAMano());
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {
@@ -4688,7 +4757,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
-    } else if (ruta === "/api/manual") {
+    } else if (ruta === "/api/manual" || ruta === "/api/luces") {
       // Como la prueba: siempre la contraseña de actualización, también para volver a `auto`
       // o apagar, haya o no token, y antes de mirar el cuerpo.
       if (estacion.claveOta === null) {
@@ -4828,6 +4897,11 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         const hecha = estacion.probar(r.actuador, r.duracion_s, r.repeticiones);
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
+      }
+      if (ruta === "/api/luces") {
+        const r = validarLuces(cuerpo, estacion.lucesMontadas());
+        if (!r.ok) return error(res, 422, "luces_invalidas", "La petición no vale; no se ha cambiado nada", r.detalles);
+        return enviar(res, 200, estacion.cambiarLuces(r.cambio));
       }
       if (ruta === "/api/manual") {
         const r = validarManual(cuerpo);

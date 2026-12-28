@@ -44,6 +44,8 @@ export interface OpcionesSalida {
   id: string;
   /** Modo manual: solo las cuatro de siempre, con la capacidad `manual` (firmware 0.22.0). `null`: esta salida no lo tiene. */
   manual: Disponible<{ modo: ModoManual; instalada: boolean }> | null;
+  /** Encender o apagar la luz un tiempo: solo las luces, con la capacidad `luces_a_mano` (firmware 0.46.0). `null`: no es una luz o el firmware no trae el grupo. */
+  luz?: Disponible<{ modo: ModoManual; restante_s: number }> | null;
   /** Prueba de 5 s o de tres parpadeos, con la capacidad `prueba`. `pega`: por qué no ahora (minutos, no segundos). `null`: sin la capacidad. */
   prueba: Disponible<{
     pega: string | null;
@@ -56,7 +58,7 @@ export interface OpcionesSalida {
 }
 
 type EstacionMenu = Pick<Estacion, "id" | "capacidades" | "version_api">;
-type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "riego" | "co2" | "control" | "sensores" | "manual">;
+type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "riego" | "co2" | "control" | "sensores" | "manual" | "luces_a_mano">;
 
 /**
  * Por qué no se puede probar ahora esa salida, o `null` si se puede. Solo lo que dura minutos:
@@ -79,6 +81,7 @@ export function impedimentoPrueba(estado: EstadoMenu, id: string, fueraPermitida
   // A mano no se prueba: la estación respondería 409 `manual`.
   const modo = esIdFijo(id) ? estado.manual?.[id as IdActuador] : undefined;
   if (modo && modo !== "auto") return "está a mano: vuelve a «Auto» para probarla";
+  if ((estado.luces_a_mano?.[id]?.modo ?? "auto") !== "auto") return "está a mano: devuélvela a su horario para probarla";
   if (a.funcion === "secado") {
     if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "atomizador" && x.encendido)) return "hay un atomizador encendido";
     if (a.bloqueo_restante_s > 0) return `su compresor descansa ${duracion(a.bloqueo_restante_s)}`;
@@ -131,6 +134,16 @@ export function opcionesSalida(
         : { disponible: true, modo: (estado?.manual ?? MANUAL_DE_ARRANQUE)[id as IdActuador], instalada };
   }
 
+  let luz: OpcionesSalida["luz"] = null;
+  if (a?.funcion === "luz" && instalada) {
+    const suya = estado?.luces_a_mano?.[id];
+    luz = !tieneCapacidad(estacion, CAPACIDADES.luces_a_mano)
+      ? { disponible: false, motivo: "encender una luz a mano llega con el firmware 0.46.0: actualízalo en «Firmware»" }
+      : bloqueo
+        ? { disponible: false, motivo: bloqueo }
+        : { disponible: true, modo: suya?.modo ?? "auto", restante_s: suya?.restante_s ?? 0 };
+  }
+
   let prueba: OpcionesSalida["prueba"] = null;
   if (tieneCapacidad(estacion, CAPACIDADES.prueba) && (instalada || !estado)) {
     prueba = bloqueo
@@ -145,8 +158,8 @@ export function opcionesSalida(
   }
 
   // Una salida añadida sin instalar no tiene nada que hacer; las de siempre conservan su modo.
-  if (!manual && !prueba) return null;
-  return { id, manual, prueba };
+  if (!manual && !prueba && !luz) return null;
+  return { id, manual, prueba, ...(luz ? { luz } : {}) };
 }
 
 /** El ancla del menú de una salida: un enlace a `…/composicion#salida-<id>` lo abre. */

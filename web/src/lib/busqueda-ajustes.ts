@@ -115,7 +115,7 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
   {
     seccion: "salidas",
     detalle: "modo manual y prueba de cada salida",
-    claves: "salidas manual encender a mano probar prueba rele mosfet",
+    claves: "salidas manual encender a mano luz luces foto fotografiar probar prueba rele mosfet",
   },
   {
     seccion: "piezas",

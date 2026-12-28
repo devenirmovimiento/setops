@@ -9,7 +9,8 @@
 //
 // Es un `popover` de HTML: se cierra al pulsar fuera o con Escape, y como va en la capa de
 // arriba no lo recorta una tabla con desplazamiento. Al abrirlo se coloca bajo su botón (sin
-// JavaScript, centrado en la pantalla). Un enlace a `#salida-<id>` lo abre al llegar.
+// JavaScript, centrado en la pantalla). En una luz, el modo manual es el suyo: un tiempo, con su brillo
+// (`CamposLuzAMano`, `PUT /api/luces`). Un enlace a `#salida-<id>` lo abre al llegar.
 // Estilos en estilos/componentes/manual.css; se enseña en el catálogo (/referencia/componentes).
 
 import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
@@ -19,9 +20,10 @@ import { MODOS_MANUAL } from "@/lib/api-estacion/tipos";
 import { anclaSalida, type OpcionesSalida } from "@/lib/menu-salida";
 import { accionMenuSalida, type EstadoAccionManual } from "../estaciones/[id]/acciones";
 import { Boton, GrupoBotones } from "./boton";
-import { Campo, CampoCasilla } from "./campo";
+import { BotonesLuz, CamposLuzAMano } from "./luces-a-mano";
+import { restoDeLuz } from "@/lib/api-estacion/luces-a-mano";
+import { CampoClaveActualizacion } from "./campo-clave-actualizacion";
 import { MensajeResultado } from "./compartidos";
-import { Plegable } from "./plegable";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Hueco entre el botón y el menú, y con los bordes de la ventana, en px. */
@@ -58,7 +60,7 @@ export function MenuSalida({
   const idMenu = `menu-${useId().replace(/:/g, "")}`;
   const boton = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const { id, manual, prueba } = opciones;
+  const { id, manual, prueba, luz } = opciones;
 
   // Bajo el botón, alineado a su izquierda, sin salirse de la ventana (por arriba si no cabe).
   const colocar = useCallback(() => {
@@ -110,8 +112,8 @@ export function MenuSalida({
     };
   }, [colocar, id, enPieza]);
 
-  const pideClave = (manual?.disponible ?? false) || (prueba?.disponible ?? false);
-  const modo = manual?.disponible ? manual.modo : null;
+  const pideClave = (manual?.disponible ?? false) || (luz?.disponible ?? false) || (prueba?.disponible ?? false);
+  const modo = manual?.disponible ? manual.modo : luz?.disponible ? luz.modo : null;
 
   return (
     <span className="menu-salida" data-menu-salida={id} data-modo={modo ?? undefined} data-variante={variante}>
@@ -190,6 +192,27 @@ export function MenuSalida({
             </fieldset>
           ) : null}
 
+          {luz ? (
+            <fieldset className="menu-salida-grupo" data-grupo-salida="luz">
+              <legend>A mano</legend>
+              {luz.disponible ? (
+                <>
+                  <CamposLuzAMano enviando={enviando} />
+                  <BotonesLuz id={id} nombre={nombre} modo={luz.modo} enviando={enviando} />
+                  <small className="ayuda menu-salida-nota">
+                    {luz.modo === "auto"
+                      ? "Al terminar el tiempo vuelve sola a su horario. La temperatura alta la apaga igual."
+                      : `Vuelve sola a su horario en ${restoDeLuz(luz.restante_s)}. La temperatura alta la apaga igual.`}
+                  </small>
+                </>
+              ) : (
+                <small className="ayuda menu-salida-nota" data-sin-manual>
+                  No ahora: {luz.motivo}.
+                </small>
+              )}
+            </fieldset>
+          ) : null}
+
           {prueba ? (
             <fieldset className="menu-salida-grupo" data-grupo-salida="prueba">
               <legend>Probar</legend>
@@ -227,24 +250,7 @@ export function MenuSalida({
             </fieldset>
           ) : null}
 
-          {pideClave ? (
-            tieneClave ? (
-              <Plegable data-clave="guardada" forma="discreto" resumen="Usar otra contraseña">
-                <Campo etiqueta="Contraseña de actualización de la estación" ayuda="Solo si la guardada ya no vale.">
-                  <input name="clave" type="password" minLength={8} maxLength={64} autoComplete="off" disabled={enviando} />
-                </Campo>
-              </Plegable>
-            ) : (
-              <div data-clave="pedida" className="pila hueco-2">
-                <Campo etiqueta="Contraseña de actualización de la estación" ayuda="La del portal de configuración de la caja.">
-                  <input name="clave" type="password" minLength={8} maxLength={64} autoComplete="off" disabled={enviando} />
-                </Campo>
-                <CampoCasilla etiqueta="Recordarla en la web">
-                  <input type="checkbox" name="recordar" value="si" defaultChecked />
-                </CampoCasilla>
-              </div>
-            )
-          ) : null}
+          {pideClave ? <CampoClaveActualizacion tieneClave={tieneClave} enviando={enviando} /> : null}
 
           <MensajeResultado resultado={resultado} enviando={enviando} esperando={<p>Enviando…</p>} />
         </form>

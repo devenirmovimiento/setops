@@ -2709,6 +2709,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     a mano se ve además en la insignia «Manual» (`InsigniaManual`) de la cabecera, la portada y
     el inicio, en la nota de la lista de salidas y en la fila «Control manual» junto al dibujo.
     Cada cambio deja un evento `manual`; el recolector anota los que no pasan por la web.
+  - **A mano, en una luz** (`PUT /api/luces`, capacidad `luces_a_mano`, firmware 0.46.0): encenderla o
+    apagarla durante un tiempo y a un brillo, para revisar el cultivo o fotografiarlo; después vuelve
+    sola a su horario. «Luces a mano» (`LucesAMano`, `luces-a-mano.tsx`), en «Ahora», las junta todas,
+    con una fila para todas a la vez. Acción `cambiarLucesAMano`; cada orden deja un evento `manual`, y
+    la vuelta al horario, no.
   - **Probar**: «Encender 5 s» y «Parpadear 3 veces» (`POST /api/prueba`, capacidad `prueba`),
     para comprobar el cableado: enciende de verdad y sin mirar los sensores, y el menú lo
     advierte. Los botones se desactivan con el motivo («No ahora: …») con la caja en pausa, la
@@ -5084,6 +5089,7 @@ npm run simulador -- --sin-ph-ec           # firmware anterior al 0.42.0: no con
 npm run simulador -- --sin-luz-apagada     # firmware anterior al 0.43.0: «siempre apagada» enciende la luz 1 min al día
 npm run simulador -- --sin-luz-por-canal   # firmware anterior al 0.44.0: todas las luces siguen el mismo horario
 npm run simulador -- --sin-recuperacion-red # firmware anterior al 0.45.0: la ficha no cuenta los reintentos de la WiFi
+npm run simulador -- --sin-luces-a-mano    # firmware anterior al 0.46.0: las luces solo siguen su horario
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste

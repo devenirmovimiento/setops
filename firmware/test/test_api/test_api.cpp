@@ -14,6 +14,7 @@ namespace {
 Consignas consignas;
 Instantanea foto;
 ModosManuales manual_api;
+LucesAMano luces_api;
 bool guardado_ok;
 int guardados;
 Consignas ultimas_guardadas;
@@ -219,6 +220,8 @@ void setUp() {
   entorno.clave_actualizacion = "clave-de-la-caja";
   manual_api = ModosManuales();
   entorno.manual = &manual_api;
+  luces_api = LucesAMano();
+  entorno.luces_a_mano = &luces_api;
   clave_guardada_ok = true;
   claves_guardadas = 0;
   ultima_clave_guardada = "sin-llamar";
@@ -298,7 +301,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -338,7 +341,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(49, lista.size());
+  TEST_ASSERT_EQUAL(50, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::RECUPERACION_RED, lista[48].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LUZ_POR_CANAL, lista[47].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LUZ_APAGADA, lista[46].as<const char*>());
@@ -3678,6 +3681,100 @@ void test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs() {
   TEST_ASSERT_EQUAL(0, d["error"]["detalles"].size());
 }
 
+// --- /api/luces ---
+
+Respuesta put_luces(const std::string& cuerpo, const char* autorizacion = CLAVE_PRUEBA) {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/luces";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void con_luces() {
+  foto.uptime_s = reloj;
+  foto.cuantas_extras = 3;
+  const char* const ids[] = {"luz_azul", "aire", "luz_roja"};
+  for (int i = 0; i < 3; i++) {
+    foto.extras[i] = ActuadorExtra();
+    foto.extras[i].id = ids[i];
+    foto.extras[i].funcion = i == 1 ? Funcion::Recirculacion : Funcion::Luz;
+    foto.extras[i].estado.instalado = true;
+  }
+}
+
+void test_luces_a_mano_ida_y_vuelta() {
+  con_luces();
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"luz_azul\":{\"modo\":\"auto\",\"restante_s\":0,\"brillo_pct\":null},"
+      "\"luz_roja\":{\"modo\":\"auto\",\"restante_s\":0,\"brillo_pct\":null}}",
+      pedir("GET", "/api/luces").cuerpo.c_str());
+  Respuesta r = put_luces(
+      "{\"luz_roja\":{\"modo\":\"encendido\",\"duracion_s\":900,\"brillo_pct\":60},"
+      "\"luz_azul\":{\"modo\":\"apagado\"}}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"luz_azul\":{\"modo\":\"apagado\",\"restante_s\":72000,\"brillo_pct\":null},"
+      "\"luz_roja\":{\"modo\":\"encendido\",\"restante_s\":900,\"brillo_pct\":60}}",
+      r.cuerpo.c_str());
+  // La posición es la de `extras`: la 2, no la segunda luz.
+  TEST_ASSERT_TRUE(luces_api.luz[2].modo == ModoManual::Encendido);
+  TEST_ASSERT_TRUE(luces_api.luz[1].modo == ModoManual::Auto);
+  // En el estado, y al acabarse el tiempo vuelve a auto.
+  foto.luces_a_mano = luces_api;
+  foto.uptime_s = reloj + 899;
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL(1, d["luces_a_mano"]["luz_roja"]["restante_s"].as<int>());
+  foto.uptime_s = reloj + 900;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("auto", d["luces_a_mano"]["luz_roja"]["modo"].as<const char*>());
+  // A mano no se prueba; devuelta a auto, sí. Las demás se quedan como estaban.
+  espera_error(post_prueba("{\"actuador\":\"luz_roja\",\"duracion_s\":5}"), 409, "manual");
+  TEST_ASSERT_EQUAL(200, put_luces("{\"luz_roja\":{\"modo\":\"auto\"}}").codigo);
+  TEST_ASSERT_TRUE(luces_api.luz[0].modo == ModoManual::Apagado);
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"luz_roja\",\"duracion_s\":5}").codigo);
+}
+
+void test_luces_a_mano_lo_que_no_vale() {
+  con_luces();
+  for (const char* malo : {
+           "{}", "{\"aire\":{\"modo\":\"encendido\"}}", "{\"ventilador\":{\"modo\":\"encendido\"}}",
+           "{\"luz_9\":{\"modo\":\"auto\"}}", "{\"luz_azul\":\"encendido\"}", "{\"luz_azul\":{}}",
+           "{\"luz_azul\":{\"modo\":\"si\"}}",
+           "{\"luz_azul\":{\"modo\":\"encendido\",\"duracion_s\":9}}",
+           "{\"luz_azul\":{\"modo\":\"encendido\",\"duracion_s\":72001}}",
+           "{\"luz_azul\":{\"modo\":\"encendido\",\"brillo_pct\":0}}",
+           "{\"luz_azul\":{\"modo\":\"apagado\",\"brillo_pct\":50}}",
+           "{\"luz_azul\":{\"modo\":\"auto\",\"duracion_s\":60}}",
+           "{\"luz_roja\":{\"modo\":\"encendido\"},\"luz_azul\":{\"modo\":\"encendido\",\"x\":1}}"}) {
+    espera_error(put_luces(malo), 422, "luces_invalidas");
+    TEST_ASSERT_FALSE_MESSAGE(luces_api.alguna(reloj), malo);
+  }
+  foto.extras[0].estado.instalado = false;
+  espera_error(put_luces("{\"luz_azul\":{\"modo\":\"encendido\"}}"), 422, "luces_invalidas");
+}
+
+void test_luces_a_mano_pide_siempre_la_contrasena() {
+  con_luces();
+  const char* cuerpo = "{\"luz_azul\":{\"modo\":\"encendido\"}}";
+  espera_error(put_luces(cuerpo, nullptr), 401, "no_autorizado");
+  espera_error(put_luces(cuerpo, "Bearer otra-clave"), 401, "no_autorizado");
+  entorno.clave_actualizacion.clear();
+  espera_error(put_luces(cuerpo), 403, "manual_desactivado");
+  TEST_ASSERT_FALSE(luces_api.alguna(reloj));
+  TEST_ASSERT_EQUAL(405, pedir("DELETE", "/api/luces").codigo);
+  entorno.luces_a_mano = nullptr;
+  espera_error(pedir("GET", "/api/luces"), 503, "ocupado");
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_info);
@@ -3851,5 +3948,8 @@ int main(int, char**) {
   RUN_TEST(test_clave_la_misma_no_gasta_una_escritura);
   RUN_TEST(test_clave_nunca_sale_en_las_respuestas);
   RUN_TEST(test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs);
+  RUN_TEST(test_luces_a_mano_ida_y_vuelta);
+  RUN_TEST(test_luces_a_mano_lo_que_no_vale);
+  RUN_TEST(test_luces_a_mano_pide_siempre_la_contrasena);
   return UNITY_END();
 }

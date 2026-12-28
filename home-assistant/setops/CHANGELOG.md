@@ -6,6 +6,10 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.37.0 — 2026-12-28
+
+- Sin cambios propios de la app: encender cualquier luz a mano un tiempo (firmware 0.46.0 en la caja).
+
 ## 0.36.0 — 2026-12-28
 
 - Sin cambios propios de la app: el firmware de todas las cajas se actualiza con un solo botón.

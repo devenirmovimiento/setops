@@ -73,7 +73,9 @@ import {
   type LecturaPh,
   type LecturaSuelo,
   type LecturaSustrato,
+  type CambioLuces,
   type CambioManual,
+  type LucesAMano,
   type EstadoAutoajuste,
   type ModosManual,
   type NivelDeposito,
@@ -312,6 +314,19 @@ function leerHora(h: Record<string, unknown>, ruta: string): HoraPlaca {
     throw new CampoInvalido(`${ruta}valida es true y falta algún dato de la hora`);
   }
   return hora;
+}
+
+/** Cada luz con su modo, lo que le queda y su brillo. */
+function leerLuces(v: Record<string, unknown>, ruta: string): LucesAMano {
+  return Object.fromEntries(
+    Object.keys(v).map((id) => {
+      const l = objeto(v, id, ruta);
+      const donde = `${ruta}${id}.`;
+      const modo = campo(l, "modo", donde);
+      if (!esModoManual(modo)) throw new CampoInvalido(`${donde}modo no es auto, encendido ni apagado`);
+      return [id, { modo, restante_s: numero(l, "restante_s", donde), brillo_pct: numeroONulo(l, "brillo_pct", donde) }];
+    }),
+  );
 }
 
 /** Las cuatro de siempre con su modo; lo que no es una de ellas se ignora. */
@@ -603,6 +618,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     const co2 = "co2" in v && v.co2 !== null ? leerCo2(objeto(v, "co2"), "co2.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `manual`.
     const manual = "manual" in v && v.manual !== null ? leerManual(objeto(v, "manual"), "manual.") : undefined;
+    // Opcional: solo con la capacidad `luces_a_mano` y alguna luz montada.
+    const luces = "luces_a_mano" in v && v.luces_a_mano !== null ? leerLuces(objeto(v, "luces_a_mano"), "luces_a_mano.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
     const autoajuste =
       "autoajuste" in v && v.autoajuste !== null ? leerAutoajuste(objeto(v, "autoajuste"), "autoajuste.") : undefined;
@@ -671,6 +688,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(riego ? { riego } : {}),
       ...(co2 ? { co2 } : {}),
       ...(manual ? { manual } : {}),
+      ...(luces ? { luces_a_mano: luces } : {}),
       ...(autoajuste ? { autoajuste } : {}),
       ...(ciclo ? { ciclo } : {}),
     };
@@ -682,6 +700,14 @@ export function comprobarManual(v: unknown): ModosManual {
   return validar("/api/manual", () => {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
     return leerManual(v, "");
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/luces`. */
+export function comprobarLuces(v: unknown): LucesAMano {
+  return validar("/api/luces", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerLuces(v, "");
   });
 }
 
@@ -1914,6 +1940,19 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarManual(await this.peticion("PUT", "/api/manual", cambio, clave));
+  }
+
+  /**
+   * `PUT /api/luces` (capacidad `luces_a_mano`): enciende o apaga un tiempo las luces que se nombran,
+   * o las devuelve a su horario (`auto`), y deja las demás. Pide siempre la contraseña de
+   * actualización (`clave`); falla con `manual_desactivado` (403) si la estación no tiene ninguna y
+   * con `luces_invalidas` (422). Vive en RAM. Devuelve cómo queda cada luz.
+   */
+  async cambiarLuces(cambio: CambioLuces, clave: string): Promise<LucesAMano> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarLuces(await this.peticion("PUT", "/api/luces", cambio, clave));
   }
 
   /**

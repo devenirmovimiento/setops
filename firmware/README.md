@@ -538,6 +538,10 @@ nivel que el firmware pone ahora en el pin, para compararlo con el LED del relé
 polímetro. Cómo usarla al cablear: «Comprobar cada salida recién cableada» en
 [docs/hardware.md](../docs/hardware.md).
 
+**Luces a mano** (0.46.0, capacidad `luces_a_mano`): `PUT /api/luces` enciende o apaga cualquier luz un
+tiempo (20 h como mucho) y después vuelve sola a su horario; en RAM y sin saltarse sus cortes
+(`lib/setops_core/src/luces_a_mano.h` y `decidir_luces()` en `control.cpp`).
+
 **Modo manual** (0.22.0, capacidad `manual`): `PUT /api/manual` pone cualquiera de las
 cuatro salidas de siempre en `encendido` o `apagado` hasta devolverla a `auto`, con la misma
 contraseña:

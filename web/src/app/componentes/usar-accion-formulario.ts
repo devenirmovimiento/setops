@@ -32,6 +32,8 @@ interface Respuesta {
 
 type Accion<E> = (previo: E | null, datos: FormData) => E | null | Promise<E | null>;
 
+const NINGUNO: readonly string[] = [];
+
 /** Lo que se pone en el `<form>` (`{...formulario}`). */
 export interface PropsFormulario {
   action: (datos: FormData) => void;
@@ -53,10 +55,13 @@ export interface PropsBotonAccion {
  * vaciarse, el navegador las devuelve a como se cargó la página y React no lo corrige, así que se
  * verían sin el cambio recién aplicado y el siguiente envío lo desharía. Con ella se quedan como
  * dice su estado.
+ *
+ * `conservar`, los nombres de los campos que no se vacían aunque salga bien, si lo normal es enviar
+ * otra vez con lo mismo (el tiempo y el brillo de «Luces a mano»).
  */
 export function useAccionFormulario<E extends Respuesta>(
   accion: Accion<E>,
-  { casillasControladas = false }: { casillasControladas?: boolean } = {},
+  { casillasControladas = false, conservar = NINGUNO }: { casillasControladas?: boolean; conservar?: readonly string[] } = {},
 ): [E | null, PropsFormulario, boolean] {
   const [estado, despachar, enviando] = useActionState<E | null, FormData>(accion, null);
   // El formulario del último envío hecho desde aquí, hasta que llega su respuesta.
@@ -72,9 +77,14 @@ export function useAccionFormulario<E extends Respuesta>(
     const casillas = casillasControladas
       ? [...formulario.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => [c, c.checked] as const)
       : [];
+    const campos = conservar.flatMap((nombre) => {
+      const campo = formulario.elements.namedItem(nombre);
+      return campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement ? [[campo, campo.value] as const] : [];
+    });
     formulario.reset();
+    for (const [campo, valor] of campos) campo.value = valor;
     for (const [casilla, marcada] of casillas) casilla.checked = marcada;
-  }, [estado, casillasControladas]);
+  }, [estado, casillasControladas, conservar]);
 
   const onSubmit = (evento: FormEvent<HTMLFormElement>) => {
     // Otro manejador ya lo paró, o lo envía un botón con su propia acción (`formAction`).

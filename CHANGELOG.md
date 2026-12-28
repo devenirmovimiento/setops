@@ -10,6 +10,21 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.37.0 — 2026-12-28
+
+- (web) **Encender cualquier luz el tiempo que haga falta**, para revisar el cultivo o fotografiarlo. En «Ahora»
+  de la estación hay una tarjeta nueva, «Luces a mano»: se elige el tiempo, de 5 minutos a 20 horas, y el
+  brillo, y se enciende o se apaga cada luz, o todas a la vez. Al terminar vuelven solas a su horario. También
+  está en el menú de cada luz. Hace falta el firmware 0.46.0.
+
+## Firmware 0.46.0 — 2026-12-28
+
+- (firmware 0.46.0 y web) **Luces a mano.** `PUT /api/luces` enciende o apaga cualquier luz durante un tiempo,
+  a cualquier hora y también con la caja en pausa o fuera de servicio, y después la luz vuelve sola a su
+  horario. Como mucho son 20 h. La temperatura alta la sigue apagando, y a una luz que calienta, también el
+  sensor caído. Pide la contraseña de actualización, y un reinicio la devuelve a su horario.
+  Tamaño: 1447824 bytes de 1966080 (73,6 %).
+
 ## Web 0.36.0 — 2026-12-28
 
 - (web) **Actualizar el firmware de todas las cajas con un solo botón.** Cuando hay uno nuevo, sale un aviso

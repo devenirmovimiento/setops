@@ -52,6 +52,7 @@ import {
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, segundosDeEncender, validarPrueba } from "@/lib/api-estacion/prueba";
 import { esModoManual, fraseModo } from "@/lib/api-estacion/manual";
+import { fraseLuces, validarLuces } from "@/lib/api-estacion/luces-a-mano";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import {
@@ -148,6 +149,7 @@ import {
   textoPuntoAgua,
   anotarEvento,
   anotarCambioAjustes,
+  anotarLuzAMano,
   anotarManual,
   anotarNombre,
   anotarPruebaSalida,
@@ -1316,6 +1318,70 @@ export async function cambiarModoManual(_previo: EstadoAccionManual | null, dato
   }
 }
 
+/**
+ * Enciende o apaga luces a mano un tiempo, o las devuelve a su horario (`PUT /api/luces`):
+ * `orden_luz` es `<luz|todas>:<auto|encendido|apagado>`, con `duracion_s` y `brillo_pct`. La contraseña,
+ * como en `cambiarModoManual`.
+ */
+export async function cambiarLucesAMano(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionManual => ({ ok, mensaje, marca: Date.now() });
+  const nada = "No se ha cambiado nada";
+  const idEstacion = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(idEstacion) ? buscarEstacion(idEstacion) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.luces_a_mano)) {
+    return respuesta(false, "El firmware de esta estación no enciende las luces a mano (llega con el 0.46.0): actualízalo.");
+  }
+  const [cual, modo] = String(datos.get("orden_luz") ?? "").split(":");
+  const suyas = Object.keys(recolector().vivo(estacion.id)?.estado?.luces_a_mano ?? {});
+  const luces = cual === "todas" ? suyas : [cual];
+  const orden = {
+    modo,
+    ...(modo === "auto" ? {} : { duracion_s: Number(datos.get("duracion_s") || NaN) }),
+    ...(modo === "encendido" && datos.get("brillo_pct") ? { brillo_pct: Number(datos.get("brillo_pct")) } : {}),
+  };
+  const validado = validarLuces(Object.fromEntries(luces.map((l) => [l, orden])), suyas);
+  if (!validado.ok) {
+    const brillo = validado.detalles.some((d) => d.campo.endsWith(".brillo_pct"));
+    return respuesta(false, brillo ? `${nada}: el brillo va de 1 a 100 %.` : `${nada}: la petición no vale.`);
+  }
+  const escrita = String(datos.get("clave") ?? "");
+  const clave = escrita || claveOtaDe(estacion.id);
+  if (!clave) {
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
+  }
+  try {
+    const quedan = await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).cambiarLuces(validado.cambio, clave);
+    if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
+    try {
+      for (const l of luces) anotarLuzAMano(estacion.id, l, quedan[l]);
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la luz a mano: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    revalidatePath("/");
+    // Encendida pero apagada por una salvaguarda: que no parezca que no ha hecho caso.
+    const estado = recolector().vivo(estacion.id)?.estado;
+    const frenadas = modo === "encendido" ? luces.filter((l) => estado?.actuadores[l]?.encendido === false) : [];
+    const freno = frenadas.length > 0 ? ` Ahora sigue${frenadas.length > 1 ? "n" : ""} sin encender por seguridad: mira el motivo en «Salidas».` : "";
+    return respuesta(true, `${fraseLuces(luces, quedan)}.${freno}`);
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (e.codigo === "manual_desactivado") {
+        return respuesta(false, `${nada}: la estación no tiene contraseña de actualización. Pónsela en su portal (botón BOOT 3 s) para poder encender las luces a mano.`);
+      }
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
 export interface EstadoAccionFirmware {
   ok: boolean;
   mensaje: string;
@@ -1904,9 +1970,11 @@ export async function desbloquearCo2(_previo: EstadoAccionDesbloqueo | null, dat
 /**
  * El formulario del menú de una salida (`MenuSalida`): sus botones envían `modo`
  * (`<actuador>:<auto|encendido|apagado>`, a `cambiarModoManual`) o `prueba`
- * (`<actuador>:<encender|parpadear>`, a `probarSalida`), con la misma contraseña.
+ * (`<actuador>:<encender|parpadear>`, a `probarSalida`), con la misma contraseña. En una luz, `orden_luz`
+ * va a `cambiarLucesAMano`.
  */
 export async function accionMenuSalida(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
   await exigirSesion();
+  if (datos.has("orden_luz")) return cambiarLucesAMano(null, datos);
   return datos.has("modo") ? cambiarModoManual(null, datos) : probarSalida(null, datos);
 }

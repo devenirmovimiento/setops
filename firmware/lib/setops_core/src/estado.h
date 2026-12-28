@@ -11,6 +11,7 @@
 #include "diagnostico.h"
 #include "funcion.h"
 #include "hora.h"
+#include "luces_a_mano.h"
 #include "manual.h"
 #include "rellenado.h"
 #include "riego.h"
@@ -258,6 +259,9 @@ struct Instantanea {
 
   // Modo manual de las cuatro de siempre (manual.h, `PUT /api/manual`): el grupo `manual`.
   ModosManuales manual;
+  // Luces a mano (luces_a_mano.h, `PUT /api/luces`), por su posición en `extras`: el grupo
+  // `luces_a_mano`, que solo sale si la caja lleva alguna luz.
+  LucesAMano luces_a_mano;
 
   // Autoajuste de la ráfaga de niebla (autoajuste.h): el grupo `autoajuste`.
   bool autoajuste_activo = false;
@@ -283,6 +287,9 @@ void servicio_a_json(bool fuera_de_servicio, JsonObject destino);
 // `{"atomizador_a": "auto", ...}`: el grupo `manual` de /api/estado y la respuesta de GET y
 // PUT /api/manual.
 void manual_a_json(const ModosManuales& modos, JsonObject destino);
+// `{"luz_azul": {"modo": "encendido", "restante_s": 873, "brillo_pct": 100}, ...}`, una por luz
+// instalada: el grupo `luces_a_mano` de /api/estado y la respuesta de GET y PUT /api/luces.
+void luces_a_mano_a_json(const Instantanea& estado, JsonObject destino);
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);

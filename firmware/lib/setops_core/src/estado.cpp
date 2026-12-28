@@ -411,6 +411,28 @@ void manual_a_json(const ModosManuales& modos, JsonObject destino) {
   for (int i = 0; i < SALIDAS_FIJAS; i++) destino[IDS[i]] = texto_modo_manual(modos.modo[i]);
 }
 
+bool es_luz_instalada(const Instantanea& estado, int i) {
+  const ActuadorExtra& extra = estado.extras[i];
+  return i < estado.cuantas_extras && extra.id != nullptr && extra.funcion == Funcion::Luz &&
+         extra.estado.instalado;
+}
+
+void luces_a_mano_a_json(const Instantanea& estado, JsonObject destino) {
+  for (int i = 0; i < MAX_EXTRAS; i++) {
+    if (!es_luz_instalada(estado, i)) continue;
+    const LuzAMano& luz = estado.luces_a_mano.luz[i];
+    const ModoManual modo = luz.modo_ahora(estado.uptime_s);
+    JsonObject suya = destino[estado.extras[i].id].to<JsonObject>();
+    suya["modo"] = texto_modo_manual(modo);
+    suya["restante_s"] = luz.restante_s(estado.uptime_s);
+    if (modo == ModoManual::Encendido) {
+      suya["brillo_pct"] = luz.brillo_pct;
+    } else {
+      suya["brillo_pct"] = nullptr;
+    }
+  }
+}
+
 void servicio_a_json(bool fuera_de_servicio, JsonObject destino) {
   destino["fuera_de_servicio"] = fuera_de_servicio;
 }
@@ -709,6 +731,9 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   autoajuste["aprendida"] = estado.autoajuste_aprendida;
   autoajuste["ciclos"] = estado.autoajuste_ciclos;
   autoajuste["rafaga_s"] = estado.autoajuste_rafaga_s;
+  bool hay_luz = false;
+  for (int i = 0; i < MAX_EXTRAS; i++) hay_luz = hay_luz || es_luz_instalada(estado, i);
+  if (hay_luz) luces_a_mano_a_json(estado, destino["luces_a_mano"].to<JsonObject>());
 }
 
 std::string serializar_estado(const Instantanea& estado) {

@@ -187,6 +187,8 @@ Uso: npm run simulador -- [opciones]
   --sin-luz-por-canal Imita un firmware anterior al 0.44.0: sin la capacidad «luz_por_canal» (todas
                       las luces siguen el mismo horario). También lo hace --sin-luz-apagada.
   --sin-recuperacion-red  Imita un firmware anterior al 0.45.0: sin la capacidad «recuperacion_red».
+  --sin-luces-a-mano  Imita un firmware anterior al 0.46.0: sin la capacidad «luces_a_mano» (las luces solo
+                      siguen su horario). También lo hace --sin-recuperacion-red.
   --sondas-agua       La primera estación lleva una sonda de pH y otra de conductividad en el
                       agua de cultivo: el pH sube 0,1 al día y la conductividad, según se evapora
                       el agua, un 5 % al día a 20 °C («agua nueva» la cambia).
@@ -355,6 +357,7 @@ const { values } = parseArgs({
     "sin-luz-apagada": { type: "boolean", default: false },
     "sin-luz-por-canal": { type: "boolean", default: false },
     "sin-recuperacion-red": { type: "boolean", default: false },
+    "sin-luces-a-mano": { type: "boolean", default: false },
     "sondas-agua": { type: "boolean", default: false },
     "agua-sin-calibrar": { type: "boolean", default: false },
     "sin-modelos-sensor": { type: "boolean", default: false },
@@ -616,6 +619,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinLuzApagada: values["sin-luz-apagada"],
     sinLuzPorCanal: values["sin-luz-por-canal"],
     sinRecuperacionRed: values["sin-recuperacion-red"],
+    sinLucesAMano: values["sin-luces-a-mano"],
     aguaSinCalibrar: values["agua-sin-calibrar"],
     sondasAgua: i === 0 && (values["sondas-agua"] || values["agua-sin-calibrar"]),
     ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
