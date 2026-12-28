@@ -101,7 +101,7 @@ export default async function Restablecer({ searchParams }: { searchParams?: Pro
             </Aviso>
           ) : null}
           <p>Se va a borrar:</p>
-          <ul className="lista-pasos" data-se-borra>
+          <ul className="lista-marcada" data-se-borra>
             {elegidas.map((p) => (
               <li key={p.id}>
                 <strong>{p.titulo}</strong>: {textoCuentas(p)}

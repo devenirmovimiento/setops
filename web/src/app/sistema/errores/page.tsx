@@ -97,7 +97,7 @@ export default async function RegistroErrores({ searchParams }: { searchParams?:
             {registro.estacion ? `«${registro.estacion.nombre}»` : "todas las cajas"} y en la web, del {formatearDia(registro.rango.desde, "fecha")} al{" "}
             {formatearDia(registro.rango.hasta, "fecha")}.
           </p>
-          <ol className="lista-pasos">
+          <ol className="lista-marcada">
             <li>Descarga el registro completo.</li>
             <li>
               Abre el correo, que ya lleva el resumen, adjunta el archivo y envíalo a <strong>{CORREO_ERRORES}</strong>.
