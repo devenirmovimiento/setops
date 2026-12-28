@@ -3,6 +3,7 @@
 
 import { Bonjour, type Service } from "bonjour-service";
 import { darDeAltaPorDireccion } from "./estaciones";
+import { estaIgnorada } from "./estaciones-ignoradas";
 
 export const TIPO_SERVICIO = "setops";
 
@@ -105,6 +106,8 @@ export function iniciarDescubrimientoContinuo(): void {
   const alAparecer = (s: Service) => {
     const servicio = aServicio(s);
     if (!servicio) return;
+    // Se quitó al restablecer la instalación: solo vuelve si la persona la da de alta.
+    if (servicio.mac && estaIgnorada(servicio.mac)) return;
     void confirmarYGuardar(servicio).then((r) => {
       if (r.ok && r.nueva) console.log(`[setops] Estación descubierta: ${r.nombre} en ${r.direccion}`);
       else if (!r.ok) console.warn(`[setops] ${servicio.nombre} se anuncia pero no responde: ${r.error}`);

@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
+import { VistaCamara } from "@/app/componentes/vista-camara";
 import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
@@ -498,6 +499,8 @@ export function TeselaCaja({
         </NoDisponible>
       )}
       {conDeposito ? <CuentaDepositoCaja cuenta={caja.deposito} estacionId={estacion.id} /> : null}
+      <div className="tesela-vista">
+      {estacion.tiene_camara ? <VistaCamara estacionId={estacion.id} nombre={estacion.nombre} enPanel /> : null}
       {cultivos.length > 0 ? (
         <ul className="cultivos-caja lista-limpia">
           {cultivos.map((c) => (
@@ -511,11 +514,13 @@ export function TeselaCaja({
               arrastrable={arrastrable}
               oleada={oleadas.get(c.id) ?? null}
               linea={lineas.get(c.id) ?? null}
-              portada={portadas.get(c.id) ?? null}
+              // Con cámara, su imagen ya está al lado, en grande.
+              portada={estacion.tiene_camara ? null : (portadas.get(c.id) ?? null)}
             />
           ))}
         </ul>
       ) : null}
+      </div>
       <p className="tesela-pie meta">
         <span data-plazas={libres}>
           {cultivos.length === 0 ? "Vacía, " : null}

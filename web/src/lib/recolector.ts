@@ -465,6 +465,17 @@ export class Recolector {
     return ahora;
   }
 
+  /**
+   * Olvida lo que recordaba de lecturas y eventos, tras restablecer la instalación
+   * (src/lib/restablecer.ts): el siguiente sondeo fija la referencia como al arrancar la web.
+   */
+  olvidarLoVisto(): void {
+    this.ultimaGuardada.clear();
+    this.muestras.clear();
+    this.seguimientos.clear();
+    this.alertas?.olvidarPendientes();
+  }
+
   /** Suelta el cerrojo (al parar el proceso) para que otro lo tome sin esperar a que caduque. */
   soltarLiderazgo(): void {
     if (!this.liderazgo || !this.lider) return;

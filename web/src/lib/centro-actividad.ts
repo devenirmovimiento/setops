@@ -111,6 +111,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   clave_caja: "Contraseña de la caja",
   copia_fallida: "Copia fallida",
   copia_descargada: "Copia descargada",
+  restablecida: "Instalación restablecida",
   canal_fallo: "Canal de aviso caído",
   canal_recuperado: "Canal de aviso recuperado",
   aviso_abandonado: "Aviso abandonado",
@@ -321,7 +322,7 @@ const FUENTES: readonly Fuente[] = [
     select: `SELECT s.ts AS ts, printf('sw%012d', s.id) AS clave, 'copia' AS tipo, s.tipo AS subtipo, s.gravedad AS gravedad,
         s.mensaje AS texto, NULL AS estacion_id, NULL AS cultivo_id, NULL AS ref, NULL AS extra
       FROM sucesos_web s`,
-    donde: "s.tipo IN ('copia', 'copia_fallida', 'copia_descargada')",
+    donde: "s.tipo IN ('copia', 'copia_fallida', 'copia_descargada', 'restablecida')",
   },
   {
     tipos: ["canal"],

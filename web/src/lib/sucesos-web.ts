@@ -16,7 +16,8 @@ export type TipoSucesoWeb =
   | "canal_fallo"
   | "canal_recuperado"
   | "aviso_abandonado"
-  | "envio_abandonado";
+  | "envio_abandonado"
+  | "restablecida";
 
 export interface NuevoSucesoWeb {
   tipo: TipoSucesoWeb;

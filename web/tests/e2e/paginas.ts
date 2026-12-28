@@ -97,6 +97,9 @@ export function pantallasAccesibilidad({ estacion, cultivo, insumo, regla }: Ids
     "/sistema/integraciones",
     "/referencia/novedades",
     "/sistema/papelera",
+    "/sistema/errores",
+    "/sistema/restablecer",
+    "/sistema/restablecer?paso=confirmar&partes=estaciones",
     "/tareas",
   ];
 }
@@ -161,6 +164,8 @@ export function paginasMovil({ estacion, cultivo, insumo, regla }: IdsPaginas): 
     "/sistema/version",
     "/sistema/vistas",
     "/sistema/integraciones",
+    "/sistema/errores",
+    "/sistema/restablecer",
     "/sistema/papelera",
     "/referencia/ayuda",
     "/referencia/novedades",

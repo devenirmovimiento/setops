@@ -161,5 +161,6 @@ export const AJUSTES_SISTEMA: readonly AjusteSistema[] = [
   { grupo: "atajos", detalle: "atajos de teclado", claves: "atajos teclado teclas" },
   { grupo: "aplicacion", detalle: "instalar la web como aplicación", claves: "aplicacion instalar pwa icono movil al abrir" },
   { grupo: "acceso", detalle: "contraseña de la web y sesión", claves: "acceso contraseña clave sesion entrar" },
+  { grupo: "restablecer", detalle: "borrar los datos de la instalación, por partes", claves: "restablecer reset borrar datos historico empezar de cero pruebas" },
   { grupo: "despliegue", detalle: "variables de entorno", claves: "despliegue variables entorno docker env" },
 ];

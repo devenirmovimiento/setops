@@ -22,10 +22,12 @@ async function traerFoto(ruta: string, signal: AbortSignal): Promise<Blob> {
 const motivo = (e: unknown) => (e instanceof TypeError ? "No hay conexión con la web." : (e as Error).message);
 const ahora = () => formatearFecha(new Date(), "horaSegundos");
 
-/** Cada cuánto se pide otra foto, desde que llega la anterior. */
+/** Cada cuánto se pide otra foto, desde que llega la anterior: en la caja, y en el Panel, donde puede haber varias. */
 const PERIODO_MS = 5_000;
+const PERIODO_PANEL_MS = 20_000;
 
-export function VistaCamara({ estacionId, nombre }: { estacionId: number; nombre: string }) {
+/** `enPanel`: la de la tarjeta de la caja en el Panel, sin la explicación. */
+export function VistaCamara({ estacionId, nombre, enPanel = false }: { estacionId: number; nombre: string; enPanel?: boolean }) {
   const [foto, setFoto] = useState<{ src: string; hora: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const objeto = useRef<string | null>(null);
@@ -52,7 +54,7 @@ export function VistaCamara({ estacionId, nombre }: { estacionId: number; nombre
         setError(motivo(e));
       } finally {
         pidiendo = false;
-        if (!corte.signal.aborted) espera = setTimeout(pedir, PERIODO_MS);
+        if (!corte.signal.aborted) espera = setTimeout(pedir, enPanel ? PERIODO_PANEL_MS : PERIODO_MS);
       }
     };
     void pedir();
@@ -64,7 +66,7 @@ export function VistaCamara({ estacionId, nombre }: { estacionId: number; nombre
       if (objeto.current) URL.revokeObjectURL(objeto.current);
       objeto.current = null;
     };
-  }, [ruta]);
+  }, [ruta, enPanel]);
 
   return (
     <div className="vista-camara" data-vista-camara={foto ? "foto" : error ? "error" : "cargando"}>
@@ -90,9 +92,11 @@ export function VistaCamara({ estacionId, nombre }: { estacionId: number; nombre
           {foto ? ` La foto es de las ${foto.hora}.` : ""}
         </Aviso>
       ) : null}
-      <p className="meta">
-        {foto && !error ? `De las ${foto.hora}. ` : ""}Se renueva sola cada pocos segundos; tócala para ampliarla.
-      </p>
+      {enPanel ? null : (
+        <p className="meta">
+          {foto && !error ? `De las ${foto.hora}. ` : ""}Se renueva sola cada pocos segundos; tócala para ampliarla.
+        </p>
+      )}
       {abierto && foto ? <VisorCamara ruta={ruta} nombre={nombre} previa={foto} alCerrar={() => setAbierto(false)} /> : null}
     </div>
   );

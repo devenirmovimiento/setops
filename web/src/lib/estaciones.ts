@@ -5,6 +5,7 @@ import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { normalizarDireccion } from "./api-estacion/direccion";
 import { CAPACIDADES, apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { readmitirEstacion } from "./estaciones-ignoradas";
 import { anotarEvento } from "./eventos";
 import { recalcularEquipo } from "./equipo";
 import { soltarDescendenciaDeEstacion } from "./cultivos";
@@ -279,6 +280,8 @@ export function guardarEstacion(
   }
   const estacion = deFila(db.prepare("SELECT * FROM estaciones WHERE mac = ?").get(info.mac))!;
   if (!existente) {
+    // Si se quitó al restablecer la instalación, ha vuelto porque la persona la ha dado de alta.
+    readmitirEstacion(info.mac, db);
     anotarEvento(
       estacion.id,
       {

@@ -142,6 +142,7 @@
 @import "./estilos/paginas/reglas.css" layer(paginas);
 @import "./estilos/paginas/buscar.css" layer(paginas);
 @import "./estilos/paginas/papelera.css" layer(paginas);
+@import "./estilos/paginas/restablecer.css" layer(paginas);
 @import "./estilos/paginas/integraciones.css" layer(paginas);
 @import "./estilos/paginas/graficas.css" layer(paginas);
 @import "./estilos/paginas/catalogo.css" layer(paginas);

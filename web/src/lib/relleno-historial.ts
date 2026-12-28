@@ -24,6 +24,22 @@ import { olvidarPeriodoHistoricoEnCache } from "./periodo-historico";
 export const ORIGEN_PLACA = "placa";
 /** Hasta cuándo se mira hacia atrás: lo que guarda la estación. */
 export const VENTANA_RELLENO_S = 86_400;
+/** Desde cuándo vale el histórico (s Unix), si se ha restablecido (src/lib/restablecer.ts). */
+const AJUSTE_HISTORICO_DESDE = "historico_desde";
+
+/** Lo anterior a `ts_s` no se recupera del historial de ninguna caja. */
+export function ponerHistoricoDesde(ts_s: number, db: DatabaseSync = dbCompartida()): void {
+  db.prepare(
+    `INSERT INTO ajustes_web (clave, valor, actualizado_en) VALUES (?, ?, ?)
+     ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en`,
+  ).run(AJUSTE_HISTORICO_DESDE, String(ts_s), ts_s);
+}
+
+function historicoDesde(db: DatabaseSync): number {
+  const f = db.prepare("SELECT valor FROM ajustes_web WHERE clave = ?").get(AJUSTE_HISTORICO_DESDE) as { valor: string } | undefined;
+  return Number(f?.valor) || 0;
+}
+
 /** Segundos de un minuto: una fila de `lecturas` por estación y minuto. */
 const MINUTO_S = 60;
 /**
@@ -130,7 +146,10 @@ export async function rellenarConHistorial(
   const inicio_s = ahora_s();
   const arranqueEstimado_s = Math.floor(opciones.visto_s) - Math.floor(opciones.uptime_s);
   // La primera muestra de la placa es la del minuto que acaba a los 60 s de arrancar.
-  const primerMinuto = Math.floor(Math.max(inicio_s - VENTANA_RELLENO_S, arranqueEstimado_s + MINUTO_S) / MINUTO_S);
+  const primerMinuto = Math.max(
+    Math.floor(Math.max(inicio_s - VENTANA_RELLENO_S, arranqueEstimado_s + MINUTO_S) / MINUTO_S),
+    Math.ceil(historicoDesde(db) / MINUTO_S),
+  );
   const falta = primerMinutoSinFila(db, estacionId, primerMinuto, Math.floor(inicio_s / MINUTO_S));
   if (falta === null) return resultado;
 
@@ -172,7 +191,8 @@ export async function rellenarConHistorial(
       arranque_s ??= recibida_s - pagina.uptime_s;
 
       const minutoEnCurso = Math.floor(recibida_s / MINUTO_S);
-      const limiteAntiguo_s = recibida_s - VENTANA_RELLENO_S;
+      // Se lee en cada página: se ha podido restablecer con el relleno en marcha.
+      const limiteAntiguo_s = Math.max(recibida_s - VENTANA_RELLENO_S, historicoDesde(db));
       db.exec("BEGIN IMMEDIATE");
       try {
         for (const m of pagina.muestras) {

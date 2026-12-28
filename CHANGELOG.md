@@ -10,6 +10,21 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.34.0 — 2026-12-28
+
+- (web) **Restablecer la instalación**, en Sistema › Ajustes: borra por partes lo que guarda la web, para
+  empezar de nuevo tras las pruebas. Se elige entre el histórico, las fotos automáticas, los cultivos y
+  tareas, los mantenimientos, el inventario, lo creado por uno mismo, los ajustes y la conexión con las
+  cajas; se ve cuánto hay de cada cosa y se confirma escribiendo BORRAR. Antes guarda una copia de la base,
+  que se descarga o se borra desde la misma página. Las cajas no se tocan. Las que se quitan no vuelven a
+  darse de alta solas, y las que se quedan no devuelven el histórico de sus últimas 24 h.
+- (web) **Registro de errores**, una pestaña nueva de Sistema: junta los fallos, las alertas y los reinicios
+  de una caja, o de todas, en los días que se elijan, y los errores de la propia web, que ahora se guardan
+  (migración 67). Se ve el texto exacto, se descarga y se abre un correo ya escrito a quien hace setops. La
+  web no envía nada: lo manda la persona. Van tapadas las IP, las MAC, las direcciones y las contraseñas.
+- (web) **La cámara de la caja se ve en grande en el Panel**, junto a sus cultivos, y se amplía al tocarla.
+  Antes solo salía la portada del cultivo, en pequeño.
+
 ## Web 0.33.0 — 2026-12-28
 
 - (web) **La imagen de la cámara se amplía dentro de la web.** Al tocarla ya no se abre otra pestaña: se

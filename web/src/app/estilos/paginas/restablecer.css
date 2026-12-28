@@ -1,0 +1,12 @@
+/* 5. Páginas · Restablecer la instalación y registro de errores (`/sistema/restablecer`,
+   `/sistema/errores`): los pasos y lo que se borra, en una lista con su marca. */
+
+.lista-marcada {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  list-style: disc;
+}
+
+ol.lista-marcada {
+  list-style: decimal;
+}

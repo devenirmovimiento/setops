@@ -6,7 +6,7 @@ import { mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { db as dbCompartida } from "./db";
+import { db as dbCompartida, rutaBaseDeDatos } from "./db";
 import { modoDemo } from "./demo";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
@@ -19,6 +19,19 @@ const dos = (n: number) => String(n).padStart(2, "0");
 export function nombreCopia(ahora_s: number, zona: string): string {
   const p = partesLocales(Math.floor(ahora_s), zona);
   return `setops-copia-${p.anio}-${dos(p.mes)}-${dos(p.dia)}-${dos(p.hora)}${dos(p.minuto)}.db`;
+}
+
+/** La copia de antes de restablecer la instalación (src/lib/restablecer.ts), con segundos: nunca pisa otra. */
+export const PATRON_COPIA_RESTABLECER = /^setops-antes-de-restablecer-\d{4}-\d{2}-\d{2}-\d{6}\.db$/;
+
+export function nombreCopiaRestablecer(ahora_s: number, zona: string): string {
+  const base = nombreCopia(ahora_s, zona).replace("setops-copia-", "setops-antes-de-restablecer-");
+  return base.replace(/\.db$/, `${dos(Math.floor(ahora_s) % 60)}.db`);
+}
+
+/** Junto a la base: es lo que hay siempre, también sin copias programadas. */
+export function carpetaCopiasRestablecer(): string {
+  return path.dirname(rutaBaseDeDatos());
 }
 
 /**

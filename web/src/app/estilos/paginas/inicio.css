@@ -246,6 +246,23 @@
   }
 }
 
+/* La cámara de la caja y sus cultivos: uno al lado del otro si caben, y si no, en columna. */
+.tesela-vista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-4);
+}
+
+.tesela-vista:empty {
+  display: none;
+}
+
+.tesela-vista > * {
+  flex: 1 1 20rem;
+  min-width: 0;
+  align-content: start;
+}
+
 /* Los cultivos de una caja, dentro de su tesela: nombre, fase con su avance y dos enlaces. */
 .cultivos-caja {
   display: grid;

@@ -26,6 +26,8 @@ export async function register() {
     // Sin base de datos no hay histórico: mejor no arrancar y que el supervisor (Docker) lo vea.
     throw new Error(`[setops] No se pudo abrir la base de datos en ${rutaBaseDeDatos()}: ${(e as Error).message}`);
   }
+  const { vigilarConsola } = await import("./lib/errores-web");
+  vigilarConsola();
   console.log(`[setops] Base de datos lista en ${rutaBaseDeDatos()}`);
 
   // Sondeo de las estaciones y una lectura por minuto al histórico. No durante `next build`.
@@ -93,4 +95,13 @@ export async function register() {
   } catch (e) {
     console.warn(`[setops] No se pudo arrancar el descubrimiento mDNS: ${(e as Error).message}`);
   }
+}
+
+/** Un error al servir una página, una ruta o una acción: al registro de errores (src/lib/errores-web.ts). */
+export async function onRequestError(error: unknown, _peticion: unknown, contexto: { routePath: string }) {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { anotarErrorWeb } = await import("./lib/errores-web");
+  const e = error instanceof Error ? error : new Error(String(error));
+  // La ruta del código (`/estaciones/[id]`), no la pedida: esa puede llevar datos.
+  anotarErrorWeb({ origen: contexto.routePath, mensaje: `${e.name}: ${e.message}`, pila: e.stack });
 }
