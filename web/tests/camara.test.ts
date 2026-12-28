@@ -16,6 +16,9 @@ import { capturasDeCultivo, encolarTimelapse } from "@/lib/capturas-cultivo";
 import { cerrarCultivo, eliminarCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarEstacion } from "@/lib/estaciones";
+import { ajustarAlDiario, fotografiarCultivo } from "@/lib/foto-camara";
+import { fotosDeCultivo } from "@/lib/fotos";
+import { MAX_BYTES_FOTO } from "@/lib/fotos-formato";
 import { respondeCon401 } from "@/lib/sesion";
 import { leerRango } from "@/lib/servir-archivo";
 import { armarPendiente, medidasVideo, rutaTimelapse, timelapsesDeCultivo } from "@/lib/timelapse";
@@ -200,6 +203,30 @@ describe("fotos automáticas y timelapse", () => {
     expect(medidasVideo({ ancho: 3840, alto: 2160 }, 1080)).toEqual({ ancho: 1920, alto: 1080 });
     expect(medidasVideo({ ancho: 4000, alto: 3000 }, 1080)).toEqual({ ancho: 1440, alto: 1080 });
     expect(medidasVideo({ ancho: 641, alto: 361 }, 2160)).toEqual({ ancho: 642, alto: 362 });
+  });
+});
+
+describe("hacer una foto ahora", () => {
+  const db = abrirBaseDeDatos(":memory:");
+  afterAll(() => db.close());
+  it("la guarda en el diario del cultivo en curso; cerrado o sin cámara, no", async () => {
+    db.exec(`INSERT INTO estaciones (id, mac, nombre, direccion, origen, creada_en, actualizada_en) VALUES (1, 'AA:BB:CC:DD:EE:FF', 'caja1', '10.0.0.1', 'manual', '', '');
+             INSERT INTO cultivos (id, estacion_id, nombre, especie, inicio) VALUES (1, 1, 'uno', 'girgola', ${DIA});
+             INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (1, 1, ${DIA});`);
+    await expect(fotografiarCultivo(1, db)).rejects.toThrow("no tiene cámara");
+    const pedir = async (): Promise<FotoCamara> => ({ mime: "image/jpeg", ancho: 320, alto: 180, datos: jpeg });
+    expect(await fotografiarCultivo(1, db, pedir)).toMatchObject({ cultivo_id: 1, tipo: "nota", estacion_id: 1 });
+    expect([...fotosDeCultivo(1, db).values()].flat()).toMatchObject([{ ancho: 320, alto: 180 }]);
+    // No es del timelapse.
+    expect(capturasDeCultivo(1, db)).toEqual([]);
+    cerrarCultivo(1, undefined, db);
+    await expect(fotografiarCultivo(1, db, pedir)).rejects.toThrow("cerrado");
+  });
+  it("si pesa más de lo que admite el diario, la reduce", async () => {
+    const ruido = new Uint8Array(await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#000", noise: { type: "gaussian", mean: 128, sigma: 60 } } }).jpeg({ quality: 95 }).toBuffer());
+    expect(ruido.length).toBeGreaterThan(MAX_BYTES_FOTO);
+    expect((await ajustarAlDiario(ruido)).length).toBeLessThanOrEqual(MAX_BYTES_FOTO);
+    expect(await ajustarAlDiario(jpeg)).toBe(jpeg);
   });
 });
 

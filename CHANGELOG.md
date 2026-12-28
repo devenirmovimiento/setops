@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.33.0 — 2026-12-28
+
+- (web) **La imagen de la cámara se amplía dentro de la web.** Al tocarla ya no se abre otra pestaña: se
+  ve a toda resolución en un visor, con «Tamaño real» para verla píxel a píxel y «Descargar». Las fotos
+  automáticas del cultivo se abren igual y se pasan de una a otra.
+- (web) **Hacer una foto ahora con la cámara de la caja.** El botón está bajo la imagen, en «Ahora» de la
+  estación, y en la pestaña Fotos del cultivo. La foto queda en el diario del cultivo, con las hechas a
+  mano; en el timelapse siguen yendo solo las automáticas.
+
 ## Web 0.32.0 — 2026-12-28
 
 - (web) **Una cámara en cada estación.** En Configuración › Cámara se pone la dirección de la foto, y desde

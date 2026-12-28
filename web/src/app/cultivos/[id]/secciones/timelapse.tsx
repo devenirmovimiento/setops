@@ -6,6 +6,7 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { EstadoVacio, Seccion } from "@/app/componentes/compartidos";
 import { AutoRefresco } from "@/app/componentes/auto-refresco";
 import { Aviso } from "@/app/componentes/aviso";
+import { CapturasRecientes } from "@/app/componentes/capturas-recientes";
 import { FormularioTimelapse } from "@/app/componentes/formulario-timelapse";
 import { borrarTimelapse } from "@/app/acciones-camara";
 import { capturasDeCultivo } from "@/lib/capturas-cultivo";
@@ -101,24 +102,12 @@ export function SeccionTimelapse({ ctx }: { ctx: ContextoCultivo }) {
       {fotos.length > 0 ? (
         <>
           <h3 className="titulo-capturas">Últimas fotos automáticas</h3>
-          <ul className="lista-limpia capturas">
-            {fotos
+          <CapturasRecientes
+            capturas={fotos
               .slice(-ULTIMAS)
               .reverse()
-              .map((f) => {
-                const m = medidasMiniatura(f.ancho, f.alto, 360);
-                const src = `/cultivos/capturas/${f.id}`;
-                return (
-                  <li key={f.id}>
-                    <a href={conRutaBase(src)} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión */}
-                      <img src={conRutaBase(`${src}?tam=miniatura`)} width={m.ancho} height={m.alto} alt={`Foto automática del ${fecha(f.ts)}`} loading="lazy" decoding="async" />
-                    </a>
-                    <span className="meta">{fecha(f.ts)}</span>
-                  </li>
-                );
-              })}
-          </ul>
+              .map((f) => ({ id: f.id, fecha: fecha(f.ts), ...medidasMiniatura(f.ancho, f.alto, 360) }))}
+          />
         </>
       ) : null}
     </Seccion>

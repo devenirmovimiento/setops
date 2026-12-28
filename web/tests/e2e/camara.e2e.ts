@@ -95,6 +95,29 @@ describe("cámara de una caja", () => {
     await img.waitFor();
     expect(await img.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1600);
     if (process.env.SETOPS_E2E_CAPTURAS) await p.locator("#camara").screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, "ahora.png") });
+    // Al tocarla se amplía aquí mismo, a toda resolución, y no en otra pestaña.
+    await img.click();
+    const visor = p.locator("dialog[data-visor-imagen]");
+    const grande = visor.getByRole("img");
+    await expect.poll(() => grande.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(3840);
+    expect(p.context().pages()).toHaveLength(1);
+    if (process.env.SETOPS_E2E_CAPTURAS) await p.screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, "visor.png") });
+    const ajustada = (await grande.boundingBox())!.width;
+    expect(ajustada).toBeLessThanOrEqual(1280);
+    await visor.getByRole("button", { name: "Tamaño real" }).click();
+    expect((await grande.boundingBox())!.width).toBe(3840);
+    await p.keyboard.press("Escape");
+    await visor.waitFor({ state: "detached" });
+    // Una foto ahora: queda en el diario del cultivo, tal como la da la cámara.
+    await p.locator("#camara").getByRole("button", { name: "Hacer una foto ahora" }).click();
+    await p.locator("#camara").getByText("Foto guardada en el diario del cultivo.").waitFor();
+    if (process.env.SETOPS_E2E_CAPTURAS) await p.locator("#camara").screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, "ahora.png") });
+    await p.locator("#camara").getByRole("link", { name: "Ver las fotos del cultivo" }).click();
+    await p.locator("#galeria [data-foto]").waitFor();
+    expect(await p.locator("#galeria [data-foto]").count()).toBe(1);
+    await p.getByRole("button", { name: "Hacer una foto con la cámara de la caja" }).click();
+    await expect.poll(() => p.locator("#galeria [data-foto]").count()).toBe(2);
+    if (process.env.SETOPS_E2E_CAPTURAS) await p.locator("#galeria").screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, "galeria.png") });
     expect(errores).toEqual([]);
     await p.close();
     const entera = await e.pedir(`/estaciones/${caja}/camara`);
@@ -107,6 +130,13 @@ describe("cámara de una caja", () => {
     await p.goto(`${e.url}/cultivos/${cultivo}/fotos`);
     const seccion = p.locator("#timelapse");
     expect(await seccion.getByRole("img", { name: /^Foto automática/ }).count()).toBe(8);
+    // Las automáticas también se abren en el visor, y se pasan.
+    await seccion.getByRole("img", { name: /^Foto automática/ }).first().click();
+    const visor = p.locator("dialog[data-visor-imagen]");
+    const titulo = await visor.getAttribute("aria-label");
+    await p.keyboard.press("ArrowRight");
+    await expect.poll(() => visor.getAttribute("aria-label")).not.toBe(titulo);
+    await visor.getByRole("button", { name: "Cerrar" }).click();
     await seccion.getByLabel("Fotos por segundo").selectOption("5");
     await seccion.getByRole("button", { name: "Crear el timelapse" }).click();
     await seccion.getByText(/^Pedido\./).waitFor();

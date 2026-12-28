@@ -50,7 +50,7 @@ export function CatalogoGaleria() {
       id="galeria"
       origen={
         <>
-          <code>GaleriaDiario</code> y su visor (<code>galeria-diario.tsx</code>), con «Portada» en cada foto,{" "}
+          <code>GaleriaDiario</code> y su visor (<code>galeria-diario.tsx</code>), el de una imagen suelta, <code>VisorImagen</code> (<code>visor-imagen.tsx</code>), con «Portada» en cada foto,{" "}
           <code>CompararFotos</code> (<code>comparar-fotos.tsx</code>), <code>FotoRapida</code> (
           <code>foto-rapida.tsx</code>), <code>AnotarUnToque</code> (<code>anotar-un-toque.tsx</code>, el «Anotar» de cada
           cultivo en el panel), <code>CampoFotos</code> (<code>campo-fotos.tsx</code>), <code>CampoEtiquetas</code> (<code>campo-etiquetas.tsx</code>) y{" "}

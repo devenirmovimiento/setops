@@ -1,7 +1,7 @@
 "use server";
 
 // Acciones de la cámara de una estación (src/lib/camara.ts): conectarla y programar sus fotos
-// (Configuración › Cámara), y crear y borrar los timelapses de un cultivo (su pestaña «Fotos»).
+// (Configuración › Cámara), hacer una foto ahora (src/lib/foto-camara.ts), y crear y borrar los timelapses de un cultivo (su pestaña «Fotos»).
 
 import { revalidatePath } from "next/cache";
 import { ponerAviso } from "@/lib/aviso-servidor";
@@ -9,8 +9,9 @@ import { CamaraInvalida, CamaraNoResponde, configCamara, guardarCamara, leerUrlC
 import { fotosAlDia, leerHora } from "@/lib/camara-horario";
 import { carpetaCamara, olvidarFallo } from "@/lib/capturas";
 import { encolarTimelapse, resumenDeCultivo } from "@/lib/capturas-cultivo";
-import { buscarCultivo } from "@/lib/cultivos";
+import { buscarCultivo, CultivoInvalido } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import { fotografiarCultivo } from "@/lib/foto-camara";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { eliminarTimelapse } from "@/lib/timelapse";
 import { ALTOS_TIMELAPSE, FPS_TIMELAPSE, MIN_FOTOS_TIMELAPSE } from "@/lib/timelapse-opciones";
@@ -21,6 +22,8 @@ export interface EstadoAccionCamara {
   errores: { campo: string; mensaje: string }[];
   /** Guardado, pero la cámara no contesta. */
   aviso?: string;
+  /** El cultivo en cuyo diario ha quedado la foto. */
+  cultivo?: number;
   /** Cambia en cada respuesta. */
   marca: number;
 }
@@ -68,6 +71,21 @@ export async function guardarCamaraDeEstacion(_previo: EstadoAccionCamara | null
   } catch (e) {
     if (!(e instanceof CamaraNoResponde)) throw e;
     return respuesta(true, `Guardado.${automatica}`, { aviso: `${e.message} Tiene que llegar a ella el equipo donde corre la web, no este navegador.` });
+  }
+}
+
+/** Hace una foto con la cámara de la caja de un cultivo y la guarda en su diario. */
+export async function hacerFotoCamara(_previo: EstadoAccionCamara | null, datos: FormData): Promise<EstadoAccionCamara> {
+  await exigirSesion();
+  try {
+    const { cultivo_id, estacion_id } = await fotografiarCultivo(Number(datos.get("cultivo")));
+    revalidatePath("/cultivos");
+    revalidatePath(`/cultivos/${cultivo_id}`, "layout");
+    revalidatePath(`/estaciones/${estacion_id}`);
+    return respuesta(true, "Foto guardada en el diario del cultivo.", { cultivo: cultivo_id });
+  } catch (e) {
+    if (e instanceof CamaraNoResponde || e instanceof CultivoInvalido) return respuesta(false, `No se ha hecho la foto. ${e.message}`);
+    throw e;
   }
 }
 
