@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ActualizarTodas } from "@/app/componentes/actualizar-todas";
 import { AutoRefresco } from "@/app/componentes/auto-refresco";
 import { Boton } from "@/app/componentes/boton";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
@@ -9,6 +10,7 @@ import { ResultadoLote } from "@/app/componentes/resultado-lote";
 import { Tabla, type ColumnaTabla } from "@/app/componentes/tabla";
 import { noSeguirLote } from "@/app/estaciones/lote/acciones";
 import { RUTA_LOTE } from "@/lib/acciones-lote";
+import { firmwareParaTodas } from "@/lib/actualizar-todas";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
 import { preverLote, ultimoDespliegue, type PrevisionCaja } from "@/lib/lotes";
@@ -86,6 +88,7 @@ export default async function FirmwareDeLasCajas() {
     return { ...p, version: e?.version_firmware ?? null, clave: e?.tiene_clave_ota ?? false, sola: e?.ota_auto ?? false };
   });
   const pendientes = filas.filter((f) => f.omitida === null).length;
+  const todas = enMarcha ? null : firmwareParaTodas();
   const ahora = new Date().getTime();
   return (
     <>
@@ -102,6 +105,7 @@ export default async function FirmwareDeLasCajas() {
         </Seccion>
       ) : null}
       <Seccion id="firmware-cajas" titulo="Firmware de las cajas">
+        {todas ? <ActualizarTodas nuevo={todas} /> : null}
         {estaciones.length === 0 ? (
           <EstadoVacio>Todavía no hay estaciones.</EstadoVacio>
         ) : (
@@ -128,8 +132,8 @@ export default async function FirmwareDeLasCajas() {
             />
             {pendientes > 0 && !enMarcha ? (
               <div className="fila">
-                <Boton type="submit" data-preparar-despliegue>
-                  Actualizar las marcadas…
+                <Boton type="submit" variante="secundario" data-preparar-despliegue>
+                  Actualizar solo las marcadas…
                 </Boton>
                 <span className="meta">Antes de empezar se ve qué cambia. Primero va una; si arranca bien, las demás.</span>
               </div>

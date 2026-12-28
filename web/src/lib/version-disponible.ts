@@ -103,7 +103,7 @@ export function leerVersionDisponible(db: DatabaseSync = dbCompartida()): Versio
   }
 }
 
-function guardarAjuste(clave: string, valor: string, db: DatabaseSync, ahora_s: number): void {
+export function guardarAjuste(clave: string, valor: string, db: DatabaseSync, ahora_s: number): void {
   db.prepare(
     `INSERT INTO ajustes_web (clave, valor, actualizado_en) VALUES (?, ?, ?)
      ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en`,

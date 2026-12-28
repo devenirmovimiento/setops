@@ -6,12 +6,15 @@
 
 import { haceCuanto } from "@/lib/alertas";
 import { instalacionDocker, type EstadoActualizador, type UltimaOperacion } from "@/lib/actualizacion-web";
+import { firmwareParaTodas } from "@/lib/actualizar-todas";
 import { fechaHoraFormulario } from "@/lib/cultivos";
 import { carpetaFirmware, compararVersiones, firmwareDisponible } from "@/lib/firmware-disponible";
+import { despliegueEnMarcha } from "@/lib/lotes";
 import { VERSION_WEB } from "@/lib/novedades";
 import { busquedaActivada, cambiosDeNotas, leerVersionDisponible, repositorio, webMasNueva } from "@/lib/version-disponible";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import Link from "@/app/componentes/enlace";
+import { ActualizarTodas } from "@/app/componentes/actualizar-todas";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { EnLinea } from "@/app/componentes/en-linea";
 import { FormularioVersion } from "@/app/componentes/version-web";
@@ -121,6 +124,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
     activa && carpeta && v.firmware && (!firmwareLocal || (compararVersiones(v.firmware.version, firmwareLocal.version) ?? 0) > 0)
       ? v.firmware
       : null;
+  const todas = despliegueEnMarcha() ? null : firmwareParaTodas();
   const releases = `https://github.com/${repositorio()}/releases`;
   const cambios = nueva ? cambiosDeNotas(nueva.notas) : [];
 
@@ -208,6 +212,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
               Estás en la última versión publicada ({v.web.version}).
             </p>
           ) : null}
+          {todas ? <ActualizarTodas nuevo={todas} /> : null}
           {firmwareNuevo ? (
             <div data-firmware-release={firmwareNuevo.version}>
               <p className="ayuda-seccion" data-ayuda-seccion>
@@ -216,7 +221,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
               </p>
               <FormularioVersion
                 accion={descargarFirmwareDeRelease}
-                etiqueta={`Descargar el firmware ${firmwareNuevo.version}`}
+                etiqueta={todas ? `Solo descargar el firmware ${firmwareNuevo.version}` : `Descargar el firmware ${firmwareNuevo.version}`}
                 esperando="Descargando y comprobando…"
                 nombre="firmware"
               />
