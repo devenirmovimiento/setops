@@ -1653,6 +1653,45 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
     `,
   },
+  {
+    id: 66,
+    nombre: "cámara de cada estación, capturas y timelapses",
+    sql: `
+      -- La cámara de una estación (src/lib/camara.ts): la dirección que da su foto. NULL, sin
+      -- cámara. Y su captura automática: cada cuántos minutos (NULL, apagada), a qué hora es la
+      -- primera del día y a qué hora deja de hacerlas (NULL, todo el día), en minutos del día.
+      ALTER TABLE estaciones ADD COLUMN camara_url TEXT;
+      ALTER TABLE estaciones ADD COLUMN camara_periodo_min INTEGER;
+      ALTER TABLE estaciones ADD COLUMN camara_desde_min INTEGER NOT NULL DEFAULT 720;
+      ALTER TABLE estaciones ADD COLUMN camara_hasta_min INTEGER;
+      -- Las fotos que hace sola (src/lib/capturas.ts). La imagen va en un archivo, no aquí:
+      -- <carpeta de la base>/camara/<estación>/<ts>.jpg. \`ts\`, el instante que tocaba (s Unix).
+      -- De qué cultivo son lo dicen sus estancias.
+      CREATE TABLE capturas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        ancho INTEGER NOT NULL,
+        alto INTEGER NOT NULL,
+        bytes INTEGER NOT NULL,
+        UNIQUE (estacion_id, ts)
+      );
+      -- Los vídeos de un cultivo (src/lib/timelapse.ts), también en archivos:
+      -- <carpeta de la base>/camara/timelapses/<id>.mp4. \`alto\`, el pedido, en píxeles.
+      CREATE TABLE timelapses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        creado_en INTEGER NOT NULL,
+        estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'haciendo', 'listo', 'error')),
+        fps INTEGER NOT NULL,
+        alto INTEGER NOT NULL,
+        fotos INTEGER NOT NULL DEFAULT 0,
+        bytes INTEGER NOT NULL DEFAULT 0,
+        error TEXT
+      );
+      CREATE INDEX timelapses_cultivo ON timelapses (cultivo_id, id);
+    `,
+  },
 ];
 
 /**

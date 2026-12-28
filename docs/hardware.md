@@ -820,6 +820,27 @@ caja; se puede poner solo una. Con el firmware 0.42.0 o posterior.
 - **Las alertas**: la web avisa si el pH o la conductividad llevan 30 min fuera de la franja del perfil
   en uso (`SETOPS_ALERTA_AGUA_MIN`) y si una sonda está sin calibrar. Un perfil sin franja no avisa.
 
+### Cámara (opcional)
+
+Para ver la caja desde la web y hacer timelapses. **No se conecta al ESP32**, que no puede con una cámara
+USB: va en un equipo Linux de la red (mini PC, Raspberry Pi, el propio servidor) y la web le pide las fotos
+por HTTP. Si se cae, la caja sigue igual.
+
+- **Qué comprar**: una cámara USB (UVC) que dé **MJPEG** a la resolución que se quiera. Probada: una UGREEN
+  4K, a 3840 × 2160.
+- **Dónde**: fija y fuera de la niebla, detrás de la pared transparente o delante de la tapa. El cable USB,
+  corto o con un alargador activo.
+- **El servidor**: `instalacion/camara/` lleva un `docker-compose.yml` con µStreamer, que pasa el JPEG de la
+  cámara sin recodificar. Copia `.env.ejemplo` a `.env`, pon `CAMARA_DISPOSITIVO` (la ruta de
+  `/dev/v4l/by-id/`, que no cambia al reiniciar), `CAMARA_RESOLUCION` y `CAMARA_ESCUCHA` (la IP del equipo en
+  la red; de fábrica solo escucha en la propia máquina), y `docker compose up -d --build`. La foto queda en
+  `http://<equipo>:8095/snapshot`.
+- **En la web**: Configuración › Cámara de la estación. Ahí se programan también las fotos automáticas.
+- **Sin contraseña**: quien llegue a ese puerto ve la cámara. Solo en la LAN o en una VPN, nunca a internet.
+- **Otras**: vale cualquier dirección HTTP que devuelva una foto (cámara IP, ESP32-CAM, go2rtc para RTSP).
+
+Paso a paso, en la guía de construcción de la web (`/referencia/construir#camara-opcional`).
+
 
 ### Los sensores no aparecen
 

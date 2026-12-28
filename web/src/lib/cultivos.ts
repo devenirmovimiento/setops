@@ -17,6 +17,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { partirTextoFase } from "./nombre-fase";
+import { encolarAlCerrar, olvidarCapturasDe } from "./capturas-cultivo";
 import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
@@ -560,6 +561,8 @@ export function cerrarCultivo(
     // Si mandaba y quedan otros en la caja, manda el más antiguo.
     heredarMando(actual.estacion_id, db);
     apuntarMandos(actual.estacion_id, fin, db);
+    // Con fotos de la cámara de su caja, su timelapse se arma solo al cerrarlo.
+    encolarAlCerrar(id, db);
     return buscarCultivo(id, db)!;
   });
   avisarCambio({ tipo: "evento", estacion: actual.estacion_id, cultivo: id });
@@ -601,6 +604,7 @@ export function eliminarCultivo(
   if (!actual) return null;
   return atomico(db, () => {
     soltarDescendencia(actual, db);
+    olvidarCapturasDe(id, db);
     db.prepare("DELETE FROM cultivos WHERE id = ?").run(id);
     heredarMando(actual.estacion_id, db);
     apuntarMandos(actual.estacion_id, ahora_s, db);

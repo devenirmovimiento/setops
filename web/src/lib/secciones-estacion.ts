@@ -20,6 +20,7 @@ import type { Vista } from "./vista";
 
 export type GrupoEstacion =
   | "ahora"
+  | "camara"
   | "acciones"
   | "cultivo"
   | "historico"
@@ -33,6 +34,7 @@ export type GrupoEstacion =
 /** Los grupos, en el orden en que se pintan. */
 export const GRUPOS_ESTACION: readonly { id: GrupoEstacion; titulo: string }[] = [
   { id: "ahora", titulo: "Ahora" },
+  { id: "camara", titulo: "Cámara" },
   { id: "acciones", titulo: "Acciones" },
   { id: "cultivo", titulo: "Cultivo" },
   { id: "historico", titulo: "Histórico" },
@@ -64,7 +66,7 @@ export const PAGINAS_ESTACION: readonly {
   sufijo: string;
   grupos: readonly GrupoEstacion[];
 }[] = [
-  { id: "ahora", titulo: "Ahora", sufijo: "", grupos: ["ahora", "acciones", "cultivo"] },
+  { id: "ahora", titulo: "Ahora", sufijo: "", grupos: ["ahora", "camara", "acciones", "cultivo"] },
   { id: "historico", titulo: "Histórico", sufijo: "/historico", grupos: ["historico"] },
   { id: "diagnostico", titulo: "Diagnóstico", sufijo: "/diagnostico", grupos: ["diagnostico"] },
   { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
@@ -96,6 +98,8 @@ export interface SeccionEstacion {
 /** Las secciones, en el orden en que se pintan: las de un mismo grupo van seguidas. */
 export const SECCIONES_ESTACION = [
   { id: "ahora", titulo: "Ahora", grupo: "ahora" },
+  // Lo que ve la cámara de la caja (src/lib/camara.ts), en las que tienen una conectada.
+  { id: "camara", titulo: "Cámara", grupo: "camara" },
   { id: "pausa", titulo: "Pausa", grupo: "acciones" },
   { id: "servicio", titulo: "Servicio", grupo: "acciones" },
   { id: "anotar", titulo: "Anotar", grupo: "acciones" },
@@ -130,6 +134,8 @@ export const SECCIONES_ESTACION = [
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
   { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
+  // La dirección de la cámara y cada cuánto hace fotos sola, con cómo montar una.
+  { id: "conectar-camara", titulo: "Cámara", grupo: "configuracion" },
   // Las reglas de alerta calladas en esta caja (src/lib/alertas-calladas.ts) y «Volver a avisar».
   { id: "alertas-caja", titulo: "Alertas de esta caja", grupo: "configuracion" },
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },

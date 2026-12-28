@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.32.0 — 2026-12-28
+
+- Las fotos automáticas y los timelapses de las cámaras van en los datos de la app (`/data/camara`), así
+  que ocupan sitio en ella y en sus copias de seguridad. La app incluye ahora `ffmpeg` y ocupa unos 120 MB
+  más.
+
 ## 0.31.0 — 2026-12-28
 
 - La descripción de la app dice que setops es para setas y para plantas. Sin cambios de funcionamiento.

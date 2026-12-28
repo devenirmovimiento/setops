@@ -51,6 +51,11 @@ export interface Estacion {
   plazas: number;
   /** La zona (sala o estantería) en la que está, o `null` si no tiene (src/lib/zonas.ts). */
   zona_id: number | null;
+  /**
+   * Tiene una cámara conectada (src/lib/camara.ts). Su dirección no va en este objeto, que
+   * llega a las páginas: se lee con `configCamara`.
+   */
+  tiene_camara?: boolean;
   creada_en: string;
   actualizada_en: string;
   vista_en: string | null;
@@ -58,7 +63,7 @@ export interface Estacion {
 
 type FilaEstacion = Omit<
   Estacion,
-  "capacidades" | "tiene_token" | "nombre_red" | "nombre_propio" | "tiene_clave_ota" | "ota_auto"
+  "capacidades" | "tiene_token" | "nombre_red" | "nombre_propio" | "tiene_clave_ota" | "ota_auto" | "tiene_camara"
 > & {
   capacidades: string | null;
   token: string | null;
@@ -66,6 +71,10 @@ type FilaEstacion = Omit<
   ota_auto: number;
   nombre_red: string | null;
   nombre_propio: number;
+  camara_url: string | null;
+  camara_periodo_min: number | null;
+  camara_desde_min: number;
+  camara_hasta_min: number | null;
 };
 
 function leerCapacidades(json: string | null): string[] | null {
@@ -80,9 +89,11 @@ function leerCapacidades(json: string | null): string[] | null {
 
 function deFila(fila: unknown): Estacion | null {
   if (!fila) return null;
-  const { token, clave_ota, ...f } = fila as FilaEstacion;
+  const { token, clave_ota, camara_url, camara_periodo_min, camara_desde_min, camara_hasta_min, ...f } = fila as FilaEstacion;
+  void [camara_periodo_min, camara_desde_min, camara_hasta_min];
   return {
     ...f,
+    tiene_camara: Boolean(camara_url),
     tiene_clave_ota: Boolean(clave_ota),
     ota_auto: Number(f.ota_auto) === 1,
     nombre_red: f.nombre_red ?? f.nombre,

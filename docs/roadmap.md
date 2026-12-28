@@ -348,7 +348,6 @@ Depende del servidor donde corra la web, no del código.
 | Control PID | Los actuadores son todo o nada y el proceso es lento: basta la histéresis |
 | Notificaciones push del navegador | Exigen HTTPS y la web se sirve por HTTP en la red privada |
 | Internacionalización (i18n) | El proyecto es en español |
-| Cámara y fotos automáticas (timelapse con ESP32-CAM) | No hay hardware para ello; las fotos se suben a mano al diario |
 | Cuentas de usuario y permisos | La web es local y de una sola persona: basta la contraseña de acceso |
 | Encender actuadores por reglas de la web | El control vive en la placa: las reglas solo crean tareas, avisan o anotan. A mano solo se enciende con la prueba de salidas (unos segundos) y, desde el 2026-12-09, con el modo manual de las cuatro salidas de siempre, con sus salvaguardas |
 | Dosificar pH o nutrientes automáticamente | Por ahora solo se mide |

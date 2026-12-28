@@ -2,10 +2,11 @@
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
 // el informe semanal, el resumen de la mañana, las copias programadas (si están configuradas), las
+// fotos automáticas de las cámaras, las
 // entidades de Home Assistant por MQTT (si hay broker) y el descubrimiento
 // por mDNS. En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) antes siembra su propia base y
 // arranca dos estaciones simuladas (src/lib/demo-arranque.ts), y no arranca lo que escribe
-// fuera o avisa: copias, actualizador de firmware, informe, resumen de tareas, MQTT ni mDNS.
+// fuera o avisa: copias, fotos de las cámaras, actualizador de firmware, informe, resumen de tareas, MQTT ni mDNS.
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -65,6 +66,11 @@ export async function register() {
     // ni archivos). Un fallo se registra y se ve en /sistema; no toca al recolector.
     const { iniciarCopiasProgramadas } = await import("./lib/copias-programadas");
     if (!demo) iniciarCopiasProgramadas();
+
+    // Fotos automáticas de las cámaras de las cajas y los timelapses de sus cultivos; sin
+    // cámaras no hace nada.
+    const { iniciarCapturas } = await import("./lib/capturas");
+    if (!demo) iniciarCapturas();
 
     // Actualización automática del firmware de las estaciones que lo tienen pedido, solo
     // con SETOPS_FIRMWARE_DIR (sin ella, ni temporizador). Se apaga con SETOPS_OTA_AUTO=no.

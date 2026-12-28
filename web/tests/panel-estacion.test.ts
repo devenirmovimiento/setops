@@ -8,6 +8,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anotar, crearCultivo } from "@/lib/cultivos";
+import { guardarCamara } from "@/lib/camara";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, guardarToken, type Estacion } from "@/lib/estaciones";
 import { anotarEvento } from "@/lib/eventos";
@@ -53,11 +54,11 @@ const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id)
 
 /** Las secciones de cada subsección, tal como las reparte la lista. */
 const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
-  ahora: ["ahora", "pausa", "servicio", "anotar", "cultivo"],
+  ahora: ["ahora", "camara", "pausa", "servicio", "anotar", "cultivo"],
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
   mantenimiento: ["mantenimiento", "tareas", "riego", "co2", "suelo", "agua", "firmware"],
-  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
+  configuracion: ["consignas", "funciones", "plazas", "instalacion", "conectar-camara", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
 };
@@ -78,8 +79,8 @@ describe("lista de secciones", () => {
     expect(ids(seccionesDe())).toEqual(ids(SECCIONES_ESTACION));
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
-    expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
+    expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "camara", "servicio", "cultivo"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "conectar-camara", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -242,6 +243,8 @@ describe("panel contra el simulador", () => {
     const ahora = Math.floor(Date.now() / 1000);
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola de prueba", inicio: ahora - 86_400 }, db);
     anotar(cultivo.id, { tipo: "cosecha", peso_g: 120, texto: "Primera oleada", ts: ahora - 3600 }, db);
+    // Con cámara, para que salga también su sección en «Ahora».
+    guardarCamara(estacion.id, { url: "http://127.0.0.1:9/foto", periodo_min: null, desde_min: 720, hasta_min: null }, db);
     // Una receta en marcha: una fase empezada ayer, de 5 días, y la siguiente dentro de 4.
     programar(cultivo.id, { perfil: "predefinido:girgola", cuando: ahora - 86_400, fase: { nombre: "Incubación", dias: 5 } }, ahora - 90_000, db);
     programar(cultivo.id, { perfil: "predefinido:girgola", cuando: ahora + 4 * 86_400, fase: { nombre: "Fructificación", dias: null } }, ahora, db);
@@ -530,7 +533,7 @@ describe("panel contra el simulador", () => {
       estrecho: m[1].includes("data-solo-estrecho"),
       resumen: /<span[^>]*data-resumen-plegable[^>]*>([^<]*)<\/span>/.exec(m[3])?.[1] ?? null,
     }));
-    expect(paneles.map((p) => p.id)).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
+    expect(paneles.map((p) => p.id)).toEqual(["consignas", "funciones", "plazas", "instalacion", "conectar-camara", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
     // Ninguno va plegado en escritorio: todos son paneles del acordeón del móvil, cada uno con su resumen.
     expect(paneles.every((p) => p.estrecho)).toBe(true);
     for (const p of paneles) expect(p.resumen, p.id).toBeTruthy();
@@ -689,7 +692,7 @@ describe("panel contra el simulador", () => {
 
   it("sin token que pedir ni guardado, ni la sección ni un enlace a ella", async () => {
     const html = await entero();
-    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false, riego: false, co2: false, agua: false })).sort());
+    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false, riego: false, co2: false, agua: false, camara: false })).sort());
     expect(secciones(await panel({}, "configuracion"))).toEqual(DE_CADA_PAGINA.configuracion.filter((id) => id !== "token"));
     expect(html).not.toContain('href="#token"');
     expect(html).not.toContain('href="#anotar"');

@@ -128,7 +128,10 @@ histórico, tareas y ajustes):
 - La base de datos (SQLite) va en los datos de la app. Las copias de seguridad de Home
   Assistant la incluyen; para que salga entera, la app se para mientras se hace la copia
   (unos segundos; las cajas siguen funcionando y solo falta ese rato en el histórico).
-- Desde **Sistema** se descarga una copia de la base cuando quieras.
+- Si conectas una cámara, sus fotos automáticas y los timelapses van también en los datos de la app y
+  en las copias de Home Assistant: una foto 4K cada hora son entre 0,5 y 1,5 GB al mes. Con menos de
+  1 GB libre deja de guardarlas.
+- Desde **Sistema** se descarga una copia de la base cuando quieras (sin las fotos de la cámara).
 - Home Assistant avisa de las versiones nuevas de la app y la actualiza; la web no pregunta a
   GitHub por las suyas. Al arrancar, la versión nueva aplica sola sus cambios en la base.
 - El firmware de las estaciones: **Sistema › Versión** baja el de la última versión publicada

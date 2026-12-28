@@ -27,6 +27,8 @@ En resumen, nueve pasos:
 8. [Flashear el firmware](#flashear-el-firmware)
 9. [Puesta en marcha](#puesta-en-marcha)
 
+Aparte, cuando quieras: [una cámara](#camara-opcional) para ver la caja y hacer timelapses.
+
 </nav>
 
 ## 1. Reunir el material
@@ -293,3 +295,37 @@ La imagen completa borra lo que hubiera en la placa, también la WiFi. Desde un 
 **La prueba de 48 horas.** Con la caja cerrada, el depósito lleno y sin cultivo todavía, deja la estación 48 horas y mira en el histórico que la humedad, el CO₂ y la temperatura se quedan dentro de su consigna, que el ventilador renueva el aire y que no hay agua donde no debe. Apaga la web un rato: la estación sigue igual, porque el control vive en el ESP32 y las consignas quedan guardadas en la placa. Con eso la estación está lista para su primer cultivo.
 
 Para tenerla localizada, imprime su etiqueta con QR desde la estación y pégala en la caja; y guarda junto a ella su esquema impreso («Placa y composición» → «Esquema de conexión»), con los códigos de los cables.
+
+## Cámara (opcional)
+
+Para ver la caja desde la web y hacer el timelapse de cada cultivo. La cámara **no va en la placa**: el ESP32 no puede con una cámara USB ni con tanta resolución. Va en cualquier equipo Linux de tu red que esté siempre encendido y cerca de la caja (un mini PC, una Raspberry Pi, el servidor de la web), y la web le pide las fotos.
+
+**Qué cámara.** Una USB que dé **MJPEG** a la resolución que quieras, como casi todas las de 1080p o 4K: el equipo pasa cada foto tal como sale, casi sin gastar procesador. Colócala fija, enfocada a los bloques, donde no le dé la niebla: detrás de la pared transparente de la caja o fuera, delante de la tapa.
+
+1. Enchufa la cámara y busca su nombre fijo, que no cambia al reiniciar:
+
+   <CopiarOrdenes etiqueta="Orden para buscar la cámara" ordenes={"ls /dev/v4l/by-id/"} />
+
+   Es el que acaba en `video-index0`. Las resoluciones que da las dice `v4l2-ctl --list-formats-ext -d /dev/v4l/by-id/…` (paquete `v4l-utils`).
+
+2. Con Docker y su complemento de Compose instalados, baja el servidor de la cámara:
+
+   <CopiarOrdenes etiqueta="Órdenes para bajar el servidor de la cámara" ordenes={"mkdir setops-camara && cd setops-camara\ncurl -fsSLO https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalacion/camara/docker-compose.yml\ncurl -fsSL -o .env https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalacion/camara/.env.ejemplo"} />
+
+3. Edita `.env`: en `CAMARA_DISPOSITIVO`, la ruta entera de tu cámara; en `CAMARA_RESOLUCION`, por ejemplo `3840x2160`; y en `CAMARA_ESCUCHA`, la IP de ese equipo en tu red. Después arráncalo:
+
+   <CopiarOrdenes etiqueta="Orden para arrancarlo" ordenes={"docker compose up -d --build"} />
+
+4. Abre `http://IP-del-equipo:8095/snapshot` en el navegador: tiene que salir la foto.
+
+5. En la web, en la estación, **Configuración → Cámara**: pega esa dirección en «Dirección de la foto» y guarda. La web prueba a pedir una y dice a qué resolución responde. Desde entonces la cámara sale en «Ahora».
+
+> El servidor de la cámara **no lleva contraseña**: quien llegue a ese puerto ve lo que ve la cámara. Déjalo en tu red de casa o en una VPN, nunca abierto a internet, y mira qué más sale en el encuadre.
+
+**Otras cámaras.** Vale cualquiera que dé una foto (JPEG, PNG o WebP) en una dirección HTTP sin contraseña: muchas cámaras IP, una ESP32-CAM o, para las que solo dan RTSP o piden contraseña, un [go2rtc](https://github.com/AlexxIT/go2rtc) delante, con `http://IP:1984/api/frame.jpeg?src=nombre`.
+
+**Fotos automáticas.** En la misma sección, elige cada cuánto (de cada 15 minutos a una al día), la hora de la primera y, si quieres, hasta qué hora. Para un timelapse sin parpadeos conviene que la luz sea siempre la misma: dentro del horario de la luz de la caja, o una al día a la misma hora. Solo se hacen mientras hay un cultivo en la caja.
+
+**El timelapse.** En la pestaña **Fotos** del cultivo, desde 10 fotos: elige la velocidad y el tamaño y «Crear el timelapse». Al cerrar el cultivo se crea solo el de todo el ciclo. Se arma en segundo plano y se puede ver ahí o descargar.
+
+**Lo que ocupan.** Una foto 4K pesa entre 0,7 y 2 MB: cada hora durante dos meses, de 1 a 3 GB. Con menos de 1 GB libre la web deja de guardarlas y lo dice.
