@@ -621,11 +621,11 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(proximosPasos(1)).toHaveLength(1);
   });
 
-  it("Sistema › Ajustes son nueve grupos con su índice, cada uno con su estado y sus controles, y lo del despliegue en una tabla plegada", async () => {
+  it("Sistema › Ajustes son sus grupos con su índice, cada uno con su estado y sus controles, y lo del despliegue en una tabla plegada", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    const grupos = ["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Solo desde el despliegue"];
+    const grupos = ["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Restablecer", "Solo desde el despliegue"];
     expect(titulos).toEqual(grupos);
     // El índice lateral, con un enlace al ancla de cada grupo, en su orden.
     const indice = /<nav[^>]*aria-label="Grupos de ajustes"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
@@ -641,6 +641,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
       ["atajos", false],
       ["aplicacion", false],
       ["acceso", false],
+      ["restablecer", false],
       ["despliegue", false],
     ]);
     // Lo que tiene pestaña propia o está en Referencia ya no está aquí: sus anclas de antes llevan allí.

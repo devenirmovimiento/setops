@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.34.0 — 2026-12-28
+
+- Sin cambios propios de la app: restablecer la instalación, registro de errores para enviar por correo y la
+  cámara en grande en el Panel. La copia de antes de restablecer se guarda en los datos de la app, así que
+  cuenta en sus copias de seguridad: bórrala desde la web cuando no la necesites.
+
 ## 0.33.0 — 2026-12-28
 
 - Sin cambios propios de la app: la cámara se amplía dentro de la web y hace fotos al momento.

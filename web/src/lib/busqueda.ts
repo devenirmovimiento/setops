@@ -132,6 +132,8 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Firmware de las cajas", href: "/sistema/firmware", detalle: "Sistema", claves: "actualizar actualización versión estaciones despliegue ota todas" },
   { titulo: "Versión", href: "/sistema/version", detalle: "Sistema", claves: "actualizar actualización versión nueva firmware" },
   { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
+  { titulo: "Registro de errores", href: "/sistema/errores", detalle: "Sistema", claves: "fallos correo email enviar soporte problema informe log" },
+  { titulo: "Restablecer la instalación", href: "/sistema/restablecer", detalle: "Sistema", claves: "reset borrar todo datos empezar de cero limpiar fábrica" },
   { titulo: "Ayuda", href: "/referencia/ayuda", detalle: "Referencia", claves: "referencia documentación glosario términos cómo se hace vpd rocío banda oleada problemas" },
   { titulo: "Novedades", href: "/referencia/novedades", detalle: "Referencia", claves: "cambios changelog" },
   { titulo: "Cómo empezar", href: "/referencia/empezar", claves: "instalar instalación docker home assistant app firmware wifi primeros pasos otra caja mqtt", detalle: "Referencia" },

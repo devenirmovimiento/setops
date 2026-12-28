@@ -22,7 +22,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
-import { nombreCopia, volcarBase } from "./copia";
+import { PATRON_COPIA_RESTABLECER, carpetaCopiasRestablecer, nombreCopia, volcarBase } from "./copia";
 import { db as dbCompartida } from "./db";
 import { modoDemo } from "./demo";
 import { tomarLiderazgo } from "./lider";
@@ -487,7 +487,7 @@ const sinCache = { "Cache-Control": "no-store" };
 /**
  * Respuesta de `GET /api/copia/<nombre>`: una de las copias programadas de la carpeta, como
  * descarga. Solo sirve nombres con el patrón de `nombreCopia` (sin barras ni `..`, que el
- * patrón no admite) y solo dentro de `SETOPS_COPIAS_DIR`; cualquier otro nombre, o una copia
+ * patrón no admite) y solo dentro de `SETOPS_COPIAS_DIR`, o las de antes de restablecer, junto a la base; cualquier otro nombre, o una copia
  * que ya no está, da 404. En la demo, 403. La sesión la comprueba la ruta.
  */
 export function respuestaCopiaGuardada(nombre: string, env: Record<string, string | undefined> = process.env): Response {
@@ -495,17 +495,20 @@ export function respuestaCopiaGuardada(nombre: string, env: Record<string, strin
     return Response.json({ error: "demo", mensaje: "En la demo no se descargan las copias de la base de datos." }, { status: 403, headers: sinCache });
   }
   const noEsta = () => Response.json({ error: "no_encontrada", mensaje: "No hay ninguna copia con ese nombre." }, { status: 404, headers: sinCache });
-  if (!PATRON_COPIA.test(nombre)) return noEsta();
-  let config: ConfigCopias | null;
-  try {
-    config = leerConfigCopias(env);
-  } catch {
-    config = null;
+  let dir: string | null = null;
+  if (PATRON_COPIA_RESTABLECER.test(nombre)) {
+    dir = path.resolve(carpetaCopiasRestablecer());
+  } else if (PATRON_COPIA.test(nombre)) {
+    try {
+      dir = leerConfigCopias(env)?.dir ?? null;
+    } catch {
+      dir = null;
+    }
   }
-  if (!config) return noEsta();
-  const ruta = path.join(config.dir, nombre);
+  if (dir === null) return noEsta();
+  const ruta = path.join(dir, nombre);
   // Redundante con el patrón, pero barato: la ruta tiene que quedar justo dentro de la carpeta.
-  if (path.dirname(path.resolve(ruta)) !== config.dir || path.basename(ruta) !== nombre) return noEsta();
+  if (path.dirname(path.resolve(ruta)) !== dir || path.basename(ruta) !== nombre) return noEsta();
   // Se abre antes de responder: si la rotación la borra mientras se descarga, se sigue
   // leyendo por el descriptor.
   let fd: number;

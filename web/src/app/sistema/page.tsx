@@ -474,6 +474,18 @@ export default async function Sistema({
         )}
 
         {grupo(
+          "restablecer",
+          <Seccion id="restablecer" data-seccion-sistema="restablecer" titulo={titulo("restablecer")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
+              Borra los datos de la instalación para empezar de nuevo, por ejemplo al acabar las pruebas. Eliges qué: solo el
+              histórico, también los cultivos, o hasta la conexión con las cajas.
+            </p>}>
+            <BotonEnlace href="/sistema/restablecer" variante="secundario">
+              Elegir qué borrar
+            </BotonEnlace>
+          </Seccion>,
+        )}
+
+        {grupo(
           "despliegue",
           <Seccion id="despliegue" data-seccion-sistema="despliegue" titulo={titulo("despliegue")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
               Lo que no se cambia desde aquí sino con variables de entorno al desplegar la web (el <code>.env</code> de la

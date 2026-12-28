@@ -139,6 +139,20 @@ La 56 añade `receta_fases.clase` (`src/lib/clase-fase.ts`, ver «Clase de cada 
 «Recetas») y la rellena una sola vez en las recetas propias que ya había, con lo que la web
 deducía del nombre de la fase, de su perfil y de su sitio.
 
+**Restablecer la instalación** (`src/lib/restablecer.ts`, `/sistema/restablecer`, desde Sistema › Ajustes).
+Borra por partes (`PARTES`: qué tablas vacía cada una y cuáles arrastra) en una transacción, tras confirmar
+con una palabra. Antes guarda `setops-antes-de-restablecer-<fecha>.db` junto a la base; si la copia falla, no
+borra nada. Una tabla nueva con datos de la persona va en una parte o cuelga en cascada de una: lo comprueba
+`tests/restablecer.test.ts`. Dos cosas traerían lo borrado de vuelta: el historial de 24 h de cada caja
+(`historico_desde` en `ajustes_web`, que respeta `relleno-historial.ts`) y el mDNS, que daría de alta las
+cajas quitadas (`estaciones-ignoradas.ts`; vuelven con un alta a mano o con «Buscar en la red»).
+
+**Registro de errores** (`src/lib/registro-errores.ts`, `/sistema/errores`, una pestaña de «Sistema»). Junta en
+un texto los eventos, alertas y reinicios de una caja (o de todas) en unos días, y los errores de la web, que
+guarda `src/lib/errores-web.ts` en `errores_web` (los de `onRequestError` y lo que el servidor escribe con
+`[setops]`; los 200 últimos, los repetidos en una fila). La web no lo envía: ofrece la descarga y un `mailto:`
+con el resumen, que no pasa de 1.900 caracteres. `tapar` quita IP, MAC, direcciones, correos y secretos.
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos), los **cambios de fase que se cancelan** y las
@@ -1200,7 +1214,7 @@ su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «E
 (`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan las migas y otras páginas).
-| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/firmware`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
+| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/firmware`, `/sistema/version`, `/sistema/papelera`, `/sistema/errores`, `/sistema/restablecer`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
 (dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con

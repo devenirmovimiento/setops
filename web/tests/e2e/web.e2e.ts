@@ -921,11 +921,11 @@ describe("web contra el simulador", () => {
   it("/sistema son los ajustes con su índice, y lo que fue de Sistema redirige a Referencia", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Solo desde el despliegue"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Restablecer", "Solo desde el despliegue"]);
     expect(pagina).toMatch(/<nav[^>]*aria-label="Grupos de ajustes"/);
     // Las pestañas: Ajustes, Vistas, Integraciones, Versión y Papelera.
     const pestanas = /<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
-    expect([...pestanas.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/sistema", "/sistema/vistas", "/sistema/integraciones", "/sistema/firmware", "/sistema/version", "/sistema/papelera"]);
+    expect([...pestanas.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/sistema", "/sistema/vistas", "/sistema/integraciones", "/sistema/firmware", "/sistema/version", "/sistema/papelera", "/sistema/errores"]);
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
     expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);

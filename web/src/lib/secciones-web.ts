@@ -70,6 +70,8 @@ export const SUBSECCIONES_SISTEMA = [
   // La versión de la web, las novedades de GitHub y la actualización.
   { id: "version", titulo: "Versión", href: "/sistema/version" },
   { id: "papelera", titulo: "Papelera", href: "/sistema/papelera" },
+  // Lo que ha fallado, para enviarlo por correo (src/lib/registro-errores.ts).
+  { id: "errores", titulo: "Registro de errores", href: "/sistema/errores" },
 ] as const satisfies readonly Subseccion[];
 
 export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
@@ -88,6 +90,7 @@ export const GRUPOS_AJUSTES = [
   { id: "atajos", titulo: "Atajos de teclado" },
   { id: "aplicacion", titulo: "Como aplicación" },
   { id: "acceso", titulo: "Acceso" },
+  { id: "restablecer", titulo: "Restablecer" },
   { id: "despliegue", titulo: "Solo desde el despliegue" },
 ] as const;
 

@@ -1692,6 +1692,25 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX timelapses_cultivo ON timelapses (cultivo_id, id);
     `,
   },
+  {
+    id: 67,
+    nombre: "errores de la propia web, para el registro de errores",
+    sql: `
+      -- Lo que falla dentro de la web (src/lib/errores-web.ts), que antes solo salía en el
+      -- registro del proceso. Uno repetido es la misma fila: \`clave\` es su origen y su
+      -- mensaje sin cifras. \`primera\` y \`ultima\`, segundos Unix.
+      CREATE TABLE errores_web (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clave TEXT NOT NULL UNIQUE,
+        origen TEXT NOT NULL,
+        mensaje TEXT NOT NULL,
+        pila TEXT,
+        primera INTEGER NOT NULL,
+        ultima INTEGER NOT NULL,
+        veces INTEGER NOT NULL DEFAULT 1
+      );
+    `,
+  },
 ];
 
 /**
