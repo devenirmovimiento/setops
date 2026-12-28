@@ -4,6 +4,7 @@
 import Link from "@/app/componentes/enlace";
 import { Boton } from "@/app/componentes/boton";
 import { TIPOS_ANOTACION } from "@/lib/cultivos";
+import { buscarEstacion } from "@/lib/estaciones";
 import { galeriaDeCultivo, textoClima, type FotoGaleria } from "@/lib/diario";
 import { alternarComparacion, leerComparacion } from "@/lib/diario-filtro";
 import { portadaDeCultivo } from "@/lib/fotos";
@@ -12,6 +13,7 @@ import { enlaceAnotacion } from "@/lib/secciones-cultivo";
 import { ponerPortada } from "../../acciones";
 import { CompararFotos } from "../../../componentes/comparar-fotos";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
+import { FotoCamara } from "../../../componentes/foto-camara";
 import { FotoRapida } from "../../../componentes/foto-rapida";
 import { GaleriaDiario, type FotoVista } from "../../../componentes/galeria-diario";
 import { EnlacePanel } from "../../../componentes/panel-derecho";
@@ -62,7 +64,14 @@ export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
   return (
     <Seccion id="galeria" titulo="Fotos" tituloSoloLector>
       <div className="cabecera-fotos">
-        {enCurso ? <FotoRapida cultivoId={cultivo.id} /> : null}
+        {enCurso ? (
+          <div className="fila hueco-3">
+            <FotoRapida cultivoId={cultivo.id} />
+            {buscarEstacion(cultivo.estacion_id)?.tiene_camara ? (
+              <FotoCamara cultivos={[{ id: cultivo.id, nombre: cultivo.nombre }]} etiqueta="Hacer una foto con la cámara de la caja" />
+            ) : null}
+          </div>
+        ) : null}
         {portada && dePortada ? (
           <figure className="portada-cultivo" data-portada={portada.elegida ? "elegida" : "reciente"}>
             {/* eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión */}

@@ -6,6 +6,10 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.33.0 — 2026-12-28
+
+- Sin cambios propios de la app: la cámara se amplía dentro de la web y hace fotos al momento.
+
 ## 0.32.0 — 2026-12-28
 
 - Las fotos automáticas y los timelapses de las cámaras van en los datos de la app (`/data/camara`), así

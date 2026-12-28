@@ -12,15 +12,21 @@ import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { Aviso } from "../../../componentes/aviso";
 import { Ayuda, Explicacion, Seccion } from "../../../componentes/compartidos";
+import { FotoCamara } from "../../../componentes/foto-camara";
 import { FormularioCamara } from "../../../componentes/formulario-camara";
 import { VistaCamara } from "../../../componentes/vista-camara";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 export function SeccionCamara({ ctx }: { ctx: ContextoPanel }) {
-  const { estacion, cultivo } = ctx;
+  const { estacion, cultivo, cultivos } = ctx;
   return (
     <Seccion id="camara" titulo="Cámara">
       <VistaCamara estacionId={estacion.id} nombre={estacion.nombre} />
+      {cultivos.length > 0 ? (
+        <FotoCamara cultivos={cultivos.map(({ id, nombre }) => ({ id, nombre }))} conEnlace />
+      ) : (
+        <p className="meta">Con un cultivo en la caja podrás guardar aquí una foto en su diario.</p>
+      )}
       <p className="meta">
         {cultivo ? (
           <>

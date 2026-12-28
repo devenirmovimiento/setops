@@ -1,4 +1,4 @@
-/* 4. Componentes · Cámara de una caja: lo que ve (`vista-camara.tsx`), su formulario y el de
+/* 4. Componentes · Cámara de una caja (y el marco del visor de una imagen, `visor-imagen.tsx`): lo que ve (`vista-camara.tsx`), su formulario y el de
    crear un timelapse (`formulario-camara.tsx`, `formulario-timelapse.tsx`), y los vídeos y las
    últimas fotos automáticas de un cultivo. */
 
@@ -48,4 +48,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: var(--espacio-4);
+}
+
+.visor-marco {
+  min-height: 0;
+}
+
+/* Tamaño real: la imagen píxel a píxel, y se desplaza dentro de su marco. */
+.visor-marco[data-real] {
+  overflow: auto;
+  touch-action: auto;
+}
+
+.visor-marco[data-real] img {
+  width: auto;
+  height: auto;
+  max-width: none;
+  object-fit: none;
 }
