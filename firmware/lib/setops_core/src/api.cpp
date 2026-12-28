@@ -892,6 +892,7 @@ Respuesta cambiar_clave(const Peticion& peticion, Entorno& entorno) {
     // con otra: nada que se haya encendido a mano puede quedarse así. Todo vuelve al lazo,
     // como tras el reinicio con el que el portal la quita.
     if (entorno.manual != nullptr) *entorno.manual = ModosManuales();
+    if (entorno.luces_a_mano != nullptr) *entorno.luces_a_mano = LucesAMano();
     if (entorno.prueba != nullptr && entorno.reloj_ms) entorno.prueba->cortar(entorno.reloj_ms());
   }
   return respuesta_clave(entorno);
@@ -1144,6 +1145,15 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
                              "La prueba no cabe en el tope de CO₂ de hoy. No se ha abierto nada");
     }
   }
+  // Una luz a mano, igual: primero se devuelve a su horario.
+  const int extra = indice_de(salida.actuador) - SALIDAS_FIJAS;
+  if (entorno.luces_a_mano != nullptr && entorno.reloj_s && salida.funcion == Funcion::Luz &&
+      extra >= 0 && extra < MAX_EXTRAS &&
+      entorno.luces_a_mano->luz[extra].modo_ahora(entorno.reloj_s()) != ModoManual::Auto) {
+    return respuesta_error(409, "manual",
+                           "Esa luz está a mano; devuélvela a automático antes de probarla. No se "
+                           "ha encendido nada");
+  }
   // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.
   if (entorno.manual != nullptr &&
       entorno.manual->de(indice_de(salida.actuador)) != ModoManual::Auto) {
@@ -1214,29 +1224,36 @@ Respuesta respuesta_manual(const ModosManuales& modos) {
   return {200, serializar(documento), ""};
 }
 
-// PUT /api/manual. Pide siempre la contraseña de actualización, antes de mirar el cuerpo,
-// como la prueba de salidas: enciende actuadores sin que lo decida el lazo y sin tiempo
-// máximo. No toca la NVS: vive en RAM.
-Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
+// La contraseña de actualización que piden PUT /api/manual y PUT /api/luces; si no, `rechazo`.
+bool autorizado_a_mano(const Peticion& peticion, const Entorno& entorno, Respuesta& rechazo) {
   if (entorno.clave_actualizacion.empty()) {
-    return respuesta_error(403, "manual_desactivado",
+    rechazo = respuesta_error(403, "manual_desactivado",
                            "Esta estación no tiene contraseña de actualización: ponle una en "
                            "el portal para poder manejar sus salidas a mano");
+    return false;
   }
   std::string clave;
   bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
   // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
   bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
   if (!hay_clave || !coincide) {
-    Respuesta respuesta = respuesta_error(
+    rechazo = respuesta_error(
         401, "no_autorizado",
         "Falta la contraseña de actualización o no es correcta; no se ha cambiado nada");
-    respuesta.autenticar = "Bearer";
-    return respuesta;
+    rechazo.autenticar = "Bearer";
+    return false;
   }
+  return true;
+}
+
+// PUT /api/manual. Pide siempre la contraseña de actualización, antes de mirar el cuerpo,
+// como la prueba de salidas: enciende actuadores sin que lo decida el lazo y sin tiempo
+// máximo. No toca la NVS: vive en RAM.
+Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
+  Respuesta error;
+  if (!autorizado_a_mano(peticion, entorno, error)) return error;
 
   JsonDocument documento;
-  Respuesta error;
   if (!leer_objeto_json(peticion, documento, error)) return error;
 
   ModosManuales nuevos = *entorno.manual;
@@ -1262,6 +1279,89 @@ Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
   }
   *entorno.manual = nuevos;
   return respuesta_manual(nuevos);
+}
+
+// Lee el cuerpo de PUT /api/luces sobre `luces` (las de ahora): al menos una luz de la caja, cada
+// una con `modo` y, si no es `auto`, `duracion_s` y `brillo_pct` (este, solo encendida) opcionales.
+bool leer_luces(JsonObjectConst cuerpo, const Instantanea& foto, uint32_t ahora_s,
+                LucesAMano& luces, std::vector<DetalleError>& errores) {
+  bool alguna = false;
+  for (JsonPairConst par : cuerpo) {
+    alguna = true;
+    const std::string id = par.key().c_str();
+    SalidaProbada salida;
+    if (!buscar_salida(foto, id.c_str(), salida) || salida.funcion != Funcion::Luz ||
+        !salida.estado->instalado) {
+      errores.push_back({id, "no es una luz de esta caja"});
+      continue;
+    }
+    if (!par.value().is<JsonObjectConst>()) {
+      errores.push_back({id, "debe ser un objeto con su modo"});
+      continue;
+    }
+    const size_t antes = errores.size();
+    LuzAMano nueva;
+    nueva.desde_s = ahora_s;
+    nueva.duracion_s = LUZ_A_MANO_MAXIMO_S;
+    const JsonObjectConst campos = par.value().as<JsonObjectConst>();
+    const JsonVariantConst modo = campos["modo"];
+    if (!modo.is<const char*>() || !modo_manual_por_texto(modo.as<const char*>(), nueva.modo)) {
+      errores.push_back({id + ".modo", "debe ser auto, encendido o apagado"});
+      continue;
+    }
+    for (JsonPairConst campo : campos) {
+      const std::string nombre = campo.key().c_str();
+      const std::string donde = id + "." + nombre;
+      uint32_t valor = 0;
+      if (nombre == "modo") continue;
+      if (nombre == "duracion_s" && nueva.modo != ModoManual::Auto) {
+        if (leer_entero(campo.value(), donde.c_str(), LUZ_A_MANO_MINIMO_S, LUZ_A_MANO_MAXIMO_S,
+                        valor, errores)) {
+          nueva.duracion_s = valor;
+        }
+      } else if (nombre == "brillo_pct" && nueva.modo == ModoManual::Encendido) {
+        if (leer_entero(campo.value(), donde.c_str(), LUZ_A_MANO_BRILLO_MINIMO_PCT,
+                        LUZ_A_MANO_BRILLO_MAXIMO_PCT, valor, errores)) {
+          nueva.brillo_pct = static_cast<int>(valor);
+        }
+      } else if (nombre == "duracion_s" || nombre == "brillo_pct") {
+        errores.push_back({donde, std::string("no va con el modo ") + texto_modo_manual(nueva.modo)});
+      } else {
+        errores.push_back({donde, "campo desconocido"});
+      }
+    }
+    if (errores.size() != antes) continue;
+    luces.luz[indice_de(salida.actuador) - SALIDAS_FIJAS] =
+        nueva.modo == ModoManual::Auto ? LuzAMano() : nueva;
+  }
+  if (!alguna) errores.push_back({"", "falta al menos una luz"});
+  return errores.empty();
+}
+
+// Las luces como quedan ahora, también si acaban de cambiar.
+Respuesta respuesta_luces(Entorno& entorno) {
+  Instantanea foto = entorno.instantanea();
+  foto.luces_a_mano = *entorno.luces_a_mano;
+  JsonDocument documento;
+  luces_a_mano_a_json(foto, documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/luces. Pide siempre la contraseña de actualización, como PUT /api/manual. Vive en RAM.
+Respuesta cambiar_luces(const Peticion& peticion, Entorno& entorno) {
+  Respuesta error;
+  if (!autorizado_a_mano(peticion, entorno, error)) return error;
+  JsonDocument documento;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+  const Instantanea foto = entorno.instantanea();
+  LucesAMano nuevas = *entorno.luces_a_mano;
+  std::vector<DetalleError> errores;
+  if (!leer_luces(documento.as<JsonObjectConst>(), foto, entorno.reloj_s(), nuevas, errores)) {
+    return respuesta_error(422, "luces_invalidas", "La petición no vale; no se ha cambiado nada",
+                           errores);
+  }
+  *entorno.luces_a_mano = nuevas;
+  return respuesta_luces(entorno);
 }
 
 // Un parámetro de la consulta que tiene que ser un entero sin signo de 32 bits escrito
@@ -1528,6 +1628,16 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     }
     if (metodo == "GET") return respuesta_manual(*entorno.manual);
     return cambiar_manual(peticion, entorno);
+  }
+  if (ruta == "/api/luces") {
+    if (metodo != "GET" && metodo != "PUT") {
+      return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+    }
+    if (entorno.luces_a_mano == nullptr || !entorno.instantanea || !entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_luces(entorno);
+    return cambiar_luces(peticion, entorno);
   }
   if (ruta == "/api/historial") {
     if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");

@@ -259,6 +259,11 @@ export const CAPACIDADES = {
   luz_por_canal: "luz_por_canal",
   /** Lo que hace la placa para volver a la WiFi (firmware 0.45.0): `red.recuperacion` en `GET /api/placa`. */
   recuperacion_red: "recuperacion_red",
+  /**
+   * Encender o apagar una luz a mano un tiempo (firmware 0.46.0): `GET` y `PUT /api/luces`, el grupo
+   * `luces_a_mano` de `/api/estado` y el motivo `manual` en las luces.
+   */
+  luces_a_mano: "luces_a_mano",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -1168,6 +1173,8 @@ export interface EstadoEstacion {
   co2?: EstadoCo2;
   /** Lo pedido a mano para cada una de las cuatro de siempre. Solo con la capacidad `manual`. */
   manual?: ModosManual;
+  /** Lo pedido a mano para cada luz. Solo con la capacidad `luces_a_mano` y alguna luz montada. */
+  luces_a_mano?: LucesAMano;
   /** El autoajuste de la ráfaga de niebla y lo aprendido. Solo con la capacidad `autoajuste_rafaga`. */
   autoajuste?: EstadoAutoajuste;
   /** El ciclo día y noche de las consignas y el tramo en vigor. Solo con la capacidad `ciclo`. */
@@ -1207,6 +1214,19 @@ export type ModosManual = Record<IdActuador, ModoManual>;
 
 /** Cuerpo de `PUT /api/manual`: solo las que cambian (al menos una). */
 export type CambioManual = Partial<ModosManual>;
+
+/** Una luz en `GET` y `PUT /api/luces`: en `auto` sigue su horario; si no, le quedan `restante_s`. */
+export interface LuzAMano {
+  modo: ModoManual;
+  /** 0 en `auto`. */
+  restante_s: number;
+  /** Solo encendida; vale para las que se regulan por PWM. */
+  brillo_pct: number | null;
+}
+export type LucesAMano = Record<string, LuzAMano>;
+
+/** Cuerpo de `PUT /api/luces`: solo las luces que cambian (al menos una). Sin `duracion_s`, 20 h. */
+export type CambioLuces = Record<string, { modo: ModoManual; duracion_s?: number; brillo_pct?: number }>;
 
 /** `true` si la estación dice que está fuera de servicio. Sin estado o sin el campo, no. */
 export function fueraDeServicio(estado: Pick<EstadoEstacion, "fuera_de_servicio"> | null | undefined): boolean {

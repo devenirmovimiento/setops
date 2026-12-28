@@ -7,6 +7,7 @@ import { duracion } from "./duracion";
 import { maximoDe as maximoQueVentila, minimoCo2, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, luzDeSalida, textoMinuto } from "./api-estacion/funciones";
 import { CO2_DUDOSO_PPM, CO2_TECHO_PPM, textoCausaCo2 } from "./api-estacion/co2";
+import { restoDeLuz } from "./api-estacion/luces-a-mano";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import { FRIO_MINIMO_ENCENDIDO_S, FRIO_SUELO_C } from "./api-estacion/frio";
 import { textoCausaRiego, textoSondaRiego } from "./api-estacion/riego";
@@ -34,6 +35,7 @@ import {
   type FalloSensor,
   type FuncionesEstacion,
   type HoraPlaca,
+  type LucesAMano,
   type NivelDeposito,
   type Pausa,
   type Prueba,
@@ -67,6 +69,8 @@ export interface ContextoExplicacion {
    * leído: entonces las frases de esas salidas citan horas y tiempos.
    */
   funciones?: FuncionesEstacion | null;
+  /** El grupo `luces_a_mano` del estado, si viene. */
+  lucesAMano?: LucesAMano;
   /** El grupo `rellenado` del estado (la bomba), si viene. */
   rellenado?: EstadoRellenado;
   /** El grupo `riego` del estado, si viene. */
@@ -121,7 +125,7 @@ function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
-  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> & Partial<Pick<EstadoEstacion, "actuadores">>,
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> & Partial<Pick<EstadoEstacion, "actuadores" | "luces_a_mano">>,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -132,6 +136,7 @@ export function contextoDe(
     prueba: estado.prueba,
     fallos: estado.fallos,
     funciones,
+    ...(estado.luces_a_mano ? { lucesAMano: estado.luces_a_mano } : {}),
     ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
     ...(estado.riego ? { riego: estado.riego } : {}),
     ...(estado.co2 ? { co2: estado.co2 } : {}),
@@ -334,6 +339,15 @@ function explicarFuncion(id: string, c: "luz" | "recirculacion" | "bomba", a: Es
         frase: "Apagada: la placa no tiene hora (tras un reinicio, hasta que la web se la ponga en el siguiente sondeo)",
         tono: "alerta",
       };
+    case "manual": {
+      if (c !== "luz") return null;
+      const queda = ctx.lucesAMano?.[id]?.restante_s;
+      const vuelve = queda ? `vuelve a su horario en ${restoDeLuz(queda)}` : "después vuelve a su horario";
+      const brillo = a.potencia_pct !== undefined && a.potencia_pct < 100 ? `, al ${a.potencia_pct} %` : "";
+      return a.encendido
+        ? { frase: `Encendida a mano${desde(a)}${brillo}: ${vuelve}`, tono: "activo" }
+        : { frase: `Apagada a mano: ${vuelve}`, tono: "detenido" };
+    }
     case "sobretemperatura": {
       if (c !== "luz") return null;
       const { corte, vuelve } = corteLuz(ctx);

@@ -116,6 +116,11 @@ bool lazo_prueba_encendida = false;
 setops::ModosManuales manual;
 // Lo que valía en el último ciclo del lazo: cuando cambia, tampoco espera.
 setops::ModosManuales lazo_manual;
+// Luces encendidas o apagadas a mano un tiempo (PUT /api/luces). En RAM: un reinicio las devuelve a
+// su horario. Y lo que valían en el último ciclo del lazo.
+setops::LucesAMano luces_a_mano;
+setops::LucesAMano lazo_luces;
+bool lazo_luces_alguna = false;
 // Caja fuera de servicio (PUT /api/servicio y el portal). Se lee de la NVS en setup(),
 // antes del primer ciclo del lazo: un reinicio o una actualización no la reactivan.
 bool fuera_de_servicio = false;
@@ -216,6 +221,9 @@ void controlar(uint32_t ahora_ms) {
   lazo_fuera_de_servicio = fuera_de_servicio;
   entradas.manual = manual;
   lazo_manual = manual;
+  entradas.luces_a_mano = luces_a_mano;
+  lazo_luces = luces_a_mano;
+  lazo_luces_alguna = luces_a_mano.alguna(entradas.ahora_s);
   // El flotador cierra a masa con agua: nivel bajo = hay agua. Cable roto = sin agua.
   deposito.actualizar(ajustes.deposito_sensor,
                       digitalRead(salidas::composicion().pin_deposito) == LOW,
@@ -389,6 +397,7 @@ setops::Instantanea instantanea() {
   foto.prueba_restante_s = prueba.restante_s(ahora_ms);
   foto.fuera_de_servicio = fuera_de_servicio;
   foto.manual = manual;
+  foto.luces_a_mano = luces_a_mano;
   foto.autoajuste_activo = ajustes.atomizadores_autoajuste;
   foto.autoajuste_ganancia_pct_s = lazo.autoajuste().ganancia_pct_s();
   foto.autoajuste_aprendida = lazo.autoajuste().aprendida();
@@ -823,6 +832,7 @@ void setup() {
   entorno.fuera_de_servicio = &fuera_de_servicio;
   entorno.guardar_fuera_de_servicio = almacen::guardar_fuera_de_servicio;
   entorno.manual = &manual;
+  entorno.luces_a_mano = &luces_a_mano;
   entorno.error_nvs = almacen::codigo_ultimo_error;
   entorno.historial = &historial;
   entorno.registro = &registro;
@@ -907,8 +917,11 @@ void loop() {
   bool cambia_el_servicio = fuera_de_servicio != lazo_fuera_de_servicio;
   // Y el modo manual de una salida (PUT /api/manual).
   bool cambia_el_manual = manual != lazo_manual;
+  // Y las luces a mano, también cuando a la última se le acaba el tiempo.
+  bool cambian_las_luces = luces_a_mano != lazo_luces ||
+                           luces_a_mano.alguna(uptime_s()) != lazo_luces_alguna;
   if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa || cambia_la_prueba ||
-      cambia_el_servicio || cambia_el_manual) {
+      cambia_el_servicio || cambia_el_manual || cambian_las_luces) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
     control_desde_loop = true;
     controlar(ahora_ms);
@@ -918,7 +931,8 @@ void loop() {
   // prueba o el modo manual (que un reinicio devuelve a automático), ni con algo que caliente,
   // moje, enfríe, seque o dé gas encendido o esperando su pausa de seguridad.
   const bool puede_reiniciar = !pausa.activa(uptime_s()) && !prueba.activa(uptime_ms()) &&
-                               !manual.alguna() && !Update.isRunning() &&
+                               !manual.alguna() && !luces_a_mano.alguna(uptime_s()) &&
+                               !Update.isRunning() &&
                                setops::reinicio_seguro(lazo.salidas());
   if (red::atender(ahora_ms, puede_reiniciar)) {
     Serial.println("[red] Demasiado tiempo sin red: se reinicia la placa");

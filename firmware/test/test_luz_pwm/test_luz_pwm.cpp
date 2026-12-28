@@ -590,6 +590,80 @@ void test_una_programacion_guardada_ilegible_deja_la_comun() {
   TEST_ASSERT_EQUAL(20, horario_de_luz(f, "luz_azul").brillo_pct);
 }
 
+// --- Luces a mano (PUT /api/luces) ---
+
+void a_mano(ModoManual modo, uint32_t desde_s, uint32_t duracion_s, int brillo = 100) {
+  LuzAMano& l = entradas.luces_a_mano.luz[LUZ];
+  l.modo = modo;
+  l.desde_s = desde_s;
+  l.duracion_s = duracion_s;
+  l.brillo_pct = brillo;
+}
+
+void test_a_mano_enciende_a_cualquier_hora_y_vuelve_sola_al_horario() {
+  entradas.funciones.luz.brillo_pct = 40;
+  a_las(2 * 60);
+  espera_luz(ciclo(0), false, motivo::FUERA_DE_HORARIO, 0);
+  a_mano(ModoManual::Encendido, 10, 600, 80);
+  espera_luz(ciclo(10), true, motivo::MANUAL, 80);
+  espera_luz(ciclo(609), true, motivo::MANUAL, 80);
+  espera_luz(ciclo(610), false, motivo::FUERA_DE_HORARIO, 0);
+  // Sin hora de pared, también.
+  entradas.hora_valida = false;
+  a_mano(ModoManual::Encendido, 700, 60);
+  espera_luz(ciclo(700), true, motivo::MANUAL, 100);
+  espera_luz(ciclo(760), false, motivo::SIN_HORA, 0);
+}
+
+void test_a_mano_apaga_una_luz_de_su_horario() {
+  a_mano(ModoManual::Apagado, 5, 60);
+  espera_luz(ciclo(5), false, motivo::MANUAL, 0);
+  espera_luz(ciclo(65), true, motivo::HORARIO, 100);
+}
+
+void test_a_mano_vale_en_pausa_fuera_de_servicio_y_sin_pwm() {
+  configurar(false, false);
+  a_las(2 * 60);
+  a_mano(ModoManual::Encendido, 0, 600, 30);
+  entradas.en_pausa = true;
+  espera_luz(ciclo(1), true, motivo::MANUAL, 100);
+  entradas.en_pausa = false;
+  entradas.fuera_de_servicio = true;
+  espera_luz(ciclo(2), true, motivo::MANUAL, 100);
+}
+
+void test_a_mano_no_salta_ninguna_salvaguarda() {
+  a_mano(ModoManual::Encendido, 0, LUZ_A_MANO_MAXIMO_S);
+  entradas.temperatura_c = 35.1;
+  espera_luz(ciclo(1), false, motivo::SOBRETEMPERATURA, 0);
+  entradas.temperatura_c = 22;
+  espera_luz(ciclo(2), true, motivo::MANUAL, 100);
+  // La que calienta, a ciegas no.
+  configurar(true, true);
+  entradas.sht45_ok = false;
+  espera_luz(ciclo(3), false, motivo::FALLO_SENSOR, 0);
+  entradas.sht45_ok = true;
+  espera_luz(ciclo(4), true, motivo::MANUAL, 100);
+}
+
+void test_a_mano_no_pasa_de_20_horas_seguidas() {
+  a_las(12 * 60);
+  ciclo(0);  // ya encendida por su horario
+  a_mano(ModoManual::Encendido, 3600, LUZ_A_MANO_MAXIMO_S);
+  espera_luz(ciclo(3600), true, motivo::MANUAL, 100);
+  espera_luz(ciclo(LUZ_MAXIMA_S - 1), true, motivo::MANUAL, 100);
+  espera_luz(ciclo(LUZ_MAXIMA_S), false, motivo::TIEMPO_MAXIMO, 0);
+}
+
+void test_a_mano_solo_cambia_la_suya() {
+  a_mano(ModoManual::Apagado, 0, 600);
+  entradas.luces_a_mano.luz[AIRE].modo = ModoManual::Encendido;  // no es una luz
+  entradas.luces_a_mano.luz[AIRE].duracion_s = 90000;
+  const bool aire = ciclo(5).extras[AIRE].estado.encendido;
+  entradas.luces_a_mano.luz[AIRE] = LuzAMano();
+  TEST_ASSERT_EQUAL(aire, ciclo(6).extras[AIRE].estado.encendido);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_brillo_y_rampa_dentro_del_tramo);
@@ -620,5 +694,11 @@ int main() {
   RUN_TEST(test_sin_canales_libres_se_dice_quien_los_pide);
   RUN_TEST(test_pide_pwm_y_calienta_solo_donde_tienen_sentido);
   RUN_TEST(test_la_composicion_guardada_va_y_vuelve_y_la_antigua_no_cambia);
+  RUN_TEST(test_a_mano_enciende_a_cualquier_hora_y_vuelve_sola_al_horario);
+  RUN_TEST(test_a_mano_apaga_una_luz_de_su_horario);
+  RUN_TEST(test_a_mano_vale_en_pausa_fuera_de_servicio_y_sin_pwm);
+  RUN_TEST(test_a_mano_no_salta_ninguna_salvaguarda);
+  RUN_TEST(test_a_mano_no_pasa_de_20_horas_seguidas);
+  RUN_TEST(test_a_mano_solo_cambia_la_suya);
   return UNITY_END();
 }

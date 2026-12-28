@@ -24,7 +24,10 @@
   calentador (también en la prueba) se apaga por encima de 35 °C (`sobretemperatura`), los
   atomizadores sin agua, nada en pausa de mantenimiento, con la contraseña de
   actualización y solo en RAM (un reinicio lo vuelve todo a `auto`). No amplíes esos
-  límites ni añadas otra forma de encender a mano. La luz se apaga por encima de `luz.corte_c`, con
+  límites ni añadas otra forma de encender a mano. Tercera, decidida por el usuario el 2026-12-28 y solo
+  para la función `luz`: `PUT /api/luces` enciende o apaga una luz el tiempo pedido, 20 h como mucho, y
+  vuelve sola a su horario; vale en pausa y fuera de servicio, con la contraseña de actualización, solo en
+  RAM, y sin saltarse el corte por temperatura ni el SHT45 caído en la que `calienta`. La luz se apaga por encima de `luz.corte_c`, con
   35 °C de tope fijo, y la declarada `calienta`, también con el SHT45 caído: ese corte solo apaga.
   El riego (función `riego`, límites aprobados por el usuario el 2026-12-23) da dosis de 120 s como
   mucho, con 10 min de pausa como poco y 20 min de bomba al día como mucho, pruebas incluidas; se

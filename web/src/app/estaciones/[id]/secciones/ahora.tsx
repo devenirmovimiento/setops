@@ -33,7 +33,10 @@ import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
+import { lucesEnManual, resumenLuzEnManual } from "@/lib/api-estacion/luces-a-mano";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
+import { LucesAMano } from "../../../componentes/luces-a-mano";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
 import { AvisoMedidasViejas, ListaSalidas, MedidaAgua, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
@@ -193,12 +196,13 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   // Sin ninguna salida montada no hay nada que poner a mano.
   if (tieneCapacidad(estacion, CAPACIDADES.manual) && Object.values(estado?.actuadores ?? {}).some((a) => a.instalado)) {
     const aMano = salidasEnManual(estado);
+    const lucesAMano = lucesEnManual(estado);
     filas.push({
       clave: "manual",
       titulo: "Control manual",
       tono: aMano.length > 0 ? "aviso" : undefined,
-      estado: aMano.length === 0 ? "Todo en automático." : `${resumenManual(aMano)}.`,
-      enlace: { href: "#lista-salidas", texto: aMano.length === 0 ? "Toca una salida para encenderla o apagarla" : "Volver a automático" },
+      estado: aMano.length + lucesAMano.length === 0 ? "Todo en automático." : `${[resumenManual(aMano), ...lucesAMano.map(resumenLuzEnManual)].filter(Boolean).join(", ")}.`,
+      enlace: { href: "#lista-salidas", texto: aMano.length + lucesAMano.length === 0 ? "Toca una salida para encenderla o apagarla" : "Volver a automático" },
     });
   }
   const luces = esquema.piezas.filter((p) => p.clase === "luz");
@@ -302,6 +306,21 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
               <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx)} />
             </div>
           </div>
+        </Tarjeta>
+      ) : null}
+
+      {estado?.luces_a_mano && conexion !== "desconectada" && Object.keys(estado.luces_a_mano).length > 0 ? (
+        <Tarjeta id="luces-a-mano">
+          <LucesAMano
+            estacionId={estacion.id}
+            tieneClave={estacion.tiene_clave_ota === true}
+            luces={Object.entries(estado.luces_a_mano).map(([id, l]) => ({
+              id,
+              nombre: nombreSalida(id),
+              ...l,
+              ahora: contexto && estado.actuadores[id] ? explicarActuador(id, estado.actuadores[id], contexto).frase : "",
+            }))}
+          />
         </Tarjeta>
       ) : null}
 

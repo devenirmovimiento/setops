@@ -1,4 +1,4 @@
-/* 4. Componentes · Menú de una salida (`MenuSalida`, menu-salida.tsx): su nombre como botón y,
+/* 4. Componentes · Luces a mano (abajo) y menú de una salida (`MenuSalida`, menu-salida.tsx): su nombre como botón y,
    al tocarlo, un `popover` con su modo manual (Auto, Encendido, Apagado) y sus pruebas. El
    selector del modo es un `GrupoBotones`: su botón pulsado se pinta en componentes/botones.css,
    con los demás conmutadores. */
@@ -111,6 +111,31 @@
 
 .menu-salida-nota {
   margin: 0;
+}
+
+/* Luces a mano (`luces-a-mano.tsx`): el tiempo y el brillo, y una fila por luz con sus botones, que
+   bajan debajo del nombre cuando no caben. */
+.luces-a-mano-campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-4);
+}
+
+.luces-a-mano > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-4);
+  padding: var(--espacio-3) 0;
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.luces-a-mano > li > span {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--espacio-1);
+  min-width: 0;
 }
 
 /* Pantalla táctil o estrecha: el nombre, tan alto como una zona de toque. */

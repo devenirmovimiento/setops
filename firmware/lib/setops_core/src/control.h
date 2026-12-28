@@ -13,6 +13,7 @@
 #include "estado.h"
 #include "frio.h"
 #include "funciones.h"
+#include "luces_a_mano.h"
 #include "manual.h"
 #include "prueba.h"
 #include "rellenado.h"
@@ -47,6 +48,7 @@ constexpr double HISTERESIS_CORTE_LUZ_C = 2.0;
 // o un horario nuevo a medio tramo sí podrían alargarlo). Al agotarlo descansa LUZ_PAUSA_S.
 constexpr uint32_t LUZ_MAXIMA_S = 20 * 3600;
 constexpr uint32_t LUZ_PAUSA_S = 3600;
+static_assert(LUZ_A_MANO_MAXIMO_S <= LUZ_MAXIMA_S, "una luz a mano no pasa del tope de la luz");
 
 // Tiempo máximo encendido de un actuador. Cuando lo agota, lo apaga y lo bloquea
 // durante la pausa. El tiempo encendido se acumula entre tramos: solo vuelve a cero
@@ -272,6 +274,11 @@ struct EntradasControl {
   // en manual el vigilante de efecto no apunta nada. Las salidas añadidas no tienen modo
   // manual.
   ModosManuales manual;
+  // Luces a mano (luces_a_mano.h, `PUT /api/luces`): encendidas o apagadas en vez de seguir su
+  // horario, con el motivo `manual`, también sin hora, en pausa de mantenimiento (quien abre la caja
+  // necesita ver) y fuera de servicio. Siguen mandando el corte por temperatura, el SHT45 caído en
+  // las que calientan y las LUZ_MAXIMA_S seguidas.
+  LucesAMano luces_a_mano;
   // Caja fuera de servicio (`PUT /api/servicio`, guardado en NVS): montada pero sin usar.
   // Todo apagado con el motivo `fuera_de_servicio` hasta que la persona la reactive, pasen
   // los días que pasen y se reinicie las veces que se reinicie. Como la pausa, solo añade

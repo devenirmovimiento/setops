@@ -193,6 +193,14 @@ export const TERMINOS = [
     usos: [{ texto: "Panel de una estación: toca una salida en «Ahora» o en «Placa y composición»", href: "/estaciones" }],
   },
   {
+    clave: "luces-a-mano",
+    termino: "Luces a mano",
+    breve: "Encender o apagar cualquier luz el tiempo que elijas, para revisar el cultivo o fotografiarlo. Después vuelve sola a su horario.",
+    explicacion:
+      "Vale a cualquier hora, también con la caja en pausa o fuera de servicio, y 20 h como mucho. La temperatura alta la apaga igual, y a una luz que calienta, también el SHT45 caído. Un reinicio de la placa la devuelve a su horario. Pide la contraseña de actualización y el firmware 0.46.0.",
+    usos: [{ texto: "Panel de una estación, «Ahora», «Luces a mano»", href: "/estaciones" }],
+  },
+  {
     clave: "autocalibracion-co2",
     termino: "Autocalibración del CO₂",
     breve:

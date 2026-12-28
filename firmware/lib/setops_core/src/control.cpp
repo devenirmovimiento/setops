@@ -1031,7 +1031,8 @@ void LazoControl::decidir_frio(const EntradasControl& entradas, const Consignas&
 // de servicio sí. El SHT45 solo puede apagarla: por encima de `luz.corte_c` (también en una
 // prueba, con histéresis) y, si está declarada como que calienta, sin lecturas. Si el sensor cae
 // con la luz cortada, sigue cortada hasta que vuelva a medir. Sin hora, apagada (`sin_hora`): es el estado seguro y se arregla en el
-// siguiente sondeo de la web. El GuardaTiempo la corta a las LUZ_MAXIMA_S seguidas.
+// siguiente sondeo de la web. El GuardaTiempo la corta a las LUZ_MAXIMA_S seguidas. A mano (luces_a_mano.h) hace lo que pidió la
+// persona, con esos mismos cortes, a la hora que sea y también en pausa y fuera de servicio.
 void LazoControl::decidir_luces(const EntradasControl& entradas, const char* motivo_parada) {
   const uint32_t ahora = entradas.ahora_s;
   const bool fuera = entradas.fuera_de_servicio;
@@ -1055,14 +1056,25 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
         brillo_luz_pct(horario, entradas.minuto_del_dia * 60 + entradas.segundo_del_minuto);
     GuardaTiempo& guarda = guarda_extras_[i];
     const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
-    const bool en_prueba = mando != Mando::Lazo;
+    const LuzAMano& a_mano = entradas.luces_a_mano.luz[i];
+    const ModoManual modo = a_mano.modo_ahora(ahora);
+    const bool manual = modo != ModoManual::Auto;
+    // A mano gana a la prueba (la API no deja probar una luz a mano).
+    const bool en_prueba = !manual && mando != Mando::Lazo;
     // Un foco que calienta no se deja encendido sin medir la temperatura.
     const bool a_ciegas = config_extras_[i].calienta && !entradas.sht45_ok;
-    const bool pedido = !sobre_corte_luz_ && (en_prueba ? mando == Mando::PruebaEncendida
-                                                        : !fuera && dentro && !a_ciegas);
+    const bool pedido =
+        !sobre_corte_luz_ && (manual      ? modo == ModoManual::Encendido && !a_ciegas
+                              : en_prueba ? mando == Mando::PruebaEncendida
+                                          : !fuera && dentro && !a_ciegas);
     const bool encendida = guarda.actualizar(pedido, ahora, LUZ_MAXIMA_S, LUZ_PAUSA_S);
     const char* motivo_luz =
-        encendida ? (en_prueba ? motivo::PRUEBA : motivo::HORARIO)
+        encendida ? (manual      ? motivo::MANUAL
+                     : en_prueba ? motivo::PRUEBA
+                                 : motivo::HORARIO)
+        : manual && modo == ModoManual::Apagado ? motivo::MANUAL
+        : manual && guarda.bloqueado()          ? motivo::TIEMPO_MAXIMO
+        : manual  ? (a_ciegas ? motivo::FALLO_SENSOR : motivo::SOBRETEMPERATURA)
         : fuera   ? motivo_parada
         : guarda.bloqueado()     ? motivo::TIEMPO_MAXIMO
         : mando == Mando::PruebaEncendida ? motivo::SOBRETEMPERATURA
@@ -1076,6 +1088,7 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
     // En una prueba, el brillo de día: a la hora que sea y sin rampa.
     extra.potencia_pct = !encendida                     ? 0
                          : !config_extras_[i].regulable ? LUZ_BRILLO_MAXIMO_PCT
+                         : manual                       ? a_mano.brillo_pct
                          : en_prueba                    ? horario.brillo_pct
                                                         : brillo;
     const bool corte = !en_prueba && !encendida && motivo_luz == motivo::SOBRETEMPERATURA;
