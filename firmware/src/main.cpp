@@ -676,6 +676,11 @@ void setup() {
       !almacen::guardar_funciones(funciones)) {
     Serial.println("[nvs] No se pudo guardar la potencia de cada ventilador");
   }
+  // Cada luz, con su programación; la de una que ya no está se olvida.
+  if (!composicion_invalida && setops::ajustar_luces(salidas::composicion(), funciones) &&
+      !almacen::guardar_funciones(funciones)) {
+    Serial.println("[nvs] No se pudo guardar la programación de cada luz");
+  }
   // La bomba de rellenado bloqueada sigue bloqueada, y la que se quedó llenando se bloquea: lo
   // que quede de esto se guarda en el primer ciclo, antes de tocar ningún pin.
   rellenado_guardado = almacen::leer_rellenado();

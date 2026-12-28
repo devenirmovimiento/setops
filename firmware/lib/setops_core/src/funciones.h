@@ -51,6 +51,14 @@ struct HorarioLuz {
   bool apagada = false;
 };
 
+// La programación propia de una luz (`luces.<id>` de /api/funciones). Sin ella (`propia` a false)
+// sigue la común, `luz`. El corte por temperatura es siempre el común: `horario.corte_c` no cuenta.
+struct LuzSalida {
+  char id[17] = "";
+  bool propia = false;
+  HorarioLuz horario;
+};
+
 // Recirculación del aire de dentro (ventilador interior): `duracion_s` cada `periodo_s` y, con
 // `con_niebla`, también mientras nebuliza algún atomizador.
 struct ParamRecirculacion {
@@ -119,6 +127,9 @@ struct Funciones {
   // false si lo guardado es de un firmware anterior al 0.34.0, con una sola potencia para todos.
   // Dice cómo estaba guardado, no qué se pide: no cuenta al comparar.
   bool hay_potencias = false;
+  // Un elemento por luz de la composición del arranque (ajustar_luces()).
+  int cuantas_luces = 0;
+  LuzSalida luces[MAX_EXTRAS];
 };
 
 bool operator==(const Funciones& a, const Funciones& b);
@@ -136,6 +147,10 @@ bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia);
 // tramo se queda en la mitad de este.
 int brillo_luz_pct(const HorarioLuz& horario, int segundo_del_dia);
 
+// El horario que sigue la luz con ese id: el suyo o, si no tiene, el común (con su `apagada`).
+// El corte por temperatura es siempre el común, `luz.corte_c`.
+HorarioLuz horario_de_luz(const Funciones& funciones, const std::string& id);
+
 // La potencia del ventilador añadido con ese id; 100 si no tiene ninguna puesta.
 int potencia_de(const Funciones& funciones, const std::string& id);
 
@@ -144,6 +159,11 @@ int potencia_de(const Funciones& funciones, const std::string& id);
 // (`hay_potencias` a false), a `heredada_pct`, que es la que llevaban. Los de salidas que ya no
 // están se olvidan. true si ha cambiado algo (hay que guardarlo).
 bool ajustar_potencias(const Composicion& composicion, int heredada_pct, Funciones& funciones);
+
+// Al arrancar: deja un elemento por luz de `composicion`, en su orden, cada una con su programación
+// si la tenía. La de una salida que ya no es una luz se olvida: solo entonces devuelve true (hay
+// que guardarlo).
+bool ajustar_luces(const Composicion& composicion, Funciones& funciones);
 
 // Rangos (tabla de docs/api.md) y reglas entre campos. `consignas` (puede ser nullptr) añade
 // la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`. Las consignas de noche
@@ -156,7 +176,8 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
 // Combina un PUT /api/funciones (parcial por grupo y campo) con lo actual y valida el
 // resultado. Todo o nada: rellena `resultado` solo si no hay ningún error. Rechaza grupos y
 // campos desconocidos (también `humedad.rafaga_s` y `humedad.reposo_s` en `ciclo.noche`: son
-// ajustes de la caja), y en `potencias` los ids que no son de un ventilador añadido.
+// ajustes de la caja), en `potencias` los ids que no son de un ventilador añadido y en `luces`
+// los que no son de una luz.
 bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         const Consignas& consignas, Funciones& resultado,
                         std::vector<DetalleError>& errores, int reposo_caja_s = -1);
