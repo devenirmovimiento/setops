@@ -3415,7 +3415,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   un cultivo en curso en la caja; si la cámara falla lo reintenta 10 minutos y el motivo sale en
   Configuración. Las fotos y los vídeos van en **archivos** junto a la base,
   `<carpeta de la base>/camara/`, y no dentro de ella: la copia de la base no los lleva, así que
-  copia también esa carpeta. Con menos de 1 GB libre no se guardan más. Son de un cultivo las de
+  copia también esa carpeta. Los archivos sin fila en la base se borran al cabo de una hora: si
+  restauras una copia antigua, las fotos posteriores a ella se pierden. Con menos de 1 GB libre no se guardan más. Son de un cultivo las de
   cada caja mientras estuvo en ella (`estancias`; `src/lib/capturas-cultivo.ts`), y se borran con
   él. El timelapse (`src/lib/timelapse.ts`, tabla `timelapses`) se pide en Fotos › Timelapse, desde
   10 fotos, o se crea solo al cerrar el cultivo: `ffmpeg` hace un MP4 (H.264) en segundo plano, de

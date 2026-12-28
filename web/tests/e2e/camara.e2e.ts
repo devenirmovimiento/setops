@@ -106,7 +106,7 @@ describe("cámara de una caja", () => {
     const p = await navegador!.newPage({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
     await p.goto(`${e.url}/cultivos/${cultivo}/fotos`);
     const seccion = p.locator("#timelapse");
-    expect(await seccion.locator(".capturas img").count()).toBe(8);
+    expect(await seccion.getByRole("img", { name: /^Foto automática/ }).count()).toBe(8);
     await seccion.getByLabel("Fotos por segundo").selectOption("5");
     await seccion.getByRole("button", { name: "Crear el timelapse" }).click();
     await seccion.getByText(/^Pedido\./).waitFor();
