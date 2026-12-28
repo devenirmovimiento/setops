@@ -6,6 +6,8 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.31.0 — 2026-12-28
+
 - La descripción de la app dice que setops es para setas y para plantas. Sin cambios de funcionamiento.
 
 ## 0.30.0 — 2026-12-26
