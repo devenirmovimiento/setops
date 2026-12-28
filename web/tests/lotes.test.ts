@@ -15,6 +15,8 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarEstacion, claveOtaDe, guardarClaveOta, guardarEstacion, listarEstaciones, ponerOtaAuto } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { ActualizadorAutomatico, firmwareDisponible } from "@/lib/firmware-disponible";
+import { actualizarTodas, avisarDeFirmware, descartarAvisoFirmware, firmwareParaTodas, textoActualizarTodas } from "@/lib/actualizar-todas";
+import { guardarAjuste } from "@/lib/version-disponible";
 import { despliegueEnMarcha, lanzarLote, pararLote, preverLote, type Lote, type OpcionesLote, type OrdenLote } from "@/lib/lotes";
 import { buscarPerfil } from "@/lib/perfiles";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -222,5 +224,70 @@ describe("lo que se ofrece por lotes", () => {
     expect(leerCajas("1,2,2,x,-3")).toEqual([1, 2]);
     expect(leerCajas(["4", "5"])).toEqual([4, 5]);
     expect(leerCajas(undefined)).toEqual([]);
+  });
+});
+
+describe("actualizar todas con un botón", () => {
+  /** La última release publicada que recuerda la web. */
+  const publicar = (version: string) =>
+    guardarAjuste("version_disponible", JSON.stringify({ web: null, firmware: { version, url: "u", archivos: [], publicada: null }, comprobado_en: 1, error: null, etag: null }), db, 1);
+  const bajar = async (version: string) => {
+    writeFileSync(path.join(carpeta, `setops-firmware-${version}.bin`), imagen(version));
+    return { ok: true, mensaje: "Descargado." };
+  };
+  beforeEach(() => {
+    vi.stubEnv("SETOPS_FIRMWARE_DIR", carpeta);
+    vi.stubEnv("SETOPS_BUSCAR_VERSIONES", "");
+    confirmar = setInterval(() => sims.forEach((s) => s.estacion.version === NUEVA && s.estacion.paso(60)), 25);
+  });
+
+  it("baja el firmware publicado y lo pone en todas", async () => {
+    for (const { id } of cajas()) guardarClaveOta(id, CLAVE, db);
+    publicar(NUEVA);
+    const nuevo = firmwareParaTodas()!;
+    expect(nuevo).toMatchObject({ version: NUEVA, descargar: true });
+    expect(textoActualizarTodas(nuevo)).toBe(`Actualizar las 3 cajas al ${NUEVA}`);
+    const descargar = vi.fn(bajar);
+    const r = await actualizarTodas({ descargar, lote: RAPIDO });
+    if (r.tipo !== "lote") throw new Error(r.tipo);
+    expect(avisarDeFirmware()).toBeNull();
+    // Pulsar otra vez lleva al mismo, sin bajar ni empezar nada.
+    expect(await actualizarTodas({ descargar })).toMatchObject({ tipo: "lote", lote: r.lote });
+    await r.fin;
+    expect(descargar).toHaveBeenCalledTimes(1);
+    expect(sims.map((s) => s.estacion.version)).toEqual([NUEVA, NUEVA, NUEVA]);
+    expect(firmwareParaTodas()).toBeNull();
+    expect(await actualizarTodas({ descargar })).toMatchObject({ tipo: "nada", error: false });
+  });
+
+  it("si falta la contraseña de alguna, se piden antes de tocar ninguna", async () => {
+    guardarClaveOta(idDe("caja1"), CLAVE, db);
+    await bajar(NUEVA);
+    expect(await actualizarTodas()).toEqual({ tipo: "claves", cajas: cajas().map((e) => e.id) });
+    expect(despliegueEnMarcha()).toBeNull();
+  });
+
+  it("si no se puede bajar, no toca ninguna aunque haya otro anterior en la carpeta", async () => {
+    for (const { id } of cajas()) guardarClaveOta(id, CLAVE, db);
+    await bajar("9.9.8");
+    publicar(NUEVA);
+    const r = await actualizarTodas({ descargar: async () => ({ ok: false, mensaje: "Sin red." }) });
+    expect(r).toEqual({ tipo: "nada", mensaje: "No se ha actualizado ninguna caja. Sin red.", error: true });
+    expect(despliegueEnMarcha()).toBeNull();
+  });
+
+  it("no cuenta lo publicado con la búsqueda apagada, y el aviso cerrado vuelve con otro firmware", async () => {
+    publicar(NUEVA);
+    vi.stubEnv("SETOPS_BUSCAR_VERSIONES", "no");
+    expect(firmwareParaTodas()).toBeNull();
+    vi.stubEnv("SETOPS_BUSCAR_VERSIONES", "");
+    expect(avisarDeFirmware()?.version).toBe(NUEVA);
+    descartarAvisoFirmware(NUEVA);
+    expect(avisarDeFirmware()).toBeNull();
+    expect(firmwareParaTodas()?.version).toBe(NUEVA);
+    publicar("9.9.10");
+    expect(avisarDeFirmware()?.version).toBe("9.9.10");
+    vi.stubEnv("SETOPS_FIRMWARE_DIR", "");
+    expect(firmwareParaTodas()).toBeNull();
   });
 });

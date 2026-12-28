@@ -5,8 +5,11 @@
 // con actualizador, actualizar la web o volver a la anterior. Todas piden sesión.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { ResultadoAccion } from "@/app/componentes/compartidos";
+import { RUTA_LOTE, hrefLote } from "@/lib/acciones-lote";
 import { pedirActualizacion, pedirVuelta } from "@/lib/actualizacion-web";
+import { actualizarTodas, descartarAvisoFirmware } from "@/lib/actualizar-todas";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { descargarFirmware } from "@/lib/firmware-release";
 import { exigirSesion } from "@/lib/sesion-servidor";
@@ -49,6 +52,28 @@ export async function descargarFirmwareDeRelease(): Promise<ResultadoVersion> {
   const r = await descargarFirmware(firmware.version);
   revalidatePath("/sistema/version");
   return r;
+}
+
+/** «Actualizar las N cajas»: baja el firmware si hace falta y empieza el despliegue escalonado en todas las atrasadas. */
+export async function actualizarTodasLasCajas(): Promise<void> {
+  await exigirSesion();
+  const r = await actualizarTodas();
+  revalidatePath("/", "layout");
+  if (r.tipo === "claves") redirect(hrefLote("firmware", r.cajas));
+  if (r.tipo === "lote") {
+    r.fin?.catch((e: unknown) => console.error(`[setops] Fallo al actualizar las cajas: ${(e as Error).message}`));
+    redirect(`${RUTA_LOTE}/${r.lote}`);
+  }
+  await ponerAviso({ texto: r.mensaje, error: r.error });
+  redirect("/sistema/firmware");
+}
+
+/** «Ahora no» del aviso del firmware: no vuelve a salir hasta el siguiente. */
+export async function descartarFirmware(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const version = datos.get("version");
+  if (typeof version === "string") descartarAvisoFirmware(version);
+  revalidatePath("/", "layout");
 }
 
 /** «Actualizar a X.Y.Z», a la versión que dice la última comprobación (no la que diga el formulario). */

@@ -13,7 +13,8 @@ export function CatalogoVersion() {
           <code>AvisoVersion</code> (<code>aviso-version.tsx</code>): la línea de arriba cuando se ha publicado una versión
           nueva, con «Ver» y «Ahora no». <code>EsperaActualizacion</code> (<code>version-web.tsx</code>): mientras la web
           se reinicia con el botón de «Versión» de <Link href="/sistema/version">Sistema</Link>, pregunta a{" "}
-          <code>/api/salud</code> hasta ver la versión nueva y recarga.
+          <code>/api/salud</code> hasta ver la versión nueva y recarga. <code>AvisoFirmware</code> (
+          <code>actualizar-todas.tsx</code>): el mismo aviso para un firmware nuevo, con el botón que actualiza todas las cajas.
         </>
       }
     >

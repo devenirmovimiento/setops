@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
 import { AvisoNovedades } from "./componentes/aviso-novedades";
+import { AvisoFirmware } from "./componentes/actualizar-todas";
 import { AvisoVersion } from "./componentes/aviso-version";
 import { BotonSalir } from "./componentes/boton-salir";
 import { GuardaDemo } from "./componentes/guarda-demo";
@@ -21,6 +22,7 @@ import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
 import { RegistroServiceWorker } from "./componentes/registro-service-worker";
+import { RUTA_LOTE } from "@/lib/acciones-lote";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { ahoraSegundos, cultivosEnCursoBarra } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -216,6 +218,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
           {dentro && !demo && ruta !== "/referencia/novedades" ? <AvisoNovedades /> : null}
           {/* Una versión nueva publicada (src/lib/version-disponible.ts); nunca con la comprobación apagada. */}
           {dentro && !demo && ruta !== "/sistema" ? <AvisoVersion /> : null}
+          {/* Un firmware nuevo para las cajas y el botón que las actualiza todas (src/lib/actualizar-todas.ts);
+              no en las páginas que ya lo llevan. */}
+          {dentro && !demo && !ruta?.startsWith("/sistema") && !ruta?.startsWith(RUTA_LOTE) ? <AvisoFirmware /> : null}
           {/* Al pasar de una pestaña a otra (enlaces con `transitionTypes={["pestana"]}`), la
               página se funde con la siguiente; cualquier otro cambio (otra sección, el refresco
               en vivo, abrir el panel) es de golpe. Ver «Movimiento» en web/README.md. */}

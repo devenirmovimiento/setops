@@ -177,7 +177,7 @@ export default async function Sistema({
               {firmware ? (
                 <>
                   Firmware disponible para las estaciones: <strong>{firmware.version}</strong>. Cada una se actualiza desde su
-                  «Firmware», con un clic o sola; todas juntas, en{" "}
+                  «Firmware», con un clic o sola; todas de una vez, en{" "}
                   <Link href="/sistema/firmware">Firmware de las cajas</Link>.
                 </>
               ) : carpetaFirmware() ? (

@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.36.0 — 2026-12-28
+
+- (web) **Actualizar el firmware de todas las cajas con un solo botón.** Cuando hay uno nuevo, sale un aviso
+  arriba con «Actualizar las N cajas»: lo descarga si hace falta y lo pone primero en una y, si arranca
+  bien, en las demás. Está también en Sistema, en «Firmware de las cajas» y en «Versión». Si la web no
+  tiene guardada la contraseña de actualización de alguna caja, la pide antes, una sola vez.
+
 ## Web 0.35.0 — 2026-12-28
 
 - (web) **Luces de colores.** Al añadir una luz en «Placa y composición» se elige si es azul, roja, blanca

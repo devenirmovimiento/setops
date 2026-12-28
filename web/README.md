@@ -517,7 +517,7 @@ cómo hacerlo a mano:
 
 **Firmware de la release**: si la web tiene `SETOPS_FIRMWARE_DIR` y la última release de
 firmware es más nueva que lo que hay en esa carpeta, la sección ofrece «Descargar el firmware
-X.Y.Z». Baja `setops-firmware-X.Y.Z.bin` y `SHA256SUMS` de la release (la dirección la arma
+X.Y.Z» (y, si hay cajas atrasadas, bajarlo y ponerlo en todas con un botón). Baja `setops-firmware-X.Y.Z.bin` y `SHA256SUMS` de la release (la dirección la arma
 la web), comprueba el nombre, el tamaño (≤ 1 966 080 bytes), el primer byte (`0xE9`) y la
 suma, y lo deja en la carpeta de golpe (temporal y renombrar). Las estaciones lo ofrecen y
 las que tienen la actualización automática se actualizan solas. Solo cuando se pide (o al
@@ -2014,6 +2014,15 @@ primera recibe el firmware y no queda bien, las demás no se tocan; si ni llega 
 (apagada, contraseña mala), la primera pasa a ser la siguiente. Solo hay un despliegue a la vez,
 «No seguir con las que faltan» deja sin empezar las que esperan, y mientras dura el actualizador
 automático no actualiza ninguna. Se ve también en **Sistema › Firmware de las cajas**.
+
+**Todas con un botón** (`src/lib/actualizar-todas.ts`, `ActualizarTodas` y `AvisoFirmware`): si alguna
+caja tiene un firmware anterior al más nuevo que se conoce (el de `SETOPS_FIRMWARE_DIR` o el de la
+última release), sale un aviso arriba de las páginas con «Actualizar las N cajas al X.Y.Z»; también está en
+**Firmware de las cajas** y en **Versión**. Baja el firmware si no está en la carpeta y empieza ese
+mismo despliegue escalonado con todas las atrasadas, sin más confirmación: lo que pasa lo dice junto al
+botón. Si a alguna le falta la contraseña guardada, lleva antes a la confirmación para escribirla
+(y recordarla: la siguiente vez es un clic). Si la descarga falla, no toca ninguna. «Ahora no» cierra el
+aviso hasta el siguiente firmware; con una versión nueva de la web pendiente, sale antes el de la web.
 
 Los lotes viven en memoria (los 20 últimos terminados): si la web se reinicia a mitad, las cajas
 que faltaban se quedan como estaban y su página ya no existe; lo hecho sigue en el registro de
@@ -5646,7 +5655,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`), el último intento en `ajustes_web`, sus avisos por los canales y la descarga de cada una |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
 | `src/lib/lista-estaciones.ts` | «Estaciones» en tarjetas o en tabla (la forma de partida y la recordada) y las acciones de las cajas elegidas, con sus límites y sus enlaces |
-| `src/lib/lotes.ts`, `src/lib/acciones-lote.ts`, `src/lib/acciones-caja.ts`, `src/app/estaciones/lote/`, `src/app/sistema/firmware/` | Acciones sobre varias cajas: la previsión, la ejecución y el despliegue escalonado; los nombres y enlaces de las acciones; aplicar consignas y pausar una caja (lo usan también sus páginas); la confirmación, el resultado y «Firmware de las cajas» |
+| `src/lib/lotes.ts`, `src/lib/actualizar-todas.ts`, `src/lib/acciones-lote.ts`, `src/lib/acciones-caja.ts`, `src/app/estaciones/lote/`, `src/app/sistema/firmware/` | Acciones sobre varias cajas: la previsión, la ejecución y el despliegue escalonado; los nombres y enlaces de las acciones; aplicar consignas y pausar una caja (lo usan también sus páginas); la confirmación, el resultado y «Firmware de las cajas» |
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |

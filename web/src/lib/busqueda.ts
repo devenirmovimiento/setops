@@ -129,7 +129,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Reglas", href: "/reglas", claves: "automatizar cuando avisar condición disparo plantilla" },
   { titulo: "Informes", href: "/informes", claves: "semanal" },
   { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos variables de entorno despliegue" },
-  { titulo: "Firmware de las cajas", href: "/sistema/firmware", detalle: "Sistema", claves: "actualizar actualización versión estaciones despliegue ota todas" },
+  { titulo: "Firmware de las cajas", href: "/sistema/firmware", detalle: "Sistema", claves: "actualizar actualización versión estaciones despliegue ota todas de una vez un botón" },
   { titulo: "Versión", href: "/sistema/version", detalle: "Sistema", claves: "actualizar actualización versión nueva firmware" },
   { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
   { titulo: "Registro de errores", href: "/sistema/errores", detalle: "Sistema", claves: "fallos correo email enviar soporte problema informe log" },
