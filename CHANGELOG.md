@@ -21,8 +21,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   cultivo y la fase, y las recetas lo aplican en cada cambio de fase. Solo actúa en las cajas con luces de
   esos colores: si las tienes, revisa el brillo que pone cada perfil, que es un punto de partida.
 
-## Firmware 0.44.0 — 2026-12-28
+## Firmware 0.45.0 — 2026-12-28
 
+Incluye la 0.44.0, que no se publicó por separado.
+
+- (firmware 0.45.0 y web) **La placa vuelve sola a la WiFi.** Había cajas que se quedaban sin red hasta
+  desenchufarlas. Ahora, además de reintentar, apaga y enciende la WiFi entera a los 3 minutos y después cada
+  5, y si pasa media hora se reinicia ella, solo cuando no hay nada calentando, mojando ni en manual. Un
+  móvil conectado a la red de configuración ya no para los intentos. Corrige también dos casos en que
+  dejaba de reintentar: un intento a medias que impedía los siguientes, y una desconexión que la placa no
+  veía como tal. Sin probar aún en una placa con el router apagado: cuéntanos si te pasa.
+- (firmware 0.45.0 y web) **Queda constancia de lo que hizo.** En la ficha de la placa y en el registro de
+  errores: reintentos, veces que reinició la WiFi, último error, aparatos en la red de configuración y cómo
+  volvió la última caída larga. Se conserva aunque se desenchufe la placa.
+  Tamaño: 1443616 bytes de 1966080 (73,4 %).
 - (firmware 0.44.0 y web) **Programación propia de cada luz.** Hasta ahora todas las luces de una caja
   compartían horario y brillo. Ahora cada una puede llevar sus horas, su brillo, su rampa, o quedarse
   apagada; las que no se toquen siguen como estaban. El corte por temperatura sigue siendo el mismo para

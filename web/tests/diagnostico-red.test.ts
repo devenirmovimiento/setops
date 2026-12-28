@@ -9,6 +9,7 @@ import {
   pistasDeFallos,
   resumenCaidasRed,
   resumenFallosSensores,
+  resumenUltimaLarga,
   textoCaidasRed,
   textoFallosPorTipo,
   tieneDiagnosticoRed,
@@ -140,6 +141,20 @@ describe("textos del diagnóstico de la red", () => {
     );
   });
 
+  it("la última caída larga: cómo volvió, qué hizo la placa y el error, también uno que no se conoce", () => {
+    const larga = { sin_red_s: 2400, reintentos: 1, reinicios_radio: 8, reinicios_placa: 1, clientes_portal: 2, ultimo_error: { codigo: 77, clase: "otro" }, resuelta_con: "arranque" };
+    const con = (ultima_larga: typeof larga | null) => red({ recuperacion: { reintentos: 3, reinicios_radio: 0, clientes_portal: 0, ultimo_error: { codigo: 202, clase: "clave_rechazada" }, ultima_larga } });
+    expect(resumenUltimaLarga(con(larga))).toBe(
+      "40 min sin WiFi; volvió al encender la placa otra vez · 1 reintento · WiFi reiniciada 8 veces · la placa se reinició 1 vez · 2 aparatos en la red de configuración · último error: error 77",
+    );
+    expect(resumenUltimaLarga(con(null))).toBeNull();
+    expect(resumenUltimaLarga(red())).toBeNull();
+    expect(resumenCaidasRed(con(null))).toContain("3 reintentos · último error: el router rechazó la contraseña o no contestó a tiempo (error 202)");
+    const mala = fichaNueva();
+    Object.assign(mala.red, { recuperacion: { reintentos: -1, reinicios_radio: 0, clientes_portal: 0, ultimo_error: null, ultima_larga: null } });
+    rechaza(mala, "red.recuperacion.reintentos");
+  });
+
   it("el resumen de los sensores: solo los que han fallado y el bus si se liberó", () => {
     const ficha = fichaNueva();
     expect(resumenFallosSensores(ficha)).toBe(
@@ -209,6 +224,24 @@ describe("el simulador cuenta las caídas como el firmware", () => {
     const red = comprobarPlaca(e.placa()).red;
     expect(red).toMatchObject({ caidas: 3, ultima_caida_s: 90, sin_red_s: 151, portales_sin_red: 1 });
     expect(textoCaidasRed(red)).toBe("3 desde el último arranque; la última duró 1 min 30 s");
+  });
+
+  it("una caída larga: reinicia la radio a los 3 min, y lo que hizo sobrevive a un reinicio", () => {
+    const e = new EstacionSimulada({ nombre: "caja1", aleatorio: () => 0.5 });
+    avanzar(e, 5);
+    expect(comprobarPlaca(e.placa()).red.recuperacion).toEqual({ reintentos: 0, reinicios_radio: 0, clientes_portal: 0, ultimo_error: null, ultima_larga: null });
+    e.sinRed = true;
+    avanzar(e, 150);
+    expect(e.placa().red.recuperacion).toMatchObject({ reintentos: 4, reinicios_radio: 0, ultima_larga: null });
+    avanzar(e, 60);
+    expect(resumenUltimaLarga(e.placa().red)).toContain("sin WiFi; sigue sin ella");
+    e.sinRed = false;
+    avanzar(e, 2);
+    e.reiniciar("reinicio_pedido");
+    avanzar(e, 5);
+    const red = comprobarPlaca(e.placa()).red;
+    expect(red.recuperacion).toMatchObject({ reintentos: 0, reinicios_radio: 0, ultima_larga: { reinicios_radio: 1, resuelta_con: "reintento" } });
+    expect(resumenUltimaLarga(red)).toMatch(/^3 min 30 s sin WiFi; volvió al reintentar · \d reintentos · WiFi reiniciada 1 vez · último error: no veía la red \(error 201\)$/);
   });
 
   it("un reinicio lo pone todo a cero, y su arranque no cuenta como caída", () => {

@@ -7,6 +7,7 @@
 #include <esp_mac.h>
 #include <esp_rtc_time.h>
 #include <esp_system.h>
+#include <Update.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 
@@ -418,6 +419,7 @@ setops::FichaPlaca ficha_placa() {
     ficha.red.rssi_dbm = red::rssi_dbm();
   }
   red::seguimiento().rellenar(ficha.red);
+  red::recuperacion().rellenar(ficha.red);
 
   const setops::Composicion& montada = salidas::composicion();
   ficha.i2c_pin_sda = montada.pin_sda;
@@ -912,7 +914,16 @@ void loop() {
     controlar(ahora_ms);
   }
   salidas::aplicar(lazo.salidas(), ahora_ms);
-  red::atender(ahora_ms);
+  // Último recurso tras mucho rato sin WiFi, y nunca en mitad de algo: ni con una pausa, una
+  // prueba o el modo manual (que un reinicio devuelve a automático), ni con algo que caliente,
+  // moje, enfríe, seque o dé gas encendido o esperando su pausa de seguridad.
+  const bool puede_reiniciar = !pausa.activa(uptime_s()) && !prueba.activa(uptime_ms()) &&
+                               !manual.alguna() && !Update.isRunning() &&
+                               setops::reinicio_seguro(lazo.salidas());
+  if (red::atender(ahora_ms, puede_reiniciar)) {
+    Serial.println("[red] Demasiado tiempo sin red: se reinicia la placa");
+    servidor::programar_reinicio();
+  }
   servidor::atender();
   atender_boton(ahora_ms);
   // Llegar aquí durante OTA_CONFIRMACION_S es la prueba de que un firmware recién

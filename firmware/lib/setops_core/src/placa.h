@@ -14,6 +14,7 @@
 #include "bus.h"
 #include "clima.h"
 #include "agua.h"
+#include "recuperacion_red.h"
 #include "suelo.h"
 
 namespace setops {
@@ -48,6 +49,16 @@ struct RedPlaca {
   uint32_t ultima_caida_s = 0;
   uint32_t sin_red_s = 0;
   uint32_t portales_sin_red = 0;
+
+  // Lo que ha hecho la placa para volver a la WiFi (RecuperacionRed; capacidad
+  // `recuperacion_red`), desde el arranque, y la última caída larga, que sobrevive a un reinicio.
+  bool hay_recuperacion = false;
+  uint32_t reintentos = 0;
+  uint32_t reinicios_radio = 0;
+  uint8_t clientes_portal = 0;  // ahora
+  uint8_t ultimo_error = 0;
+  bool hay_ultima_larga = false;
+  CaidaRed ultima_larga;
 };
 
 // Lleva la cuenta de las veces que se ha perdido la WiFi desde el arranque, para que la web

@@ -17,6 +17,7 @@ import { NVS_POCAS_LIBRES, nvsCasiLlena, textoEntradasNvs, textoUltimoErrorNvs }
 import {
   pistasDeFallos,
   resumenCaidasRed,
+  resumenUltimaLarga,
   resumenFallosSensores,
   tieneDiagnosticoRed,
 } from "@/lib/api-estacion/diagnostico-red";
@@ -135,6 +136,11 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
             {resumenCaidasRed(ficha.red)}
           </Dato>
         ) : null}
+        {resumenUltimaLarga(ficha.red) !== null ? (
+          <Dato termino="Última caída larga" data-dato="red-ultima-larga">
+            {resumenUltimaLarga(ficha.red)}
+          </Dato>
+        ) : null}
         {resumenFallosSensores(ficha) !== null ? (
           <Dato termino="Fallos de los sensores" data-dato="fallos-sensores">
             {resumenFallosSensores(ficha)}
@@ -155,7 +161,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
             <span data-diagnostico-red-ayuda>
               {" "}
               Las caídas de la WiFi y los fallos de los sensores los cuenta la placa desde su último arranque y los
-              olvida al reiniciarse. Ante un hueco en el histórico: con caídas de la WiFi, la placa siguió regulando y
+              olvida al reiniciarse, salvo la última caída larga (3 minutos o más), que queda guardada. Ante un hueco en el histórico: con caídas de la WiFi, la placa siguió regulando y
               solo faltó la red; sin ninguna y con un arranque reciente, la placa se reinició o se colgó. La placa
               libera el bus I²C cuando los dos sensores fallan a la vez.
             </span>

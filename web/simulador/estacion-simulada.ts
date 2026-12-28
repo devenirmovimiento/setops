@@ -163,6 +163,7 @@ import {
   type Servicio,
   type SensorId,
   type DetalleError,
+  type RecuperacionRed,
 } from "../src/lib/api-estacion/tipos";
 import {
   COMPOSICION_DE_SECADO,
@@ -449,6 +450,11 @@ export interface OpcionesSimulador {
    * `luces` (todas las luces siguen el mismo horario). También lo hacen `sinLuzApagada` y los anteriores.
    */
   sinLuzPorCanal?: boolean;
+  /**
+   * Imita un firmware anterior al 0.45.0: sin la capacidad `recuperacion_red`, y `GET /api/placa` no
+   * trae `red.recuperacion`. También lo hacen `sinLuzPorCanal` y los anteriores.
+   */
+  sinRecuperacionRed?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -759,6 +765,9 @@ const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, 
 
 /** Como el firmware (`ESPERA_ANTES_DEL_PORTAL_MS`): sin red este tiempo, se abre solo el portal. */
 const PORTAL_TRAS_S = 60;
+/** Desde cuándo una caída es larga: se reinicia la radio y queda guardada. */
+const CAIDA_LARGA_S = 180;
+const ERROR_RED_SIMULADO = { codigo: 201, clase: "red_no_vista" };
 /** Cada cuánto libera el bus I²C el simulador mientras está averiado (el firmware, cada tres fallos de los dos sensores). */
 const RECUPERACION_BUS_CADA_S = 30;
 
@@ -920,6 +929,7 @@ export class EstacionSimulada {
    * `paso()` mirando `sinRed`. Tras un arranque la placa aún no está conectada, así que el
    * primer segundo (o lo que tarde en responder) es tiempo sin red, no una caída.
    */
+  private recuperacion = { reintentos: 0, reinicios_radio: 0, ultima_larga: null as RecuperacionRed["ultima_larga"] };
   private red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null as number | null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
   /** Veces que se liberó el bus I²C en averías ya arregladas; las de la avería en curso se suman al contarlas. */
   private recuperacionesBus = 0;
@@ -1049,6 +1059,8 @@ export class EstacionSimulada {
   readonly conLuzApagada: boolean;
   /** Programa cada luz por su lado (capacidad `luz_por_canal`, firmware 0.44.0; opción `sinLuzPorCanal`). */
   readonly conLuzPorCanal: boolean;
+  /** Cuenta lo que hace para volver a la WiFi (capacidad `recuperacion_red`, firmware 0.45.0; opción `sinRecuperacionRed`). */
+  readonly conRecuperacionRed: boolean;
   /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
   readonly agua: AguaSimulada;
   /** Conoce el CO₂ para plantas (capacidad `co2`, firmware 0.41.0; opción `sinCo2`). */
@@ -1274,6 +1286,7 @@ export class EstacionSimulada {
     this.conLuzApagada = this.conPhEc && !(opciones.sinLuzApagada ?? false);
     // Y la programación de cada luz, después de la luz siempre apagada.
     this.conLuzPorCanal = this.conLuzApagada && !(opciones.sinLuzPorCanal ?? false);
+    this.conRecuperacionRed = this.conLuzPorCanal && !(opciones.sinRecuperacionRed ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -2277,6 +2290,7 @@ export class EstacionSimulada {
         ...(this.conPhEc ? [CAPACIDADES.ph_ec] : []),
         ...(this.conLuzApagada ? [CAPACIDADES.luz_apagada] : []),
         ...(this.conLuzPorCanal ? [CAPACIDADES.luz_por_canal] : []),
+        ...(this.conRecuperacionRed ? [CAPACIDADES.recuperacion_red] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2377,6 +2391,8 @@ export class EstacionSimulada {
     this.suelo.reiniciar(this.conSuelo ? (this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO) : SIN_SONDAS_SUELO);
     this.agua.reiniciar();
     this.vecesSinAgua = 0;
+    // La última caída larga vive en la NVS: solo se pierde lo contado desde el arranque.
+    this.recuperacion = { ...this.recuperacion, reintentos: 0, reinicios_radio: 0 };
     this.red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
     this.recuperacionesBus = 0;
     // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
@@ -2664,6 +2680,7 @@ export class EstacionSimulada {
         if (antes_s < PORTAL_TRAS_S && red.seguidos_s >= PORTAL_TRAS_S) red.portales += 1;
       }
     }
+    if (!red.conectada && red.enCaida) this.recuperarRed(red.seguidos_s - dt, red.seguidos_s, conectada);
     if (red.conectada && !conectada) {
       red.caidas += 1;
       red.enCaida = true;
@@ -2673,6 +2690,28 @@ export class EstacionSimulada {
       red.enCaida = false;
     }
     red.conectada = conectada;
+  }
+
+  /**
+   * Los pasos del firmware para volver a la WiFi (`RecuperacionRed`), sin los que piden reiniciar la
+   * placa: reintenta cada 30 s, reinicia la radio a los 3 min y después cada 5.
+   */
+  private recuperarRed(antes_s: number, ahora_s: number, vuelve: boolean): void {
+    const r = this.recuperacion;
+    const radios = (s: number) => (s < CAIDA_LARGA_S ? 0 : 1 + Math.floor((s - CAIDA_LARGA_S) / 300));
+    const intentos = (s: number) => Math.floor(s / 30) - radios(s);
+    r.reintentos += intentos(ahora_s) - intentos(antes_s);
+    r.reinicios_radio += radios(ahora_s) - radios(antes_s);
+    if (ahora_s < CAIDA_LARGA_S) return;
+    r.ultima_larga = {
+      sin_red_s: ahora_s,
+      reintentos: intentos(ahora_s),
+      reinicios_radio: radios(ahora_s),
+      reinicios_placa: 0,
+      clientes_portal: 0,
+      ultimo_error: ERROR_RED_SIMULADO,
+      resuelta_con: vuelve ? "reintento" : null,
+    };
   }
 
   /** Veces que se ha liberado el bus I²C desde el arranque: una al averiarse y otra cada 30 s que sigue mal. */
@@ -2798,6 +2837,17 @@ export class EstacionSimulada {
               ultima_caida_s: this.red.ultimaCaida_s,
               sin_red_s: this.red.sinRed_s,
               portales_sin_red: this.red.portales,
+            }
+          : {}),
+        ...(this.conRecuperacionRed
+          ? {
+              recuperacion: {
+                reintentos: this.recuperacion.reintentos,
+                reinicios_radio: this.recuperacion.reinicios_radio,
+                clientes_portal: 0,
+                ultimo_error: this.recuperacion.reintentos > 0 ? ERROR_RED_SIMULADO : null,
+                ultima_larga: this.recuperacion.ultima_larga,
+              },
             }
           : {}),
       },

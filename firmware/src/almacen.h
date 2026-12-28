@@ -147,6 +147,10 @@ setops::RegistroArranques leer_registro();
 // Guarda y relee para comprobar. false si no quedó escrito.
 bool guardar_registro(const setops::RegistroArranques& registro);
 
+// La última caída larga de la WiFi (recuperacion_red.h). false si no hay o no se entiende.
+bool leer_caida_red(setops::CaidaRed& caida);
+bool guardar_caida_red(const setops::CaidaRed& caida);
+
 // Último uptime_s guardado del arranque en curso: con él se cierra en el siguiente. Se
 // escribe al arrancar (0, si no lo era ya), una vez por hora y antes de un reinicio pedido;
 // nada más, para no gastar la flash. false si no hay ninguno.

@@ -257,6 +257,8 @@ export const CAPACIDADES = {
   luz_apagada: "luz_apagada",
   /** Programación propia de cada luz (firmware 0.44.0): `luces` en `/api/funciones`. */
   luz_por_canal: "luz_por_canal",
+  /** Lo que hace la placa para volver a la WiFi (firmware 0.45.0): `red.recuperacion` en `GET /api/placa`. */
+  recuperacion_red: "recuperacion_red",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -1304,6 +1306,34 @@ export interface RedPlaca {
   sin_red_s?: number;
   /** Veces que se abrió sola la red de configuración por llevar un minuto sin WiFi. */
   portales_sin_red?: number;
+  /** Solo con la capacidad `recuperacion_red`. */
+  recuperacion?: RecuperacionRed;
+}
+
+/** Por qué falló una conexión: el código del ESP-IDF y su clase (`red_no_vista`, `clave_rechazada`…). */
+export interface ErrorRed {
+  codigo: number;
+  clase: string;
+}
+
+/** Lo que ha hecho la placa para volver a la WiFi desde que arrancó. */
+export interface RecuperacionRed {
+  reintentos: number;
+  reinicios_radio: number;
+  /** Aparatos conectados ahora a la red de configuración. */
+  clientes_portal: number;
+  ultimo_error: ErrorRed | null;
+  /** La última caída de 3 min o más; la guarda la placa, también sin corriente. */
+  ultima_larga: {
+    sin_red_s: number;
+    reintentos: number;
+    reinicios_radio: number;
+    reinicios_placa: number;
+    clientes_portal: number;
+    ultimo_error: ErrorRed | null;
+    /** `reintento`, `reinicio_radio`, `reinicio_placa` o `arranque`; `null` si sigue sin red. */
+    resuelta_con: string | null;
+  } | null;
 }
 
 /** El último escaneo del bus I²C: la placa lo repite como mucho una vez por minuto. */
