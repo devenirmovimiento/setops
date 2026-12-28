@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { resumenDeEstacion } from "@/lib/capturas-cultivo";
 import { notFound } from "next/navigation";
 import { contarCultivos, contarCultivosDePaso } from "@/lib/cultivos";
 import { CONFIRMACION_QUITAR, buscarEstacion } from "@/lib/estaciones";
@@ -42,6 +43,7 @@ export default async function QuitarEstacion({ params }: Parametros) {
   // Se llega desde «Quitar esta estación», en la «Configuración» de la estación: allí se vuelve.
   const panel = enlaceCon(rutaSeccion(estacion.id, "quitar"), {}, "quitar");
   const resumen = resumenHistorico(estacion.id);
+  const capturas = resumenDeEstacion(estacion.id).fotos;
   const fecha = formatoFecha("fechaHora", zonaHoraria());
   const lecturas = resumen.lecturas.toLocaleString("es-ES");
   // En curso y cerrados: todos se borran en cascada con la estación, con su diario.
@@ -100,6 +102,15 @@ export default async function QuitarEstacion({ params }: Parametros) {
                   </strong>
                 </>
               ) : null}
+            </>
+          ) : null}
+          {capturas > 0 ? (
+            <>
+              , y{" "}
+              <strong data-capturas-borradas={capturas}>
+                {capturas === 1 ? "la foto automática" : `las ${capturas.toLocaleString("es-ES")} fotos automáticas`}
+              </strong>{" "}
+              de su cámara, que no van en la copia de la base
             </>
           ) : null}
           . No se puede deshacer: si quieres conservarlo, descarga antes el{" "}

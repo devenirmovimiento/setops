@@ -244,6 +244,8 @@ lo anota como «did not handle SIGTERM»): `parar` deja de aceptar peticiones, c
 avisos de las páginas abiertas, espera a las peticiones en curso, cierra la base (que vuelca su
 WAL) y sale con 0. Si en 10 s (`TOPE_PARADA_MS`, por debajo del `timeout: 30` de `config.yaml`)
 queda alguna, la corta, lo dice en el registro y sale con 0 igual.
+La copia lleva también las fotos automáticas y los timelapses (`/data/camara`); la que se descarga
+de la web, no.
 Las copias propias de setops (`carpeta_copias`) van en `/share` (`map: share`), fuera de las
 copias de la app.
 

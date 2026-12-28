@@ -1,3 +1,5 @@
+import { resumenDeCultivo } from "@/lib/capturas-cultivo";
+import { timelapsesDeCultivo } from "@/lib/timelapse";
 import { BotonEnlace, clasesBoton } from "@/app/componentes/boton";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
@@ -84,6 +86,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     // La actividad del micelio solo existe en los cultivos de setas (src/lib/tipo-cultivo.ts).
     micelio: aplicaModulo(cultivo.tipo, "micelio"),
     traslado: enCurso,
+    // Con cámara en su caja, o con fotos que le hizo.
+    timelapse: (enCurso && buscarEstacion(cultivo.estacion_id)?.tiene_camara === true) || resumenDeCultivo(cultivo.id).fotos > 0 || timelapsesDeCultivo(cultivo.id).length > 0,
   };
   // Solo las secciones de esta subpágina; las pestañas, con todas.
   // Lo que oculta la vista tampoco: ni se pinta ni se calcula (el clima, la línea de vida…).

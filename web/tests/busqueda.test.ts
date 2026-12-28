@@ -350,7 +350,7 @@ describe("buscar", () => {
       // Todos los grupos de Sistema se encuentran.
       expect([...grupos].sort()).toEqual(AJUSTES_SISTEMA.map((a) => a.grupo).sort());
       // Las secciones que pide la tarea, como mínimo.
-      for (const id of ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "mantenimiento", "firmware", "piezas", "correccion", "pausa", "servicio", "quitar"]) {
+      for (const id of ["consignas", "funciones", "plazas", "instalacion", "conectar-camara", "alertas-caja", "nombre", "token", "mantenimiento", "firmware", "piezas", "correccion", "pausa", "servicio", "quitar"]) {
         expect(AJUSTES_ESTACION.some((a) => a.seccion === id), id).toBe(true);
       }
     });

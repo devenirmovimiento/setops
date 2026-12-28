@@ -105,7 +105,7 @@ export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
       titulo="Borrar el cultivo"
       ayuda={
         <p className="ayuda-seccion" data-ayuda-seccion>
-          Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos y sus
+          Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos, sus timelapses y sus
           cambios de fase programados, y no se puede deshacer. Las lecturas de la caja no se tocan. Si solo ha
           terminado, mejor ciérralo: así se conserva.
         </p>

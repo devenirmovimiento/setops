@@ -65,6 +65,8 @@ export const SECCIONES_CULTIVO = [
   // Las fotos de todas sus anotaciones, por fecha y fase, con el visor, la comparación, la
   // portada y la foto en un toque (src/lib/diario.ts, src/lib/fotos.ts).
   { id: "galeria", pagina: "fotos", titulo: "Fotos" },
+  // Los vídeos hechos con las fotos automáticas de la cámara de su caja (src/lib/timelapse.ts).
+  { id: "timelapse", pagina: "fotos", titulo: "Timelapse" },
   { id: "programadas", pagina: "fases", titulo: "Cambios de fase" },
   // Su historia de un vistazo: fases, cajas, hitos del diario, clima de cada día y tareas
   // sobre un mismo eje (src/lib/linea-de-vida.ts).

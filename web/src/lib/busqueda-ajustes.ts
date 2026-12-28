@@ -88,6 +88,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     requiere: (e) => tieneCapacidad(e, CAPACIDADES.ajustes) || tieneCapacidad(e, CAPACIDADES.calibracion_co2),
   },
   {
+    seccion: "conectar-camara",
+    detalle: "conectar una cámara y programar sus fotos",
+    claves: "camara usb webcam 4k foto fotos imagen video timelapse automatica captura periodo hora ver conectar",
+  },
+  {
     seccion: "alertas-caja",
     detalle: "alertas calladas en esta caja y volver a avisar",
     claves: "alertas calladas silenciar avisar avisos notificaciones",

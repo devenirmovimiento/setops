@@ -3,12 +3,13 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import Guia from "./guia.mdx";
+import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
 import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja } from "./piezas";
 
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "construir") };
 
 /** Lo que la guía usa además del Markdown: las piezas generadas y el plano. */
-const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
+const PIEZAS = { ConexionesCableado, CopiarOrdenes, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
 
 /**
  * Guía de construcción de una estación (`/referencia/construir`; `/construir` redirige aquí):

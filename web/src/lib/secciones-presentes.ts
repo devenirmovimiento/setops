@@ -16,13 +16,14 @@ export type SeccionesPresentes = Partial<Record<IdSeccionEstacion, boolean>>;
  * cultivo en curso (la sección «Anotar»). `estado`: el último leído, que dice si lleva sondas de suelo o del agua, bomba de riego y válvula de CO₂.
  */
 export function seccionesPresentes(
-  estacion: Pick<Estacion, "capacidades" | "auth" | "tiene_token">,
+  estacion: Pick<Estacion, "capacidades" | "auth" | "tiene_token" | "tiene_camara">,
   conCultivo: boolean,
   estado: Pick<EstadoEstacion, "sensores" | "riego" | "co2"> | null = null,
 ): SeccionesPresentes {
   return {
     pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
     servicio: estacion.capacidades !== null,
+    camara: estacion.tiene_camara === true,
     anotar: conCultivo,
     riego: estado?.riego !== undefined,
     co2: estado?.co2 !== undefined,

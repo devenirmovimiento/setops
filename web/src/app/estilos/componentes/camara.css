@@ -1,0 +1,51 @@
+/* 4. Componentes · Cámara de una caja: lo que ve (`vista-camara.tsx`), su formulario y el de
+   crear un timelapse (`formulario-camara.tsx`, `formulario-timelapse.tsx`), y los vídeos y las
+   últimas fotos automáticas de un cultivo. */
+
+.vista-camara,
+.timelapse {
+  display: grid;
+  gap: var(--espacio-3);
+  max-width: 64rem;
+}
+
+.vista-camara img,
+.timelapse video,
+.capturas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radio);
+}
+
+/* Mientras no hay foto, su sitio: la página no salta al llegar. */
+.vista-camara-hueco {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
+  color: var(--texto-secundario);
+}
+
+.formulario-camara {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: var(--ancho-lectura);
+}
+
+.timelapses {
+  display: grid;
+  gap: var(--espacio-6);
+  margin-top: var(--espacio-6);
+}
+
+.titulo-capturas {
+  margin-top: var(--espacio-6);
+}
+
+.capturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--espacio-4);
+}

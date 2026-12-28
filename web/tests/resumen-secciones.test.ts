@@ -56,6 +56,7 @@ describe("resúmenes de los paneles de Configuración", () => {
   it("plazas, alertas calladas, nombre y token", () => {
     expect(resumenSeccion("plazas", datos())).toBe("1 plaza");
     expect(resumenSeccion("plazas", datos({ estacion: { ...datos().estacion, plazas: 3 } }))).toBe("3 plazas");
+    expect(resumenSeccion("conectar-camara", datos())).toBe("sin cámara");
     expect(resumenSeccion("alertas-caja", datos())).toBe("avisa de todo");
     expect(resumenSeccion("alertas-caja", datos({ calladas: 1 }))).toBe("1 callada");
     expect(resumenSeccion("alertas-caja", datos({ calladas: 2 }))).toBe("2 calladas");

@@ -1,0 +1,44 @@
+# Servidor de una cámara USB para setops: publica por HTTP la foto que está viendo la cámara,
+# y la web la enseña en su estación. Va en el equipo donde está enchufada la cámara, que no
+# tiene por qué ser el de la web. Cómo se monta: docs/hardware.md, «Cámara (opcional)», y en la propia
+# web, Referencia › Construir, «Cámara (opcional)».
+#
+# Copia .env.ejemplo a .env, pon tu cámara y `docker compose up -d --build`. La dirección para
+# la web es http://<CAMARA_ESCUCHA>:<CAMARA_PUERTO>/snapshot
+#
+# No lleva contraseña: quien llegue a ese puerto ve la cámara. Publícalo solo en una red
+# privada (LAN o VPN como Tailscale), nunca a internet.
+
+services:
+  camara:
+    image: setops-camara
+    build:
+      # µStreamer (https://github.com/pikvm/ustreamer), del repositorio de Debian.
+      dockerfile_inline: |
+        FROM debian:trixie-slim
+        RUN apt-get update \
+          && apt-get install -y --no-install-recommends ustreamer \
+          && rm -rf /var/lib/apt/lists/*
+        ENTRYPOINT ["ustreamer"]
+    restart: unless-stopped
+    # MJPEG con el codificador «HW»: pasa los JPEG tal como salen de la cámara, sin recodificar
+    # (casi sin procesador, también en 4K). Con `--slowdown` la cámara va a 1 foto por segundo
+    # mientras nadie abra su vídeo (/stream); setops solo pide fotos sueltas (/snapshot).
+    command:
+      - --device=/dev/video0
+      - --format=MJPEG
+      - --encoder=HW
+      - --resolution=${CAMARA_RESOLUCION:-1920x1080}
+      - --desired-fps=${CAMARA_FPS:-5}
+      - --slowdown
+      - --host=0.0.0.0
+      - --port=8080
+    devices:
+      - "${CAMARA_DISPOSITIVO:?falta CAMARA_DISPOSITIVO en el .env}:/dev/video0"
+    ports:
+      - "${CAMARA_ESCUCHA:-127.0.0.1}:${CAMARA_PUERTO:-8095}:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

@@ -8,6 +8,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Guia from "@/app/referencia/construir/guia.mdx";
+import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
 import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja } from "@/app/referencia/construir/piezas";
 import { VARIANTES_PLANTAS } from "@/lib/cableado/datos";
 import { REDIRECCIONES_REFERENCIA, SUBSECCIONES_REFERENCIA } from "@/lib/secciones-web";
@@ -15,7 +16,7 @@ import { entradaActiva } from "@/lib/navegacion";
 import { anclaDeTitulo } from "@/mdx-components";
 
 const RAIZ = path.resolve(__dirname, "..", "..");
-const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
+const PIEZAS = { ConexionesCableado, CopiarOrdenes, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
 const html = renderToStaticMarkup(createElement(Guia, { components: PIEZAS }));
 
 /** «| Atomizador A | 25 |» de la tabla «Asignación de pines» de docs/hardware.md, por señal. */
@@ -32,7 +33,7 @@ function pinesDeHardware(): Map<string, number> {
 }
 
 describe("guía de construcción", () => {
-  it("va de la caja vacía a la estación en marcha, en nueve pasos con su ancla", () => {
+  it("va de la caja vacía a la estación en marcha, en nueve pasos con su ancla, y la cámara aparte", () => {
     const pasos = [...html.matchAll(/<h2 id="([^"]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]]);
     expect(pasos.map(([, t]) => t)).toEqual([
       "1. Reunir el material",
@@ -44,7 +45,10 @@ describe("guía de construcción", () => {
       "7. Cableado",
       "8. Flashear el firmware",
       "9. Puesta en marcha",
+      "Cámara (opcional)",
     ]);
+    // A donde enlaza Configuración › Cámara de una estación.
+    expect(anclaDeTitulo("Cámara (opcional)")).toBe("camara-opcional");
     // El índice de arriba enlaza a cada paso por su ancla.
     for (const [id] of pasos) expect(html).toContain(`href="#${id}"`);
     expect(anclaDeTitulo("5. Depósito y atomizadores")).toBe("deposito-y-atomizadores");

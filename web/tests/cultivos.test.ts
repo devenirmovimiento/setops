@@ -350,6 +350,7 @@ describe("secciones y subsecciones de un cultivo", () => {
       "caja",
       "diario",
       "galeria",
+      "timelapse",
       "programadas",
       "vida",
       "micelio",
@@ -375,7 +376,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(Object.fromEntries(PAGINAS_CULTIVO.map((p) => [p.id, ids(seccionesCultivo({}, p.id))]))).toEqual({
       resumen: ["resumen", "estado", "tareas", "ficha", "caja"],
       diario: ["diario"],
-      fotos: ["galeria"],
+      fotos: ["galeria", "timelapse"],
       fases: ["programadas"],
       rendimiento: ["vida", "micelio", "rendimiento", "clima"],
       ajustes: ["traslado", "cerrar", "editar", "borrar"],

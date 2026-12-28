@@ -10,6 +10,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anotar, crearCultivo } from "@/lib/cultivos";
+import { guardarCamara } from "@/lib/camara";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { programar } from "@/lib/programaciones";
@@ -150,6 +151,8 @@ describe("pintado de las subsecciones", () => {
     compartida.db = db;
     limpiarGlobales();
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
+    // Con cámara salen también la suya y el timelapse del cultivo.
+    guardarCamara(estacion.id, { url: "http://127.0.0.1:9/foto", periodo_min: null, desde_min: 720, hasta_min: null }, db);
     // Un cultivo en curso con una cosecha y un cambio de fase pendiente: así salen todas
     // las secciones que pueden salir (rendimiento, programadas, traslado).
     const ahora = Math.floor(Date.now() / 1000);

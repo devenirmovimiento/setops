@@ -19,7 +19,7 @@ import type { IdSeccionEstacion } from "./secciones-estacion";
 
 /** Lo que necesita el resumen: un trozo del contexto del panel. */
 export interface DatosResumen {
-  estacion: Pick<Estacion, "nombre" | "nombre_red" | "capacidades" | "plazas" | "tiene_token">;
+  estacion: Pick<Estacion, "nombre" | "nombre_red" | "capacidades" | "plazas" | "tiene_token" | "tiene_camara">;
   estado: EstadoEstacion | null;
   consignas: Consignas | null;
   funciones: FuncionesEstacion | null;
@@ -216,6 +216,7 @@ const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>>
   funciones: resumenFunciones,
   plazas: ({ estacion }) => (estacion.plazas === 1 ? "1 plaza" : `${estacion.plazas} plazas`),
   instalacion: resumenInstalacion,
+  "conectar-camara": ({ estacion }) => (estacion.tiene_camara ? "conectada" : "sin cámara"),
   "alertas-caja": resumenAlertas,
   nombre: ({ estacion }) => (estacion.nombre === estacion.nombre_red ? estacion.nombre : `${estacion.nombre} · en la red, ${estacion.nombre_red}`),
   // Si la caja la tiene lo dice su `/api/info`, que el resumen no pregunta: aquí, lo que se puede hacer.

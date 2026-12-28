@@ -30,7 +30,7 @@ export type Reductor = (bytes: Uint8Array, lado: number, calidad: number) => Pro
 let reductorCargado: Promise<Reductor | null> | null = null;
 
 /** sharp, si está instalado y carga en esta máquina; si no, `null` (se sirven las originales). */
-function reductorSharp(): Promise<Reductor | null> {
+export function reductorSharp(): Promise<Reductor | null> {
   reductorCargado ??= import("sharp")
     .then(({ default: sharp }) => {
       // Una foto cada vez: es una web local en una máquina pequeña.

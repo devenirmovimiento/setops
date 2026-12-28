@@ -768,6 +768,9 @@ en `esquema.svg`, la redirección a `/entrar`), salvo `GET /api/salud`, libre. D
 | `GET /recetas/<id>/receta.json` | Una receta como archivo JSON para importarla en otra web (`application/json`, adjunto); el id con guion: `propia-3`, `predefinida-girgola`. Lleva `version: 3`, el `tipo` de cultivo de la receta y la `clase` de cada fase (`arranque`, `crecimiento`, `produccion`, `reposo` o `final`); al importar se leen también la versión 1, como `seta`, y la 2, y en las dos la clase se deduce del nombre de la fase. `404` si no existe. |
 | `GET /perfiles/perfiles.json` | Los perfiles propios como paquete JSON (`formato: "setops-perfiles"`, `version: 1`) para importarlos en otra web (`application/json`, adjunto `perfiles.json`); con `?perfil=<número>` (repetible), solo esos. `404` si alguno no existe o no hay propios. El formato, en [web/README.md](../web/README.md), «Página «Perfiles»». |
 | `GET /cultivos/fotos/<id>` | Una foto del diario (JPEG, PNG o WebP). `?tam=miniatura` (360 px) o `?tam=media` (960 px), en ese tamaño, generado en el servidor; `?miniatura=1` es lo mismo que `?tam=miniatura`. |
+| `GET /cultivos/capturas/<id>` | Una foto automática de la cámara de una caja (JPEG). `?tam=miniatura`, reducida. |
+| `GET /cultivos/timelapses/<id>` | El vídeo de un timelapse (MP4), también por trozos (`Range`). `?descargar=1`, como adjunto. |
+| `GET /estaciones/<id>/camara` | Lo que ve ahora la cámara de la estación, tal como la da; `?tam=vista`, reducida a 1600 px. `404` si no tiene cámara y `502`, con el motivo en `mensaje`, si no responde. |
 | `GET /placas/<id>/esquema.svg` | Esquema de conexión en SVG (`?descargar=1`, como adjunto). |
 
 ## Límites

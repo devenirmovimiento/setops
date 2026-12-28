@@ -10,6 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.32.0 — 2026-12-28
+
+- (web) **Una cámara en cada estación.** En Configuración › Cámara se pone la dirección de la foto, y desde
+  entonces lo que ve la cámara sale en «Ahora», a toda resolución si se toca. Vale una cámara USB
+  enchufada a cualquier equipo Linux de la red, con el servidor listo para usar de `instalacion/camara`, o
+  cualquier cámara que dé una foto por HTTP. Los pasos están en la propia sección y en Referencia ›
+  Construir, «Cámara (opcional)».
+- (web) **Fotos automáticas y timelapses.** La cámara puede hacer fotos sola mientras hay un cultivo en la
+  caja: cada cuánto (de cada 15 minutos a una al día), la hora de la primera y hasta qué hora. Con ellas,
+  la pestaña Fotos del cultivo crea su timelapse, a la velocidad y el tamaño que se elijan, y al cerrar el
+  cultivo se crea solo el de todo el ciclo. Las fotos van en archivos junto a la base (`camara/`), no
+  dentro: la copia de la base que se descarga no las lleva, la de Home Assistant sí. La imagen de Docker
+  incluye ahora `ffmpeg` y ocupa unos 140 MB más; en una instalación con Node hay que tenerlo instalado.
+
 ## Web 0.31.0 — 2026-12-28
 
 - (web) **Cuatro detalles de aspecto.** Las alertas dicen «Atomizador A sin efecto», con su letra (y «sonda

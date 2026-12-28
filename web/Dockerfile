@@ -14,7 +14,8 @@
 # máquina que construye (`$BUILDPLATFORM`) y las imágenes finales no ejecutan nada (solo
 # copian), así que `docker buildx build --platform linux/amd64,linux/arm64` no necesita QEMU.
 # Lo único nativo que va en la imagen, sharp (las miniaturas de las fotos), se cambia por el
-# de la arquitectura de destino (docker/nativos.sh).
+# de la arquitectura de destino (docker/nativos.sh), y ffmpeg, para los timelapses, se baja ya
+# para ella (docker/ffmpeg.sh).
 #
 # Node 22.13 o posterior: la base de datos usa `node:sqlite`, sin módulos nativos.
 
@@ -51,6 +52,12 @@ RUN sh docker/nativos.sh /app/.next/standalone "$TARGETARCH"
 RUN cp -r .next/static .next/standalone/.next/static \
     && node docker/ha/ruta-base.mjs preparar /app/.next/standalone
 
+# ffmpeg de la arquitectura de destino, en su propia carpeta, para los timelapses.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION} AS ffmpeg
+ARG TARGETARCH
+COPY docker/ffmpeg.sh /ffmpeg.sh
+RUN sh /ffmpeg.sh /ffmpeg "$TARGETARCH"
+
 # El usuario sin privilegios (uid 100, gid 101, los de siempre: los volúmenes de antes siguen
 # siendo suyos) y carpetas vacías para /data y /app (su casa), suyas. En la arquitectura que
 # construye: en la final no se ejecuta nada.
@@ -69,6 +76,7 @@ LABEL org.opencontainers.image.licenses="MIT" \
       io.hass.version="${VERSION}"
 COPY --from=usuario /etc/passwd /etc/group /etc/shadow /etc/
 COPY --from=usuario --chown=setops:setops /vacio/ /
+COPY --from=ffmpeg /ffmpeg/ /
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -89,6 +97,7 @@ LABEL org.opencontainers.image.licenses="MIT"
 # Usuario sin privilegios, y el volumen de datos y la carpeta de la web, suyos.
 COPY --from=usuario /etc/passwd /etc/group /etc/shadow /etc/
 COPY --from=usuario --chown=setops:setops /vacio/ /
+COPY --from=ffmpeg /ffmpeg/ /
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

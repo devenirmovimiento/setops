@@ -170,7 +170,8 @@ la web sigue guardando lecturas mientras tanto. No copies `setops.db` a mano con
 en marcha: con el modo WAL lo reciente está en `setops.db-wal` y la copia saldría a
 medias. El temporal ocupa lo mismo que la base durante la descarga; va en la carpeta
 temporal del sistema (`TMPDIR`, `/tmp` en la imagen Docker). Las fotos del diario de cultivo
-van dentro de la base (ver «Cultivos»), así que la copia las lleva y tanto `setops.db` como
+van dentro de la base (ver «Cultivos»), así que la copia las lleva (no las automáticas de las
+cámaras, que van en la carpeta `camara/`, al lado) y tanto `setops.db` como
 ese temporal crecen con ellas: cuenta con sitio libre para otro tanto. Desde un script:
 
 ```sh
@@ -365,7 +366,8 @@ Cómo es la imagen (`Dockerfile`):
   el usuario sin privilegios `setops` (uid 100, gid 101).
 - Se construye para otra arquitectura sin emularla: la compilación corre en la de la máquina
   (`--platform=$BUILDPLATFORM`) y la imagen final solo copia; sharp, lo único nativo, se cambia
-  por el de la arquitectura de destino (`docker/nativos.sh`). La etapa `ha` es la imagen de la
+  por el de la arquitectura de destino (`docker/nativos.sh`), y `ffmpeg` (timelapses) se baja ya
+  para ella (`docker/ffmpeg.sh`; sus licencias, en `/opt/ffmpeg/AVISOS.txt`). La etapa `ha` es la imagen de la
   app de Home Assistant (`docker build --target ha`, [docs/home-assistant.md](../docs/home-assistant.md)).
 - La base de datos vive en el volumen `/data` (`DATABASE_URL=file:/data/setops.db`;
   cámbialo para ponerla en otra ruta). Al arrancar, `docker/entrypoint.sh` comprueba que
@@ -3402,6 +3404,25 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   hace la foto, la reduce como el campo de fotos y la guarda sola en una nota «Foto» del
   diario (`anotarEnDiario`): un toque. Sin JavaScript es un campo de archivo y «Guardar la
   foto».
+  **Cámara de la caja, fotos automáticas y timelapses** (migración 66): cada estación puede llevar una
+  cámara (`estaciones.camara_url`), que es una dirección HTTP de la red que devuelve una foto; se
+  conecta en Configuración › Cámara, con las instrucciones para montar una, y sale en «Ahora»
+  (`componentes/vista-camara.tsx`: otra foto cada 5 s mientras la pestaña está a la vista). El
+  navegador no va nunca a la cámara: la pide la web (`src/lib/camara.ts`, `GET
+  /estaciones/<id>/camara`), solo acepta imágenes y no sigue redirecciones. La dirección no sale en
+  `Estacion`, solo `tiene_camara`. La captura automática (`src/lib/camara-horario.ts`: cada cuánto,
+  primera hora y última) la hace `src/lib/capturas.ts` cada 20 s, con el cerrojo `camara`, solo con
+  un cultivo en curso en la caja; si la cámara falla lo reintenta 10 minutos y el motivo sale en
+  Configuración. Las fotos y los vídeos van en **archivos** junto a la base,
+  `<carpeta de la base>/camara/`, y no dentro de ella: la copia de la base no los lleva, así que
+  copia también esa carpeta. Los archivos sin fila en la base se borran al cabo de una hora: si
+  restauras una copia antigua, las fotos posteriores a ella se pierden. Con menos de 1 GB libre no se guardan más. Son de un cultivo las de
+  cada caja mientras estuvo en ella (`estancias`; `src/lib/capturas-cultivo.ts`), y se borran con
+  él. El timelapse (`src/lib/timelapse.ts`, tabla `timelapses`) se pide en Fotos › Timelapse, desde
+  10 fotos, o se crea solo al cerrar el cultivo: `ffmpeg` hace un MP4 (H.264) en segundo plano, de
+  uno en uno y con poca prioridad. La imagen Docker lleva `ffmpeg` (`docker/ffmpeg.sh`; unos 140 MB
+  más); con Node hay que instalarlo. La demo no hace ni una cosa ni la otra. Tests en
+  `tests/camara.test.ts`.
   **Galería** (pestaña Fotos, `/cultivos/<id>/fotos#galeria`;
   `galeriaDeCultivo` en `src/lib/diario.ts` y `componentes/galeria-diario.tsx`): todas las
   fotos del cultivo de la más antigua a la más reciente (por el momento de su anotación y,
@@ -5640,6 +5661,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción y miniaturas en el navegador y la ruta que las sirve |
+| `src/lib/camara.ts`, `camara-horario.ts`, `capturas.ts`, `capturas-cultivo.ts`, `timelapse.ts`, `src/app/acciones-camara.ts`, `src/app/componentes/vista-camara.tsx`, `formulario-camara.tsx`, `formulario-timelapse.tsx` | La cámara de cada estación, sus fotos automáticas y los timelapses de un cultivo |
 | `src/lib/diario.ts`, `src/lib/diario-filtro.ts`, `src/app/componentes/galeria-diario.tsx`, `comparar-fotos.tsx`, `filtro-diario.tsx`, `campo-etiquetas.tsx`, `src/app/cultivos/diario/` | Diario como algo que se busca y se mira: filtro en la URL y búsqueda, etiquetas, galería con visor y evolución, comparación de dos fotos, clima en el momento de cada foto y el diario de todos los cultivos |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/referencia/`, `src/app/componentes/navegacion.tsx`, `migas.tsx` | La barra lateral: sus grupos, cuál es la actual y el orden propio arrastrable; las páginas de «Sistema» y de «Referencia» y las migas |
 | `src/app/componentes/cabecera-seccion.tsx`, `teclas-pestanas.tsx`, `src/lib/secciones-web.ts` | La cabecera pegada de cada sección con las pestañas de sus subsecciones y las flechas ← → |
