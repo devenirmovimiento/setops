@@ -115,7 +115,7 @@ describe("esquema de la caja según su composición (src/lib/esquema-caja.ts)", 
 
   it("cuatro luces de colores: cada una con su tipo y su rótulo sobre la tapa, y el ventilador interior no las pisa", () => {
     const luz = (encendido: boolean) => salida(encendido, encendido ? "horario" : "fuera_de_horario", { funcion: "luz" });
-    const { luz: _comun, ...sinLuz } = OCHO.actuadores as Record<string, EstadoActuador>;
+    const sinLuz = Object.fromEntries(Object.entries(OCHO.actuadores as Record<string, EstadoActuador>).filter(([id]) => id !== "luz"));
     const caja = conActuadores({ ...sinLuz, luz_azul: luz(true), luz_roja: luz(false), luz_calida: luz(true), luz_fria: luz(true) });
     const e = esquemaDeEstado(caja, contextoDe(caja, CONSIGNAS));
     const luces = e.piezas.filter((p) => p.clase === "luz");

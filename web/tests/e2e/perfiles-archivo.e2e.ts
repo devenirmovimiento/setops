@@ -111,9 +111,9 @@ describe.skipIf(!navegador)("exportar e importar perfiles", () => {
     const texto = await r.text();
     expect(texto).not.toMatch(/"id"|propio:/);
     original = JSON.parse(texto) as ArchivoPerfiles;
-    expect(original).toMatchObject({ formato: "setops-perfiles", version: 4 });
+    expect(original).toMatchObject({ formato: "setops-perfiles", version: 5 });
     expect(original.perfiles).toEqual([
-      { nombre: "Colonización lenta", descripcion: "", consignas: PERFILES_PREDEFINIDOS[0].consignas, noche: null, luz: null, riego_umbral_pct: null, agua: null },
+      { nombre: "Colonización lenta", descripcion: "", consignas: PERFILES_PREDEFINIDOS[0].consignas, noche: null, luz: null, riego_umbral_pct: null, agua: null, luces: null },
       {
         nombre: "Shiitake de invierno",
         descripcion: "Con noche fría",
@@ -121,7 +121,7 @@ describe.skipIf(!navegador)("exportar e importar perfiles", () => {
         noche: { activa: true, dia_desde_min: 480, noche_desde_min: 1230, consignas: NOCHE },
         luz: null,
         riego_umbral_pct: null,
-        agua: null,
+        agua: null, luces: null,
       },
     ]);
     const uno = (await (await e.pedir("/perfiles/perfiles.json?perfil=2")).json()) as ArchivoPerfiles;
