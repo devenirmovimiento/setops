@@ -211,6 +211,7 @@ para que la web no tenga que deducirlo de `version`:
 | `ph_ec` | Sondas de pH y de conductividad del agua, solo informativas (desde el 0.42.0): los grupos `sensores.ph` y `sensores.ec` de `GET /api/estado` y `GET /api/placa` si la placa las encuentra, sus fallos, el ajuste `sonda_sustrato_en` de `/api/ajustes` y `/api/calibracion/agua`. No van en la composición ni hay que activarlas, y no hay ninguna salida que dosifique. Sin ella no salen, el ajuste responde `422` y la ruta, `404` |
 | `luz_apagada` | Luz siempre apagada (desde el 0.43.0): `luz.apagada` en `GET` y `PUT /api/funciones`. Sin ella el campo no sale y responde `422`: lo más parecido es el tramo mínimo, de 1 min al día |
 | `luz_por_canal` | Una programación por cada luz (desde el 0.44.0): el grupo `luces` de `/api/funciones`, con su horario, su brillo, su rampa y su `apagada`. Sin ella el grupo no sale y responde `422`: todas las luces siguen `luz` |
+| `recuperacion_red` | Lo que hace la placa para volver a la WiFi (desde el 0.45.0): el grupo `red.recuperacion` de `GET /api/placa`, con los reintentos, los reinicios de la radio, el último error, los aparatos conectados al portal y la última caída larga, que sobrevive a un reinicio y a un corte de luz. Sin ella el grupo no sale |
 
 Reglas:
 
@@ -1147,6 +1148,10 @@ pines son números de GPIO (de 0 a 39).
 | `red.ultima_caida_s` | entero \| null | Segundos que duró la última caída; si la placa sigue sin WiFi, los que lleva. `null` si no ha habido ninguna |
 | `red.sin_red_s` | entero | Segundos sin WiFi desde el arranque: la suma de las caídas más lo que tardó en conectar la primera vez |
 | `red.portales_sin_red` | entero | Veces que el portal de configuración se abrió solo por llevar 60 s sin WiFi. No cuenta el del botón BOOT ni el de una placa sin WiFi configurada |
+| `red.recuperacion.reintentos`, `red.recuperacion.reinicios_radio` | entero | Intentos de conexión y reinicios de la radio desde el arranque. Este grupo, solo con la capacidad `recuperacion_red` (desde el 0.45.0) |
+| `red.recuperacion.clientes_portal` | entero | Aparatos conectados ahora a la red de configuración |
+| `red.recuperacion.ultimo_error` | objeto \| null | Por qué falló o se perdió la última conexión desde el arranque: `codigo` (el `wifi_err_reason_t` del ESP-IDF; 255, la placa no pudo empezar el intento) y `clase` (`red_no_vista`, `clave_rechazada`, `senal_perdida`, `router_rechaza`, `no_empieza` u `otro`) |
+| `red.recuperacion.ultima_larga` | objeto \| null | La última caída de 3 min o más, sumando los reinicios que hubiera en medio: `sin_red_s`, `reintentos`, `reinicios_radio`, `reinicios_placa`, `clientes_portal` (los que llegó a haber a la vez), `ultimo_error` y `resuelta_con`: `reintento`, `reinicio_radio`, `reinicio_placa`, `arranque` (alguien la apagó y la encendió) o `null` si sigue sin red. Tras un corte de luz puede faltarle hasta una hora |
 | `i2c.sda`, `i2c.scl` | entero | Pines del bus I²C |
 | `i2c.frecuencia_hz` | entero | Frecuencia del bus |
 | `i2c.recuperaciones` | entero | Veces que la placa ha liberado el bus desde el arranque (ver «Recuperaciones del bus» más abajo). Solo con la capacidad `diagnostico_red` |
@@ -1219,6 +1224,21 @@ Detalles:
   hueco en lo que guarda la web: si `caidas` ha subido, la placa siguió regulando y solo
   faltó la red; si `uptime_s` de `/api/estado` es corto y hay un arranque nuevo en
   `/api/registro`, la placa se reinició. Solo informan: nada del lazo de control las mira.
+- **Volver a la WiFi** (`red.recuperacion`, capacidad `recuperacion_red`): sin red, la placa hace esto, de
+  lo que menos molesta a lo que más, y el lazo sigue regulando mientras tanto:
+  1. **Reintenta** cada 30 s. Con algún aparato conectado al portal, cada 2 min (el intento lo corta un
+     momento); antes del 0.45.0 un móvil conectado los paraba del todo.
+  2. **Reinicia la radio** a los 3 min y después cada 5 (con un aparato en el portal, cada 10): la apaga del
+     todo y la enciende, y vuelve a abrir el portal si lo estaba.
+  3. **Reinicia la placa** a los 30 min; si sigue sin red, espera el doble cada vez, hasta uno al día. Solo en
+     un momento seguro: sin pausa de mantenimiento, prueba, modo manual ni actualización en marcha, con
+     apagado todo lo que caliente, moje, enfríe, seque o dé gas y sin ninguna pausa de seguridad
+     (`bloqueo_restante_s`) pendiente, que un reinicio olvidaría. Si ese momento no llega, no se reinicia. Con
+     una salida en manual no se reinicia nunca: la devolvería a `auto`.
+
+  Con el portal abierto a mano (botón BOOT) no hace ni lo segundo ni lo tercero, ni reintenta si hay alguien
+  conectado; se cierra solo a los 5 min. Una **caída larga** es la de 3 min o más: se guarda en la NVS al
+  empezar, cada hora, antes de reiniciar la placa y al acabar.
 - **Recuperaciones del bus** (`i2c.recuperaciones`): cuando el SHT45 y el SCD40 fallan a
   la vez tres veces seguidas (sin respuesta o CRC), la placa libera el bus con nueve
   pulsos de SCL y una parada, por si un sensor se quedó sujetando SDA, y mide las líneas

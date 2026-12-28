@@ -35,6 +35,7 @@ const char* const CLAVE_OTA_QUITADA = "ota_quitada";
 const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
+const char* const CLAVE_CAIDA_RED = "caida_red";
 const char* const CLAVE_POLARIDAD = "sal_bajo";
 // La composición (0.21.0): qué conmuta cada salida, sus pines, los de los sensores y las
 // salidas añadidas. Clave propia: un firmware anterior no la lee.
@@ -475,6 +476,15 @@ bool guardar_registro(const setops::RegistroArranques& registro) {
   std::string texto = registro.serializar();
   if (!escribir_str(CLAVE_REGISTRO, texto.c_str())) return false;
   return preferencias.getString(CLAVE_REGISTRO, "") == texto.c_str();
+}
+
+bool leer_caida_red(setops::CaidaRed& caida) {
+  if (!preferencias.isKey(CLAVE_CAIDA_RED)) return false;
+  return caida.cargar(preferencias.getString(CLAVE_CAIDA_RED, "").c_str());
+}
+
+bool guardar_caida_red(const setops::CaidaRed& caida) {
+  return escribir_str_si_cambia(CLAVE_CAIDA_RED, caida.serializar().c_str());
 }
 
 bool leer_uptime(uint32_t& uptime_s) {

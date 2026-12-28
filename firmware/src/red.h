@@ -23,11 +23,15 @@ bool cambiar_nombre(const std::string& nombre);
 void cambiar_auth(const std::string& auth);
 
 // Se llama en cada vuelta de loop().
-void atender(uint32_t ahora_ms);
+// `puede_reiniciar`: reiniciar la placa ahora no corta nada. Devuelve true si, tras mucho rato sin
+// red, hay que reiniciarla; lo hace quien llama.
+bool atender(uint32_t ahora_ms, bool puede_reiniciar);
 
 bool conectada();
 // Las caídas de la WiFi desde el arranque, para GET /api/placa (placa.h).
 const setops::SeguimientoRed& seguimiento();
+// Lo que ha hecho la placa para volver a la WiFi, también para GET /api/placa.
+const setops::RecuperacionRed& recuperacion();
 int rssi_dbm();
 // Para GET /api/placa; solo valen con conectada(). Nunca la contraseña.
 std::string ip();

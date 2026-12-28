@@ -19,8 +19,6 @@ namespace {
 
 // Sin red durante este tiempo, se abre el portal.
 const uint32_t ESPERA_ANTES_DEL_PORTAL_MS = 60000;
-// Mientras no haya conexión se reintenta la red guardada cada tanto.
-const uint32_t REINTENTO_MS = 30000;
 // Un portal abierto a mano se cierra solo.
 const uint32_t PORTAL_MANUAL_MS = 5UL * 60UL * 1000UL;
 
@@ -38,9 +36,13 @@ bool estaba_conectada = false;
 bool mdns_listo = false;
 uint32_t sin_red_desde_ms = 0;
 uint32_t portal_desde_ms = 0;
-uint32_t ultimo_intento_ms = 0;
 // Caídas de la WiFi desde el arranque: solo las cuenta GET /api/placa.
 setops::SeguimientoRed caidas;
+// Cuándo reintentar, reiniciar la radio o pedir que se reinicie la placa.
+setops::RecuperacionRed recuperar;
+// El motivo de la última desconexión: lo apunta la tarea de eventos de la WiFi y lo recoge
+// atender(), en la del bucle.
+volatile uint8_t motivo_desconexion = 0;
 
 void cargar_credenciales() {
   hay_credenciales = almacen::leer_wifi(ssid, clave);
@@ -55,13 +57,19 @@ void cargar_credenciales() {
 #endif
 }
 
-void conectar(uint32_t ahora_ms) {
-  ultimo_intento_ms = ahora_ms;
-  if (clave.length() > 0) {
-    WiFi.begin(ssid.c_str(), clave.c_str());
-  } else {
-    WiFi.begin(ssid.c_str());
-  }
+void conectar() {
+  // Un intento anterior que no ha terminado hace que el ESP-IDF rechace el nuevo («sta is
+  // connecting»), y así todos los siguientes: se corta antes.
+  WiFi.STA.disconnect();
+  const bool empieza = WiFi.STA.begin() &&
+                       WiFi.STA.connect(ssid.c_str(), clave.length() > 0 ? clave.c_str() : nullptr);
+  if (!empieza) recuperar.error(setops::ERROR_RED_NO_EMPIEZA);
+}
+
+void al_desconectar(arduino_event_id_t, arduino_event_info_t info) {
+  const uint8_t motivo = info.wifi_sta_disconnected.reason;
+  // Las que pide la propia placa para volver a intentarlo no son un fallo.
+  if (motivo != WIFI_REASON_ASSOC_LEAVE) motivo_desconexion = motivo;
 }
 
 bool anunciar_mdns(const std::string& mac, const std::string& auth) {
@@ -94,6 +102,30 @@ void cerrar_portal() {
   Serial.println("[red] Portal de configuración cerrado");
 }
 
+// Apaga la radio del todo y la vuelve a encender, como si la placa acabara de arrancar pero con el
+// lazo en marcha. El portal, si estaba abierto, vuelve a abrirse.
+void reiniciar_radio() {
+  Serial.println("[red] Sigue sin red: se reinicia la WiFi");
+  const bool reabrir = portal;
+  if (portal) {
+    dns.stop();
+    portal = false;
+  }
+  if (mdns_listo) MDNS.end();
+  mdns_listo = false;
+  WiFi.mode(WIFI_OFF);
+  WiFi.setHostname(("setops-" + nombre_estacion).c_str());
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  anunciar_mdns(mac_estacion, auth_estacion);
+  if (reabrir) {
+    // Abrirlo escanea las redes, y un intento a la vez lo estorbaría: conecta el siguiente reintento.
+    abrir_portal(false);
+  } else {
+    conectar();
+  }
+}
+
 }  // namespace
 
 void iniciar(const std::string& nombre, const std::string& mac, const std::string& auth) {
@@ -109,11 +141,15 @@ void iniciar(const std::string& nombre, const std::string& mac, const std::strin
   WiFi.setAutoReconnect(true);
   anunciar_mdns(mac, auth);
 
+  WiFi.onEvent(al_desconectar, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  setops::CaidaRed guardada;
+  if (almacen::leer_caida_red(guardada)) recuperar.restaurar(guardada);
+
   sin_red_desde_ms = millis();
   caidas.actualizar(false, sin_red_desde_ms);
   if (hay_credenciales) {
     Serial.printf("[red] Conectando a «%s»\n", ssid.c_str());
-    conectar(millis());
+    conectar();
   } else {
     Serial.println("[red] No hay WiFi configurada");
     abrir_portal(false);
@@ -147,8 +183,12 @@ void abrir_portal(bool manual) {
                 nombre_ap.c_str(), WiFi.softAPIP().toString().c_str());
 }
 
-void atender(uint32_t ahora_ms) {
+bool atender(uint32_t ahora_ms, bool puede_reiniciar) {
   bool ahora_conectada = conectada();
+  if (motivo_desconexion != 0) {
+    recuperar.error(motivo_desconexion);
+    motivo_desconexion = 0;
+  }
   caidas.actualizar(ahora_conectada, ahora_ms);
   if (ahora_conectada && !estaba_conectada) {
     Serial.printf("[red] Conectada: http://%s/api/info (setops-%s.local)\n",
@@ -180,12 +220,20 @@ void atender(uint32_t ahora_ms) {
     abrir_portal(false);
   }
 
-  // Reintento periódico de la red guardada. Con el portal abierto solo si nadie lo
-  // está usando, porque el intento cambia de canal y corta a quien esté conectado.
-  if (!ahora_conectada && hay_credenciales && ahora_ms - ultimo_intento_ms >= REINTENTO_MS &&
-      (!portal || WiFi.softAPgetStationNum() == 0)) {
-    conectar(ahora_ms);
+  setops::EntradaRed entrada;
+  entrada.conectada = ahora_conectada;
+  entrada.hay_credenciales = hay_credenciales;
+  entrada.portal_manual = portal && portal_manual;
+  entrada.clientes_portal = portal ? WiFi.softAPgetStationNum() : 0;
+  entrada.puede_reiniciar = puede_reiniciar;
+  entrada.ahora_ms = ahora_ms;
+  const setops::AccionRed accion = recuperar.atender(entrada);
+  if (accion == setops::AccionRed::Reintentar) conectar();
+  if (accion == setops::AccionRed::ReiniciarRadio) reiniciar_radio();
+  if (recuperar.toca_guardar() && !almacen::guardar_caida_red(recuperar.ultima())) {
+    Serial.println("[nvs] No se pudo guardar la caída de la WiFi");
   }
+  return accion == setops::AccionRed::ReiniciarPlaca;
 }
 
 bool cambiar_nombre(const std::string& nombre) {
@@ -208,9 +256,15 @@ void cambiar_auth(const std::string& auth) {
   if (mdns_listo) MDNS.addServiceTxt("_setops", "_tcp", "auth", auth.c_str());
 }
 
-bool conectada() { return WiFi.status() == WL_CONNECTED; }
+// El estado que lleva la biblioteca no basta: con algunas desconexiones (AUTH_EXPIRE) se queda en
+// «conectada», y entonces no se reintentaría nunca. Se mira también si hay enlace y dirección.
+bool conectada() {
+  return WiFi.status() == WL_CONNECTED && WiFi.STA.connected() && WiFi.STA.hasIP();
+}
 
 const setops::SeguimientoRed& seguimiento() { return caidas; }
+
+const setops::RecuperacionRed& recuperacion() { return recuperar; }
 
 int rssi_dbm() { return WiFi.RSSI(); }
 

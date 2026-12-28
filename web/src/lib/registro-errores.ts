@@ -7,6 +7,8 @@
 // lleva el resumen, y el registro completo va aparte, en un archivo.
 
 import type { DatabaseSync } from "node:sqlite";
+import { resumenCaidasRed, resumenUltimaLarga } from "./api-estacion/diagnostico-red";
+import type { RedPlaca } from "./api-estacion/tipos";
 import { textoMotivo } from "./arranques";
 import { db as dbCompartida } from "./db";
 import { duracion } from "./duracion";
@@ -14,6 +16,7 @@ import { listarEstaciones, type Estacion } from "./estaciones";
 import { nombreParaArchivo, rangoExportacion, type RangoExportacion } from "./exportar";
 import { formatoFecha } from "./fechas";
 import { VERSION_WEB } from "./novedades";
+import { leerPlaca } from "./placas";
 import { conexionDe, recolector, type EstadoVivo } from "./recolector";
 import { VARIABLES_DESPLIEGUE } from "./variables-despliegue";
 import { zonaHoraria } from "./zona-horaria";
@@ -82,6 +85,8 @@ export interface OpcionesRegistro {
   ahora_s?: number;
   env?: Record<string, string | undefined>;
   vivo?: (id: number) => EstadoVivo | undefined;
+  /** Lo que cada placa cuenta de su WiFi (`redesDeLasCajas`), por el id de la caja. */
+  redes?: ReadonlyMap<number, RedPlaca>;
 }
 
 interface FilaEvento {
@@ -105,6 +110,12 @@ function agrupar(filas: readonly FilaEvento[]): { mensaje: string; gravedad: str
     }
   }
   return [...grupos.values()].sort((a, b) => Number(b.gravedad === "grave") - Number(a.gravedad === "grave") || b.veces - a.veces);
+}
+
+/** La red de cada caja según su ficha, para `componerRegistro`; sin la que no contesta. */
+export async function redesDeLasCajas(db: DatabaseSync = dbCompartida()): Promise<Map<number, RedPlaca>> {
+  const fichas = await Promise.all(listarEstaciones(db).map(async (e) => [e.id, (await leerPlaca(e)).placa.ficha?.red] as const));
+  return new Map(fichas.flatMap(([id, red]) => (red ? [[id, red] as const] : [])));
 }
 
 /** Lanza `Error` con el motivo si las fechas o la caja no valen. */
@@ -179,6 +190,11 @@ export function componerRegistro(p: PeticionRegistro = {}, o: OpcionesRegistro =
       `Firmware ${caja.version_firmware ?? "sin saber"} (API ${caja.version_api ?? "?"}) · ${caja.hardware ?? "placa sin identificar"} · ahora ${conexion}`,
     );
     if (d) resumen.push(`Encendida desde hace ${duracion(vivo!.estado!.uptime_s)}${vivo!.estado!.wifi_rssi_dbm === null ? "" : ` · WiFi ${vivo!.estado!.wifi_rssi_dbm} dBm`}`);
+    const red = o.redes?.get(caja.id);
+    const caidas = red ? resumenCaidasRed(red) : null;
+    const larga = red ? resumenUltimaLarga(red) : null;
+    if (caidas) resumen.push(`Caídas de la WiFi: ${caidas}`);
+    if (larga) resumen.push(`Última caída larga: ${larga}`);
     resumen.push(`Lecturas guardadas: ${lecturas} de ${minutos} minutos`);
     if (motivos.size > 0) resumen.push(`Reinicios: ${[...motivos].map(([m, n]) => `${n} por ${m}`).join("; ")}`);
     if (alertas.length === 0 && malos.length === 0) resumen.push("Sin alertas ni errores en estos días.");

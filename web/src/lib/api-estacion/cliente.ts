@@ -80,6 +80,7 @@ import {
   type NvsPlaca,
   type Pausa,
   type Prueba,
+  type RecuperacionRed,
   type RedPlaca,
   type RegistroArranques,
   type SalidaComposicion,
@@ -369,6 +370,35 @@ function leerCaidasRed(
     ultima_caida_s: ultima === null ? null : enteroNoNegativo(ultima, `${ruta}ultima_caida_s`),
     sin_red_s: enteroNoNegativo(campo(red, "sin_red_s", ruta), `${ruta}sin_red_s`),
     portales_sin_red: enteroNoNegativo(campo(red, "portales_sin_red", ruta), `${ruta}portales_sin_red`),
+  };
+}
+
+/** `red.recuperacion` de `GET /api/placa` (capacidad `recuperacion_red`). */
+function leerRecuperacionRed(red: Record<string, unknown>): RecuperacionRed {
+  const ruta = "red.recuperacion.";
+  const r = objeto(red, "recuperacion", "red.");
+  const cuenta = (o: Record<string, unknown>, nombre: string, donde: string) => enteroNoNegativo(campo(o, nombre, donde), `${donde}${nombre}`);
+  const error = (o: Record<string, unknown>, donde: string) => {
+    if (campo(o, "ultimo_error", donde) === null) return null;
+    const eo = objeto(o, "ultimo_error", donde);
+    return { codigo: cuenta(eo, "codigo", `${donde}ultimo_error.`), clase: texto(eo, "clase", `${donde}ultimo_error.`) };
+  };
+  const l = campo(r, "ultima_larga", ruta) === null ? null : objeto(r, "ultima_larga", ruta);
+  const enLarga = `${ruta}ultima_larga.`;
+  return {
+    reintentos: cuenta(r, "reintentos", ruta),
+    reinicios_radio: cuenta(r, "reinicios_radio", ruta),
+    clientes_portal: cuenta(r, "clientes_portal", ruta),
+    ultimo_error: error(r, ruta),
+    ultima_larga: l && {
+      sin_red_s: cuenta(l, "sin_red_s", enLarga),
+      reintentos: cuenta(l, "reintentos", enLarga),
+      reinicios_radio: cuenta(l, "reinicios_radio", enLarga),
+      reinicios_placa: cuenta(l, "reinicios_placa", enLarga),
+      clientes_portal: cuenta(l, "clientes_portal", enLarga),
+      ultimo_error: error(l, enLarga),
+      resuelta_con: textoONulo(l, "resuelta_con", enLarga),
+    },
   };
 }
 
@@ -1356,6 +1386,7 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
         rssi_dbm: numeroONulo(red, "rssi_dbm", "red."),
         // Opcional: solo con la capacidad `diagnostico_red`, y entonces los cuatro.
         ...("caidas" in red && red.caidas !== null ? leerCaidasRed(red, "red.") : {}),
+        ...("recuperacion" in red && red.recuperacion !== null ? { recuperacion: leerRecuperacionRed(red) } : {}),
       },
       i2c: {
         sda: pin(i2c, "sda", "i2c."),

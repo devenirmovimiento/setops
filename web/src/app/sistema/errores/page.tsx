@@ -7,7 +7,7 @@ import { Seccion } from "@/app/componentes/compartidos";
 import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
 import { listarEstaciones } from "@/lib/estaciones";
 import { formatearDia } from "@/lib/fechas";
-import { CORREO_ERRORES, LARGO_COMENTARIO, componerRegistro, type PeticionRegistro, type Registro } from "@/lib/registro-errores";
+import { CORREO_ERRORES, LARGO_COMENTARIO, componerRegistro, redesDeLasCajas, type PeticionRegistro, type Registro } from "@/lib/registro-errores";
 import { conRutaBase } from "@/lib/ruta-base";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
@@ -30,7 +30,7 @@ export default async function RegistroErrores({ searchParams }: { searchParams?:
   let registro: Registro | null = null;
   let error: string | null = null;
   try {
-    registro = componerRegistro(peticion);
+    registro = componerRegistro(peticion, { redes: await redesDeLasCajas() });
   } catch (e) {
     error = (e as Error).message;
   }

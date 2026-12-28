@@ -5074,6 +5074,7 @@ npm run simulador -- --agua-sin-calibrar --clave-ota una-clave  # las mismas, si
 npm run simulador -- --sin-ph-ec           # firmware anterior al 0.42.0: no conoce las sondas del agua
 npm run simulador -- --sin-luz-apagada     # firmware anterior al 0.43.0: «siempre apagada» enciende la luz 1 min al día
 npm run simulador -- --sin-luz-por-canal   # firmware anterior al 0.44.0: todas las luces siguen el mismo horario
+npm run simulador -- --sin-recuperacion-red # firmware anterior al 0.45.0: la ficha no cuenta los reintentos de la WiFi
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste

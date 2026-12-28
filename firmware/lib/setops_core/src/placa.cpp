@@ -84,6 +84,16 @@ void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
   if (salida.funcion != nullptr) destino["funcion"] = salida.funcion;
 }
 
+void error_red_a_json(uint8_t codigo, JsonObject destino) {
+  if (codigo == ERROR_RED_NINGUNO) {
+    destino["ultimo_error"] = nullptr;
+    return;
+  }
+  JsonObject error = destino["ultimo_error"].to<JsonObject>();
+  error["codigo"] = codigo;
+  error["clase"] = clase_error_red(codigo);
+}
+
 }  // namespace
 
 void SeguimientoRed::actualizar(bool conectada, uint32_t ahora_ms) {
@@ -171,6 +181,26 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     }
     red["sin_red_s"] = ficha.red.sin_red_s;
     red["portales_sin_red"] = ficha.red.portales_sin_red;
+  }
+  if (ficha.red.hay_recuperacion) {
+    JsonObject recuperacion = red["recuperacion"].to<JsonObject>();
+    recuperacion["reintentos"] = ficha.red.reintentos;
+    recuperacion["reinicios_radio"] = ficha.red.reinicios_radio;
+    recuperacion["clientes_portal"] = ficha.red.clientes_portal;
+    error_red_a_json(ficha.red.ultimo_error, recuperacion);
+    if (ficha.red.hay_ultima_larga) {
+      const CaidaRed& caida = ficha.red.ultima_larga;
+      JsonObject ultima = recuperacion["ultima_larga"].to<JsonObject>();
+      ultima["sin_red_s"] = caida.sin_red_s;
+      ultima["reintentos"] = caida.reintentos;
+      ultima["reinicios_radio"] = caida.reinicios_radio;
+      ultima["reinicios_placa"] = caida.reinicios_placa;
+      ultima["clientes_portal"] = caida.clientes_portal;
+      error_red_a_json(caida.ultimo_error, ultima);
+      ultima["resuelta_con"] = id_paso_red(caida.resuelta_con);
+    } else {
+      recuperacion["ultima_larga"] = nullptr;
+    }
   }
 
   JsonObject i2c = destino["i2c"].to<JsonObject>();

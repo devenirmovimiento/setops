@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sin-recuperacion-red] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sondas-agua] [--agua-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -186,6 +186,7 @@ Uso: npm run simulador -- [opciones]
                       enciende 1 min al día como poco). También lo hace --sin-ph-ec.
   --sin-luz-por-canal Imita un firmware anterior al 0.44.0: sin la capacidad «luz_por_canal» (todas
                       las luces siguen el mismo horario). También lo hace --sin-luz-apagada.
+  --sin-recuperacion-red  Imita un firmware anterior al 0.45.0: sin la capacidad «recuperacion_red».
   --sondas-agua       La primera estación lleva una sonda de pH y otra de conductividad en el
                       agua de cultivo: el pH sube 0,1 al día y la conductividad, según se evapora
                       el agua, un 5 % al día a 20 °C («agua nueva» la cambia).
@@ -353,6 +354,7 @@ const { values } = parseArgs({
     "sin-ph-ec": { type: "boolean", default: false },
     "sin-luz-apagada": { type: "boolean", default: false },
     "sin-luz-por-canal": { type: "boolean", default: false },
+    "sin-recuperacion-red": { type: "boolean", default: false },
     "sondas-agua": { type: "boolean", default: false },
     "agua-sin-calibrar": { type: "boolean", default: false },
     "sin-modelos-sensor": { type: "boolean", default: false },
@@ -613,6 +615,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinPhEc: values["sin-ph-ec"],
     sinLuzApagada: values["sin-luz-apagada"],
     sinLuzPorCanal: values["sin-luz-por-canal"],
+    sinRecuperacionRed: values["sin-recuperacion-red"],
     aguaSinCalibrar: values["agua-sin-calibrar"],
     sondasAgua: i === 0 && (values["sondas-agua"] || values["agua-sin-calibrar"]),
     ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),

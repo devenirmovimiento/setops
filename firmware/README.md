@@ -198,8 +198,15 @@ las mismas reglas que el portal y la estación vuelve a anunciarse por mDNS con 
 nuevo sin reiniciarse ni perder la WiFi.
 
 Mientras el portal está abierto la estación sigue midiendo y reintenta la red guardada
-cada 30 s (si nadie está conectado al portal); en cuanto vuelve la WiFi, el portal se
-cierra solo. Un corte del router no desconfigura nada.
+cada 30 s (cada 2 min si hay alguien conectado al portal); en cuanto vuelve la WiFi, el portal
+se cierra solo. Un corte del router no desconfigura nada. Si no vuelve, reinicia la radio a los
+3 min y, como último recurso y solo en un momento seguro, la placa a los 30 min («Volver a la
+WiFi» en [docs/api.md](../docs/api.md); la decisión, en `lib/setops_core/src/recuperacion_red.h`).
+
+**Comprobarlo en una placa** (no se puede en el simulador): 1) enciéndela con el router apagado y
+enciende después el router; 2) lo mismo con un móvil conectado a la red `setops-…`; 3) apaga y
+enciende el router con la placa en marcha. En los tres casos tiene que volver sola, y la ficha de la
+placa decir cómo.
 
 ### Con `secrets.h` (opcional, para el primer arranque)
 

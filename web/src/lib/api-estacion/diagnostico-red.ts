@@ -5,7 +5,7 @@
 // («Caídas de la WiFi» y «Fallos de los sensores»), sin lo que vale cero.
 
 import { duracion } from "../duracion";
-import { TIPOS_FALLO_SENSOR, type FichaPlaca, type IdSensorPlaca, type RedPlaca, type TipoFalloSensor } from "./tipos";
+import { TIPOS_FALLO_SENSOR, type ErrorRed, type FichaPlaca, type IdSensorPlaca, type RedPlaca, type TipoFalloSensor } from "./tipos";
 
 const DESDE_EL_ARRANQUE = "desde el último arranque";
 
@@ -112,6 +112,48 @@ export function resumenCaidasRed(red: RedPlaca): string | null {
   // Con caídas, el total; sin ninguna, solo si la placa tardó en conectar más de un momento.
   if (red.caidas > 0 || red.sin_red_s >= 60) partes.push(`${duracion(red.sin_red_s)} sin WiFi en total`);
   if (red.portales_sin_red > 0) partes.push(`red de configuración abierta ${veces(red.portales_sin_red)}`);
+  const r = red.recuperacion;
+  if (r && r.reintentos > 0) partes.push(r.reintentos === 1 ? "1 reintento" : `${r.reintentos.toLocaleString("es-ES")} reintentos`);
+  if (r && r.reinicios_radio > 0) partes.push(`WiFi reiniciada ${veces(r.reinicios_radio)}`);
+  if (r?.ultimo_error) partes.push(`último error: ${textoErrorRed(r.ultimo_error)}`);
+  return partes.join(" · ");
+}
+
+const CLASES_ERROR: Record<string, string> = {
+  red_no_vista: "no veía la red",
+  clave_rechazada: "el router rechazó la contraseña o no contestó a tiempo",
+  senal_perdida: "perdió la señal del router",
+  router_rechaza: "el router rechazó la conexión",
+  no_empieza: "la placa no pudo empezar el intento",
+};
+
+/** «no veía la red (error 201)». */
+function textoErrorRed(e: ErrorRed): string {
+  const clase = CLASES_ERROR[e.clase];
+  return clase ? `${clase} (error ${e.codigo})` : `error ${e.codigo}`;
+}
+
+const SOLUCIONES: Record<string, string> = {
+  reintento: "volvió al reintentar",
+  reinicio_radio: "volvió al reiniciar la WiFi",
+  reinicio_placa: "volvió al reiniciarse la placa sola",
+  arranque: "volvió al encender la placa otra vez",
+};
+
+/**
+ * La última caída larga en una línea: «40 min sin WiFi; volvió al reiniciar la WiFi · 62 reintentos ·
+ * WiFi reiniciada 8 veces · la placa se reinició 1 vez · 1 aparato en la red de configuración · último
+ * error: no veía la red (error 201)». `null` si la ficha no la trae o no ha habido ninguna.
+ */
+export function resumenUltimaLarga(red: RedPlaca): string | null {
+  const l = red.recuperacion?.ultima_larga;
+  if (!l) return null;
+  const fin = l.resuelta_con === null ? "sigue sin ella" : (SOLUCIONES[l.resuelta_con] ?? "ya volvió");
+  const partes = [`${duracion(l.sin_red_s)} sin WiFi; ${fin}`, l.reintentos === 1 ? "1 reintento" : `${l.reintentos.toLocaleString("es-ES")} reintentos`];
+  if (l.reinicios_radio > 0) partes.push(`WiFi reiniciada ${veces(l.reinicios_radio)}`);
+  if (l.reinicios_placa > 0) partes.push(`la placa se reinició ${veces(l.reinicios_placa)}`);
+  if (l.clientes_portal > 0) partes.push(`${l.clientes_portal === 1 ? "1 aparato" : `${l.clientes_portal} aparatos`} en la red de configuración`);
+  if (l.ultimo_error) partes.push(`último error: ${textoErrorRed(l.ultimo_error)}`);
   return partes.join(" · ");
 }
 
