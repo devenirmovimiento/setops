@@ -10,6 +10,7 @@ import { CAPACIDADES } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones, tieneCapacidad, type Estacion } from "./estaciones";
 import { carpetaFirmware, compararVersiones, firmwareDisponible } from "./firmware-disponible";
+import { firmwareFallido } from "./firmware-fallido";
 import { descargarFirmware } from "./firmware-release";
 import { leerAjusteWeb } from "./informes";
 import { despliegueEnMarcha, lanzarLote, type OpcionesLote } from "./lotes";
@@ -27,7 +28,7 @@ export interface FirmwareParaTodas {
   cajas: Estacion[];
 }
 
-/** El firmware que recibirían todas las cajas atrasadas y cuáles son; `null` si no hay ninguna (o la web no tiene carpeta). */
+/** El firmware que recibirían todas las cajas atrasadas y cuáles son, sin las que ya fallaron con él; `null` si no hay ninguna (o la web no tiene carpeta). */
 export function firmwareParaTodas(db: DatabaseSync = dbCompartida(), env: Entorno = process.env): FirmwareParaTodas | null {
   const carpeta = carpetaFirmware(env);
   if (!carpeta) return null;
@@ -37,7 +38,10 @@ export function firmwareParaTodas(db: DatabaseSync = dbCompartida(), env: Entorn
   const version = descargar ? publicado : local;
   if (version === null) return null;
   const cajas = listarEstaciones(db).filter(
-    (e) => (compararVersiones(e.version_firmware, version) ?? 0) < 0 && (e.capacidades === null || tieneCapacidad(e, CAPACIDADES.ota)),
+    (e) =>
+      (compararVersiones(e.version_firmware, version) ?? 0) < 0 &&
+      (e.capacidades === null || tieneCapacidad(e, CAPACIDADES.ota)) &&
+      !firmwareFallido(e.id, version, db),
   );
   return cajas.length > 0 ? { version, descargar, cajas } : null;
 }

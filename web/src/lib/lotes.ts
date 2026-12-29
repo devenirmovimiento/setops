@@ -23,8 +23,10 @@ import { cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
 import { CAPACIDADES, fueraDeServicio, type Consignas } from "./api-estacion/tipos";
 import { estadoCiclo } from "./ciclo";
 import { cambiosPendientes, camposDe, diferencias, mensajeDeDetalle, valoresDesde } from "./consignas-formulario";
-import { avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCapacidad, type Estacion } from "./estaciones";
+import { anotarEvento } from "./eventos";
+import { actualizarIdentidad, avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCapacidad, type Estacion } from "./estaciones";
 import { actualizacionPara, actualizarAlDisponible, firmwareDisponible, type FirmwareDisponible } from "./firmware-disponible";
+import { consejoDe, entreParentesis, eventoNoArranca, firmwareFallido, motivoDeLaVuelta, textoFirmwareFallido } from "./firmware-fallido";
 import { horarioDePlaca, mismoHorario, textoHorarioLuz } from "./horario-luz";
 import { textoLucesDeCaja, tiposDeLuces } from "./luces-perfil";
 import { cambioDeLuzDePerfil, tieneLuz } from "./luz-caja";
@@ -109,6 +111,7 @@ function motivoOmitir(estacion: Estacion, orden: OrdenLote, vivo: EstadoVivo | u
     if (estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota)) {
       return "Su firmware no se actualiza por WiFi: hay que flashearla una vez por USB.";
     }
+    if (firmwareFallido(estacion.id, disponible.version)) return `${textoFirmwareFallido(disponible.version)} Para insistir, en su página de firmware.`;
     // Reiniciarla quita la pausa: puede haber alguien con las manos dentro (como la actualización sola).
     if (estado?.pausa?.activa) return "Está en pausa de mantenimiento: reiniciarla la quitaría.";
     if (estado?.prueba?.activa) return "Tiene una prueba de salida en marcha.";
@@ -248,7 +251,7 @@ function detalleDe(orden: OrdenLote, disponible: FirmwareDisponible | null): str
  * de funcionar bien). `null` si lo confirma; si no, qué ha pasado: ha vuelto al anterior o ha
  * dejado de responder.
  */
-async function esperarConfirmacion(estacion: Estacion, version: string, o: OpcionesLote): Promise<string | null> {
+async function esperarConfirmacion(estacion: Estacion, version: string, archivo: string, o: OpcionesLote): Promise<string | null> {
   const limite = Date.now() + (o.esperaConfirmacionMs ?? 180_000);
   const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
   let responde = false;
@@ -256,7 +259,12 @@ async function esperarConfirmacion(estacion: Estacion, version: string, o: Opcio
     try {
       const info = await cliente.info();
       responde = true;
-      if (info.version !== version) return `Arrancó con el ${version}, pero en el minuto de prueba ha vuelto al ${info.version}.`;
+      if (info.version !== version) {
+        const motivo = await motivoDeLaVuelta(cliente, info);
+        anotarEvento(estacion.id, eventoNoArranca({ version, vuelveA: info.version, motivo, archivo }));
+        actualizarIdentidad(estacion.id, info);
+        return `Arrancó con el ${version}, pero en el minuto de prueba ha fallado${entreParentesis(motivo)} y la caja ha vuelto sola al ${info.version}. La caja funciona con normalidad.${consejoDe(motivo)}`;
+      }
       if (info.ota?.confirmado) return null;
     } catch (e) {
       if (!(e instanceof ErrorEstacion)) throw e;
@@ -288,11 +296,12 @@ async function pasoFirmware(
     const alDia = buscarEstacion(estacion.id);
     if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});
   }
-  if (!r.ok || !r.versionNueva) return { estado: "fallo", mensaje: r.mensaje, malArranque: r.enviado };
+  if (!r.ok || !r.versionNueva) return { estado: "fallo", mensaje: r.mensaje, malArranque: r.enviado, reintentar: !r.noArranca };
   // La contraseña ha valido.
   if (escrita?.recordar) guardarClaveOta(estacion.id, escrita.clave);
-  const mal = await esperarConfirmacion(estacion, r.versionNueva, o);
-  if (mal) return { estado: "fallo", mensaje: mal, malArranque: true };
+  const mal = await esperarConfirmacion(estacion, r.versionNueva, disponible!.archivo, o);
+  // Una versión que falló en la caja no se le vuelve a ofrecer: no hay nada que reintentar.
+  if (mal) return { estado: "fallo", mensaje: mal, malArranque: true, reintentar: !firmwareFallido(estacion.id, r.versionNueva) };
   return { estado: "hecho", mensaje: `Funciona con el ${r.versionNueva} (antes ${r.versionAnterior}) y ha pasado el minuto de prueba.` };
 }
 

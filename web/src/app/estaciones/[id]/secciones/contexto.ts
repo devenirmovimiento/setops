@@ -20,6 +20,7 @@ import { cultivosEnCurso } from "@/lib/cultivos";
 import { opcionalesDeEstado, recalcularEquipo } from "@/lib/equipo";
 import { pideToken, type Estacion } from "@/lib/estaciones";
 import { actualizacionPara } from "@/lib/firmware-disponible";
+import { firmwareFallido } from "@/lib/firmware-fallido";
 import { RANGOS_HISTORICO, esRangoHistorico, type RangoHistorico } from "@/lib/historico";
 import { estadoMantenimientoEnCache } from "@/lib/mantenimiento";
 import { placaDeLaEstacion } from "@/lib/placa-en-cache";
@@ -53,7 +54,10 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
   // Los cultivos en curso de la caja: primero el que manda en sus consignas.
   const cultivos = cultivosEnCurso(estacion.id);
   const alertas = alertasActivas(estacion.id);
-  const actualizacionPendiente = actualizacionPara(estacion);
+  const masNuevo = actualizacionPara(estacion);
+  // Si esa versión ya falló en esta caja no se ofrece: se dice, y se espera a la siguiente.
+  const firmwareQueFallo = masNuevo ? firmwareFallido(estacion.id, masNuevo.version) : null;
+  const actualizacionPendiente = firmwareQueFallo ? null : masNuevo;
 
   // Lo de la placa («Placa y composición»), leído una sola vez para todas sus secciones: la
   // ficha (caché de un minuto) junto al estado del recolector, su salud de 30 días y su
@@ -158,6 +162,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     fuera: fueraDeServicio(vivo.estado),
     fechaHora: formatoFecha("fechaHora", zona),
     actualizacionPendiente,
+    firmwareQueFallo,
     datosPlaca,
     saludPlaca,
     composicionLeida,

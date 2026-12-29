@@ -21,7 +21,9 @@ import { db as dbCompartida } from "./db";
 import { TEXTO_SOLO_LECTURA, modoDemo } from "./demo";
 import { actualizarIdentidad, buscarEstacion, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento, type NuevoEvento } from "./eventos";
+import { consejoDe, entreParentesis, eventoNoArranca, motivoDeLaVuelta, versionDelArchivo } from "./firmware-fallido";
 import type { Recolector } from "./recolector";
+import { compararVersiones } from "./versiones";
 
 export { TAMANO_MAXIMO_FIRMWARE };
 
@@ -37,6 +39,8 @@ export interface ResultadoActualizacion {
   enviado: boolean;
   versionAnterior?: string;
   versionNueva?: string;
+  /** La caja recibió el firmware, no arrancó bien con él y ha vuelto al anterior. */
+  noArranca?: boolean;
 }
 
 export interface OpcionesActualizacion extends OpcionesEnvioOta {
@@ -265,18 +269,36 @@ export async function actualizarFirmware(
         };
       }
       if (despues.version === antes.version) {
+        const enviada = versionDelArchivo(archivo);
+        const otraVersion = enviada !== null && compararVersiones(enviada, antes.version) !== 0;
+        const motivo = await motivoDeLaVuelta(cliente, despues);
+        const vuelta = { ok: false, enviado: true, versionAnterior: antes.version, versionNueva: despues.version };
+        // Era otra versión, o la placa dice que se ha caído al arrancar: ha vuelto atrás.
+        if (otraVersion || motivo !== null) {
+          anotar(eventoNoArranca({ version: enviada, vuelveA: antes.version, motivo, archivo: archivo.nombre }, { ...datosArchivo, anterior: antes.version }));
+          return {
+            ...vuelta,
+            noArranca: true,
+            mensaje: `El firmware ${enviada ?? `de ${archivo.nombre}`} no ha arrancado bien en «${estacion.nombre}»${entreParentesis(motivo)} y la caja ha vuelto sola al ${antes.version}. La caja funciona con normalidad.${consejoDe(motivo)}`,
+          };
+        }
         anotar({
           tipo: "firmware_web",
           gravedad: "aviso",
-          mensaje: `Firmware ${archivo.nombre} enviado desde la web: la estación se ha reiniciado y sigue con el ${antes.version}`,
-          datos: { ...datosArchivo, resultado: "misma_version", anterior: antes.version, nuevo: despues.version },
+          mensaje:
+            enviada === null
+              ? `Firmware ${archivo.nombre} enviado desde la web: la estación se ha reiniciado y sigue con el ${antes.version}`
+              : `Firmware ${archivo.nombre} enviado desde la web: era la misma versión que ya tenía, la ${antes.version}`,
+          datos: { ...datosArchivo, resultado: "misma_version", version: enviada, anterior: antes.version, nuevo: despues.version },
         });
+        const sigue = `«${estacion.nombre}» se ha reiniciado y sigue con el firmware ${antes.version}`;
         return {
-          ok: false,
-          enviado: true,
-          versionAnterior: antes.version,
-          versionNueva: despues.version,
-          mensaje: `«${estacion.nombre}» se ha reiniciado pero sigue con el firmware ${antes.version}: o el archivo era esa misma versión, o el firmware nuevo no ha arrancado bien y ha vuelto al anterior.`,
+          ...vuelta,
+          mensaje: opciones.reinstalar
+            ? `${sigue}, pero no se ha podido comprobar que haya quedado en la otra partición.`
+            : enviada === null
+              ? `${sigue}: o el archivo era esa misma versión, o el firmware nuevo no ha arrancado bien y ha vuelto al anterior. La caja funciona con normalidad.`
+              : `El archivo era la misma versión que la caja ya tenía: ${sigue}. Para cambiarla, elige el archivo de otra versión.`,
         };
       }
       anotar({

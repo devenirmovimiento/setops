@@ -180,6 +180,37 @@ describe("firmware escalonado", () => {
     expect(sims[1].estacion.version).not.toBe(NUEVA);
   });
 
+  it("si no arranca en la primera, las demás no se tocan, se dice por qué y no se le vuelve a ofrecer a esa", async () => {
+    const antes = sims.map((s) => s.estacion.version);
+    sims[0].estacion.firmwareNoArranca = "panico";
+    const lote = await hacer({ accion: "firmware" }, RAPIDO);
+    expect(estados(lote)).toEqual({ caja1: "fallo", caja2: "omitida", caja3: "omitida" });
+    expect(lote.pasos[0]).toMatchObject({ reintentar: false, mensaje: expect.stringContaining(`El firmware ${NUEVA} no ha arrancado bien en «caja1» (se ha reiniciado por un error interno)`) });
+    expect(lote.pasos[1]).toMatchObject({ reintentar: true, mensaje: expect.stringContaining("«caja1», la primera") });
+    expect(sims.map((s) => s.estacion.version)).toEqual(antes);
+    expect(sims.slice(1).map((s) => s.estacion.bytesOtaRecibidos)).toEqual([0, 0]);
+    const html = renderToStaticMarkup(createElement(ResultadoLote, { lote }));
+    expect(html).toContain(`/sistema/errores?estacion=${idDe("caja1")}&amp;`);
+    expect(html).toContain("No se ha tocado");
+
+    expect((await preverLote({ accion: "firmware" }, cajas())).map((p) => p.omitida)).toEqual([expect.stringContaining("falló en esta caja"), null, null]);
+    expect(firmwareParaTodas()?.cajas.map((e) => e.nombre)).toEqual(["caja2", "caja3"]);
+    // La siguiente versión sí se le ofrece.
+    writeFileSync(path.join(carpeta, "setops-firmware-9.9.10.bin"), imagen("9.9.10"));
+    expect(firmwareParaTodas()).toMatchObject({ version: "9.9.10", cajas: [{ nombre: "caja1" }, { nombre: "caja2" }, { nombre: "caja3" }] });
+  });
+
+  it("si la primera vuelve atrás en el minuto de prueba, tampoco se tocan las demás", async () => {
+    const { lote, fin } = lanzarLote({ accion: "firmware" }, cajas(), RAPIDO)!;
+    await vi.waitFor(() => expect(tipos("caja1")).toContain("firmware_web"), { timeout: 4000 });
+    sims[0].estacion.volverAlAnterior("caida_tension");
+    await fin;
+    expect(estados(lote)).toEqual({ caja1: "fallo", caja2: "omitida", caja3: "omitida" });
+    expect(lote.pasos[0].mensaje).toMatch(/ha fallado \(se ha reiniciado por una caída de tensión\) y la caja ha vuelto sola.*Revisa la alimentación/);
+    expect(lote.pasos[0].reintentar).toBe(false);
+    expect(firmwareParaTodas()?.cajas.map((e) => e.nombre)).toEqual(["caja2", "caja3"]);
+  });
+
   it("la que falla sin llegar a recibir nada no detiene el lote", async () => {
     conMinutoDePrueba();
     guardarClaveOta(idDe("caja1"), "otra-clave-que-no-es", db);

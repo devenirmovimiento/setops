@@ -118,6 +118,12 @@ export async function redesDeLasCajas(db: DatabaseSync = dbCompartida()): Promis
   return new Map(fichas.flatMap(([id, red]) => (red ? [[id, red] as const] : [])));
 }
 
+/** El registro de una caja desde poco antes de un fallo hasta hoy, ya elegido. */
+export function enlaceRegistroErrores(estacionId: number, fallo_s: number, ahora_s: number = Math.floor(Date.now() / 1000), zona: string = zonaHoraria()): string {
+  const dia = (s: number) => rangoExportacion(null, null, zona, s).hasta;
+  return `/sistema/errores?${new URLSearchParams({ estacion: String(estacionId), desde: dia(fallo_s - 3600), hasta: dia(ahora_s) })}`;
+}
+
 /** Lanza `Error` con el motivo si las fechas o la caja no valen. */
 export function componerRegistro(p: PeticionRegistro = {}, o: OpcionesRegistro = {}): Registro {
   const db = o.db ?? dbCompartida();

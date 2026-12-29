@@ -2013,7 +2013,7 @@ quien la tiene delante. No se añaden a `ACCIONES_LOTE` (`src/lib/acciones-lote.
 El **firmware** pide la contraseña de actualización de cada caja que no la tenga guardada; no hay
 una común, y la caja que se quede sin ella no se actualiza. Va **escalonado**: primero una caja y,
 solo cuando ha arrancado con la versión nueva y ha pasado su minuto de prueba, las demás. Si la
-primera recibe el firmware y no queda bien, las demás no se tocan; si ni llega a recibirlo
+primera recibe el firmware y no queda bien, las demás no se tocan (y a ella no se le vuelve a ofrecer esa versión); si ni llega a recibirlo
 (apagada, contraseña mala), la primera pasa a ser la siguiente. Solo hay un despliegue a la vez,
 «No seguir con las que faltan» deja sin empezar las que esperan, y mientras dura el actualizador
 automático no actualiza ninguna. Se ve también en **Sistema › Firmware de las cajas**.
@@ -2946,8 +2946,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   el recolector deja de preguntarle (la subida y el reinicio tardan menos de un minuto);
   después espera hasta 2 min a que vuelva, comprueba la versión nueva con `/api/info`, la
   guarda en la tabla `estaciones` y anota el resultado en los eventos (tipo
-  `firmware_web`: actualizada, rechazada, misma versión —vuelta atrás o el mismo
-  archivo— o sin respuesta). **La contraseña se pide en cada actualización y no se
+  `firmware_web`: actualizada, rechazada, misma versión, no arranca o sin respuesta). Si
+  vuelve con la versión de antes, distingue si el archivo era esa misma o si el nuevo **no ha
+  arrancado bien** y la placa ha vuelto atrás: compara la versión que va dentro del binario (o
+  en su nombre) y mira el motivo del último arranque en `GET /api/registro` (capacidad
+  `registro`; sin ella no se dice el motivo). **La contraseña se pide en cada actualización y no se
   guarda**: no va a la base, ni a los eventos, ni al registro del servidor. El panel
   avisa de que durante la actualización la caja no controla (todo apagado) y de que no
   se debe cortar la alimentación, junto a lo que actualiza: el botón de la versión
@@ -2976,6 +2979,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pendiente y actualiza, de una en una, las que están conectadas y no están en pausa de
   mantenimiento ni con una prueba de salida en marcha. Si un intento falla, deja un evento
   de aviso (`firmware_auto_fallido`) y no lo repite con esa versión hasta pasadas 6 h.
+  **Una versión que no arrancó en una caja no se le vuelve a ofrecer** ni a poner sola
+  (`src/lib/firmware-fallido.ts`, a partir de sus eventos, sin tabla propia; cuenta también la
+  vuelta atrás en el minuto de prueba): sus páginas dicen «El firmware X.Y.Z falló en esta caja; se
+  ofrecerá la siguiente versión» y «Firmware» deja «Intentarlo otra vez» como opción secundaria y
+  un botón al registro de errores con la caja y las fechas puestas. Si otro intento sale bien, se olvida.
   `SETOPS_OTA_AUTO=no` apaga el actualizador (el clic sigue). Para actualizar varias a la vez,
   «Acciones sobre varias cajas». «Sistema» dice qué firmware
   hay disponible. La placa necesita tener una contraseña de actualización: en su portal, o
@@ -5059,6 +5067,7 @@ npm run simulador -- --sensor-deposito     # con flotador en el depósito: «f a
 npm run simulador -- --sin-deposito        # firmware sin sensor de nivel: sin el ajuste deposito_sensor
 npm run simulador -- --sin-ventilador-pwm  # firmware sin potencia regulable del ventilador: sin el ajuste ventilador_potencia_pct
 npm run simulador -- --reles --clave-ota clave-de-prueba  # ventilador y calentador activos a nivel bajo de fábrica; la polaridad se cambia en el panel con esa contraseña
+npm run simulador -- --firmware-no-arranca panico  # el firmware que se le envía no arranca y vuelve al anterior (también perro_guardian y caida_tension)
 npm run simulador -- --sin-polaridad       # firmware que fija la polaridad al compilar: sin el ajuste salidas_activas_bajo
 npm run simulador -- --sonda-sustrato      # con sonda en el sustrato, unos 2,5 °C por encima del aire: «f calor» la sube 12 °C y «f sustrato» la suelta
 npm run simulador -- --sin-rafagas         # firmware anterior a las ráfagas: sin humedad.rafaga_s ni reposo_s
@@ -5678,6 +5687,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
+| `src/lib/firmware-fallido.ts`, `src/lib/versiones.ts` | La versión de un archivo de firmware, por qué no arrancó y si ya falló en esa caja; comparar versiones |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |

@@ -3,6 +3,7 @@ import { EstadoGeneral } from "../../componentes/estado-general";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { textoFirmwareFallido } from "@/lib/firmware-fallido";
 import { seccionesPresentes } from "@/lib/secciones-presentes";
 import { alertasPendientes } from "@/lib/alertas";
 import { vencidosSinPosponer } from "@/lib/mantenimiento";
@@ -99,7 +100,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const estacion = estacionPedida(id);
   if (!estacion) notFound();
   const ctx = await contextoPanel(estacion, pagina, parametros);
-  const { ruta, conexion, ahora, zona, fuera, cultivo, loPide, actualizacionPendiente } = ctx;
+  const { ruta, conexion, ahora, zona, fuera, cultivo, loPide, actualizacionPendiente, firmwareQueFallo } = ctx;
 
   // Las secciones que esta estación no tiene (src/lib/secciones-presentes.ts; el buscador usa
   // las mismas).
@@ -268,6 +269,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           Hay un firmware nuevo para esta estación ({actualizacionPendiente.version}; tiene el{" "}
           {estacion.version_firmware ?? "?"}).{" "}
           <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>Actualizar</Link>
+        </Aviso>
+      ) : firmwareQueFallo ? (
+        <Aviso tono="info" como="p" className="aviso-de-pagina" data-firmware-fallido={firmwareQueFallo.version}>
+          {textoFirmwareFallido(firmwareQueFallo.version)}{" "}
+          <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>Ver qué pasó</Link>
         </Aviso>
       ) : null}
 

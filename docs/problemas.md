@@ -432,8 +432,19 @@ notificaciones»).
 - Un firmware anterior al 0.3.0 no se puede actualizar por WiFi: flashéalo una vez por
   USB con `pio run -e esp32dev -t upload`.
 - La subida se corta: la estación sigue con el firmware anterior sin reiniciar.
-- Vuelve con la versión de antes: puede ser una vuelta atrás (el nuevo se reinició durante
-  la prueba) o el mismo archivo. No la desenchufes ni guardes en el portal en ese minuto.
+- Vuelve con la versión de antes: la web dice cuál de los dos casos es. Si el archivo era la
+  misma versión, no ha cambiado nada. Si «no ha arrancado bien», el firmware nuevo se reinició
+  durante la prueba y la placa volvió sola al anterior, con el que regula con normalidad; entre
+  paréntesis va el motivo que la placa guardó en su registro de arranques (sin la capacidad
+  `registro` no se sabe):
+  - Error interno o se ha quedado colgado: es un fallo de esa versión. Pulsa «Preparar el
+    registro de errores» para enviarlo y espera a la siguiente.
+  - Caída de tensión: revisa el cargador, el cable y las conexiones de 5 V, y luego
+    «Intentarlo otra vez».
+  - Se quedó sin corriente: no la desenchufes ni guardes en el portal en ese minuto.
+- La web ya no ofrece una versión («falló en esta caja; se ofrecerá la siguiente versión»): es
+  la que no arrancó. No se pone sola ni con «Actualizar las N cajas»; se puede repetir en
+  «Firmware» de la estación, con «Intentarlo otra vez».
 
 Origen: [api.md](api.md) («`POST /api/ota`»), [firmware/README.md](../firmware/README.md)
 («Actualizar por WiFi») y [web/README.md](../web/README.md) («Actualizar el firmware»).

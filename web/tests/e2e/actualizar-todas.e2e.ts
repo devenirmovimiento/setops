@@ -100,4 +100,38 @@ describe.skipIf(!navegador)("actualizar todas las cajas", () => {
     await aviso.getByRole("button", { name: /Ahora no/ }).click();
     await aviso.waitFor({ state: "detached" });
   });
+  it("si el firmware no arranca, lo dice y no insiste; sin JavaScript también", { timeout: 90_000 }, async () => {
+    const { sim, id } = e.estaciones.caja1;
+    sim.estacion.paso(120);
+    sim.estacion.firmwareNoArranca = "panico";
+    const contexto = await navegador!.newContext({ locale: "es-ES", viewport: { width: 1280, height: 900 } });
+    const p = await contexto.newPage();
+    await p.goto(`${e.url}/estaciones/${id}/mantenimiento`);
+    const bloque = p.locator('[data-actualizacion="9.9.10"]');
+    await bloque.getByRole("button", { name: "Actualizar a la 9.9.10" }).click();
+    // El mensaje se queda aunque la página se repinte ya con la versión fallida.
+    await bloque.locator('[data-resultado="mal"]').getByText("El firmware 9.9.10 no ha arrancado bien en «caja1» (se ha reiniciado por un error interno)").waitFor({ timeout: 30_000 });
+    await bloque.getByRole("heading", { name: "El firmware 9.9.10 falló en esta caja" }).waitFor();
+    await bloque.getByRole("button", { name: "Intentarlo otra vez" }).waitFor();
+    await mirar(p, "firmware-fallido");
+    if (carpeta) {
+      await p.setViewportSize({ width: 390, height: 900 });
+      await bloque.screenshot({ path: `${carpeta}/firmware-fallido-bloque-390.png` });
+      await p.setViewportSize({ width: 1280, height: 900 });
+    }
+
+    const sinJs = await (await navegador!.newContext({ locale: "es-ES", javaScriptEnabled: false })).newPage();
+    await sinJs.goto(`${e.url}/estaciones/${id}`);
+    expect(await sinJs.locator("[data-firmware-fallido]").innerText()).toContain("El firmware 9.9.10 falló en esta caja; se ofrecerá la siguiente versión.");
+    await sinJs.goto(`${e.url}/estaciones/${id}/mantenimiento`);
+    await sinJs.locator("[data-registro-errores]").first().click();
+    await sinJs.waitForURL(/\/sistema\/errores\?estacion=/);
+    expect(await sinJs.locator('select[name="estacion"]').inputValue()).toBe(String(id));
+    expect(await sinJs.locator("main").innerText()).toContain("El firmware 9.9.10 no ha arrancado bien");
+
+    // La siguiente versión sí se ofrece.
+    ofrecer("9.9.11");
+    await p.goto(`${e.url}/estaciones/${id}/mantenimiento`);
+    await p.getByRole("button", { name: "Actualizar a la 9.9.11" }).waitFor();
+  });
 });

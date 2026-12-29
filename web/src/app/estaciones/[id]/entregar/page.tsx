@@ -22,6 +22,7 @@ import { nombresSensoresDelBus } from "@/lib/equipo";
 import { FORMA_NIVEL } from "@/lib/estado-general";
 import { buscarEstacion, clienteDe, type Estacion } from "@/lib/estaciones";
 import { firmwareDisponible } from "@/lib/firmware-disponible";
+import { firmwareFallido } from "@/lib/firmware-fallido";
 import { TIMEOUT_PETICION_MS } from "@/lib/recolector";
 import { conRutaBase } from "@/lib/ruta-base";
 import { pestanasEstacion, rutaSeccion } from "@/lib/secciones-estacion";
@@ -151,9 +152,13 @@ function AccionFirmware({ estacion, fase }: { estacion: Estacion; fase: FaseFirm
       </>
     );
   }
+  const fallo = segunda ? null : firmwareFallido(estacion.id, fase.publicada);
   return (
     <>
       {porQue}
+      {fallo ? (
+        <p data-firmware-fallido={fallo.version}>El firmware {fallo.version} ya falló en esta caja: espera a la siguiente versión.</p>
+      ) : null}
       <form action={pasadaFirmware} className="formulario-paso" data-formulario={segunda ? "reinstalar" : "actualizar"}>
         <input type="hidden" name="estacion_id" value={estacion.id} />
         <input type="hidden" name="orden" value={segunda ? "reinstalar" : "actualizar"} />
@@ -161,8 +166,8 @@ function AccionFirmware({ estacion, fase }: { estacion: Estacion; fase: FaseFirm
         <p className="meta">
           Mientras se actualiza la caja no regula; tarda un par de minutos y vuelve sola. No la desenchufes.
         </p>
-        <BotonPaso data-accion-firmware={segunda ? "reinstalar" : "actualizar"}>
-          {segunda ? `Segunda pasada: volver a instalar el ${fase.publicada}` : `Actualizar al ${fase.publicada} (primera pasada)`}
+        <BotonPaso variante={fallo ? "secundario" : "primario"} data-accion-firmware={segunda ? "reinstalar" : "actualizar"}>
+          {fallo ? "Intentarlo otra vez" : segunda ? `Segunda pasada: volver a instalar el ${fase.publicada}` : `Actualizar al ${fase.publicada} (primera pasada)`}
         </BotonPaso>
       </form>
     </>
