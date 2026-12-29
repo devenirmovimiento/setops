@@ -685,6 +685,8 @@ export interface DatosActividadExplorador {
   cultivo: Cultivo | null;
   rango: Ventana;
   visible: Ventana;
+  /** Las cajas que se ven y en qué ratos (para saber qué magnitudes tienen datos). */
+  vistas: { id: number; tramos: Ventana[] }[];
   /** Una por caja: las elegidas, o las del cultivo (cada una durante su estancia). */
   cajas: { id: number; nombre: string; actividad: ActividadEstacion }[];
   /** Con un cultivo: lo que le toca de cada caja en lo visible, repartido. */
@@ -708,6 +710,7 @@ export function cargarActividadExplorador(
     cultivo,
     rango: r.rango,
     visible,
+    vistas: r.cajas,
     cajas: r.cajas.map((c) => ({ id: c.id, nombre: nombreDe(c.id), actividad: actividadDeTramos(c.id, c.tramos, visible, { db, zona }) })),
     consumoCultivo: cultivo
       ? consumoDeCultivo(cultivo.id, { db, zona, desde_s: visible.desde_s, hasta_s: visible.hasta_s, ahora_s: r.ahora_s })

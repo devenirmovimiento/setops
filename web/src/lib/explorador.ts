@@ -320,6 +320,50 @@ export function maximoQueVentila(puntos: PuntoHistorico[], magnitud: IdSerie): P
   return maximos.some((m) => m.v !== null) ? maximos : null;
 }
 
+/** Un límite dibujado una vez: sus puntos y las series (por su posición) que lo comparten. */
+export interface LimiteComun {
+  puntos: PuntoConsigna[];
+  series: number[];
+}
+
+/**
+ * Los límites de varias cajas sin repetir: las que tuvieron los mismos valores, en el mismo orden
+ * y sin contradecirse en ningún instante, comparten uno. Una a la que le faltan lecturas de un
+ * rato no lo parte: vale lo que dicen las demás. Las series sin límite no salen.
+ */
+export function agruparLimites(porSerie: readonly (PuntoConsigna[] | null)[]): LimiteComun[] {
+  const valor = (p: PuntoConsigna) => `${p.arriba.toFixed(2)}|${p.abajo.toFixed(2)}`;
+  const grupos: { clave: string; porT: Map<number, PuntoConsigna>; series: number[] }[] = [];
+  porSerie.forEach((puntos, i) => {
+    const valores = (puntos ?? []).flatMap((p) => (p.v === null ? [] : [valor(p)]));
+    if (!puntos || valores.length === 0) return;
+    const clave = valores.filter((v, j) => v !== valores[j - 1]).join(" ");
+    const choca = (otro: Map<number, PuntoConsigna>) =>
+      puntos.some((p) => {
+        const suyo = otro.get(p.t);
+        return p.v !== null && suyo !== undefined && suyo.v !== null && valor(suyo) !== valor(p);
+      });
+    let grupo = grupos.find((g) => g.clave === clave && !choca(g.porT));
+    if (!grupo) grupos.push((grupo = { clave, porT: new Map(), series: [] }));
+    grupo.series.push(i);
+    for (const p of puntos) if ((grupo.porT.get(p.t)?.v ?? null) === null) grupo.porT.set(p.t, p);
+  });
+  return grupos.map((g) => ({ puntos: [...g.porT.values()].sort((a, b) => a.t - b.t), series: g.series }));
+}
+
+/**
+ * Los nombres de las cajas de un límite en `maximo` letras como mucho: todos si caben, y si no, el
+ * primero (recortado si hace falta) y cuántas más.
+ */
+export function nombresDeLimite(nombres: readonly string[], maximo: number): string {
+  const todos = nombres.join(", ");
+  if ([...todos].length <= maximo) return todos;
+  const cola = nombres.length > 1 ? ` y ${nombres.length - 1} más` : "";
+  const letras = [...nombres[0]];
+  const hueco = Math.max(4, maximo - cola.length);
+  return (letras.length > hueco ? `${letras.slice(0, hueco - 1).join("")}…` : nombres[0]) + cola;
+}
+
 /**
  * Los valores que tiene que abarcar el eje Y para dibujar una magnitud de una caja: la serie,
  * su banda mín–máx (si la trae) y, con `conConsigna`, la consigna. La página junta los de

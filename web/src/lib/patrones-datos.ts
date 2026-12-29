@@ -224,6 +224,8 @@ export interface DatosPatrones {
   rango: Ventana;
   /** Lo que se enseña: el rango, o el tramo acercado si la dirección trae uno. */
   visible: Ventana;
+  /** Las cajas que se ven y en qué ratos (para saber qué magnitudes tienen datos). */
+  vistas: { id: number; tramos: Ventana[] }[];
   /** Hay algo que enseñar (alguna caja). */
   hayCajas: boolean;
   /** Una entrada por magnitud elegida que tenga estas vistas. */
@@ -250,7 +252,7 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
   // El CO₂ de una caja sin sensor (y sin datos de cuando lo llevara) no tiene vista.
   const conVista = (magnitud: IdMagnitud, cajas: number[], hayDatos: boolean) =>
     magnitud !== "co2" || hayDatos || cajas.length === 0 || cajas.some((id) => estacionConCo2(id, false, db));
-  const base = { estado, estaciones: r.estaciones, origen: r.origen, salidas: r.salidas, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
+  const base = { estado, estaciones: r.estaciones, origen: r.origen, salidas: r.salidas, cultivo, rango: r.rango, visible, vistas: r.cajas, hayCajas: r.cajas.length > 0, avisos: r.avisos };
 
   if (estado.tipo === "distribucion") {
     // De quién es cada histograma: de cada caja, o de cada fase del cultivo.
