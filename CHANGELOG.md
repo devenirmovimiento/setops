@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.39.0 — 2026-12-29
+
 - (web) **En el móvil, el Panel empieza por cómo están las cajas.** Una línea por caja con su estado, humedad, CO₂ y
   temperatura, que lleva a su «Ahora»; lo que está fuera de consigna va marcado con ▼ o ▲ y una caja sin conexión no
   enseña cifras viejas. Con más de seis cajas salen las tres más urgentes y la cuenta de las demás («y 24 en
