@@ -359,7 +359,7 @@ export function Navegacion({
             {e.texto}
           </span>
           {e.insignia ? (
-            <span className="insignia-nav" data-insignia={e.insignia.urgente ? "urgente" : "hoy"}>
+            <span className="insignia-nav" data-insignia={e.insignia.urgente ? "urgente" : "aviso"}>
               <span aria-hidden="true">{e.insignia.texto}</span>
               <span className="solo-lector">{e.insignia.etiqueta}</span>
             </span>
@@ -504,7 +504,7 @@ export function Navegacion({
                                   </span>
                                   <span className="solo-lector">{z.total === 1 ? ", 1 caja" : `, ${z.total} cajas`}</span>
                                   {z.insignia && z.plegado ? (
-                                    <span className="insignia-nav" data-insignia={z.insignia.urgente ? "urgente" : "hoy"}>
+                                    <span className="insignia-nav" data-insignia={z.insignia.urgente ? "urgente" : "aviso"}>
                                       <span aria-hidden="true">{z.insignia.texto}</span>
                                       <span className="solo-lector">, {z.insignia.etiqueta}</span>
                                     </span>

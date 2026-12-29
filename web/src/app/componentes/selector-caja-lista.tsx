@@ -54,7 +54,7 @@ export function ListaSelectorCaja({
                   <Link href={c.href} className="selector-caja-enlace" data-caja-selector={c.id}>
                     <span className="selector-caja-nombre">{c.nombre}</span>
                     {c.insignia ? (
-                      <span className="insignia-nav" data-insignia={c.insignia.urgente ? "urgente" : "hoy"}>
+                      <span className="insignia-nav" data-insignia={c.insignia.urgente ? "urgente" : "aviso"}>
                         <span aria-hidden="true">{c.insignia.texto}</span>
                         <span className="solo-lector">{c.insignia.etiqueta}</span>
                       </span>

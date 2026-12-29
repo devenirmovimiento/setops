@@ -76,6 +76,7 @@ import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
 import { EstadoConexion } from "./componentes/avisos";
+import { FechaTarea } from "./componentes/fecha-tarea";
 import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "./componentes/compartidos";
 import { GeneradorPared } from "./componentes/generador-pared";
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
@@ -93,7 +94,7 @@ import { BotonHecha } from "./componentes/formulario-tarea";
 import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
 import { completar, completarConMantenimiento, posponer } from "./tareas/acciones";
-import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueTocan, textoResumenTareas, textoVence, TIPOS_TAREA } from "@/lib/tareas";
+import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueTocan, textoResumenTareas, textoVence, textoVenceSinEstado, TIPOS_TAREA } from "@/lib/tareas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
 import { Tarjeta, type VarianteTarjeta } from "./componentes/tarjeta";
@@ -748,10 +749,11 @@ function etiquetaDe(e: ElementoQueToca): string {
 function ColaQueToca({ cola, enMovil, ahora_s, zona }: { cola: ElementoQueToca[]; enMovil: number; ahora_s: number; zona: string }) {
   const grupos = gruposQueToca(cola);
   const demas = new Set(cola.slice(enMovil));
+  // Con rótulo, «Tareas vencidas» y «Para hoy» ya dicen lo que diría la insignia de cada fila.
   const lista = (elementos: ElementoQueToca[], idTitulo?: string) => (
     <ol className="cola-que-toca lista-limpia" aria-labelledby={idTitulo}>
       {elementos.map((e) => (
-        <ElementoCola key={e.clave} e={e} demas={demas.has(e)} ahora_s={ahora_s} zona={zona} />
+        <ElementoCola key={e.clave} e={e} demas={demas.has(e)} conRotulo={idTitulo !== undefined} ahora_s={ahora_s} zona={zona} />
       ))}
     </ol>
   );
@@ -771,7 +773,7 @@ function ColaQueToca({ cola, enMovil, ahora_s, zona }: { cola: ElementoQueToca[]
 }
 
 /** Un elemento de «Qué toca ahora», con sus acciones: formularios y enlaces, sin JavaScript. */
-function ElementoCola({ e, demas, ahora_s, zona }: { e: ElementoQueToca; demas: boolean; ahora_s: number; zona: string }) {
+function ElementoCola({ e, demas, conRotulo, ahora_s, zona }: { e: ElementoQueToca; demas: boolean; conRotulo: boolean; ahora_s: number; zona: string }) {
   const t = e.tarea;
   return (
     <li className={demas ? "que-toca que-toca-mas" : "que-toca"} data-que-toca={e.tipo} data-gravedad={e.gravedad} data-clave={e.clave} data-tarea={t?.id}>
@@ -788,9 +790,13 @@ function ElementoCola({ e, demas, ahora_s, zona }: { e: ElementoQueToca; demas: 
       )}
       <div className="que-toca-cuerpo">
         <p>
-          <Chip tono={TONO_GRAVEDAD[e.gravedad]} className="que-toca-etiqueta">
-            {etiquetaDe(e)}
-          </Chip>{" "}
+          {t && conRotulo ? null : (
+            <>
+              <Chip tono={TONO_GRAVEDAD[e.gravedad]} className="que-toca-etiqueta">
+                {etiquetaDe(e)}
+              </Chip>{" "}
+            </>
+          )}
           <strong>{e.titulo}</strong>
         </p>
         <p className="meta">
@@ -798,7 +804,8 @@ function ElementoCola({ e, demas, ahora_s, zona }: { e: ElementoQueToca; demas: 
           {e.caja && (e.detalle || t || e.desde !== null) ? " · " : null}
           {t ? (
             <>
-              {TIPOS_TAREA[t.tipo]} · {textoVence(t, ahora_s, zona)}
+              {TIPOS_TAREA[t.tipo]} ·{" "}
+              <FechaTarea urgencia={e.vencida ? "vencida" : "hoy"}>{(conRotulo ? textoVenceSinEstado : textoVence)(t, ahora_s, zona)}</FechaTarea>
               {t.cultivo_nombre ? ` · ${t.cultivo_nombre}` : ""}
             </>
           ) : (

@@ -30,6 +30,7 @@ import { AyudaTermino } from "./ayuda-termino";
 import { CamposCantidad } from "./formularios-cultivo";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { FechaTarea } from "./fecha-tarea";
 import { Tarjeta } from "./tarjeta";
 import { useAccionFormulario } from "./usar-accion-formulario";
 import { TIPO_POR_DEFECTO, mayuscula, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
@@ -230,7 +231,7 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
               <div className="texto-tarea-rapida">
                 <strong>{t.titulo}</strong>
                 <span className="meta">
-                  {t.cuando}
+                  <FechaTarea urgencia={t.vencida ? "vencida" : "hoy"}>{t.cuando}</FechaTarea>
                   {t.deQue ? ` · ${t.deQue}` : ""}
                 </span>
               </div>

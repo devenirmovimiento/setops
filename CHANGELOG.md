@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Una tarea vencida se ve igual en toda la web, y el rojo queda para lo grave.** Va en ámbar en el Panel, Tareas,
+  el cultivo, el calendario, la pared, las acciones rápidas y el contador de la barra. En Tareas, la tarjeta es normal y
+  el color va solo en la fecha («vencida hace 3 días»). En «Qué toca ahora», las filas de «Tareas vencidas» y «Para hoy»
+  ya no repiten la insignia de su grupo.
 - (web) **En el móvil, los enlaces de una frase ya no separan los renglones.** «Cultivo en curso: Shiitake · día 21…» o
   «caja2 · Cultivo · vencida hace 3 días» se leen con la misma distancia entre líneas, y dos enlaces seguidos no se
   pisan. Los que son la acción de su línea («Ver el diario», «Todas las tareas») siguen midiendo 44 px.

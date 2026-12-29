@@ -396,8 +396,8 @@ a.marca {
   font-variant-numeric: tabular-nums;
 }
 
-/* Contador de una entrada (el de «Tareas»: vencidas o para hoy), al final de su fila. Rojo si
-   alguna está vencida; ámbar si solo hay de hoy. */
+/* Contador de una entrada, al final de su fila. En ámbar, el de «Tareas» (vencidas o para hoy) y
+   el de alertas de aviso; en rojo, solo si hay alguna alerta grave. */
 .insignia-nav {
   margin-left: auto;
   min-width: var(--alto-contador);

@@ -603,6 +603,11 @@ export function textoVence(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: s
   return `el ${f.format(new Date(tarea.vence * 1000))}`;
 }
 
+/** Como `textoVence`, donde ya se dice que está vencida (bajo «Tareas vencidas»): «ayer», «hace 3 días». */
+export function textoVenceSinEstado(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: string): string {
+  return textoVence(tarea, ahora_s, zona).replace(/^vencida /, "");
+}
+
 /** `AAAA-MM-DD` del día de `t_s` en `zona`, para un `<input type="date">`. */
 export function fechaParaCampo(t_s: number, zona: string): string {
   const p = partesLocales(t_s, zona);

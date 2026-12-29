@@ -74,7 +74,7 @@ import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import type { DatosCaja } from "@/app/panel-inicio";
 import { createElement } from "react";
 import { crearCultivoConReceta, guardarReceta } from "@/lib/recetas";
-import { inicioDelDia } from "@/lib/tareas";
+import { inicioDelDia, sumarDias } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
 const H = 3600;
@@ -177,7 +177,7 @@ describe("panel de inicio como cuadro de mandos", () => {
   it("la cola va en grupos con su rótulo: urgente, las cajas, tareas vencidas y para hoy", async () => {
     alerta(caja2, "humedad", "Humedad baja en caja2");
     alerta(caja1, "tiempo_maximo", "Atomizador al máximo", "grave");
-    const vencida = tarea("Girar los bloques", ahora() - 3 * 86_400, { cultivo: lote });
+    const vencida = tarea("Girar los bloques", sumarDias(ahora(), -3, zonaHoraria()), { cultivo: lote });
     const deHoy = tarea("Revisar el depósito", inicioDelDia(ahora(), zonaHoraria()));
     const cola = seccion(await pintar(), "que-toca");
     const grupos = [...cola.matchAll(/data-grupo-que-toca="([^"]+)"/g)].map((m) => m[1]);
@@ -191,8 +191,23 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(urgente).not.toContain("Humedad baja");
     const vencidas = /data-grupo-que-toca="vencidas"[\s\S]*?<\/ol>/.exec(cola)?.[0] ?? "";
     expect(vencidas).toContain(`data-clave="tarea:${vencida}" data-tarea="${vencida}"`);
+    // El rótulo ya dice que están vencidas: la fila, solo desde cuándo, en el tono de aviso.
+    expect(vencidas).not.toContain("Tarea vencida");
+    expect(vencidas).toContain('data-vence="vencida">hace 3 días</span>');
     const hoy = /data-grupo-que-toca="hoy"[\s\S]*?<\/ol>/.exec(cola)?.[0] ?? "";
     expect(hoy).toContain(`data-clave="tarea:${deHoy}" data-tarea="${deHoy}"`);
+    expect(hoy).not.toContain("Tarea de hoy");
+  });
+
+  it("con solo tareas vencidas, sin rótulo, cada fila dice que lo está, de la más vencida a la menos", async () => {
+    const ayer = tarea("Regar", sumarDias(ahora(), -1, zonaHoraria()));
+    const vieja = tarea("Girar los bloques", sumarDias(ahora(), -22, zonaHoraria()));
+    const cola = seccion(await pintar(), "que-toca");
+    expect(cola).not.toContain("<h3");
+    expect(cola.match(/Tarea vencida/g)).toHaveLength(2);
+    expect([...cola.matchAll(/data-clave="tarea:(\d+)"/g)].map((m) => Number(m[1]))).toEqual([vieja, ayer]);
+    expect(cola).toContain("vencida hace 22 días");
+    expect(cola).toContain("vencida ayer");
   });
 
   it("con un solo grupo, la lista va sin rótulo", async () => {
