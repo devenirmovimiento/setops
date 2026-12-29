@@ -106,12 +106,9 @@
 
 /* Barra de avance de una fase, bajo su nombre en las listas. */
 .progreso-fase {
-  display: block;
-  width: 100%;
-  max-width: 10rem;
-  height: 0.4rem;
+  width: 10rem;
+  max-width: 100%;
   margin-top: var(--espacio-1);
-  accent-color: var(--acento);
 }
 
 @container contenido (width <= 40rem) {

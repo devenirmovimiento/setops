@@ -57,6 +57,18 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope; tope menor, su hueco es de 13 unidades",
   },
   {
+    selector: ".grafica .rotulo-limite",
+    propiedad: "font-size",
+    valor: "clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 13px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px, con tope; tope menor, los rótulos se apilan cada 14 unidades",
+  },
+  {
+    selector: ".marca-grafica .numero-marca",
+    propiedad: "font-size",
+    valor: "clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 13px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px, con tope; tope menor, dos marcas pueden estar a 18 unidades",
+  },
+  {
     selector: ".grafica .nombre-serie",
     propiedad: "font-size",
     valor: "clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 16px)",

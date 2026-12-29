@@ -24,7 +24,9 @@ export function CatalogoGraficaExplorador() {
           caja, la del explorador de <code>/graficas</code>. Si los puntos traen su mínimo y su máximo (la vista por
           defecto), cada caja es su media con una banda tenue del mínimo al máximo (<code>BandaExtremos</code>), por
           encima de la consigna. Cada caja se distingue por el trazo y el marcador de su línea además del color, la
-          leyenda va dentro del SVG y las marcas del periodo son líneas verticales con su texto. Con{" "}
+          leyenda va dentro del SVG y las marcas del periodo son líneas verticales con su texto (las alertas pegadas, en
+          una con su número). Cada límite dice de qué caja es al final de su línea (<code>RotulosLimite</code>); el que
+          comparten varias se dibuja una vez, con sus nombres. Con{" "}
           <code>dominio</code> comparte la escala con otras gráficas de la magnitud, con <code>cursor</code> marca el
           instante que se lee en las demás de su grupo y con <code>hrefZoom</code> se acerca arrastrando; con <code>sola</code> (una gráfica sola en
           su sección) lleva además un dibujo panorámico que en una pantalla ancha llena la fila; debajo, la

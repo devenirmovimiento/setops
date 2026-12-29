@@ -22,6 +22,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { anotar, crearCultivo, eliminarAnotacion, moverCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import {
+  agruparLimites,
+  nombresDeLimite,
   ESTILOS_SERIE,
   IDS_MAGNITUD,
   MAGNITUDES,
@@ -1005,7 +1007,9 @@ describe("página /graficas", () => {
     expect(ajustes).toMatch(/data-opcion="salida:atomizador_c" data-puesta=""/);
     expect(ajustes).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad,salida:atomizador_c,salida:luz&amp;r=24h"`);
     expect(ajustes).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad&amp;r=24h"`);
-    expect(ajustes.indexOf('data-opcion="calentador"')).toBeLessThan(ajustes.indexOf('data-opcion="salida:atomizador_c"'));
+    expect(ajustes.indexOf('data-opcion="ventilador"')).toBeLessThan(ajustes.indexOf('data-opcion="salida:atomizador_c"'));
+    // El calentador, sin actividad guardada en ninguna de las dos, va detrás, en «Más magnitudes».
+    expect(ajustes.indexOf('data-opcion="calentador"')).toBeGreaterThan(ajustes.indexOf("data-mas-magnitudes"));
     // Al quitar la caja que la tiene, la serie se va con ella.
     const sinCaja1 = await pagina({ e: String(caja2), m: "humedad,salida:atomizador_c" });
     expect(figuras(sinCaja1).map((f) => /data-magnitud="([^"]+)"/.exec(f)?.[1])).toEqual(["humedad"]);
@@ -1027,6 +1031,121 @@ describe("página /graficas", () => {
     expect(csv[0]).toBe("fecha_hora,estacion,humedad_pct,salida_atomizador_c_pct");
     expect(csv[1]).toBe("2026-12-04T06:00:00+01:00,caja1,88,25");
     expect(csv[2]).toBe("2026-12-04T06:00:00+01:00,caja2 <b>,93,");
+  });
+
+  describe("elegir entre lo que tiene datos", () => {
+    const partes = (html: string) => {
+      const ajustes = html.slice(html.indexOf("data-ajustes-rapidos"), html.indexOf('id="intro"'));
+      const corte = ajustes.indexOf("data-mas-magnitudes");
+      const opciones = (h: string) => [...h.matchAll(/data-opcion="([^"]+)"/g)].map((m) => m[1]);
+      return { aLaVista: opciones(ajustes.slice(0, corte)), mas: ajustes.slice(corte), enMas: opciones(ajustes.slice(corte)) };
+    };
+
+    it("lo que ninguna caja mide va tras «Más magnitudes», con su motivo y su enlace; las salidas, en su grupo", async () => {
+      const html = await pagina();
+      const { aLaVista, mas, enMas } = partes(html);
+      expect(aLaVista).toEqual(expect.arrayContaining(["humedad", "temperatura", "co2", "vpd", "rocio", "ventilador"]));
+      for (const m of ["ph", "ec", "luz", "suelo_1", "calentador"]) {
+        expect(aLaVista).not.toContain(m);
+        expect(enMas).toContain(m);
+      }
+      expect(mas).toContain("Sin su sensor en estas cajas:");
+      expect(mas).toContain("Salidas sin actividad guardada en el periodo que se ve:");
+      expect(mas).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad,temperatura,co2,ph&amp;r=24h"`);
+      expect(html).toMatch(/<nav[^>]*aria-label="Actividad de las salidas"/);
+    });
+
+    it("una que ya está en la dirección se ve siempre, también sin datos", async () => {
+      const { aLaVista, enMas } = partes(await pagina({ m: "humedad,ph,calentador" }));
+      expect(aLaVista).toEqual(expect.arrayContaining(["ph", "calentador"]));
+      expect(enMas).not.toContain("ph");
+      expect(enMas).toContain("ec");
+    });
+
+    it("basta con que una de las cajas la mida, y solo cuenta el periodo que se ve", async () => {
+      const { db } = await import("@/lib/db");
+      db().prepare("UPDATE lecturas SET ph = 6 WHERE estacion_id = ? AND ts < ?").run(caja2, AHORA - 5 * HORA);
+      expect(partes(await pagina()).aLaVista).toContain("ph");
+      expect(partes(await pagina({ e: String(caja1) })).enMas).toContain("ph");
+      expect(partes(await pagina({ z: `${AHORA - 2 * HORA}-${AHORA - HORA}` })).enMas).toContain("ph");
+      // El micelio no va en los puntos: se mira aparte.
+      expect(partes(await pagina()).enMas).toContain("micelio");
+      db().prepare("INSERT INTO micelio_hora (estacion_id, hora, pendiente_ppm_min) VALUES (?, ?, 3)").run(caja1, AHORA - 3 * HORA);
+      expect(partes(await pagina()).aLaVista).toContain("micelio");
+      db().exec("DELETE FROM micelio_hora");
+    });
+
+    it("en el mapa de calor se sabe por los resúmenes por hora y los minutos que aún no están en ellos", async () => {
+      const { db } = await import("@/lib/db");
+      const { agregarHoras } = await import("@/lib/historico");
+      db().exec("UPDATE lecturas SET co2_ppm = NULL");
+      expect(partes(await pagina({ tipo: "calor", m: "humedad" })).enMas).toEqual(["co2"]);
+      db().prepare("UPDATE lecturas SET co2_ppm = 700 WHERE estacion_id = ? AND ts >= ?").run(caja1, AHORA - 300);
+      expect(partes(await pagina({ tipo: "calor", m: "humedad" })).aLaVista).toContain("co2");
+      // Con las horas resumidas y sin sus minutos (la retención), sigue saliendo.
+      agregarHoras(caja1, AHORA - 6 * HORA, AHORA, AHORA, db());
+      db().exec("DELETE FROM lecturas");
+      expect(partes(await pagina({ tipo: "calor", m: "humedad" })).aLaVista).toContain("co2");
+    });
+
+    it("el panel «Configurar» reparte igual sus casillas", async () => {
+      const panel = await pagina({ panel: "configurar" });
+      const formulario = panel.slice(panel.indexOf("formulario-explorador"));
+      const corte = formulario.indexOf("data-mas-magnitudes");
+      expect(formulario.indexOf('name="m" value="ph"')).toBeGreaterThan(corte);
+      expect(formulario.indexOf('name="m" value="vpd"')).toBeLessThan(corte);
+    });
+  });
+
+  describe("de qué caja es cada límite", () => {
+    const rotulos = (f: string) => [...f.split("</svg>")[0].matchAll(/data-limite="(\w+)"[^>]*><title>([^<]*)</g)].map((m) => `${m[1]}: ${m[2]}`);
+
+    it("cada máximo distinto lleva el nombre de su caja; el que comparten es una línea que las nombra", async () => {
+      const { db } = await import("@/lib/db");
+      const igual = figuras(await pagina())[2];
+      expect(igual.split("</svg>")[0].match(/data-consigna="maximo"/g)).toHaveLength(1);
+      expect(rotulos(igual)).toEqual(["maximo: máx. 800 ppm: caja1, caja2 &lt;b&gt;"]);
+      db().prepare("UPDATE lecturas SET co2_maximo_ppm = 1000 WHERE estacion_id = ?").run(caja2);
+      const distintos = figuras(await pagina())[2];
+      expect(distintos.split("</svg>")[0].match(/data-consigna="maximo"/g)).toHaveLength(2);
+      expect(rotulos(distintos).sort()).toEqual(["maximo: máx. 1000 ppm: caja2 &lt;b&gt;", "maximo: máx. 800 ppm: caja1"]);
+      expect(distintos).toContain("Máximo de 800 ppm al final de lo que se ve: caja1.");
+      // Con una caja sola, o sin la consigna, no hay nada que rotular.
+      expect(rotulos(figuras(await pagina({ e: String(caja1) }))[2])).toEqual([]);
+      expect(rotulos(figuras(await pagina({ consigna: "no" }))[2])).toEqual([]);
+    });
+
+    it("agrupa por valores y no por huecos, y no junta lo que se contradice", () => {
+      const p = (t: number, v: number | null) => ({ t, v, arriba: v ?? 0, abajo: v ?? 0 });
+      const series = (a: ReturnType<typeof agruparLimites>) => a.map((g) => g.series);
+      expect(series(agruparLimites([[p(0, 75), p(1, 75)], [p(0, null), p(1, 75)], [p(0, 70)], null, [p(0, null)]]))).toEqual([[0, 1], [2]]);
+      // Mismos valores, pero cambiaron en momentos distintos.
+      expect(series(agruparLimites([[p(0, 70), p(1, 75), p(2, 75)], [p(0, 70), p(1, 70), p(2, 75)]]))).toEqual([[0], [1]]);
+      expect(agruparLimites([[p(0, null), p(1, 75)], [p(0, 75), p(1, 75)]])[0].puntos.map((q) => q.v)).toEqual([75, 75]);
+    });
+
+    it("los nombres caben o dicen cuántos faltan", () => {
+      expect(nombresDeLimite(["caja1", "caja2"], 20)).toBe("caja1, caja2");
+      expect(nombresDeLimite(["caja1", "caja2", "caja3", "caja4"], 20)).toBe("caja1 y 3 más");
+      expect(nombresDeLimite(["una caja con un nombre larguísimo"], 12)).toBe("una caja co…");
+    });
+  });
+
+  it("diez alertas en una hora son una o dos marcas con su número, que las lista; debajo siguen todas", async () => {
+    const { db } = await import("@/lib/db");
+    const alta = db().prepare(
+      `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, resuelta_en)
+       VALUES (?, 'humedad', '', 'resuelta', 'aviso', 'Humedad baja', 'm', ?, ?, ?)`,
+    );
+    for (let i = 0; i < 10; i++) alta.run(caja1, AHORA - HORA + i * 360, AHORA - HORA + i * 360, AHORA - HORA + i * 360 + 30);
+    const html = await pagina();
+    const svg = figuras(html)[0].split("</svg>")[0];
+    const marcas = [...svg.matchAll(/data-marca="alerta"[^>]*?data-cuantas="(\d+)"[^>]*><title>([^<]*)</g)];
+    expect(marcas.length).toBeGreaterThan(0);
+    expect(svg.match(/data-marca="alerta"/g)!.length).toBeLessThanOrEqual(2);
+    expect(marcas.reduce((n, m) => n + Number(m[1]), 0)).toBe(10);
+    expect(marcas[0][2]).toMatch(/^\d+ alertas, 4 dic, de 11:00 a .*: Humedad baja \(caja1\), \d+ veces$/);
+    expect(html.match(/<li[^>]* data-marca="alerta">/g)).toHaveLength(10);
   });
 
   it("con una sola magnitud puesta, quitarla no se puede: sale inactiva", async () => {

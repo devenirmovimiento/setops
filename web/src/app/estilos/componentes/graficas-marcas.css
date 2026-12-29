@@ -81,6 +81,16 @@
   stroke-width: 1.2;
 }
 
+.marca-grafica .numero-marca {
+  fill: var(--marca);
+  stroke: var(--superficie-papel);
+  stroke-width: 3;
+  paint-order: stroke;
+  font-family: var(--fuente-datos);
+  font-weight: var(--peso-medio);
+  font-size: clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 13px);
+}
+
 .marca-grafica.marca-fase,
 .lista-marcas .marca-fase {
   --marca: var(--acento);

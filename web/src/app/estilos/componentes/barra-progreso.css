@@ -1,5 +1,6 @@
 /* 4. Componentes · Barra de progreso (`BarraProgreso`, componentes/barra-progreso.tsx): la
-   pista hundida con su borde de control y el relleno del tono (acento, aviso o peligro), y al
+   pista hundida con su borde de control y el relleno del tono (acento, aviso, peligro o el color
+   de su magnitud), y al
    lado la cifra o el estado en palabras. El contraste del relleno contra la pista y contra el
    papel se comprueba en tests/accesibilidad.test.ts. */
 
@@ -36,6 +37,10 @@
   background: var(--peligro);
 }
 
+.barra-progreso[data-tono="magnitud"] .barra-progreso-relleno {
+  background: var(--magnitud, var(--acento));
+}
+
 .barra-progreso-texto {
   flex: none;
   font-size: var(--letra-pequena);
@@ -49,6 +54,16 @@
 
 .barra-progreso[data-tono="peligro"] .barra-progreso-texto {
   color: var(--peligro);
+}
+
+/* En la pared, a la letra de la columna. */
+.barra-progreso[data-tamano="grande"] .barra-progreso-pista {
+  height: 1em;
+}
+
+.barra-progreso[data-tamano="grande"] .barra-progreso-texto {
+  font-size: inherit;
+  color: inherit;
 }
 
 /* Al imprimir, el relleno se conserva: es el dato. */
