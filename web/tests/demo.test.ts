@@ -4,6 +4,7 @@
 // arranque con siembra y estaciones simuladas, y el reinicio diario. Y lo más importante:
 // **sin `SETOPS_DEMO`, todo igual que antes** (portada = panel, contraseña, base real).
 
+import { CABECERA_ACCESO } from "../src/lib/acceso";
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -163,6 +164,35 @@ describe("proxy en demo", () => {
     const r = proxy(pedir("/api/copia"));
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ error: "demo" });
+  });
+});
+
+describe("quien solo puede ver (src/lib/acceso.ts)", () => {
+  const ver = { [CABECERA_ACCESO]: "ver" };
+
+  it("ve la web, pero no escribe en ninguna ruta", async () => {
+    for (const ruta of ["/", "/estaciones/1", "/tareas", "/api/v1/estaciones", "/sistemas"]) {
+      expect(sigue(proxy(pedir(ruta, "GET", ver))), ruta).toBe(true);
+      const r = proxy(pedir(ruta, "POST", ver));
+      expect(r.status, ruta).toBe(403);
+    }
+    const accion = proxy(pedir("/estaciones/1", "POST", { ...ver, "next-action": "abc" }));
+    expect(await accion.json()).toMatchObject({ error: "solo_ver" });
+  });
+
+  it("no abre Sistema ni la copia, tampoco escritas de otra forma", async () => {
+    for (const ruta of ["/sistema", "/sistema?calendario=ver", "/sistema/errores/descargar", "/%73istema", "/Sistema", "/api/copia", "/api/copia/x.db", "/%E0%A4%A"]) {
+      expect(proxy(pedir(ruta, "GET", ver)).status, ruta).toBe(403);
+    }
+    const pagina = proxy(pedir("/sistema", "GET", { ...ver, accept: "text/html" }));
+    expect(await pagina.text()).toContain("Solo para administradores");
+  });
+
+  it("la cabecera solo quita permisos: con otro valor, o sin ella, todo igual", () => {
+    expect(sigue(proxy(pedir("/sistema", "POST", { [CABECERA_ACCESO]: "todo" })))).toBe(true);
+    process.env.SETOPS_CLAVE = "secreta";
+    expect(proxy(pedir("/tareas", "POST", { [CABECERA_ACCESO]: "todo" })).status).toBe(401);
+    expect(sigue(proxy(pedir("/tareas", "GET", ver)))).toBe(false);
   });
 });
 

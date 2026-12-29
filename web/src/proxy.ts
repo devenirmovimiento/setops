@@ -14,8 +14,12 @@
 // sea GET ni HEAD responde 403 sin llegar a Next, sin excepciones (todas las escrituras de la
 // web son acciones de servidor, que van por POST), y `GET /api/copia` también. No hay
 // contraseña: `claveConfigurada()` es `null` en demo.
+//
+// A quien entra por Home Assistant y solo puede ver (src/lib/acceso.ts) le pasa lo mismo: nada
+// que escriba, y además sin Sistema ni la copia de la base. Va también antes que la contraseña.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { TEXTO_PEDIR_PERMISO, TEXTO_SOLO_VER, rutaDeAdministrador, soloVer } from "@/lib/acceso";
 import { respuestaNoAutorizadoApiV1, rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
 import { TEXTO_SOLO_LECTURA, metodoQueEscribe, modoDemo, rutaVetadaEnDemo } from "@/lib/demo";
 import { CABECERA_RUTA } from "@/lib/pared";
@@ -37,14 +41,34 @@ function seguir(peticion: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: cabeceras } });
 }
 
-/** Página mínima del 403 de la demo, para un formulario enviado sin JavaScript. */
-function paginaSoloLectura(volver: string): string {
+/** Por qué no se puede: en la demo, o porque el usuario de Home Assistant solo puede ver. */
+interface Motivo {
+  error: string;
+  titulo: string;
+  mensaje: string;
+  explicacion: string;
+}
+const EN_DEMO: Motivo = {
+  error: "demo",
+  titulo: "Instancia de demostración",
+  mensaje: TEXTO_SOLO_LECTURA,
+  explicacion: "Aquí no se puede modificar nada: es una demo con datos de ejemplo y estaciones simuladas.",
+};
+const SOLO_VER: Motivo = {
+  error: "solo_ver",
+  titulo: "Solo para administradores",
+  mensaje: `${TEXTO_SOLO_VER} ${TEXTO_PEDIR_PERMISO}`,
+  explicacion: `${TEXTO_SOLO_VER} ${TEXTO_PEDIR_PERMISO}`,
+};
+
+/** Página mínima del 403, para un formulario enviado sin JavaScript o una página cerrada. */
+function paginaSoloLectura(volver: string, motivo: Motivo): string {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Instancia de demostración · setops</title></head>
+<meta name="robots" content="noindex"><title>${motivo.titulo} · setops</title></head>
 <body style="font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5">
-<main><h1>Instancia de demostración</h1>
-<p>Aquí no se puede modificar nada: es una demo con datos de ejemplo y estaciones simuladas.</p>
+<main><h1>${motivo.titulo}</h1>
+<p>${motivo.explicacion}</p>
 <p><a href="${volver}">Volver</a></p></main>
 </body></html>
 `;
@@ -65,16 +89,16 @@ function rutaDeVuelta(peticion: NextRequest): string {
 }
 
 /**
- * 403 de la demo: JSON para las acciones de servidor (cabecera `Next-Action`) y lo que pida
+ * 403 de la demo y de quien solo puede ver: JSON para las acciones de servidor (cabecera `Next-Action`) y lo que pida
  * JSON; una página HTML para lo demás (un formulario enviado sin JavaScript).
  */
-function respuestaSoloLectura(peticion: NextRequest): NextResponse {
+function respuestaSoloLectura(peticion: NextRequest, motivo: Motivo): NextResponse {
   const cabeceras = { "Cache-Control": "no-store" };
   const aceptado = peticion.headers.get("accept") ?? "";
   if (peticion.headers.has("next-action") || aceptado.includes("json") || peticion.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "demo", mensaje: TEXTO_SOLO_LECTURA }, { status: 403, headers: cabeceras });
+    return NextResponse.json({ error: motivo.error, mensaje: motivo.mensaje }, { status: 403, headers: cabeceras });
   }
-  return new NextResponse(paginaSoloLectura(rutaDeVuelta(peticion)), {
+  return new NextResponse(paginaSoloLectura(rutaDeVuelta(peticion), motivo), {
     status: 403,
     headers: { ...cabeceras, "Content-Type": "text/html; charset=utf-8" },
   });
@@ -82,8 +106,11 @@ function respuestaSoloLectura(peticion: NextRequest): NextResponse {
 
 export function proxy(peticion: NextRequest) {
   if (modoDemo()) {
-    if (metodoQueEscribe(peticion.method) || rutaVetadaEnDemo(peticion.nextUrl.pathname)) return respuestaSoloLectura(peticion);
+    if (metodoQueEscribe(peticion.method) || rutaVetadaEnDemo(peticion.nextUrl.pathname)) return respuestaSoloLectura(peticion, EN_DEMO);
     return seguir(peticion);
+  }
+  if (soloVer(peticion.headers) && (metodoQueEscribe(peticion.method) || rutaDeAdministrador(peticion.nextUrl.pathname))) {
+    return respuestaSoloLectura(peticion, SOLO_VER);
   }
 
   const clave = claveConfigurada();

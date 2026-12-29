@@ -35,6 +35,7 @@ Luego da de alta las estaciones en **Estaciones** (las encuentra solas en la red
 | Zona horaria | la de Home Assistant | Nombre IANA (`Europe/Madrid`) de las horas de las gráficas y de las tareas |
 | Días de lecturas por minuto | `0` (todo) | Cuántos días se guardan las lecturas de cada minuto; los resúmenes por hora se guardan siempre |
 | Encontrar las estaciones en la red | encendido | Busca las cajas por mDNS (`setops-<nombre>.local`). Apagado, se dan de alta a mano con su IP |
+| Acceso de los usuarios que no son administradores | `ninguno` | Qué pueden hacer los demás usuarios de Home Assistant: `ninguno`, `ver` o `todo` (abajo) |
 | Contraseña propia de setops | vacía | Para entrar sin Home Assistant (abajo). Dentro de Home Assistant no se pide: ya vale su sesión |
 | Carpeta de las copias automáticas | vacía | Una carpeta dentro de `/share` (`/share/setops/copias`) en la que setops deja una copia de su base cada día y guarda las 14 últimas |
 | Entidades por MQTT | encendido | Con el add-on Mosquitto, las cajas y los cultivos salen como dispositivos y entidades de Home Assistant (abajo). Apagado, sin MQTT |
@@ -46,8 +47,23 @@ Los cambios de opciones se aplican al reiniciar la app.
 ## Acceso y contraseña
 
 El panel solo se abre con una sesión de Home Assistant: sin el puerto directo, setops no
-escucha en ningún puerto de la red, solo atiende lo que le pasa Home Assistant. Por defecto la
-entrada es solo para administradores de Home Assistant.
+escucha en ningún puerto de la red, solo atiende lo que le pasa Home Assistant.
+
+### Compartir setops con otros usuarios de Home Assistant
+
+No hace falta hacer administrador a nadie. En **Configuración › Acceso de los usuarios que no son
+administradores**, elige y reinicia la app:
+
+- **ninguno** (de fábrica): solo entran los administradores. Los demás ven el icono en su barra
+  lateral, pero al abrirlo se les dice que no tienen acceso; cada uno puede quitarlo de su barra.
+- **ver**: ven las cajas, los cultivos, las tareas, las gráficas y las cámaras, sin poder cambiar
+  nada. No abren Sistema ni descargan la base de datos.
+- **todo**: lo mismo que un administrador: consignas, luces, firmware y borrar datos incluidos.
+
+La opción vale para todos los usuarios que no son administradores, también el de una tableta de
+pared. Hace falta el Supervisor 2026.11 o posterior, que se actualiza solo.
+
+### Contraseña propia
 
 La contraseña propia de setops es opcional y **no se pide dentro de Home Assistant**: quien abre
 el panel ya ha entrado en Home Assistant, así que la app le da la sesión de setops sin
