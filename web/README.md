@@ -1005,6 +1005,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y `vista="diario"` (la subsección del día a día), no sale. La ayuda de un campo es la de `Campo`. |
 | `EstadoVacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `EstadoVacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve), `accion` (la primera acción, un `BotonEnlace`: si hay algo que hacer para salir del vacío, va) y `dibujo` (una escena o una especie de `ilustracion.tsx`; por defecto «sin datos», ninguno con el filtro): entonces es un bloque con el dibujo y al lado los tres textos, en ese orden. `TablaDatos` lo pasa con `vacioAccion`. |
 | `Explicacion` | `.explicacion`, `.ayuda-plegable`; el «?», `.plegable-ayuda` | El cómo se lee de un bloque (una leyenda, de dónde sale una cifra, por qué está así una salida), con un `resumen` de dos o tres palabras. Tras su «?» en las vistas que pliegan las explicaciones; abierto, sin «?», en las demás. Lo que dice qué es el bloque va fuera, a la vista, en una frase. |
+| `BotonAyudaBloque` y `TextoAyudaBloque` (`ayuda-bloque.tsx`) | `.ayuda-bloque`, `.ayuda-desplegada`, `.boton-ayuda` | La ayuda **única** de un grupo de un formulario (consignas, perfiles) o de una página: un «?» junto a su título con el texto y los términos del glosario en una sola ventana (`sinBreve` si el texto ya lo dice). Un bloque no lleva a la vez esto y un `AyudaTermino` o una `Explicacion`. En las vistas con las explicaciones abiertas, el texto se ve sin «?». Para la explicación de introducción de una página (la `Seccion` sin título a la vista), `ayudaDePagina` (`ayuda-pagina.tsx`) la pone junto al `h1`. |
 | `DetallesTecnicos` | `.detalles-tecnicos` (un `Plegable` discreto) | Variables de entorno, rutas y lo que solo necesita quien instala la web: plegado en cualquier vista, nunca en mitad de una página de ajustes. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
 | `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de cada tipo de cultivo que no es de setas (`ilustracionDeTipo`), el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
@@ -1887,8 +1888,9 @@ cosa hasta diciembre de 2026 y no se reutiliza).
   (`CerrarAyudas`, en el layout), como la de un término. «Todo» las enseña
   siempre abiertas, y al editar la vista también. El layout pone `data-explicaciones="plegadas"`
   en `<html>` para lo que no es una sección: `Explicacion` (el cómo se lee de un bloque, tras su
-  propio «?») y los resúmenes de las gráficas que repiten su tabla (`data-resumen-lista`), que
-  quedan solo para lectores de pantalla. Se cambia por vista en Sistema › Vistas
+  propio «?»), la ayuda única de un grupo o de una página (`ayuda-bloque.tsx`) y los resúmenes de
+  las gráficas que repiten su tabla (`data-resumen-lista`), que quedan solo para lectores de
+  pantalla. Se cambia por vista en Sistema › Vistas
   (`cambiarExplicacionesVista`). Lo que solo sirve a quien instala la web (variables de entorno,
   rutas) va siempre en `DetallesTecnicos`, plegado en cualquier vista.
 - **Lo oculto no se pinta**: no se esconde con CSS. Una pestaña oculta no sale (salvo la de la

@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Una sola ayuda por bloque en consignas y perfiles.** «Humedad relativa», «Temperatura», «CO₂» y «Renovación de
+  aire» llevan un único «?» junto al título, con cómo regulan y sus términos del glosario; ya no está la línea «Cómo
+  regula». En Gráficas, Rendimiento, Especies y recetas, Sistema, el diario y Referencia, «Cómo funciona» va en un «?»
+  junto al título de la página.
 - (web) **En el móvil, los botones del borde de abajo responden al primer toque.** Con un campo a medio escribir, la
   navegación de abajo volvía bajo el dedo y se tragaba el toque a «Encender» o «Aplicar a la estación».
 - (web) **Una tarea vencida se ve igual en toda la web, y el rojo queda para lo grave.** Va en ámbar en el Panel, Tareas,

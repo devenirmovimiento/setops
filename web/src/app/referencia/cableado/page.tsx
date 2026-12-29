@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import { redirect } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { rutaPlaca } from "@/lib/secciones-estacion";
@@ -62,14 +63,27 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
   const { configuracion, errores, avisos, preajuste } = estado;
   const titulo = preajuste ? `Esquema de conexión: ${datosVariante(preajuste).titulo}` : "Esquema de conexión de la caja elegida";
 
+  const cabecera = ayudaDePagina({
+    titulo: "El configurador",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
+        materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
+      </p>
+    ),
+  });
+
   return (
     <>
-      <CabeceraSeccion titulo={TITULO_REFERENCIA} pestanas={SUBSECCIONES_REFERENCIA} actual="cableado" etiqueta="Subsecciones de Referencia" />
+      <CabeceraSeccion
+        junto={cabecera.junto}
+        titulo={TITULO_REFERENCIA}
+        pestanas={SUBSECCIONES_REFERENCIA}
+        actual="cableado"
+        etiqueta="Subsecciones de Referencia"
+      />
 
-      <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
-          materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
-        </p>}>
+      <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={cabecera.ayuda}>
         <ListaAvisos>
           <Aviso como="li" tono="aviso">
             {AVISO_PROPUESTA}

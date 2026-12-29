@@ -4,7 +4,8 @@
 // cada página de tests/e2e/paginas.ts:
 //
 // - cada «?» a la vista (el de una sección o un bloque, `Seccion` y `Explicacion` en
-//   compartidos.tsx; y el de un término, `AyudaTermino`) se toca en 44 × 44 px, abre su texto
+//   compartidos.tsx; el único de un grupo o una página, `ayuda-bloque.tsx`; y el de un término,
+//   `AyudaTermino`) se toca en 44 × 44 px, abre su texto
 //   junto al control, dentro de la pantalla, y se cierra al tocar fuera;
 // - el motivo de la columna «Estado» de las salidas, en «Placa y composición», abre su frase
 //   dentro de la ficha sin descuadrarla;
@@ -145,7 +146,9 @@ async function tocarFuera(p: Page) {
 }
 
 /** El texto que despliega un «?»: el de su sección, el de su bloque o la ventana de su término. */
-function textoDe(interruptor: Locator, tipo: "plegable" | "termino"): Locator {
+function textoDe(interruptor: Locator, tipo: "plegable" | "termino" | "bloque"): Locator {
+  // El de un bloque o una página: la ventana abierta (no va a su lado: el título es un `<legend>`).
+  if (tipo === "bloque") return interruptor.page().locator("[data-texto-ayuda-bloque]:popover-open");
   if (tipo === "termino") return interruptor.locator("xpath=following-sibling::*[@popover][1]");
   // `Explicacion`: el `.ayuda-plegable` hermano de su `<details>`. `Seccion`: el hijo de la sección.
   const enBloque = "parent::details[parent::*[@data-explicacion]]";
@@ -160,9 +163,10 @@ function textoDe(interruptor: Locator, tipo: "plegable" | "termino"): Locator {
 async function probarInterruptores(p: Page): Promise<{ probados: number; fallos: string[] }> {
   const fallos: string[] = [];
   let probados = 0;
-  const grupos: { tipo: "plegable" | "termino"; lista: Locator }[] = [
+  const grupos: { tipo: "plegable" | "termino" | "bloque"; lista: Locator }[] = [
     { tipo: "plegable", lista: p.locator("[data-interruptor-ayuda] > summary") },
     { tipo: "termino", lista: p.locator("[data-ayuda-termino] > button") },
+    { tipo: "bloque", lista: p.locator("[data-ayuda-bloque] > button") },
   ];
   for (const { tipo, lista } of grupos) {
     const n = await lista.count();
@@ -172,7 +176,7 @@ async function probarInterruptores(p: Page): Promise<{ probados: number; fallos:
       const texto = textoDe(boton, tipo);
       // Uno que ya se ve abierto (la vista no pliega): no hay nada que probar.
       if (tipo === "plegable" && (await texto.first().isVisible())) continue;
-      const nombre = `«?» ${tipo === "termino" ? (await boton.getAttribute("aria-label")) ?? "" : ((await boton.textContent()) ?? "").replace(/^\?/, "").trim()}`;
+      const nombre = `«?» ${tipo !== "plegable" ? (await boton.getAttribute("aria-label")) ?? "" : ((await boton.textContent()) ?? "").replace(/^\?/, "").trim()}`;
       probados++;
       await boton.scrollIntoViewIfNeeded();
       const caja = (await boton.boundingBox())!;

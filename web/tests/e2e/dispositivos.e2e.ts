@@ -251,14 +251,14 @@ describe(`un iPhone (${TELEFONO}, con ${MOTOR})`, () => {
 
   it.skipIf(!navegador)("«Más en el glosario» de la ayuda de un término lleva a su ancla del glosario y lo despliega", async () => {
     await enDispositivo(TELEFONO, async (p) => {
-      // El panel «Consignas» de la estación: la banda, las ráfagas, la renovación… llevan su «?».
+      // El panel «Consignas» de la estación: cada grupo lleva su «?», con los términos dentro.
       await abrir(p, `/estaciones/${estacion}?panel=consignas`);
-      const termino = p.locator('[data-panel="consignas"] [data-ayuda-termino]').filter({ visible: true }).first();
-      const clave = (await termino.getAttribute("data-ayuda-termino"))!;
-      const boton = termino.locator(":scope > button");
+      const boton = p.locator('[data-panel="consignas"] [data-ayuda-bloque] > button').filter({ visible: true }).first();
       await boton.scrollIntoViewIfNeeded();
       await boton.tap();
-      const enlace = termino.locator("[popover] a");
+      const termino = p.locator("[data-texto-ayuda-bloque]:popover-open [data-termino]").first();
+      const clave = (await termino.getAttribute("data-termino"))!;
+      const enlace = termino.locator("a");
       await expect.poll(() => enlace.isVisible()).toBe(true);
       expect(await enlace.textContent()).toBe("Más en el glosario");
       await enlace.tap();

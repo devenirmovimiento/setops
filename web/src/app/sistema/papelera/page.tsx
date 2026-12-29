@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
@@ -106,20 +107,28 @@ export default async function PaginaPapelera() {
   const cuando = (t_s: number) => fechaHora.format(new Date(t_s * 1000));
   const papelera = listarPapelera(ahora_s);
 
+  const cabecera = ayudaDePagina({
+    titulo: "Papelera",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos, cambios de fase cancelados y
+        especies propias) se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
+        su cultivo o con su estación no pasa por aquí.
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="papelera"
         etiqueta="Subsecciones de Sistema"
       />
 
-      <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos, cambios de fase cancelados y
-          especies propias) se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
-          su cultivo o con su estación no pasa por aquí.
-        </p>}>
+      <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={cabecera.ayuda}>
         {papelera.total === 0 ? <EstadoVacio>La papelera está vacía.</EstadoVacio> : null}
       </Seccion>
 

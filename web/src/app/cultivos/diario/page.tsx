@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { textoMedida } from "@/lib/cosecha";
@@ -54,19 +55,28 @@ export default async function DiarioDeTodos({
     .filter(Boolean)
     .join(", ");
 
+  const cabecera = ayudaDePagina({
+    titulo: "Diario",
+    id: "diario",
+    ayuda: (
+      <Ayuda>
+        Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
+        ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
+        las incidencias de este año.
+      </Ayuda>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         titulo={TITULO_CULTIVOS}
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="diario"
         etiqueta="Subsecciones de Cultivos"
       />
-      <Seccion id="diario" data-diario-todos titulo="Diario de todos los cultivos" tituloSoloLector ayuda={<Ayuda>
-          Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
-          ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
-          las incidencias de este año.
-        </Ayuda>}>
+      <Seccion id="diario" data-diario-todos titulo="Diario de todos los cultivos" tituloSoloLector ayuda={cabecera.ayuda}>
         <FiltroDiarioFormulario
           filtro={filtro}
           accion={RUTA}

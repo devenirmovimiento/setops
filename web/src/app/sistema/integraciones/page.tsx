@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import { headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
@@ -39,20 +40,28 @@ export default async function Integraciones() {
   const sinEstado = equipos.filter((e) => !e.conocido);
   const mqtt = publicadorMqtt()?.estado() ?? null;
 
+  const cabecera = ayudaDePagina({
+    titulo: "Integraciones",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
+        <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>) o, para Home Assistant, también por MQTT: solo
+        lee, y no pregunta a las estaciones. Esta página solo genera texto para copiar; no se conecta a nada.
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="integraciones"
         etiqueta="Subsecciones de Sistema"
       />
 
-      <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
-          <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>) o, para Home Assistant, también por MQTT: solo
-          lee, y no pregunta a las estaciones. Esta página solo genera texto para copiar; no se conecta a nada.
-        </p>} />
+      <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={cabecera.ayuda} />
 
       <Seccion id="api" data-seccion-integraciones="api" titulo="API de lectura" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-token-api={conToken ? "definido" : "sin-definir"}>
           {conToken ? (
