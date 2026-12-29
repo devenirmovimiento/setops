@@ -21,6 +21,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   botones están a la vista y el tiempo y el brillo, en «Opciones»; el brillo no sale si la luz no se regula.
   La contraseña de actualización se pide al pulsar, y solo si la web no la recuerda, sin perder lo elegido.
   También en el menú de cada salida.
+- (web) **«Encender la luz», en las acciones rápidas del móvil.** Delante de la caja, para revisar el cultivo o
+  hacerle una foto: todas las luces 15 minutos con dos toques, o solo una, y «Volver a su horario» en la misma
+  pantalla. Dice cuánto le queda a la que ya está encendida a mano y lleva a hacer la foto. Hace falta el
+  firmware 0.46.1.
 
 ## Firmware 0.46.1 — 2026-12-29
 

@@ -26,6 +26,7 @@ import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { ahoraSegundos, cultivosEnCursoBarra } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { estacionesConDeposito } from "@/lib/mantenimiento";
+import { estacionesConLuz } from "@/lib/piezas-estacion";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_CAJAS_NAV, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerCajasNav, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
 import { listarZonas } from "@/lib/zonas";
@@ -229,7 +230,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
         </main>
         {/* En el móvil: la navegación de abajo, con el botón de las acciones rápidas. */}
         {dentro ? (
-          <NavegacionInferior insigniaTareas={insignia} hayDeposito={estacionesConDeposito().size > 0} />
+          <NavegacionInferior
+            insigniaTareas={insignia}
+            hayDeposito={estacionesConDeposito().size > 0}
+            hayLuces={estacionesConLuz(estaciones.map((e) => e.id)).size > 0}
+          />
         ) : null}
         {/* Atajos de teclado y su hoja (`?`), salvo que se hayan apagado en /sistema. */}
         {dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null}

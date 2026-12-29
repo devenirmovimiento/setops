@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "@/app/componentes/enlace";
-import { CAPACIDADES, fueraDeServicio } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, fueraDeServicio, nombreSalida } from "@/lib/api-estacion/tipos";
 import {
   COOKIE_RAPIDO,
   accionRapida,
@@ -16,13 +16,14 @@ import {
   type IdAccionRapida,
 } from "@/lib/acciones-rapidas";
 import { ahoraSegundos, listarCultivos, ultimaOleada } from "@/lib/cultivos";
-import { listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
+import { avisoIncompatible, listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
 import { articuloCompra, listaDeCompra } from "@/lib/inventario";
 import { estacionesConDeposito } from "@/lib/mantenimiento";
+import { estacionesConLuz } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
-import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
+import { AnotarRapido, LucesRapidas, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
 import { NoDisponible, EstadoVacio } from "../componentes/compartidos";
 import { ListaCompra } from "../componentes/lista-compra";
 import { rutaSeccion } from "@/lib/secciones-estacion";
@@ -70,7 +71,7 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
 
 /**
  * Acciones rápidas para el móvil, delante de las cajas: anotar, hacer una foto, apuntar una
- * cosecha, marcar una tarea, la lista de la compra, pausar la caja y apuntar el depósito. Sin
+ * cosecha, marcar una tarea, la lista de la compra, encender la luz, pausar la caja y apuntar el depósito. Sin
  * `?accion=` es la lista (lo mismo que la hoja del «+» de abajo, y lo que abre ese botón sin
  * JavaScript); con ella, esa acción en una sola pantalla, preguntando antes sobre qué cultivo
  * o caja si hay más de uno.
@@ -82,7 +83,8 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
   const ultimos = leerUltimos((await cookies()).get(COOKIE_RAPIDO)?.value);
   const estaciones = listarEstaciones();
   const conDeposito = estacionesConDeposito();
-  const disponibles = accionesDisponibles(conDeposito.size > 0);
+  const conLuz = estacionesConLuz(estaciones.map((e) => e.id));
+  const disponibles = accionesDisponibles(conDeposito.size > 0, conLuz.size > 0);
   const nombreCaja = (id: number) => estaciones.find((e) => e.id === id)?.nombre ?? `caja ${id}`;
   const enCurso = listarCultivos().filter((c) => c.fin === null);
 
@@ -162,7 +164,9 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
       );
     }
   } else if (accion.sobre === "estacion") {
-    const eleccion = elegir(estaciones, estacionPedida, [ultimos.estacion]);
+    // Para la luz se elige entre las que llevan; la pedida se respeta aunque no lleve, y se dice: jamás la de otra.
+    const candidatas = accion.id === "luz" ? estaciones.filter((e) => conLuz.has(e.id) || e.id === estacionPedida) : estaciones;
+    const eleccion = elegir(candidatas, estacionPedida, [ultimos.estacion]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
         <EstadoVacio
@@ -188,7 +192,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
       const e = eleccion.opcion;
       recordar = { estacion: e.id };
       const otra =
-        estaciones.length > 1 ? (
+        candidatas.length > 1 ? (
           <>
             {" · "}
             <Link href={enlaceRapido(accion.id)}>Otra caja</Link>
@@ -209,6 +213,43 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
                 El firmware de esta estación no admite la pausa de mantenimiento: actualízalo en su{" "}
                 <Link href={enlaceCon(rutaSeccion(e.id, "firmware"), {}, "firmware")}>«Firmware»</Link>.
               </NoDisponible>
+            )}
+          </>
+        );
+      } else if (accion.id === "luz") {
+        const { vivo, conexion } = await recolector().instantanea(e);
+        const estado = vivo.estado;
+        const luces = Object.entries(estado?.luces_a_mano ?? {});
+        const incompatible = avisoIncompatible(e);
+        cuerpo = (
+          <>
+            <p className="sobre-que" data-sobre-estacion={e.id}>
+              <strong>{e.nombre}</strong>
+              {otra}
+            </p>
+            {!conLuz.has(e.id) ? (
+              <NoDisponible>Esta caja no lleva ninguna luz.</NoDisponible>
+            ) : incompatible ? (
+              <NoDisponible>No se puede encender la luz de esta estación desde la web: {incompatible}.</NoDisponible>
+            ) : !tieneCapacidad(e, CAPACIDADES.luces_a_mano) ? (
+              <NoDisponible>
+                Para encender la luz desde aquí hace falta el firmware 0.46.1 o posterior: actualízalo en su{" "}
+                <Link href={enlaceCon(rutaSeccion(e.id, "firmware"), {}, "firmware")}>«Firmware»</Link>.
+              </NoDisponible>
+            ) : conexion === "desconectada" || luces.length === 0 ? (
+              <NoDisponible>La estación no responde: no se puede encender la luz desde aquí.</NoDisponible>
+            ) : (
+              <LucesRapidas
+                estacionId={e.id}
+                luces={luces.map(([id, l]) => ({
+                  id,
+                  nombre: nombreSalida(id),
+                  modo: l.modo,
+                  restante_s: l.restante_s,
+                  frenada: l.modo === "encendido" && estado?.actuadores[id]?.encendido === false,
+                }))}
+                conFoto={enCurso.some((c) => c.estacion_id === e.id)}
+              />
             )}
           </>
         );

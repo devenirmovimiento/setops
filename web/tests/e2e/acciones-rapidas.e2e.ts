@@ -2,13 +2,14 @@
 // Playwright, `playwright-core`) con una ventana de móvil (390 × 844, táctil), contra la web
 // compilada y las estaciones simuladas: el «+» de la barra de abajo y su hoja, que no tape los
 // campos de Configuración, cada acción hasta su
-// confirmación, «Deshacer», la navegación de abajo con «Más», que todo lo que se toca mida al
+// confirmación, encender la luz (con sus propias cajas),  «Deshacer», la navegación de abajo con «Más», que todo lo que se toca mida al
 // menos 44 px y que sin JavaScript el botón lleve a /rapido. Si no hay Chromium instalado
 // (`npx playwright install chromium`), se salta.
 
 import { type Browser, type BrowserContext, type Page } from "playwright-core";
 import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { guardarClaveOta } from "../../src/lib/estaciones";
 import { crearCultivo } from "../../src/lib/cultivos";
 import { crearInsumo } from "../../src/lib/inventario";
 import { guardarDuracionDeposito } from "../../src/lib/mantenimiento";
@@ -67,9 +68,9 @@ afterAll(async () => {
   await e?.parar();
 });
 
-async function abrir(ruta: string): Promise<Page> {
+async function abrir(ruta: string, entorno: EntornoE2E = e): Promise<Page> {
   const p = await contexto.newPage();
-  await p.goto(`${e.url}${ruta}`);
+  await p.goto(`${entorno.url}${ruta}`);
   // Hidratada: antes, el botón «+» todavía es solo un enlace a /rapido y no abre la hoja.
   await p.waitForLoadState("networkidle");
   return p;
@@ -351,6 +352,17 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
+  it("sin luces en ninguna caja, «Encender la luz» no sale ni se abre por su dirección", async () => {
+    const p = await abrir("/");
+    await p.locator("[data-boton-accion]").click();
+    await p.locator('dialog [data-accion="pausa"]').waitFor();
+    expect(await p.locator('[data-accion="luz"]').count()).toBe(0);
+    await p.goto(`${e.url}/rapido?accion=luz`);
+    expect(await p.locator("[data-acciones-rapidas]").count()).toBe(1);
+    expect(await p.locator('[data-accion="luz"]').count()).toBe(0);
+    await p.close();
+  });
+
   it("lista de la compra: se marca con el dedo, se recuerda, y «Comprado» apunta la entrada", async () => {
     const p = await abrir("/");
     await desdeElBoton(p, "compra");
@@ -418,6 +430,125 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await Promise.all([p.waitForLoadState("load"), primera.click()]);
     await expect.poll(() => p.locator(`[data-foto="${id}"] [data-es-portada]`).count()).toBe(1);
     expect(await p.locator(`[data-foto="${id}"] [data-abrir-visor]`).getAttribute("href")).toBe(`/cultivos/fotos/${id}`);
+    await sinJs.close();
+  });
+});
+
+const CLAVE = "clave-de-la-caja";
+const LUCES = [
+  { id: "luz_azul", funcion: "luz", pin: 13, conmutador: "mosfet", pidePwm: true },
+  { id: "luz_roja", funcion: "luz", pin: 16, conmutador: "mosfet", pidePwm: true },
+  { id: "luz_fria", funcion: "luz", pin: 18, conmutador: "mosfet" },
+] as const;
+
+describe.skipIf(!navegador)("encender la luz, en el móvil", () => {
+  // Una sola caja con la contraseña recordada, y aparte varias: sin recordar, antigua, sin luces y con una.
+  let una: EntornoE2E;
+  let varias: EntornoE2E;
+  const carpeta = process.env.SETOPS_E2E_CAPTURAS;
+  const capturar = async (p: Page, nombre: string) => {
+    // Sin la transición de color de los botones a medias.
+    if (carpeta) await p.waitForTimeout(500);
+    if (carpeta) await p.screenshot({ path: `${carpeta}/rapido-luz-${nombre}.png`, fullPage: true });
+  };
+  const luces = (entorno: EntornoE2E, caja: string) => entorno.estaciones[caja].sim.estacion.lucesAMano();
+  const modos = (entorno: EntornoE2E, caja: string) => Object.values(luces(entorno, caja)).map((l) => l.modo);
+  const cabe = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  beforeAll(async () => {
+    una = await arrancarEntorno([{ nombre: "caja", salidasExtra: [...LUCES], claveOta: CLAVE }], (db, { caja }) => {
+      guardarClaveOta(caja.id, CLAVE, db);
+      crearCultivo(caja.id, { nombre: "Albahaca", inicio: Math.floor(Date.now() / 1000) - 86_400 }, db);
+    });
+    varias = await arrancarEntorno([
+      { nombre: "nueva", salidasExtra: [...LUCES], claveOta: CLAVE },
+      { nombre: "antigua", salidasExtra: [...LUCES], claveOta: CLAVE, sinLucesAMano: true },
+      { nombre: "oscura" },
+      { nombre: "sencilla", salidasExtra: [LUCES[2]], claveOta: CLAVE },
+    ]);
+  });
+  afterAll(async () => {
+    await una?.parar();
+    await varias?.parar();
+  });
+
+  it("con una caja y la contraseña recordada, todas 15 minutos en dos toques; de ahí, a la foto o de vuelta a su horario", async () => {
+    const p = await abrir("/", una);
+    await desdeElBoton(p, "luz"); // el «+» y el primer toque
+    const f = p.locator('[data-accion-rapida="luz"]');
+    expect(await p.locator("[data-foto-con-luz]").count()).toBe(0);
+    await capturar(p, "horario");
+    await f.getByRole("button", { name: "Todas 15 min" }).click(); // el segundo
+    await expect.poll(() => modos(una, "caja")).toEqual(["encendido", "encendido", "encendido"]);
+    for (const l of Object.values(luces(una, "caja"))) {
+      expect(l.restante_s).toBeGreaterThan(880);
+      expect(l.restante_s).toBeLessThanOrEqual(900);
+    }
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("durante 15 min");
+    await expect.poll(() => f.locator('[data-luz-rapida="luz_azul"]').textContent()).toMatch(/Luz azul.*Encendida a mano, quedan 15 min/);
+    expect(await pequenos(p, "[data-accion-rapida] button, [data-foto-con-luz]")).toEqual([]);
+    expect(await cabe(p)).toBeLessThanOrEqual(0);
+    await capturar(p, "encendidas");
+    await f.getByRole("button", { name: "Volver a su horario" }).click();
+    await expect.poll(() => modos(una, "caja")).toEqual(["auto", "auto", "auto"]);
+    await expect.poll(() => p.locator("[data-foto-con-luz]").count()).toBe(0);
+    // Solo una, por su nombre; y la foto, con la caja ya elegida.
+    await f.locator('[data-luz-rapida="luz_roja"]').click();
+    await expect.poll(() => modos(una, "caja")).toEqual(["auto", "encendido", "auto"]);
+    await p.locator("[data-foto-con-luz]").click();
+    await p.waitForURL(/accion=foto/);
+    expect(await p.locator("[data-sobre-cultivo]").textContent()).toContain("Albahaca");
+    await p.close();
+  });
+
+  it("sin la contraseña guardada la pide al pulsar, y repite esa orden", async () => {
+    const p = await abrir("/rapido?accion=luz", varias);
+    // Se elige entre las que llevan luz.
+    expect((await p.locator("[data-elegir] [data-titulo-opcion]").allTextContents()).sort()).toEqual(["antigua", "nueva", "sencilla"]);
+    await p.locator("[data-elegir] a", { hasText: "nueva" }).click();
+    await p.waitForURL(/estacion=\d+/);
+    const f = p.locator('[data-accion-rapida="luz"]');
+    await f.locator('[data-luz-rapida="luz_azul"]').click();
+    await f.locator('input[name="clave"]').waitFor();
+    expect(modos(varias, "nueva")).toEqual(["auto", "auto", "auto"]);
+    expect(await f.locator("[data-repetir-orden]").textContent()).toBe("Encender luz azul");
+    expect(await pequenos(p, "[data-accion-rapida] button")).toEqual([]);
+    await capturar(p, "clave");
+    await f.locator('input[name="clave"]').fill(CLAVE);
+    await f.locator('input[name="clave"]').press("Enter");
+    await expect.poll(() => modos(varias, "nueva")).toEqual(["encendido", "auto", "auto"]);
+    await expect.poll(() => p.locator("[data-hecho-rapido]").count()).toBe(1);
+    // Sin cultivo en la caja no hay a qué hacerle la foto.
+    expect(await p.locator("[data-foto-con-luz]").count()).toBe(0);
+    await p.close();
+  });
+
+  it("con un firmware antiguo dice cuál hace falta y enlaza a actualizar; una caja sin luces no enciende la de otra", async () => {
+    const p = await abrir(`/rapido?accion=luz&estacion=${varias.estaciones.antigua.id}`, varias);
+    expect(await p.locator("[data-no-disponible]").textContent()).toContain("firmware 0.46.1");
+    expect(await p.locator('[data-accion-rapida="luz"]').count()).toBe(0);
+    await capturar(p, "antigua");
+    await p.locator("[data-no-disponible] a").click();
+    await p.waitForURL(new RegExp(`/estaciones/${varias.estaciones.antigua.id}/.*firmware`));
+    await p.goto(`${varias.url}/rapido?accion=luz&estacion=${varias.estaciones.oscura.id}`);
+    expect(await p.locator("[data-no-disponible]").textContent()).toBe("Esta caja no lleva ninguna luz.");
+    expect(await p.getByText("Otra caja").isVisible()).toBe(true);
+    await p.close();
+  });
+
+  it("sin JavaScript, con una sola luz: pide la contraseña, la enciende y la devuelve", async () => {
+    const sinJs = await navegador!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+    const p = await sinJs.newPage();
+    await p.goto(`${varias.url}/rapido?accion=luz&estacion=${varias.estaciones.sencilla.id}`);
+    const f = p.locator('[data-accion-rapida="luz"]');
+    await f.getByRole("button", { name: "Encender 15 min" }).click();
+    await f.locator('input[name="clave"]').fill(CLAVE);
+    await f.locator('input[name="clave"]').press("Enter");
+    await expect.poll(() => modos(varias, "sencilla")).toEqual(["encendido"]);
+    await expect.poll(() => f.locator("[data-luz-rapida]").textContent()).toMatch(/Encendida a mano, quedan 15 min/);
+    if (carpeta) await p.screenshot({ path: `${carpeta}/rapido-luz-sin-js.png`, fullPage: true });
+    await f.getByRole("button", { name: "Volver a su horario" }).click();
+    await expect.poll(() => modos(varias, "sencilla")).toEqual(["auto"]);
     await sinJs.close();
   });
 });

@@ -7,7 +7,7 @@
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
 
-export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "compra" | "pausa" | "deposito";
+export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "compra" | "luz" | "pausa" | "deposito";
 
 /** Sobre qué se hace: un cultivo en curso, una caja o nada (las tareas y la compra se eligen en su lista). */
 export type SobreQue = "cultivo" | "estacion" | "nada";
@@ -28,6 +28,7 @@ export const ACCIONES_RAPIDAS: readonly AccionRapida[] = [
   { id: "cosecha", titulo: "Cosecha", detalle: "Peso o cantidad, y de qué tanda", sobre: "cultivo", hecho: "Cosecha apuntada en" },
   { id: "tarea", titulo: "Tarea hecha", detalle: "Las de hoy y las vencidas, de un toque", sobre: "nada", hecho: "Hecha" },
   { id: "compra", titulo: "Lista de la compra", detalle: "Lo que falta: márcalo en la tienda y apunta lo comprado", sobre: "nada", hecho: "Apuntado" },
+  { id: "luz", titulo: "Encender la luz", detalle: "15 minutos, para revisar el cultivo o hacerle una foto", sobre: "estacion", hecho: "Encendida" },
   { id: "pausa", titulo: "Pausar la caja", detalle: "Para abrirla sin que nebulice ni ventile; y reanudar", sobre: "estacion", hecho: "Pausada" },
   { id: "deposito", titulo: "Rellené el depósito", detalle: "U otro mantenimiento rápido de la caja", sobre: "estacion", hecho: "Apuntado en" },
 ];
@@ -42,10 +43,11 @@ export function accionRapida(id: IdAccionRapida): AccionRapida {
 
 /**
  * Las acciones que se ofrecen: todas menos «Rellené el depósito» si ninguna caja tiene
- * apuntado lo que aguanta su depósito (sin eso no hay recordatorio que reiniciar).
+ * apuntado lo que aguanta su depósito (sin eso no hay recordatorio que reiniciar) y «Encender
+ * la luz» si ninguna lleva luces.
  */
-export function accionesDisponibles(hayDeposito: boolean): readonly AccionRapida[] {
-  return ACCIONES_RAPIDAS.filter((a) => a.id !== "deposito" || hayDeposito);
+export function accionesDisponibles(hayDeposito: boolean, hayLuces: boolean): readonly AccionRapida[] {
+  return ACCIONES_RAPIDAS.filter((a) => (a.id !== "deposito" || hayDeposito) && (a.id !== "luz" || hayLuces));
 }
 
 /**

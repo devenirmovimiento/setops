@@ -9,19 +9,26 @@ import { useEffect, useState } from "react";
 import {
   COOKIE_RAPIDO,
   codificarUltimos,
+  enlaceRapido,
   leerUltimos,
   mensajeHecho,
   type Contexto,
   type IdAccionRapida,
 } from "@/lib/acciones-rapidas";
+import { DURACION_LUZ_S, detalleLuzAMano, resumenLucesAMano } from "@/lib/api-estacion/luces-a-mano";
+import type { LuzAMano } from "@/lib/api-estacion/tipos";
+import { duracion } from "@/lib/duracion";
+import { cambiarLucesAMano, type EstadoAccionManual } from "../estaciones/[id]/acciones";
 import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos/acciones";
 import { completar, completarConMantenimiento } from "../tareas/acciones";
 import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { CampoFotos } from "./campo-fotos";
+import { PedirClave } from "./campo-clave-actualizacion";
 import { EstadoVacio, MensajeResultado } from "./compartidos";
+import { textoOrdenLuz } from "./luces-a-mano";
 import { AyudaTermino } from "./ayuda-termino";
 import { CamposCantidad } from "./formularios-cultivo";
-import { Boton } from "@/app/componentes/boton";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Tarjeta } from "./tarjeta";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -281,5 +288,68 @@ export function MantenimientoRapido({
         <MensajeResultado resultado={estado} />
       )}
     </form>
+  );
+}
+
+export interface LuzRapida extends Pick<LuzAMano, "modo" | "restante_s"> {
+  id: string;
+  nombre: string;
+  /** Pedida encendida, pero una salvaguarda la tiene apagada. */
+  frenada: boolean;
+}
+
+/**
+ * «Encender la luz»: 15 minutos, todas o una, y de vuelta a su horario. Es la acción de «Luces a
+ * mano» (`cambiarLucesAMano`), con su contraseña, que se pide al pulsar si la web no la tiene.
+ * Con alguna encendida ofrece hacer la foto.
+ */
+export function LucesRapidas({ estacionId, luces, conFoto }: { estacionId: number; luces: readonly LuzRapida[]; /** La caja tiene un cultivo en curso al que hacerle la foto. */ conFoto: boolean }) {
+  const [resultado, enviar, enviando] = useAccionFormulario<EstadoAccionManual>(cambiarLucesAMano);
+  const pide = resultado?.pideClave;
+  const tiempo = duracion(DURACION_LUZ_S);
+  const unica = luces.length === 1 ? luces[0] : null;
+  return (
+    <>
+      <form {...enviar} className="formulario-rapido" data-accion-rapida="luz">
+        <input type="hidden" name="estacion_id" value={estacionId} />
+        <input type="hidden" name="duracion_s" value={DURACION_LUZ_S} />
+        {pide ? <PedirClave pide={pide} orden={textoOrdenLuz(pide.valor, luces)} enviando={enviando} /> : null}
+        {unica ? (
+          <p className="meta" data-luz-rapida={unica.id} data-modo={unica.modo}>
+            {unica.nombre}: {detalleLuzAMano(unica)}
+          </p>
+        ) : (
+          <p className="meta" data-resumen-luces>
+            {resumenLucesAMano(luces)}
+          </p>
+        )}
+        <Boton type="submit" name="orden_luz" value={`${unica?.id ?? "todas"}:encendido`} className="boton-enviar-rapido" disabled={enviando}>
+          {unica ? `Encender ${tiempo}` : `Todas ${tiempo}`}
+        </Boton>
+        {unica ? null : (
+          <fieldset className="luces-rapidas">
+            <legend>Solo una, {tiempo}</legend>
+            {luces.map((l) => (
+              <Boton key={l.id} type="submit" name="orden_luz" value={`${l.id}:encendido`} variante="secundario" className="luz-rapida" disabled={enviando} data-luz-rapida={l.id} data-modo={l.modo}>
+                <span>{l.nombre}</span>
+                {l.modo === "auto" ? null : <span className="meta">{detalleLuzAMano(l)}</span>}
+              </Boton>
+            ))}
+          </fieldset>
+        )}
+        {luces.some((l) => l.modo !== "auto") ? (
+          <Boton type="submit" name="orden_luz" value="todas:auto" variante="secundario" className="boton-enviar-rapido" disabled={enviando}>
+            Volver a su horario
+          </Boton>
+        ) : null}
+        {/* Al pedir la contraseña basta el campo, que recibe el foco: no ha fallado nada. */}
+        {resultado?.ok ? <Hecho key={resultado.marca} mensaje={resultado.mensaje} /> : pide?.motivo === "falta" ? null : <MensajeResultado resultado={resultado} />}
+      </form>
+      {conFoto && luces.some((l) => l.modo === "encendido") ? (
+        <BotonEnlace href={enlaceRapido("foto", { estacion: estacionId })} className="boton-enviar-rapido" data-foto-con-luz>
+          Hacer una foto
+        </BotonEnlace>
+      ) : null}
+    </>
   );
 }

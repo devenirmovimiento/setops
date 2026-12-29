@@ -1516,6 +1516,7 @@ tapaba campos, textos y botones:
 | Cosecha | un cultivo | Peso (teclado decimal), en lo que no son setas también cantidad y unidad, y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
 | Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
 | Lista de la compra | — | Lo que está bajo su mínimo, marcable «en el carro», con «Comprado» por insumo (`comprar`) y compartir o copiar la lista |
+| Encender la luz | una caja | 15 minutos, todas o una por su nombre, y «Volver a su horario»: las luces a mano de «Ahora» (`cambiarLucesAMano`), con su contraseña, que se pide al pulsar si la web no la recuerda. Dice cuánto le queda a la que ya está a mano y, con alguna encendida y un cultivo en la caja, ofrece «Hacer una foto». Solo se ofrece si alguna caja lleva luces; se elige entre las que llevan, y con un firmware sin `luces_a_mano` dice que hay que actualizarlo |
 | Pausar la caja | una caja | La pausa de mantenimiento de siempre (`SeccionPausa` y `pausarCaja`): 10, 20 o 30 min, alargar y reanudar |
 | Rellené el depósito | una caja | «Hecho hoy» del mantenimiento (`marcarMantenimiento`); debajo, el filtro, los discos y la limpieza. Solo se ofrece si alguna caja tiene apuntado lo que aguanta su depósito, y el botón grande solo en esas |
 
@@ -5401,7 +5402,7 @@ con estilos (aquí sí con contraste) en los dos temas y con los modales abierto
 `playwright-core` (dependencia de desarrollo; el navegador, con `npx playwright install
 chromium`, y si no está el archivo se salta) en una ventana de móvil táctil de 390 × 844.
 Recorre cada acción rápida de principio a fin contra el simulador (anotar con «Deshacer»,
-foto, cosecha, tarea hecha, pausar y reanudar, depósito), la hoja del botón, «Más», que todo
+foto, cosecha, tarea hecha, encender la luz y devolverla a su horario, pausar y reanudar, depósito), la hoja del botón, «Más», que todo
 lo que se toca mida al menos 44 px, el teclado en pantalla y el botón sin JavaScript.
 `tests/e2e/desbordes.e2e.ts` usa el mismo navegador y la misma ventana de 390 px sobre la
 web en modo demo: recorre la portada de promoción, todas las rutas de la barra y, de cada
