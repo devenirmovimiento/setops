@@ -73,6 +73,25 @@
   font-size: clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 16px);
 }
 
+/* De qué caja es cada límite (`RotulosLimite`), al final de su línea y del color de esta, con un
+   borde del fondo para leerse encima de las series. */
+.grafica .rotulo-limite {
+  stroke: var(--superficie-papel);
+  stroke-width: 3;
+  paint-order: stroke;
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 13px);
+}
+
+.grafica .rotulo-maximo {
+  fill: var(--peligro);
+}
+
+.grafica .rotulo-objetivo {
+  fill: var(--texto);
+}
+
 .resumen-series {
   list-style: none;
   padding: 0;

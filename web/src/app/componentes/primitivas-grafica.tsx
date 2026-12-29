@@ -186,6 +186,54 @@ export function BandaConsigna({
   );
 }
 
+/** Un rótulo de límite: dónde acaba su línea y qué dice. */
+export interface RotuloLimite {
+  x: number;
+  y: number;
+  /** Lo que cabe: «máx. 75 %: caja1». */
+  texto: string;
+  /** Entero, con todas las cajas (en el `<title>`). */
+  completo: string;
+  tipo: "objetivo" | "maximo";
+}
+
+/** Alto que ocupa cada rótulo de límite. */
+const ALTO_ROTULO = 14;
+
+/**
+ * De qué caja es cada límite, escrito sobre el final de su línea. Los que caen a la misma altura se
+ * apilan; como cada uno lleva su cifra, se sabe cuál es aunque quede algo apartado de su línea.
+ */
+export function RotulosLimite({ geo, rotulos }: { geo: Geometria; rotulos: readonly RotuloLimite[] }) {
+  const puestos = [...rotulos].sort((a, b) => a.y - b.y).map((r) => ({ ...r, yTexto: r.y - 4 }));
+  puestos.forEach((r, i) => {
+    r.yTexto = Math.max(r.yTexto, i === 0 ? geo.y0 + ALTO_ROTULO + 6 : puestos[i - 1].yTexto + ALTO_ROTULO);
+  });
+  // Si los últimos se salen por abajo, empujan hacia arriba a los que tengan encima.
+  for (let i = puestos.length - 1, tope = geo.y1 - 4; i >= 0; i--, tope -= ALTO_ROTULO) puestos[i].yTexto = Math.min(puestos[i].yTexto, tope);
+  return (
+    <>
+      {puestos.map((r) => {
+        // Una línea que acaba a la izquierda (una estancia corta) lo lleva hacia la derecha.
+        const alInicio = r.x < geo.x0 + geo.anchoArea / 2;
+        return (
+          <text
+            key={`${r.tipo}${r.completo}`}
+            className={`rotulo-limite rotulo-${r.tipo}`}
+            data-limite={r.tipo}
+            x={(alInicio ? Math.max(geo.x0 + 4, r.x - 20) : r.x - 4).toFixed(1)}
+            y={r.yTexto.toFixed(1)}
+            textAnchor={alInicio ? "start" : "end"}
+          >
+            <title>{r.completo}</title>
+            {r.texto}
+          </text>
+        );
+      })}
+    </>
+  );
+}
+
 /** Un punto de una banda mín–máx: la media (`null` sin dato, corta la banda) y sus extremos. */
 export interface PuntoBanda {
   t: number;
@@ -357,23 +405,30 @@ export function cabezaMarca(tipo: TipoMarca, x: number, y: number): string {
 /**
  * Marcas verticales del periodo (cambios de fase, cosechas, reinicios, notas…): una línea de
  * arriba abajo del área, con una franja ancha e invisible para señalarla sin puntería, y una
- * forma por tipo en lo alto. Su texto va en el `<title>`.
+ * forma por tipo en lo alto. Su texto va en el `<title>`. La que junta varias alertas
+ * (`juntarAlertas`, src/lib/grafica.ts) lleva su número al lado de la forma.
  */
 export function MarcasVerticales({
   geo,
   marcas,
 }: {
   geo: Geometria;
-  marcas: readonly { x: number; t: number; tipo: TipoMarca; texto: string }[];
+  marcas: readonly { x: number; t: number; tipo: TipoMarca; texto: string; cuantas?: number }[];
 }) {
   return (
     <>
       {marcas.map((m, i) => (
-        <g key={`k${i}`} className={`marca-grafica marca-${m.tipo}`} data-marca={m.tipo} data-t={m.t}>
+        <g key={`k${i}`} className={`marca-grafica marca-${m.tipo}`} data-marca={m.tipo} data-t={m.t} data-cuantas={(m.cuantas ?? 1) > 1 ? m.cuantas : undefined}>
           <title>{m.texto}</title>
           <line className="zona-marca" x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={geo.y0} y2={geo.y1} />
           <line className="linea-marca" x1={m.x.toFixed(1)} x2={m.x.toFixed(1)} y1={geo.y0} y2={geo.y1} />
           <path className="cabeza-marca" d={cabezaMarca(m.tipo, m.x, geo.y0)} />
+          {(m.cuantas ?? 1) > 1 ? (
+            // Pegada al borde derecho, el número va al otro lado para no salirse.
+            <text className="numero-marca" x={m.x + 16 > geo.x1 ? m.x - 5 : m.x + 5} y={geo.y0 + 7} textAnchor={m.x + 16 > geo.x1 ? "end" : "start"}>
+              {m.cuantas}
+            </text>
+          ) : null}
         </g>
       ))}
     </>

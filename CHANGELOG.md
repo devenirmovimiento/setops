@@ -10,6 +10,12 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En Gráficas se elige entre lo que tiene datos, y cada límite dice de qué caja es.** A la vista quedan las
+  magnitudes que alguna de las cajas elegidas mide en ese periodo, con las salidas en su propia fila; las demás, tras
+  «Más magnitudes», con el motivo. Con varias cajas, cada objetivo y cada máximo lleva su cifra y el nombre de su caja
+  al final de la línea, y el que comparten se dibuja una vez con todos los nombres. Las alertas muy seguidas se juntan
+  en una marca con su número, que al señalarla las lista, también en el histórico de una caja.
+
 ## Web 0.39.0 — 2026-12-29
 
 - (web) **En el móvil, el Panel empieza por cómo están las cajas.** Una línea por caja con su estado, humedad, CO₂ y

@@ -82,6 +82,19 @@
   margin: 0;
 }
 
+/* «Más magnitudes»: bajo los botones, en su columna; cada motivo con las que lo comparten. */
+.ajuste-mas {
+  grid-column: -2 / -1;
+}
+
+.grupo-sin-datos {
+  margin-top: var(--espacio-3);
+}
+
+.motivo-sin-datos {
+  margin: 0 0 var(--espacio-1);
+}
+
 @container contenido (width <= 40rem) {
   .ajustes-rapidos {
     grid-template-columns: 1fr;

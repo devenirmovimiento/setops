@@ -514,6 +514,52 @@ export function posicionarMarcas<M extends { t: number }>(
     .map((m) => ({ ...m, x: x0 + ((m.t - desde_s) / (hasta_s - desde_s)) * ancho }));
 }
 
+/** A menos de estas unidades del viewBox, dos alertas no se distinguen: lo que ocupan la forma y su número. */
+export const SEPARACION_ALERTAS = 18;
+
+/**
+ * Las marcas ya colocadas, con las alertas demasiado juntas en una sola, en el sitio de la
+ * primera: `cuantas` dice cuántas son y su texto las lista (las que se repiten, con las veces).
+ * Las demás marcas, y una alerta suelta, quedan como estaban (`cuantas: 1`).
+ */
+export function juntarAlertas<M extends { t: number; x: number; tipo: string; texto: string }>(
+  marcas: readonly M[],
+  zona: string,
+  separacion = SEPARACION_ALERTAS,
+): (M & { cuantas: number })[] {
+  const salida: (M & { cuantas: number })[] = [];
+  let grupo: M[] = [];
+  const cerrar = () => {
+    if (grupo.length === 1) salida.push({ ...grupo[0], cuantas: 1 });
+    else if (grupo.length > 1) {
+      const porTexto = new Map<string, number[]>();
+      for (const m of grupo) porTexto.set(m.texto, [...(porTexto.get(m.texto) ?? []), m.t]);
+      const lista = [...porTexto].map(([texto, ts]) => {
+        const que = texto.replace(/^Alerta(?=( grave)?: )/, "").replace(/^ grave: /, "grave, ").replace(/^: /, "");
+        return ts.length === 1 ? `${que}, ${fechaHora(ts[0], zona)}` : `${que}, ${ts.length} veces`;
+      });
+      const [primera, ultima] = [grupo[0], grupo[grupo.length - 1]];
+      // «29 dic, de 08:04 a 08:40», o con los dos días si son distintos.
+      const [de, a] = [fechaHora(primera.t, zona), fechaHora(ultima.t, zona)];
+      const [[dia, h0], [otroDia, h1]] = [de.split(", "), a.split(", ")];
+      const cuando = dia === otroDia ? `${dia}, de ${h0} a ${h1}` : `del ${de} al ${a}`;
+      const texto = `${grupo.length} alertas, ${cuando}: ${lista.join("; ")}`;
+      salida.push({ ...primera, texto, cuantas: grupo.length });
+    }
+    grupo = [];
+  };
+  for (const m of [...marcas].sort((a, b) => a.t - b.t)) {
+    if (m.tipo !== "alerta") {
+      salida.push({ ...m, cuantas: 1 });
+      continue;
+    }
+    if (grupo.length > 0 && m.x - grupo[0].x >= separacion) cerrar();
+    grupo.push(m);
+  }
+  cerrar();
+  return salida.sort((a, b) => a.t - b.t);
+}
+
 /**
  * Punto con dato más cercano al instante `t`, para leer la gráfica al pasar el puntero.
  * No mira el orden de la serie y salta los nulos. Si el más cercano está a más de

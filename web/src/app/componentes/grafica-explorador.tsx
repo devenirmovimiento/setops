@@ -4,8 +4,9 @@
 // calculados en la consulta); con «Minuto a minuto» o al acercar mucho, solo la línea. Cada
 // caja se distingue por el trazo de su línea y por un marcador cada pocos puntos, además del
 // color, y la leyenda va dentro del propio SVG para que salga también en la imagen
-// descargada. Detrás de todo, la consigna de cada caja (banda o máximo); encima, las marcas
-// del periodo como líneas verticales con su texto. Con `dominio`, el eje Y abarca lo mismo
+// descargada. Detrás de todo, la consigna de cada caja (banda o máximo): con varias, cada límite
+// dice de cuál es al final de su línea, y el que comparten se dibuja una vez con sus nombres. Encima, las marcas
+// del periodo como líneas verticales con su texto (las alertas pegadas, en una con su número). Con `dominio`, el eje Y abarca lo mismo
 // que las demás gráficas de la magnitud (una por caja, con la misma escala), y con `cursor`
 // el instante que se lee se marca en todas las del grupo. La capa cliente común (`lectura-grafica.tsx`, vía `MarcoGrafica`) añade la lectura
 // con el puntero y el teclado, el acercamiento arrastrando y la descarga en PNG o SVG; sin
@@ -15,6 +16,8 @@
 import { sufijoUnidad } from "@/lib/magnitudes";
 import {
   ESTILOS_SERIE,
+  agruparLimites,
+  nombresDeLimite,
   magnitudDe,
   consignaDe,
   maximoQueVentila,
@@ -38,6 +41,7 @@ import {
   etiquetaTiempo,
   fechaHora,
   geometria,
+  juntarAlertas,
   marcasX,
   posicionarMarcas,
   redondear,
@@ -48,7 +52,7 @@ import {
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { MarcoGrafica } from "./marco-grafica";
-import { BandaConsigna, BandaExtremos, EjeX, EjeY, MarcasVerticales, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { BandaConsigna, BandaExtremos, EjeX, EjeY, MarcasVerticales, RotulosLimite, SerieLinea, SinDatos, TablaGrafica, type RotuloLimite } from "./primitivas-grafica";
 import { Explicacion } from "./compartidos";
 
 export interface SerieGrafica {
@@ -94,6 +98,8 @@ const FILA_LEYENDA = 16;
 const POR_FILA = 3;
 const POR_FILA_ESTRECHA = 2;
 const POR_FILA_PANORAMICA = 5;
+/** Letras que caben en los nombres de las cajas de un límite, según el dibujo. */
+const LETRAS_LIMITE = { ancha: 48, estrecha: 14, panoramica: 90 } as const;
 /** Marcadores que lleva cada línea, más o menos. */
 const MARCADORES_POR_SERIE = 8;
 
@@ -162,6 +168,8 @@ export function GraficaExplorador(props: Props) {
     };
   });
   const huecoMax = cubo_s * 3;
+  const consignas = agruparLimites(datos.map((d) => d.consigna));
+  const maximos = agruparLimites(datos.map((d) => d.maximo));
   const valores = [...(props.dominio ?? []), ...datos.flatMap((d) => valoresEje(d.puntos, magnitud, props.consigna !== false))];
   const conDatos = datos.some((d) => d.resumen !== null);
   const conBandas = datos.some((d) => d.banda !== null);
@@ -178,6 +186,24 @@ export function GraficaExplorador(props: Props) {
         ? ", con la banda de consigna y el máximo que ventila"
         : ", con la banda de consigna"
       : tipoConsigna === "maximo" ? ", con el máximo de consigna" : "";
+  // De quién es cada límite, por el valor con que acaba: dos que cambiaron en momentos distintos y
+  // acaban igual comparten rótulo. Con una caja sola no hace falta decirlo.
+  const limites: { tipo: "objetivo" | "maximo"; v: number; fin: number; nombres: string[] }[] = [];
+  if (series.length > 1 && tipoConsigna !== "ninguna") {
+    const grupos = [
+      ...consignas.map((g) => ({ ...g, tipo: tipoConsigna === "banda" ? ("objetivo" as const) : ("maximo" as const) })),
+      ...maximos.map((g) => ({ ...g, tipo: "maximo" as const })),
+    ];
+    for (const g of grupos) {
+      const ultimo = g.puntos.findLast((p) => p.v !== null)!;
+      const nombres = g.series.map((i) => datos[i].nombre);
+      const igual = limites.find((l) => l.tipo === g.tipo && conUnidad(l.v) === conUnidad(ultimo.v as number));
+      if (igual) {
+        igual.nombres.push(...nombres);
+        igual.fin = Math.max(igual.fin, ultimo.t);
+      } else limites.push({ tipo: g.tipo, v: ultimo.v as number, fin: ultimo.t, nombres });
+    }
+  }
   const tabla = conDatos
     ? tablaSeries(
         datos.map((d) => d.serie),
@@ -201,7 +227,18 @@ export function GraficaExplorador(props: Props) {
     const py = escalaVertical(geo, y.min, y.max);
     // Cada punto representa su cubo: se dibuja en el centro.
     const xc = (t: number) => px(t + cubo_s / 2);
-    const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea);
+    const marcas = juntarAlertas(posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea), zona);
+    const rotulos: RotuloLimite[] = limites.map((l) => {
+      const cifras = `${l.tipo === "maximo" ? "máx." : "objetivo"} ${conUnidad(l.v).replace(/,0+(?= |$)/, "")}`;
+      return {
+        tipo: l.tipo,
+        x: px(Math.min(hasta_s, l.fin + cubo_s)),
+        y: py(l.v),
+        // Lo justo, para tapar poco: «máx. 75 %: caja1».
+        texto: `${estrecha ? cifras.replace("objetivo", "obj.") : cifras}: ${nombresDeLimite(l.nombres, LETRAS_LIMITE[variante])}`,
+        completo: `${cifras}: ${l.nombres.join(", ")}`,
+      };
+    });
     const porFila = { ancha: POR_FILA, estrecha: POR_FILA_ESTRECHA, panoramica: POR_FILA_PANORAMICA }[variante];
     // Recorte propio de cada variante: los SVG están en la misma página.
     const recorte = variante === "ancha" ? idRecorte : `${idRecorte}-${variante}`;
@@ -251,10 +288,10 @@ export function GraficaExplorador(props: Props) {
           <EjeX geo={geo} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaTiempo(t, duracion, zona) }))} x={px} />
 
           <g clipPath={`url(#${recorte})`}>
-            {datos.map((d) => (
+            {consignas.map((g) => (
               <BandaConsigna
-                key={`c${d.indice}`}
-                tramos={tramos(d.consigna ?? [], huecoMax)}
+                key={`c${g.series[0]}`}
+                tramos={tramos(g.puntos, huecoMax)}
                 tipo={tipoConsigna}
                 cubo_s={cubo_s}
                 hasta_s={hasta_s}
@@ -263,11 +300,9 @@ export function GraficaExplorador(props: Props) {
               />
             ))}
             {/* El máximo que ventila, aparte de la banda. */}
-            {datos.map((d) =>
-              d.maximo ? (
-                <BandaConsigna key={`x${d.indice}`} tramos={tramos(d.maximo, huecoMax)} tipo="maximo" cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
-              ) : null,
-            )}
+            {maximos.map((g) => (
+              <BandaConsigna key={`x${g.series[0]}`} tramos={tramos(g.puntos, huecoMax)} tipo="maximo" cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
+            ))}
 
             {/* La banda de cada caja, debajo de todas las líneas: ninguna media queda tapada. */}
             {datos.map((d) =>
@@ -314,7 +349,8 @@ export function GraficaExplorador(props: Props) {
             })}
           </g>
 
-          <MarcasVerticales geo={geo} marcas={marcas.map((m) => ({ ...m, texto: `${m.texto}, ${fechaHora(m.t, zona)}` }))} />
+          <MarcasVerticales geo={geo} marcas={marcas.map((m) => (m.cuantas > 1 ? m : { ...m, texto: `${m.texto}, ${fechaHora(m.t, zona)}` }))} />
+          <RotulosLimite geo={geo} rotulos={rotulos} />
 
           {!conDatos ? <SinDatos geo={geo} /> : null}
         </>
@@ -366,6 +402,11 @@ export function GraficaExplorador(props: Props) {
                 {d.resumen
                   ? `${d.banda ? "lecturas entre " : ""}mínimo ${conUnidad(d.resumen.minimo)}, máximo ${conUnidad(d.resumen.maximo)}, media ${conUnidad(d.resumen.media)}, último ${conUnidad(d.resumen.ultimo)}.`
                   : "sin datos en este periodo."}
+              </li>
+            ))}
+            {limites.map((l) => (
+              <li key={`${l.tipo}${l.v}`} data-limite-de={l.tipo}>
+                {l.tipo === "maximo" ? "Máximo" : "Objetivo"} de {conUnidad(l.v)} al final de lo que se ve: {l.nombres.join(", ")}.
               </li>
             ))}
           </ul>

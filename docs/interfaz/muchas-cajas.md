@@ -465,6 +465,11 @@ El «antes» de la pared es la densidad «columnas», que sigue siendo la de par
 | Sin elegir | las seis primeras por nombre | las que tienen alertas; si no hay, las últimas elegidas |
 | Más de seis cajas | no se podía | «Comparar cajas»: una minigráfica por caja, hasta 40, a la misma escala |
 
+«UX 19» (2026-12-29): elegir solo entre las magnitudes con datos no añade una consulta lenta. En líneas y en
+«Comparar cajas» se sabe por los puntos que la página ya ha leído, y solo la actividad del micelio se pregunta aparte
+(por clave, una fila como mucho por caja y tramo). Con este escenario y en la misma máquina, `/graficas` pasa de
+403 a 397 ms de mediana y de 1826 a 1632 kB.
+
 | `/pared` con 30 cajas | Columnas | Mosaico |
 |---|---:|---:|
 | Cajas a la vez a 1920 px | 4, bajo 14 urgencias que llenan la pantalla | 30 (7 columnas) |
