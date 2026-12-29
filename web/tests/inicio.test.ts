@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   ESTADOS_RESUMEN,
   MAXIMO_QUE_TOCA,
+  MAXIMO_TIRA,
   contarEstados,
   enTarjeta,
   estadoResumen,
@@ -14,12 +15,14 @@ import {
   leerFiltroEstado,
   ordenarPorGravedad,
   recortarQueToca,
+  textoRestoTira,
+  tiraCajas,
   textoCuenta,
   textoResto,
   type EstadoResumen,
 } from "@/lib/inicio";
 import { FORMA_NIVEL } from "@/lib/estado-general";
-import { UMBRAL_COMPACTA } from "@/lib/umbrales-cajas";
+import { UMBRAL_COMPACTA, UMBRAL_TIRA } from "@/lib/umbrales-cajas";
 import type { ElementoQueToca } from "@/lib/que-toca";
 
 const caja = (nombre: string, resumen: EstadoResumen, zona_id: number | null = null) => ({ nombre, resumen, estacion: { zona_id } });
@@ -132,5 +135,32 @@ describe("los enlaces del inicio", () => {
   it("cambian un parámetro, conservan los demás y cierran el panel derecho", () => {
     expect(hrefInicio("/", { densidad: "compacta", panel: "consignas-3" }, { estado: "aviso" }, "cajas")).toBe("/?densidad=compacta&estado=aviso#cajas");
     expect(hrefInicio("/inicio", { estado: "aviso" }, { estado: null })).toBe("/inicio");
+  });
+});
+
+describe("la tira de cajas del móvil", () => {
+  const una = (id: string, resumen: EstadoResumen = "bien", fuera = false) => ({ id, resumen, fuera });
+  const bien = (n: number) => Array.from({ length: n }, (_, i) => una(`bien-${i}`));
+
+  it("con pocas cajas salen todas por gravedad, y estar fuera de consigna no las cambia de sitio", () => {
+    const t = tiraCajas([una("a"), una("b", "bien", true), una("c", "sin-conexion"), una("d", "incidencia")]);
+    expect(t.visibles.map((c) => c.id)).toEqual(["d", "c", "a", "b"]);
+    expect(textoRestoTira(t)).toBeNull();
+    expect(tiraCajas(bien(UMBRAL_TIRA)).visibles).toHaveLength(UMBRAL_TIRA);
+  });
+
+  it("con más, solo las que piden atención, con tope, y las demás contadas", () => {
+    const pocas = tiraCajas([...bien(6), una("x", "bien", true), una("y", "aviso")]);
+    expect(pocas.visibles.map((c) => c.id)).toEqual(["y", "x"]);
+    expect(textoRestoTira(pocas)).toBe("y 6 en orden");
+
+    const muchas = tiraCajas([...bien(18), una("x", "bien", true), una("y", "bien", true), ...Array.from({ length: 9 }, (_, i) => una(`g-${i}`, "incidencia"))]);
+    expect(muchas.visibles.map((c) => c.id)).toEqual(["g-0", "g-1", "g-2"]);
+    expect(muchas.visibles).toHaveLength(MAXIMO_TIRA);
+    // «En orden», como en la franja de estados; las que tienen una medida fuera de consigna se dicen.
+    expect(muchas.resto).toEqual({ atencion: 6, enOrden: 20, fuera: 2 });
+    expect(textoRestoTira(muchas)).toBe("y 6 por mirar · 20 en orden (2 fuera de consigna)");
+
+    expect(textoRestoTira(tiraCajas(bien(8)))).toBe("Las 8 cajas, en orden");
   });
 });

@@ -18,7 +18,7 @@ import { FORMA_NIVEL, type EstadoGeneralCaja } from "./estado-general";
 import type { ElementoQueToca } from "./que-toca";
 import { enlaceCon } from "./vista";
 import { agruparPorZona, type Zona } from "./zonas";
-import { UMBRAL_COMPACTA } from "./umbrales-cajas";
+import { UMBRAL_COMPACTA, UMBRAL_TIRA } from "./umbrales-cajas";
 
 export type EstadoResumen = "incidencia" | "aviso" | "sin-conexion" | "parada" | "bien";
 
@@ -155,7 +155,52 @@ export function gruposInicio<C extends { resumen: EstadoResumen; estacion: { zon
     .filter((g) => g.cajas.length > 0);
 }
 
+// ------------------------------------------------------------ la tira del móvil
+
+/** Líneas de la tira con más de `UMBRAL_TIRA` cajas: con ellas, lo primero de «Qué toca ahora» sigue entrando en la primera pantalla. */
+export const MAXIMO_TIRA = 3;
+
+export interface TiraCajas<C> {
+  visibles: C[];
+  /** Las que no salen: las que piden atención, las que van bien y, de estas, las que tienen una medida fuera de consigna. */
+  resto: { atencion: number; enOrden: number; fuera: number };
+}
+
+/**
+ * Las cajas de la tira que abre el inicio en el móvil, por gravedad. Hasta `UMBRAL_TIRA`,
+ * todas, y una medida que entra y sale de su banda (`fuera`) no las cambia de sitio bajo el dedo;
+ * con más, las `MAXIMO_TIRA` primeras de las que no van bien y, detrás, de las que están fuera de consigna. «En orden» es
+ * lo mismo que en la franja de estados: una medida suelta fuera de su banda no lo cambia
+ * (src/lib/estado-general.ts), así que se cuenta aparte.
+ */
+export function tiraCajas<C extends { resumen: EstadoResumen; fuera: boolean }>(cajas: readonly C[]): TiraCajas<C> {
+  const orden = ordenarPorGravedad(cajas);
+  const atencion = orden.filter((c) => c.resumen !== "bien");
+  const fuera = orden.filter((c) => c.resumen === "bien" && c.fuera);
+  const enOrden = orden.filter((c) => c.resumen === "bien" && !c.fuera);
+  const visibles = cajas.length <= UMBRAL_TIRA ? orden : [...atencion, ...fuera].slice(0, MAXIMO_TIRA);
+  const ocultas = (lista: readonly C[]) => lista.filter((c) => !visibles.includes(c)).length;
+  return { visibles, resto: { atencion: ocultas(atencion), enOrden: ocultas(fuera) + ocultas(enOrden), fuera: ocultas(fuera) } };
+}
+
+/** «y 24 en orden», «y 5 por mirar · 22 en orden (19 fuera de consigna)», «Las 8 cajas, en orden»; `null` si salen todas. */
+export function textoRestoTira({ visibles, resto }: TiraCajas<unknown>): string | null {
+  if (visibles.length === 0) return resto.enOrden > 0 ? `Las ${resto.enOrden} cajas, en orden` : null;
+  const partes = [
+    resto.atencion > 0 ? `${resto.atencion} por mirar` : null,
+    resto.enOrden > 0 ? `${resto.enOrden} en orden${resto.fuera > 0 ? ` (${resto.fuera} fuera de consigna)` : ""}` : null,
+  ].filter(Boolean);
+  return partes.length > 0 ? `y ${partes.join(" · ")}` : null;
+}
+
 // ------------------------------------------------------------ «Qué toca ahora» con tope
+
+/** Cuántos asuntos de los del inicio se ven en el móvil sin pulsar «Ver los N» (el CSS esconde los demás). */
+export const MAXIMO_QUE_TOCA_MOVIL = 3;
+
+/** Parámetro de la dirección que enseña la cola entera (`?cola=entera`): el «Ver los N» del móvil. */
+export const PARAMETRO_COLA = "cola";
+export const COLA_ENTERA = "entera";
 
 export interface QueTocaRecortada {
   visibles: ElementoQueToca[];

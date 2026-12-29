@@ -118,6 +118,14 @@
   }
 }
 
+/* En la tira de cajas del panel en el móvil (paginas/inicio.css) el estado sale siempre, también «En
+   orden»: es lo que la tira responde. */
+@media (width <= 40rem) {
+  .tira-caja .estado-general[data-estado-general="bien"]:not([data-mantenimientos]) {
+    display: inline-flex;
+  }
+}
+
 /* Pantallas estrechas o táctiles: el botón del chip y los enlaces de la lista se tocan en 44 px
    (--toque-min); el chip se ve igual, centrado en su zona táctil. */
 @media (width <= 40rem), (pointer: coarse) {
