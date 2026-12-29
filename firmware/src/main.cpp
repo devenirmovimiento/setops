@@ -591,6 +591,10 @@ void pasar_rafaga_a_ajustes(const setops::RafagaAntigua& antigua) {
 
 }  // namespace
 
+// La tarea de loop() atiende también las peticiones HTTP, y una respuesta con el estado entero pasa de
+// los 8 KB que trae Arduino: el 0.46.0 la desbordaba y la placa se reiniciaba con la primera consulta.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 void setup() {
   // Lo primero, la polaridad de las salidas (NVS) y los pines apagados con ella: nada más
   // se hace antes, ni abrir el puerto serie. Hasta aquí los pines siguen como los deja el

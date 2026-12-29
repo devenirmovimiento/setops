@@ -28,6 +28,11 @@ bool es_json(const std::string& tipo_contenido) {
   return limpio == "application/json";
 }
 
+// Una `Instantanea` ocupa más de 2 KB de pila. Lo que lleva una va aparte de atender() y sin
+// incrustar: si el compilador lo mete dentro, atender() reserva ese hueco en todas las peticiones,
+// y así desbordó la pila el 0.46.0 (tools/pila_firmware.py lo vigila).
+#define SIN_INCRUSTAR __attribute__((noinline))
+
 Respuesta metodo_no_permitido(const char* allow, const char* mensaje) {
   Respuesta respuesta = respuesta_error(405, "metodo_no_permitido", mensaje);
   respuesta.allow = allow;
@@ -45,7 +50,7 @@ Respuesta error_al_guardar(const Entorno& entorno, const std::string& mensaje) {
   return respuesta_error(500, "error_interno", mensaje, detalles);
 }
 
-Respuesta info(const Entorno& entorno) {
+SIN_INCRUSTAR Respuesta info(const Entorno& entorno) {
   JsonDocument documento;
   documento["nombre"] = entorno.identidad.nombre;
   documento["mac"] = entorno.identidad.mac;
@@ -342,7 +347,7 @@ Respuesta respuesta_rellenado(const Instantanea& foto) {
 
 // POST /api/rellenado/rearmar: una persona ha mirado el depósito y deja que la bomba vuelva a
 // llenar. Sin cuerpo (o con `{}`). Rearmar una que no está bloqueada no es un error.
-Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
   if (!peticion.cuerpo.empty()) {
     JsonDocument documento;
     Respuesta error;
@@ -407,7 +412,7 @@ bool admite_desbloqueo(const Peticion& peticion, Entorno& entorno, const char* c
 
 // POST /api/riego/desbloquear: una persona ha mirado la maceta, el tubo y el agua. Sin bloqueo no es
 // un error.
-Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!admite_desbloqueo(peticion, entorno, "riego_protegido", "riego", error)) return error;
   Instantanea foto = entorno.instantanea();
@@ -426,7 +431,7 @@ Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
 }
 
 // POST /api/co2/desbloquear: una persona ha mirado la botella, el regulador y el tubo.
-Respuesta desbloquear_co2(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta desbloquear_co2(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!admite_desbloqueo(peticion, entorno, "co2_protegido", "CO₂", error)) return error;
   Instantanea foto = entorno.instantanea();
@@ -471,7 +476,7 @@ bool leer_referencia_co2(JsonObjectConst cuerpo, int& referencia_ppm,
   return errores.empty();
 }
 
-Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
   JsonDocument documento;
   Respuesta error;
   if (!leer_objeto_json(peticion, documento, error)) return error;
@@ -516,7 +521,7 @@ Respuesta respuesta_calibracion_suelo(const CalibracionesSuelo& calibraciones) {
 
 // PUT /api/calibracion/suelo. Pide siempre la contraseña de actualización, antes de mirar el
 // cuerpo: una calibración falsa da por mojada una tierra seca, y al revés.
-Respuesta calibrar_suelo(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta calibrar_suelo(const Peticion& peticion, Entorno& entorno) {
   if (entorno.clave_actualizacion.empty()) {
     return respuesta_error(403, "calibracion_protegida",
                            "Esta estación no tiene contraseña de actualización: ponle una en el "
@@ -571,7 +576,7 @@ Respuesta respuesta_calibracion_agua(int codigo, const FotoAgua fotos[SONDAS_AGU
 
 // POST /api/calibracion/agua. Pide siempre la contraseña de actualización, como la del suelo. La
 // calibración tarda unos segundos y la hace loop(): se contesta 202 y el resultado sale en el GET.
-Respuesta calibrar_agua(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta calibrar_agua(const Peticion& peticion, Entorno& entorno) {
   if (entorno.clave_actualizacion.empty()) {
     return respuesta_error(403, "calibracion_protegida",
                            "Esta estación no tiene contraseña de actualización: ponle una en el "
@@ -1022,7 +1027,7 @@ bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada&
 
 // POST /api/prueba. Pide siempre la contraseña de actualización, antes de mirar el
 // cuerpo: es lo único que enciende un actuador sin que lo decida el lazo.
-Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   if (entorno.clave_actualizacion.empty()) {
     return respuesta_error(403, "prueba_desactivada",
                            "Esta estación no tiene contraseña de actualización: ponle una en "
@@ -1249,7 +1254,7 @@ bool autorizado_a_mano(const Peticion& peticion, const Entorno& entorno, Respues
 // PUT /api/manual. Pide siempre la contraseña de actualización, antes de mirar el cuerpo,
 // como la prueba de salidas: enciende actuadores sin que lo decida el lazo y sin tiempo
 // máximo. No toca la NVS: vive en RAM.
-Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!autorizado_a_mano(peticion, entorno, error)) return error;
 
@@ -1338,22 +1343,34 @@ bool leer_luces(JsonObjectConst cuerpo, const Instantanea& foto, uint32_t ahora_
   return errores.empty();
 }
 
+SIN_INCRUSTAR Respuesta respuesta_estado(const Entorno& entorno) {
+  return {200, serializar_estado(entorno.instantanea()), ""};
+}
+
+SIN_INCRUSTAR Respuesta respuesta_agua(const Entorno& entorno) {
+  return respuesta_calibracion_agua(200, entorno.instantanea().agua);
+}
+
 // Las luces como quedan ahora, también si acaban de cambiar.
-Respuesta respuesta_luces(Entorno& entorno) {
-  Instantanea foto = entorno.instantanea();
+Respuesta respuesta_luces(Instantanea& foto, const Entorno& entorno) {
   foto.luces_a_mano = *entorno.luces_a_mano;
   JsonDocument documento;
   luces_a_mano_a_json(foto, documento.to<JsonObject>());
   return {200, serializar(documento), ""};
 }
 
+SIN_INCRUSTAR Respuesta leer_luces_a_mano(const Entorno& entorno) {
+  Instantanea foto = entorno.instantanea();
+  return respuesta_luces(foto, entorno);
+}
+
 // PUT /api/luces. Pide siempre la contraseña de actualización, como PUT /api/manual. Vive en RAM.
-Respuesta cambiar_luces(const Peticion& peticion, Entorno& entorno) {
+SIN_INCRUSTAR Respuesta cambiar_luces(const Peticion& peticion, Entorno& entorno) {
   Respuesta error;
   if (!autorizado_a_mano(peticion, entorno, error)) return error;
   JsonDocument documento;
   if (!leer_objeto_json(peticion, documento, error)) return error;
-  const Instantanea foto = entorno.instantanea();
+  Instantanea foto = entorno.instantanea();
   LucesAMano nuevas = *entorno.luces_a_mano;
   std::vector<DetalleError> errores;
   if (!leer_luces(documento.as<JsonObjectConst>(), foto, entorno.reloj_s(), nuevas, errores)) {
@@ -1361,7 +1378,7 @@ Respuesta cambiar_luces(const Peticion& peticion, Entorno& entorno) {
                            errores);
   }
   *entorno.luces_a_mano = nuevas;
-  return respuesta_luces(entorno);
+  return respuesta_luces(foto, entorno);
 }
 
 // Un parámetro de la consulta que tiene que ser un entero sin signo de 32 bits escrito
@@ -1494,7 +1511,7 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (!entorno.instantanea) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
-    return {200, serializar_estado(entorno.instantanea()), ""};
+    return respuesta_estado(entorno);
   }
   if (ruta == "/api/consignas") {
     if (entorno.consignas == nullptr) {
@@ -1578,7 +1595,7 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (!entorno.calibrar_agua || !entorno.instantanea) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
-    if (metodo == "GET") return respuesta_calibracion_agua(200, entorno.instantanea().agua);
+    if (metodo == "GET") return respuesta_agua(entorno);
     return calibrar_agua(peticion, entorno);
   }
   if (ruta == "/api/pausa") {
@@ -1636,7 +1653,7 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     if (entorno.luces_a_mano == nullptr || !entorno.instantanea || !entorno.reloj_s) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
-    if (metodo == "GET") return respuesta_luces(entorno);
+    if (metodo == "GET") return leer_luces_a_mano(entorno);
     return cambiar_luces(peticion, entorno);
   }
   if (ruta == "/api/historial") {
