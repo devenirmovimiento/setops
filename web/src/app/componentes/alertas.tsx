@@ -20,22 +20,43 @@ import { Boton } from "./boton";
  * Las que alguien ya marcó como vistas (`vista_en`, centro de alertas) siguen activas —verlas
  * no las arregla—, pero dejan de ocupar un bloque cada una: van juntas en una línea discreta,
  * con el enlace al centro de alertas. Con `marcar`, cada una nueva lleva su «Marcar como vista»
- * (la acción del centro de alertas, un formulario: funciona sin JavaScript).
+ * (la acción del centro de alertas, un formulario: funciona sin JavaScript). Con `compactas` (la
+ * tarjeta de `/estaciones`), en un hueco estrecho cada una se queda en un renglón: su título y
+ * desde cuándo; el detalle, en la página de la caja.
  */
-export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Alerta[]; ahora: number; marcar?: boolean }) {
+export function AlertasActivas({
+  alertas,
+  ahora,
+  marcar = false,
+  compactas = false,
+}: {
+  alertas: Alerta[];
+  ahora: number;
+  marcar?: boolean;
+  compactas?: boolean;
+}) {
   const nuevas = alertas.filter((a) => a.vista_en === null);
   const vistas = alertas.filter((a) => a.vista_en !== null);
   return (
     <>
       <AnuncioNuevos elementos={anunciablesDeAlertas(nuevas)} />
       {alertas.length ? (
-        <ListaAvisos etiqueta="Alertas activas">
+        <ListaAvisos etiqueta="Alertas activas" className={compactas ? "avisos-compactos" : undefined}>
           {nuevas.map((a) => (
             <Aviso
               key={a.id}
               como="li"
               tono={a.gravedad === "grave" ? "peligro" : "aviso"}
-              titulo={`Alerta: ${tituloAlerta(a.titulo)}`}
+              titulo={
+                compactas ? (
+                  <>
+                    <span className="aviso-detalle">Alerta: </span>
+                    {tituloAlerta(a.titulo)}
+                  </>
+                ) : (
+                  `Alerta: ${tituloAlerta(a.titulo)}`
+                )
+              }
               data-regla={a.regla}
               acciones={
                 marcar ? (
@@ -48,9 +69,16 @@ export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Al
                 ) : undefined
               }
             >
-              <span>
-                {[detalleAlerta(a.titulo, a.mensaje), `desde hace ${haceCuanto(a.desde, ahora)}`].filter(Boolean).join(" · ")}
-              </span>
+              {compactas ? (
+                <span className="aviso-desde">
+                  <span className="aviso-detalle">{[detalleAlerta(a.titulo, a.mensaje), "desde "].filter(Boolean).join(" · ")}</span>
+                  {`hace ${haceCuanto(a.desde, ahora)}`}
+                </span>
+              ) : (
+                <span>
+                  {[detalleAlerta(a.titulo, a.mensaje), `desde hace ${haceCuanto(a.desde, ahora)}`].filter(Boolean).join(" · ")}
+                </span>
+              )}
             </Aviso>
           ))}
           {vistas.length ? (

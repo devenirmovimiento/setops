@@ -183,6 +183,42 @@
   }
 }
 
+/* Las salidas en una línea (`ResumenSalidas`): «Encendido: calentador · 7 apagadas». */
+.resumen-salidas-rotulo {
+  font-weight: var(--peso-medio);
+}
+
+/* La lista de salidas de la tarjeta de una caja en `/estaciones` (`ListaSalidas` con
+   `plegadaEnEstrecho`): en un hueco estrecho va plegada tras su resumen; con sitio, y al
+   imprimir, se ve siempre y sin él. `::details-content` enseña lo de dentro sin abrirlo, así que
+   vale también sin JavaScript; un navegador que no lo entienda deja el resumen para desplegarla. */
+.salidas-plegadas > summary {
+  color: var(--texto);
+  font-size: var(--letra-pequena);
+}
+
+@supports selector(::details-content) {
+  @container contenido (width > 40rem) {
+    .salidas-plegadas > summary {
+      display: none;
+    }
+
+    .salidas-plegadas::details-content {
+      content-visibility: visible;
+    }
+  }
+
+  @media print {
+    .salidas-plegadas > summary {
+      display: none;
+    }
+
+    .salidas-plegadas::details-content {
+      content-visibility: visible;
+    }
+  }
+}
+
 .estado-actuador.tono-activo {
   background: var(--exito-fondo);
 }

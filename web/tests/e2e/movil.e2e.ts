@@ -531,6 +531,9 @@ describe("comparar cajas en Estaciones", () => {
     try {
       await p.goto(`${e.url}/estaciones?ver=tarjetas`, { waitUntil: "load" });
       await p.waitForLoadState("networkidle").catch(() => {});
+      // En el móvil va plegada (sus gráficas miden más que las tarjetas): se abre al tocar su título.
+      expect(await p.locator("#comparar").isVisible()).toBe(false);
+      await p.locator('[data-plegable="comparar"] > summary').click();
       // Ni una columna por caja: sus medidas y salidas ya están en su tarjeta, encima.
       expect(await p.locator("#comparar [data-caja-comparada]").count()).toBe(0);
       expect(await p.locator("#comparar [data-medidas], #comparar [data-actuadores]").count()).toBe(0);

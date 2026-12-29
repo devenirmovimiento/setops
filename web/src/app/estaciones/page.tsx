@@ -9,6 +9,8 @@ import { historicoEnCache, historicos24hEnCache, ultimasLecturasGuardadas } from
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { AbrirPlegada } from "../componentes/abrir-plegada";
+import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { TarjetaPortada } from "../componentes/tarjeta-portada";
@@ -92,29 +94,33 @@ export default async function Estaciones({
     return l ? [{ estacion: l.estacion, conexion: l.conexion, vivo: l.vivo, historico: historicoEnCache(id, "24h", hasta_s, zona) }] : [];
   });
   const pocas = lecturas.length <= MAXIMO_CAJAS;
+  // En pantallas estrechas va plegada (sus gráficas miden más que todas las tarjetas), salvo que
+  // se haya pedido comparar unas cajas.
   const comparacion =
     cajas.length > 0 ? (
-      <Seccion
-        id={ANCLA_COMPARAR_CAJAS}
-        titulo="Comparar cajas"
-        ayuda={
-          <Ayuda>
-            {pocas && !enTabla ? "Con" : "Lado a lado y con"} las mismas escalas: una misma cifra cae en el mismo sitio de la franja
-            en todas. Debajo, la última hora de cada magnitud, una línea por caja.
-          </Ayuda>
-        }
-      >
-        <ComparacionCajas
-          cajas={cajas}
-          todas={lecturas.map((l) => l.estacion)}
-          eleccion={eleccion}
-          filtroZona={valorFiltroZona(filtro)}
-          hasta_s={hasta_s}
-          zona={zona}
-          columnas={enTabla || !pocas}
-          elegir={!enTabla}
-        />
-      </Seccion>
+      <SeccionPlegable id={ANCLA_COMPARAR_CAJAS} titulo="Comparar cajas" soloEstrecho abierta={parametros[PARAMETRO_CAJAS] !== undefined}>
+        <Seccion
+          id={ANCLA_COMPARAR_CAJAS}
+          titulo="Comparar cajas"
+          ayuda={
+            <Ayuda>
+              {pocas && !enTabla ? "Con" : "Lado a lado y con"} las mismas escalas: una misma cifra cae en el mismo sitio de la franja
+              en todas. Debajo, la última hora de cada magnitud, una línea por caja.
+            </Ayuda>
+          }
+        >
+          <ComparacionCajas
+            cajas={cajas}
+            todas={lecturas.map((l) => l.estacion)}
+            eleccion={eleccion}
+            filtroZona={valorFiltroZona(filtro)}
+            hasta_s={hasta_s}
+            zona={zona}
+            columnas={enTabla || !pocas}
+            elegir={!enTabla}
+          />
+        </Seccion>
+      </SeccionPlegable>
     ) : null;
   // Las alertas del resumen, las de las cajas que se ven.
   const alertasVistas = filtro.tipo === "todas" ? alertas : alertas.filter((a) => estaciones.some((e) => e.id === a.estacion_id));
@@ -258,6 +264,7 @@ export default async function Estaciones({
       </Seccion>
 
       {comparacion}
+      {comparacion ? <AbrirPlegada /> : null}
 
       {todas.length === 0 ? (
         <Seccion id="alta" titulo="Añadir una estación">

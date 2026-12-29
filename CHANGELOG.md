@@ -10,6 +10,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, Estaciones cabe en la mitad.** Cada aviso ocupa una línea (qué pasa y desde cuándo), las tres
+  medidas quedan alineadas y las salidas van resumidas («Encendido: calentador · 7 apagadas») y se despliegan al tocar.
+  «Comparar cajas» sale plegada. Toda la cabecera de la tarjeta lleva a la caja, también en escritorio, donde lo
+  demás no cambia.
+
 ## Web 0.39.0 — 2026-12-29
 
 - (web) **En el móvil, el Panel empieza por cómo están las cajas.** Una línea por caja con su estado, humedad, CO₂ y
