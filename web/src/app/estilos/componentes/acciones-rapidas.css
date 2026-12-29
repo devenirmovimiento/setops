@@ -170,6 +170,23 @@
   gap: var(--espacio-3);
 }
 
+/* Encender una sola luz: un botón grande por luz, con lo que le queda si ya está a mano. */
+.luces-rapidas {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.luz-rapida {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-1) var(--espacio-4);
+  width: 100%;
+  height: auto;
+  min-height: 3.5rem;
+  white-space: normal;
+  text-align: start;
+}
+
 /* La confirmación al terminar: grande, con «Deshacer» al lado. */
 .hecho-rapido {
   display: flex;

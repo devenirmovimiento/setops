@@ -53,6 +53,7 @@ const fuenteCatalogo = () => archivos("app/referencia/componentes").map((f) => r
  * tener una razón que no resuelva un ejemplo con datos fijos.
  */
 const FUERA_DEL_CATALOGO: Record<string, string> = {
+  PedirClave: "enfoca su campo al salir: en el catálogo se llevaría el foco y la página al abrirla. Lo enseñan `LucesAMano` y `MenuSalida` al pulsar",
   AutoRefresco:
     "pide la página cada pocos segundos y abre el flujo de eventos del servidor: en el catálogo la recargaría sin parar y su hora no sería fija",
   AbrirPlegada: "no pinta nada: abre la sección plegada a la que apunta el ancla de la dirección",

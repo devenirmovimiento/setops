@@ -96,6 +96,16 @@ export function resumenLuzEnManual(l: LuzEnManual): string {
   return `${l.nombre} ${enFemenino(l.modo)} a mano (quedan ${restoDeLuz(l.restante_s)})`;
 }
 
+/**
+ * Cómo está una luz, sin su nombre: «Encendida a mano, quedan 12 min» o «Sigue su horario».
+ * `frenada`: pedida encendida, pero una salvaguarda la tiene apagada.
+ */
+export function detalleLuzAMano({ modo, restante_s, frenada = false }: { modo: ModoManual; restante_s: number; frenada?: boolean }): string {
+  if (modo === "auto") return "Sigue su horario";
+  const como = frenada ? "Pedida a mano, pero sin encender por seguridad" : modo === "encendido" ? "Encendida a mano" : "Apagada a mano";
+  return `${como}, quedan ${restoDeLuz(restante_s)}`;
+}
+
 /** «Luz azul, luz roja y luz cálida». */
 function enumerarLuces(nombres: readonly string[]): string {
   const todos = nombres.map((n, i) => (i === 0 ? n : enMinuscula(n)));

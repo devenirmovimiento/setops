@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fraseLuces, lucesEnManual, resumenLucesAMano, resumenLuzEnManual, validarLuces } from "@/lib/api-estacion/luces-a-mano";
+import { detalleLuzAMano, fraseLuces, lucesEnManual, resumenLucesAMano, resumenLuzEnManual, validarLuces } from "@/lib/api-estacion/luces-a-mano";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -29,6 +29,15 @@ function simulada(opciones: Partial<ConstructorParameters<typeof EstacionSimulad
   e.paso(5);
   return e;
 }
+
+describe("cómo está una luz, sin su nombre (acciones rápidas)", () => {
+  it("su horario, lo que le queda y si una salvaguarda la frena", () => {
+    expect(detalleLuzAMano({ modo: "auto", restante_s: 0 })).toBe("Sigue su horario");
+    expect(detalleLuzAMano({ modo: "encendido", restante_s: 700 })).toBe("Encendida a mano, quedan 12 min");
+    expect(detalleLuzAMano({ modo: "apagado", restante_s: 60 })).toBe("Apagada a mano, quedan 1 min");
+    expect(detalleLuzAMano({ modo: "encendido", restante_s: 700, frenada: true })).toBe("Pedida a mano, pero sin encender por seguridad, quedan 12 min");
+  });
+});
 
 describe("el cuerpo de PUT /api/luces", () => {
   it("vale con una luz de la caja; el tiempo y el brillo, solo donde tienen sentido", () => {

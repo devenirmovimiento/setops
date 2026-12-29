@@ -25,7 +25,7 @@ function IconoMas() {
   );
 }
 
-export function NavegacionInferior({ insigniaTareas, hayDeposito }: { insigniaTareas?: EntradaNav["insignia"]; hayDeposito: boolean }) {
+export function NavegacionInferior({ insigniaTareas, hayDeposito, hayLuces }: { insigniaTareas?: EntradaNav["insignia"]; hayDeposito: boolean; hayLuces: boolean }) {
   const actual = destinoInferior(usePathname());
   const destino = (d: (typeof DESTINOS_INFERIORES)[number]) => (
     <li key={d.id}>
@@ -46,7 +46,7 @@ export function NavegacionInferior({ insigniaTareas, hayDeposito }: { insigniaTa
       <ul>
         {DESTINOS_INFERIORES.slice(0, 2).map(destino)}
         <li>
-          <BotonAccionRapida hayDeposito={hayDeposito} />
+          <BotonAccionRapida hayDeposito={hayDeposito} hayLuces={hayLuces} />
         </li>
         {DESTINOS_INFERIORES.slice(2).map(destino)}
         <li>

@@ -26,6 +26,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   caída de tensión, y entonces apunta a la alimentación). Esa versión deja de ofrecerse a esa caja, tampoco
   sola ni con «Actualizar las N cajas», hasta que haya otra; «Intentarlo otra vez» queda como opción, junto a
   un botón que prepara el registro de errores de la caja. Subir la misma versión que ya tenía se dice aparte.
+- (web) **«Encender la luz», en las acciones rápidas del móvil.** Delante de la caja, para revisar el cultivo o
+  hacerle una foto: todas las luces 15 minutos con dos toques, o solo una, y «Volver a su horario» en la misma
+  pantalla. Dice cuánto le queda a la que ya está encendida a mano y lleva a hacer la foto. Hace falta el
+  firmware 0.46.1.
 
 ## Firmware 0.46.1 — 2026-12-29
 
