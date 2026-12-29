@@ -378,12 +378,15 @@
      - rápido: lo que responde a la mano (hover, pulsar, marcar una casilla);
      - normal: lo que entra o sale (el panel derecho, una tarjeta que se pliega, una pestaña);
      - destello: lo que tarda en apagarse el fondo de una lectura en vivo que acaba de cambiar;
-     - pulso: un latido del punto de «conectada», que se repite mientras lo está.
+     - pulso: un latido del punto de «conectada», que se repite mientras lo está;
+     - retenido: la espera de un cambio que no debe ocurrir mientras se pulsa (un día: se cancela
+       al soltar); la usa lo pegado abajo en el móvil (acciones-rapidas.css, barra-aplicar.css).
      La curva de entrada frena al llegar; la de salida acelera al irse. */
   --mov-rapido: 120ms;
   --mov: 220ms;
   --mov-destello: 900ms;
   --mov-pulso: 2400ms;
+  --mov-retenido: 86400s;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
   --curva-salida: cubic-bezier(0.4, 0, 1, 1);
   color-scheme: light;

@@ -232,14 +232,27 @@
 
 /* Hasta 56rem (sin barra lateral): la navegación de abajo, con el botón de las acciones
    rápidas; con el teclado en pantalla (un campo con el foco) se oculta para no tapar el botón
-   de enviar. La hoja de las acciones, pegada al borde de abajo. */
+   de enviar. La hoja de las acciones, pegada al borde de abajo.
+   Al tocar un botón, el campo pierde el foco antes de que se levante el dedo: si la navegación
+   volviera entonces, el toque acabaría en ella y no en el botón. Por eso se va al momento, pero
+   vuelve con retraso, y mientras se pulsa (`:active`) se queda como esté, visible u oculta: el
+   cambio a oculta tiene una espera (--mov-retenido) que no llega a cumplirse y se cancela al soltar. */
 @media (width < 56rem) {
   body.con-barra .nav-inferior {
     display: block;
+    transition: visibility;
+    transition-delay: var(--mov);
+  }
+
+  body.con-barra:active .nav-inferior {
+    visibility: hidden;
+    transition: visibility;
+    transition-delay: var(--mov-retenido);
   }
 
   body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .nav-inferior {
-    display: none;
+    visibility: hidden;
+    transition: none;
   }
 
   body.con-barra:has(.menu-casilla:checked) .mas-nav {

@@ -295,8 +295,10 @@ describe.skipIf(!navegador)("la barra de «Aplicar a la estación» (barra-aplic
     await campo.evaluate((el) => el.scrollIntoView({ block: "start" }));
     const antes = Number((await campo.inputValue()).replace(",", "."));
     await campo.fill(String(antes - 1));
-    // Sin el teclado en pantalla (el foco fuera del campo), la navegación de abajo vuelve.
+    // Sin el teclado en pantalla (el foco fuera del campo), la navegación de abajo vuelve, con un
+    // pequeño retraso (toque-borde-abajo.e2e.ts).
     await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect.poll(() => p.locator('nav[aria-label="Principal"]').isVisible()).toBe(true);
     const desplazado = await p.evaluate(() => window.scrollY);
 
     await expect.poll(() => barra.getAttribute("data-pendiente")).not.toBeNull();
