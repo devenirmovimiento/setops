@@ -3,7 +3,8 @@
 // `acciones` a la derecha; con `pie`, una fila al pie (enlaces a un lado, la hora al otro).
 //
 // Variante enlace: con `href`, el título es un enlace que cubre la tarjeta entera, y lo que
-// haya dentro que se pulse (otros enlaces, botones) sigue por encima. `variante`:
+// haya dentro que se pulse (otros enlaces, botones) sigue por encima. Con `enlace="cabecera"`,
+// el enlace cubre solo la cabecera: para una tarjeta con mucho que tocar dentro. `variante`:
 // `caducada` (último estado conocido de algo que ya no responde: hundida y con borde
 // discontinuo), `destacada` (lo que está en curso: borde del acento), `aviso` (algo que
 // pide atención, como un mantenimiento vencido: borde del aviso, y el porqué en el texto) y
@@ -55,6 +56,7 @@ export function Tarjeta({
   titulo,
   nivel = 2,
   href,
+  enlace = "tarjeta",
   junto,
   acciones,
   pie,
@@ -71,6 +73,8 @@ export function Tarjeta({
   nivel?: 1 | 2 | 3 | 4;
   /** La tarjeta entera lleva aquí (variante enlace). Necesita `titulo`: es el enlace. */
   href?: string;
+  /** Con `href`, lo que cubre el enlace: la tarjeta entera o solo su cabecera. */
+  enlace?: "tarjeta" | "cabecera";
   /** Junto al título: una insignia de estado. */
   junto?: ReactNode;
   /** A la derecha del título: botones o enlaces. */
@@ -91,7 +95,7 @@ export function Tarjeta({
     <Raiz
       id={id}
       aria-labelledby={nombradoPor}
-      className={clases("tarjeta", href && titulo !== undefined && "tarjeta-enlace", variante !== "normal" && `tarjeta-${variante}`, className)}
+      className={clases("tarjeta", href && titulo !== undefined && (enlace === "cabecera" ? "tarjeta-enlace-cabecera" : "tarjeta-enlace"), variante !== "normal" && `tarjeta-${variante}`, className)}
       {...data}
     >
       {titulo !== undefined ? (

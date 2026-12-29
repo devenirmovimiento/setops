@@ -267,10 +267,48 @@
   }
 
   /* El rótulo en una línea: en mayúsculas espaciadas, «Temperatura» no cabe en su tercio. */
-  .medidas[data-medidas-tesela] .medida > dt {
+  .medidas[data-medidas-tesela] .medida > dt,
+  .rejilla-cajas .medidas[data-medidas] .medida > dt {
     text-transform: none;
     letter-spacing: 0;
     white-space: nowrap;
+  }
+}
+
+/* En la tarjeta de una caja de `/estaciones`, en un hueco estrecho: las tres medidas alineadas
+   renglón a renglón. El rótulo, en una línea (arriba, con la tesela del panel); la flecha de la
+   tendencia, pegada a la última palabra del estado (en línea no hay por dónde partirlas); y la
+   minigráfica al pie, a la misma altura en las tres aunque un objetivo ocupe dos renglones. */
+@container contenido (width <= 40rem) {
+  .rejilla-cajas .medidas[data-medidas] {
+    gap: var(--espacio-2);
+  }
+
+  .rejilla-cajas .medidas[data-medidas] .medida {
+    display: flex;
+    flex-direction: column;
+    padding: var(--espacio-2);
+  }
+
+  .rejilla-cajas .medidas[data-medidas] .medida > dt::before {
+    margin-right: var(--espacio-1);
+  }
+
+  .rejilla-cajas .medida .forma-estado {
+    min-width: 0;
+  }
+
+  .rejilla-cajas .medida-tendencia .forma-estado {
+    display: inline;
+  }
+
+  .rejilla-cajas .medida-tendencia {
+    margin-inline-start: var(--espacio-1);
+  }
+
+  .rejilla-cajas .medida-mini {
+    margin-top: auto;
+    padding-top: var(--espacio-1);
   }
 }
 

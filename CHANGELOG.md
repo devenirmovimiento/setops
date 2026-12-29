@@ -15,6 +15,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   «Más magnitudes», con el motivo. Con varias cajas, cada objetivo y cada máximo lleva su cifra y el nombre de su caja
   al final de la línea, y el que comparten se dibuja una vez con todos los nombres. Las alertas muy seguidas se juntan
   en una marca con su número, que al señalarla las lista, también en el histórico de una caja.
+- (web) **En el móvil, Estaciones cabe en la mitad.** Cada aviso ocupa una línea (qué pasa y desde cuándo), las tres
+  medidas quedan alineadas y las salidas van resumidas («Encendido: calentador · 7 apagadas») y se despliegan al tocar.
+  «Comparar cajas» sale plegada. Toda la cabecera de la tarjeta lleva a la caja, también en escritorio, donde lo
+  demás no cambia.
 
 ## Web 0.39.0 — 2026-12-29
 

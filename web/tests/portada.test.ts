@@ -13,6 +13,7 @@ import type { Estacion } from "@/lib/estaciones";
 import type { PuntoHistorico } from "@/lib/historico";
 import { frenteConsigna, reducirSerie, resumenPortada } from "@/lib/portada";
 import type { EstadoVivo } from "@/lib/recolector";
+import { avisoBreve } from "@/lib/titulo-alerta";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
 
 const AHORA_S = 1_780_000_000;
@@ -274,5 +275,30 @@ describe("tarjeta de la portada", () => {
     expect(html).toMatch(/· día [45] · 2 cosechas, 1,2 kg/);
     expect(html).toContain("2 cosechas");
     expect(tarjeta({ cultivo: null })).not.toContain("data-cultivo");
+  });
+
+  it("las salidas van en un plegable con su resumen, y la lista entera dentro", () => {
+    const html = tarjeta({});
+    const plegable = /<details[^>]*data-salidas-plegadas[\s\S]*?<\/summary>/.exec(html)?.[0] ?? "";
+    expect(plegable).not.toContain(" open");
+    expect(plegable).toContain("data-salidas-encendidas");
+    expect(html.match(/data-fila-salida/g)).toHaveLength(4);
+  });
+
+  it("cada aviso lleva su mensaje entero y su forma breve", () => {
+    const html = tarjeta({ avisos: [{ tipo: "fallo_sensor", mensaje: "SHT45: no responde (desde hace 3 min)" }] });
+    expect(html).toContain(">SHT45: no responde (desde hace 3 min)</span>");
+    expect(html).toMatch(/data-aviso-breve[^>]*><span[^>]*>SHT45: no responde<\/span><span[^>]*>hace 3 min<\/span>/);
+  });
+});
+
+describe("avisoBreve", () => {
+  it("separa qué pasa de desde cuándo y deja el detalle", () => {
+    expect(avisoBreve("SHT45: no responde (bus I2C) (desde hace 3 min)")).toEqual({ titulo: "SHT45: no responde (bus I2C)", desde: "hace 3 min" });
+    expect(avisoBreve("No responde desde hace 2 h 5 min (fetch failed)")).toEqual({ titulo: "No responde", desde: "hace 2 h 5 min" });
+    expect(avisoBreve("No responde desde hace 40 s")).toEqual({ titulo: "No responde", desde: "hace 40 s" });
+    expect(avisoBreve("No responde: fetch failed")).toEqual({ titulo: "No responde", desde: null });
+    expect(avisoBreve("Riesgo de condensación: el aire está casi saturado")).toEqual({ titulo: "Riesgo de condensación", desde: null });
+    expect(avisoBreve("SCD40: sin lectura válida")).toEqual({ titulo: "SCD40: sin lectura válida", desde: null });
   });
 });
