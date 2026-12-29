@@ -60,7 +60,10 @@ describe("listas y tarjetas en pantallas anchas", () => {
     expect(dentroDe(linea, "width <= 40rem")).toMatch(/\.entrada-actividad time\s*\{[^}]*order:\s*0/);
     const ancho = dentroDe("paginas/actividad.css", "width >= 80rem");
     expect(ancho).toMatch(/\.reparto-actividad\s*\{[^}]*grid-template-columns:[^;}]*26rem/);
-    expect(ancho).toMatch(/\.lateral-actividad\s*\{[^}]*container:\s*contenido \/ inline-size/);
+    // El resumen y los filtros se apilan por el hueco del lateral, pero el lateral no es el contenedor:
+    // daría por estrecho el plegado de los filtros (`plegarEnEstrecho`) y en un monitor ancho se esconderían.
+    expect(ancho).toMatch(/\.lateral-actividad > \.resumen-actividad,\s*\.filtros-actividad\s*\{[^}]*container:\s*contenido \/ inline-size/);
+    expect(ancho).not.toMatch(/\.lateral-actividad\s*\{[^}]*container:/);
     expect(fuera("paginas/actividad.css")).not.toMatch(/container:/);
   });
 

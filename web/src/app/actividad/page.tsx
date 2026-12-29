@@ -131,7 +131,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             </p>
           </Seccion>
 
-          <BarraFiltros accion="/actividad" etiqueta="Filtrar la actividad" quitar={hayFiltro(filtro) ? "/actividad" : null} data-filtro-actividad>
+          <BarraFiltros accion="/actividad" etiqueta="Filtrar la actividad" quitar={hayFiltro(filtro) ? "/actividad" : null} plegarEnEstrecho className="filtros-actividad" data-filtro-actividad>
             <Campo etiqueta="Texto">
               <input id="actividad-q" type="search" name="q" defaultValue={filtro.texto ?? ""} maxLength={200} placeholder="humedad, moho, caja 1…" />
             </Campo>

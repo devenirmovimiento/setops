@@ -151,6 +151,7 @@ const PLEGADAS: { ruta: string; cual: string; dentro: string }[] = [
   { ruta: "/referencia/ayuda", cual: "glosario", dentro: "dt#vpd" },
   { ruta: "/inventario", cual: "equipo", dentro: '[data-plegable="equipo"] > :not(summary)' },
   { ruta: "/calendario", cual: "filtros", dentro: "details[data-filtros-plegables] > :not(summary)" },
+  { ruta: "/actividad", cual: "filtros", dentro: "details[data-filtros-plegables] > :not(summary)" },
 ];
 
 describe(`un iPhone (${TELEFONO}, con ${MOTOR})`, () => {

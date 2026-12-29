@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, los filtros ya no tapan la actividad.** En Actividad van plegados tras «Filtros», como en
+  Tareas y Calendario, y se abren solos si hay algo filtrado; «Ver solo lo importante» sigue a la vista. Lo mismo
+  en Rendimiento, el diario y las listas en tabla (inventario, eventos, alertas resueltas, tareas hechas…). En un
+  monitor ancho se ven como antes.
 - (web) **El botón «+» del móvil ya no tapa nada.** Las acciones rápidas pasan a la barra de abajo, en medio de
   sus entradas, y desaparece el botón redondo que flotaba encima de los campos, los textos y las cifras. Siguen
   a un toque desde cualquier página, también con cambios sin aplicar.

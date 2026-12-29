@@ -259,6 +259,7 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
         accion={RUTA}
         etiqueta="Filtrar los cultivos del tablero"
         className="filtros-rendimiento"
+        plegarEnEstrecho
         ocultos={[...(agrupar !== "especie" ? [["agrupar", agrupar] as const] : []), ...(periodo ? [["periodo", periodo] as const] : [])]}
         quitar={
           hayFiltrosRendimiento(filtros)

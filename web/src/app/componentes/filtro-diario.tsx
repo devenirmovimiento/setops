@@ -44,6 +44,7 @@ export function FiltroDiarioFormulario({
       etiqueta="Filtrar el diario"
       ocultos={Object.entries(ocultos).flatMap(([k, v]) => (v === undefined ? [] : [[k, v] as const]))}
       quitar={hayFiltro(filtro) ? `${accion}${quitar ? `?${quitar}` : ""}${ancla ? `#${ancla}` : ""}` : null}
+      plegarEnEstrecho
       data-filtro-diario
     >
       <Campo etiqueta="Texto">

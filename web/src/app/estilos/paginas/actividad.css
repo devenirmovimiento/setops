@@ -22,8 +22,10 @@
 /* La página en dos partes, cada una una `pila`: el lateral (el resumen de 24 h y los filtros) y lo principal (la
    lista y sus páginas). Hasta 80rem de contenido, uno encima del otro, con el hueco de las
    secciones de la página; desde ahí, el lateral a la derecha con su propio ancho, y la lista
-   deja de estirarse a todo lo ancho. El lateral es un contenedor `contenido`: los filtros se
-   apilan por su hueco, como en el panel derecho. */
+   deja de estirarse a todo lo ancho. Al lado, el resumen y los filtros son cada uno un contenedor
+   `contenido`: se apilan por su hueco, como en el panel derecho. No lo es el lateral entero, que
+   daría por estrecho el plegado de los filtros (`plegarEnEstrecho`) y los escondería en un
+   monitor ancho. */
 .reparto-actividad,
 .lateral-actividad,
 .principal-actividad {
@@ -40,7 +42,6 @@
   }
 
   .lateral-actividad {
-    container: contenido / inline-size;
     grid-column: 2;
     grid-row: 1;
     gap: var(--espacio-5);
@@ -49,6 +50,11 @@
   .principal-actividad {
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .lateral-actividad > .resumen-actividad,
+  .filtros-actividad {
+    container: contenido / inline-size;
   }
 }
 
