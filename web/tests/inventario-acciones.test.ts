@@ -280,7 +280,7 @@ describe("/inventario", () => {
     expect([...seccion.matchAll(/data-equipo="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(
       ["pieza:scd40", "pieza:sht45", "pieza:ventilador-usb", "placa:esp32"],
     );
-    expect(seccion).toMatch(/<span data-en-uso="1">1<span[^>]*><span><a href="\/estaciones\/1\/composicion">caja1<\/a>/);
+    expect(seccion).toMatch(/<span data-en-uso="1">1<span[^>]*><span><a [^>]*href="\/estaciones\/1\/composicion">caja1<\/a>/);
     expect(seccion).toContain(">Repuestos<");
     // Sin mínimo, el equipo no se compra; y no se mezcla con los insumos.
     expect(pagina).toContain('data-lista-compra="0"');

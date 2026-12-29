@@ -87,6 +87,12 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     porque: "en el móvil centra la casilla en la zona táctil de 44 px de su etiqueta",
   },
   {
+    selector: ":is(p.meta > a, .tarea-datos a, .insumo-notas a):not([class])",
+    propiedad: "padding-block",
+    valor: "max(0px, (1lh - 1.2em) / 2)",
+    porque: "en el móvil, la zona táctil de un enlace dentro de una frase llena su renglón sin pasar de él: sale del alto del renglón, no es un espaciado",
+  },
+  {
     selector: ".lado-guia",
     propiedad: "margin-right",
     valor: "max(0px, var(--hueco-lado) - var(--ancho-lado))",

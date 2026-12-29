@@ -131,11 +131,14 @@ export default async function Inventario({
         ) : (
           <span data-en-uso={i.en_uso.total}>
             {i.en_uso.total}
-            <span className="meta insumo-notas">
+            <span className="meta insumo-notas" data-cajas-insumo>
               {i.en_uso.cajas.map((c, n) => (
                 <span key={c.id}>
                   {n > 0 ? ", " : ""}
-                  <Link href={rutaPagina(c.id, "composicion")}>{c.nombre}</Link>
+                  {/* Una sola caja no es una frase: el enlace es toda la línea. */}
+                  <Link href={rutaPagina(c.id, "composicion")} className={i.en_uso?.cajas.length === 1 && c.cantidad === 1 ? "enlace-panel" : undefined}>
+                    {c.nombre}
+                  </Link>
                   {c.cantidad > 1 ? ` (×${c.cantidad})` : ""}
                 </span>
               ))}

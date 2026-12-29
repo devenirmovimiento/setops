@@ -364,32 +364,34 @@ export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
         </p>
       ) : null}
       {enCurso ? (
-        <p data-en-caja>
-          Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
-          {companeros.length === 0 ? (
-            ", sin compartirla: manda en sus consignas."
-          ) : (
-            <>
-              , que comparte con{" "}
-              {companeros.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 ? (i === companeros.length - 1 ? " y " : ", ") : ""}
-                  <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
-                </span>
-              ))}
-              .{" "}
-              {cultivo.manda === 1 ? (
-                <strong data-manda="si">Este cultivo manda en las consignas de la caja.</strong>
-              ) : (
-                <span data-manda="no">
-                  En las consignas manda «{queManda?.nombre ?? "otro cultivo"}»: los cambios de fase de este solo se
-                  anotan en su diario.
-                </span>
-              )}
-              <AyudaTermino clave="manda" />
-            </>
-          )}
-        </p>
+        <div className="fila fila-continua">
+          <p data-en-caja>
+            Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+            {companeros.length === 0 ? (
+              ", sin compartirla: manda en sus consignas."
+            ) : (
+              <>
+                , que comparte con{" "}
+                {companeros.map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 ? (i === companeros.length - 1 ? " y " : ", ") : ""}
+                    <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+                  </span>
+                ))}
+                .{" "}
+                {cultivo.manda === 1 ? (
+                  <strong data-manda="si">Este cultivo manda en las consignas de la caja.</strong>
+                ) : (
+                  <span data-manda="no">
+                    En las consignas manda «{queManda?.nombre ?? "otro cultivo"}»: los cambios de fase de este solo se
+                    anotan en su diario.
+                  </span>
+                )}
+              </>
+            )}
+          </p>
+          {companeros.length > 0 ? <AyudaTermino clave="manda" /> : null}
+        </div>
       ) : null}
       {estancias.length > 1 ? (
         <>

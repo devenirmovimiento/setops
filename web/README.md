@@ -701,7 +701,13 @@ Dónde va lo nuevo:
     navegación de abajo, lo fijo, las zonas táctiles de 44 px) pregunta a la ventana,
     `@media (width <= 40rem)` o `@media (width < 56rem)`. Las zonas táctiles, además, a si
     la pantalla es táctil: `@media (width <= 40rem), (pointer: coarse)`, para que una tablet
-    ancha también las tenga.
+    ancha también las tenga;
+  - un enlace **dentro de una frase** no lleva 44 px, que separarían su renglón de los demás: va
+    en línea y su zona táctil es tan alta como el renglón (la regla está en `botones.css`, con
+    la de lo que se toca). Si es toda la línea o su acción principal, va en su propia fila con
+    `.enlace-panel`, o con los demás en `.enlaces-tarjeta`, y ahí sí mide 44 px. Lo comprueba
+    `tests/e2e/enlaces-en-frase.e2e.ts`.
+
   Los cortes son seis y tienen nombre (`variables.css`, «Cortes de anchura»): salida (26rem,
   solo como `@container salidas`, la lista de salidas de `actuadores.css`, que decide por su
   propio hueco si cada una cabe en una línea), estrecho (30rem), móvil (40rem), barra (56rem), amplio (80rem, solo como `@container contenido`:
