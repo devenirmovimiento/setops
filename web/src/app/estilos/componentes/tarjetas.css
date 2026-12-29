@@ -86,6 +86,41 @@
   z-index: var(--capa-resalte);
 }
 
+/* Lo mismo, pero cubre solo la cabecera (`enlace="cabecera"`: la tarjeta de una caja en
+   `/estaciones`, con las salidas y los cultivos que tocar dentro). */
+.tarjeta-enlace-cabecera > .tarjeta-cabecera {
+  position: relative;
+}
+
+.tarjeta-enlace-cabecera > .tarjeta-cabecera > :is(h1, h2, h3, h4) a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tarjeta-enlace-cabecera > .tarjeta-cabecera:hover > :is(h1, h2, h3, h4) a {
+  text-decoration: underline;
+}
+
+.tarjeta-enlace-cabecera > .tarjeta-cabecera > button {
+  position: relative;
+  z-index: var(--capa-resalte);
+}
+
+/* En un hueco estrecho, un «›» junto al nombre dice que la cabecera lleva a la caja, y sobra un
+   pie con ese único enlace. */
+@container contenido (width <= 40rem) {
+  .tarjeta-enlace-cabecera > .tarjeta-cabecera > :is(h1, h2, h3, h4)::after {
+    content: "›" / "";
+    margin-inline-start: var(--espacio-2);
+    color: var(--enlace);
+  }
+
+  .tarjeta-enlace-cabecera > .tarjeta-pie:not(:has(a ~ a)) {
+    display: none;
+  }
+}
+
 /* Último estado conocido de algo que ya no responde: atenuado sin bajar el contraste del
    texto. */
 .tarjeta-caducada {

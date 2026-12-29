@@ -8,6 +8,10 @@
 // diagnóstico (uptime, WiFi y último reinicio) y «CSV de 30 días». Todo eso está en las
 // subsecciones de la estación («Diagnóstico» e «Histórico»). Quitar la estación tampoco
 // está aquí: está en su «Configuración» («Zona de peligro»).
+//
+// En un hueco estrecho va compacta, solo con CSS (sale igual sin JavaScript): cada aviso en un
+// renglón, las salidas plegadas tras su resumen y sin el pie, porque la cabecera entera ya
+// lleva a la caja.
 
 import Link from "./enlace";
 import type { Alerta } from "@/lib/alertas";
@@ -67,7 +71,9 @@ export function TarjetaPortada(props: {
     <Tarjeta
       como="li"
       data-estacion={estacion.nombre}
-      titulo={<Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>}
+      titulo={estacion.nombre}
+      href={`/estaciones/${estacion.id}`}
+      enlace="cabecera"
       junto={
         <>
           {fuera && general.nivel === "parada" ? null : <EstadoGeneral general={general} />}
@@ -95,8 +101,8 @@ export function TarjetaPortada(props: {
           {estacion.origen === "mdns" ? "descubierta por mDNS" : "alta manual"}
         </p>
       ) : null}
-      <AlertasActivas alertas={alertas} ahora={ahora} />
-      <Avisos avisos={avisos} />
+      <AlertasActivas alertas={alertas} ahora={ahora} compactas />
+      <Avisos avisos={avisos} compactos />
       {conexion === "conectada" && vivo.estado ? (
         <TarjetaEstado
           estado={vivo.estado}
@@ -104,6 +110,7 @@ export function TarjetaPortada(props: {
           historico={historico ? { puntos: historico, desde_s: ahora_s - 86_400, hasta_s: ahora_s } : undefined}
           vista={vista}
           tamano="compacta"
+          salidasPlegadas
         />
       ) : null}
       {fuera ? (

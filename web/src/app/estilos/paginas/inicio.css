@@ -335,10 +335,6 @@
   font-size: var(--letra-pequena);
 }
 
-.tesela-salidas-rotulo {
-  font-weight: var(--peso-medio);
-}
-
 /* En un hueco estrecho, donde el nombre de cada punto no cabe (y el `title` no existe en una
    pantalla táctil), una línea que se lee: lo parado por una salvaguarda o a mano, lo encendido
    por su nombre y lo demás contado. */
