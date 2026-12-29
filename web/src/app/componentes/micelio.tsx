@@ -124,7 +124,7 @@ export function SeccionMicelio(props: {
         </>
       )}
       <p className="meta">
-        <Link href={enlaceAGraficas({ cultivo: cultivoId, magnitudes: ["co2", "micelio"] })} data-enlace-micelio>
+        <Link href={enlaceAGraficas({ cultivo: cultivoId, magnitudes: ["co2", "micelio"] })} className="enlace-panel" data-enlace-micelio>
           Verla en el explorador, junto al CO₂
         </Link>
       </p>

@@ -48,7 +48,7 @@ export function FotoCamara({
       <MensajeResultado resultado={resultado} enviando={enviando}>
         {conEnlace && resultado?.ok && resultado.cultivo ? (
           <p className="meta">
-            <Link href={`${rutaSeccionCultivo(resultado.cultivo, "galeria")}#galeria`}>Ver las fotos del cultivo</Link>
+            <Link href={`${rutaSeccionCultivo(resultado.cultivo, "galeria")}#galeria`} className="enlace-panel">Ver las fotos del cultivo</Link>
           </p>
         ) : null}
       </MensajeResultado>

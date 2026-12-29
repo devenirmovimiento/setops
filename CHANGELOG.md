@@ -14,6 +14,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   el cultivo, el calendario, la pared, las acciones rápidas y el contador de la barra. En Tareas, la tarjeta es normal y
   el color va solo en la fecha («vencida hace 3 días»). En «Qué toca ahora», las filas de «Tareas vencidas» y «Para hoy»
   ya no repiten la insignia de su grupo.
+- (web) **En el móvil, los enlaces de una frase ya no separan los renglones.** «Cultivo en curso: Shiitake · día 21…» o
+  «caja2 · Cultivo · vencida hace 3 días» se leen con la misma distancia entre líneas, y dos enlaces seguidos no se
+  pisan. Los que son la acción de su línea («Ver el diario», «Todas las tareas») siguen midiendo 44 px.
 - (web) **Las barras de avance van con los colores de setops.** El avance de una fase (Panel, Cultivos, el resumen de un
   cultivo y la pared) sale en el color de acento, y el tiempo en consigna del Histórico, en el de su magnitud, en vez
   del verde y el gris del navegador.
