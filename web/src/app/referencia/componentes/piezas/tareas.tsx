@@ -1,3 +1,4 @@
+import { FechaTarea } from "@/app/componentes/fecha-tarea";
 import { ListaTareas } from "@/app/componentes/tareas";
 import type { TareaConNombres } from "@/lib/tareas";
 import { AHORA_S, DIA_S, HOY_S, ZONA } from "../datos";
@@ -38,8 +39,8 @@ export function CatalogoTareas() {
       id="tareas"
       origen={
         <>
-          <code>ListaTareas</code> (<code>tareas.tsx</code>): el borde izquierdo dice cuándo toca cada una (vencida,
-          hoy, próxima, sin fecha, hecha). Con <code>compacta</code>, solo marcar hecha. Aquí no se pueden pulsar:
+          <code>ListaTareas</code> (<code>tareas.tsx</code>): la fecha dice cuándo toca cada una, en negrita si es
+          de hoy y además en el tono de aviso si está vencida; el rojo es para las alertas graves. Con <code>compacta</code>, solo marcar hecha. Aquí no se pueden pulsar:
           sus botones actúan sobre tareas de verdad.
         </>
       }
@@ -54,6 +55,12 @@ export function CatalogoTareas() {
           <div inert>
             <ListaTareas tareas={TAREAS.slice(0, 3)} ahora_s={AHORA_S} zona={ZONA} compacta />
           </div>
+        </Ejemplo>
+        <Ejemplo nombre={<><code>FechaTarea</code>, suelta</>}>
+          <p className="meta">
+            <FechaTarea urgencia="vencida">vencida hace 3 días</FechaTarea> · <FechaTarea urgencia="hoy">hoy</FechaTarea> ·{" "}
+            <FechaTarea urgencia="proxima">en 2 días</FechaTarea>
+          </p>
         </Ejemplo>
       </div>
     </Pieza>

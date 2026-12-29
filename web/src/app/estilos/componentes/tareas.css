@@ -1,8 +1,8 @@
 /* 4. Componentes · Lista de tareas (`tareas.tsx`): la tarea, marcarla hecha y lo que se despliega para apuntar una. */
 
 /* Tareas (tareas.tsx): cada una con su círculo para marcarla hecha, lo que es y, a la
-   derecha, «Mañana» y el «⋯» con el resto. Lo vencido y lo de hoy llevan el borde de su tono, y la fecha
-   en negrita y del mismo color. */
+   derecha, «Mañana» y el «⋯» con el resto. La tarjeta es igual para todas: cuándo toca lo
+   dice la fecha, en negrita si es de hoy y además en el tono de aviso si está vencida. */
 
 .tarea {
   display: grid;
@@ -18,21 +18,15 @@
   transition: border-color var(--mov) var(--curva);
 }
 
-.tarea[data-urgencia="vencida"] {
-  border-color: var(--peligro-borde);
-}
-
-.tarea[data-urgencia="vencida"] .tarea-vence {
-  color: var(--peligro);
+/* La fecha (`FechaTarea`), igual aquí, en «Qué toca ahora» y en las acciones rápidas. El rojo es
+   para las alertas graves: ninguna tarea lo lleva. */
+.tarea-vence[data-vence="vencida"] {
+  color: var(--aviso);
   font-weight: var(--peso-fuerte);
 }
 
-.tarea[data-urgencia="hoy"] {
-  border-color: var(--aviso-borde);
-}
-
-.tarea[data-urgencia="hoy"] .tarea-vence {
-  color: var(--aviso);
+.tarea-vence[data-vence="hoy"] {
+  color: var(--texto);
   font-weight: var(--peso-fuerte);
 }
 

@@ -644,12 +644,12 @@ describe("API y barra lateral", () => {
   it("junto a «Tareas», cuántas hay vencidas o para hoy; nada si no hay ninguna", () => {
     expect(insigniaTareas({ vencidas: 0, hoy: 0 })).toBeUndefined();
     expect(insigniaTareas({ vencidas: 0, hoy: 2 })).toEqual({ texto: "2", etiqueta: "2 tareas: 2 para hoy", urgente: false });
-    expect(insigniaTareas({ vencidas: 1, hoy: 1 })).toEqual({ texto: "2", etiqueta: "2 tareas: 1 vencida y 1 para hoy", urgente: true });
+    expect(insigniaTareas({ vencidas: 1, hoy: 1 })).toEqual({ texto: "2", etiqueta: "2 tareas: 1 vencida y 1 para hoy", urgente: false });
     const entradas = entradasNav();
     entradas.find((e) => e.id === "tareas")!.insignia = insigniaTareas({ vencidas: 1, hoy: 0 });
     const html = renderToStaticMarkup(createElement(Navegacion, { entradas, grupos: ordenarNav(entradas) }));
     expect(html).toMatch(/data-entrada="tareas"[^>]*title="Tareas \(1 tarea: 1 vencida\)"/);
-    expect(html).toMatch(/<span[^>]*data-insignia="urgente"><span aria-hidden="true">1<\/span><span[^>]*>1 tarea: 1 vencida<\/span><\/span>/);
+    expect(html).toMatch(/<span[^>]*data-insignia="aviso"><span aria-hidden="true">1<\/span><span[^>]*>1 tarea: 1 vencida<\/span><\/span>/);
     expect(html.match(/data-insignia=/g)).toHaveLength(1);
   });
 });

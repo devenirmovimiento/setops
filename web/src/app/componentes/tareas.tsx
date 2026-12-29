@@ -24,6 +24,7 @@ import { BotonHecha, FormularioTarea, type TareaEnFormulario } from "./formulari
 import { EnlacePanel, PanelDerecho, enlacePanel } from "./panel-derecho";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
+import { FechaTarea } from "./fecha-tarea";
 import { ConUnidad } from "./campo";
 import { Plegable } from "./plegable";
 import { TransicionTarea } from "./transicion-tarea";
@@ -77,7 +78,7 @@ function DatosTarea({
     t.hecha_en !== null ? (
       `hecha el ${fechaHecha.format(new Date(t.hecha_en * 1000))}`
     ) : (
-      <span className="tarea-vence">{textoVence(t, ahora_s, zona)}</span>
+      <FechaTarea urgencia={urgencia(t, ahora_s, zona)}>{textoVence(t, ahora_s, zona)}</FechaTarea>
     );
   const repite = t.repetir_dias === null ? null : `cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}`;
   const fase = t.fase !== null && (compacta || !t.detalle.includes(`fase «${t.fase}»`)) ? `de la fase «${t.fase}»` : null;

@@ -408,9 +408,9 @@
   text-decoration: underline;
 }
 
-/* Vencida: en rojo y en negrita (y «vencida» en el texto). Prevista: borde a rayas y cursiva. */
+/* Vencida: en el tono de aviso y en negrita (y «vencida» en el texto). Prevista: borde a rayas y cursiva. */
 .cal-evento[data-estado="vencida"] a {
-  color: var(--peligro);
+  color: var(--aviso);
   font-weight: var(--peso-fuerte);
 }
 
@@ -442,7 +442,7 @@
 }
 
 .cal-evento[data-estado="vencida"] .cal-marca {
-  color: var(--peligro);
+  color: var(--aviso);
 }
 
 .cal-mas {
