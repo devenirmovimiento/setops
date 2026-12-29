@@ -210,7 +210,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
             <div className="linea-actividad" data-entradas={pagina.entradas.length}>
               {partes.nuevas.length > 0 ? (
                 <Seccion id="nuevo" className="nuevo-actividad" aria-labelledby="nuevo-actividad" data-nuevas={partes.cuantasNuevas} titulo={<>{primera ? "De las últimas 24 horas" : "Nuevo desde tu última visita"} ({partes.cuantasNuevas})</>} idTitulo="nuevo-actividad">
-                  <DiasActividad dias={partes.nuevas} zona={zona} nuevas />
+                  <DiasActividad dias={partes.nuevas} zona={zona} nuevas fuera={partes.anteriores.length > 0 ? {} : pagina.fuera} />
                 </Seccion>
               ) : null}
               {partes.anteriores.length > 0 ? (
@@ -218,7 +218,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
                   // Con novedades, lo de antes va plegado: lo que se viene a ver es lo nuevo.
                   <SeccionPlegable id="antes" titulo="Antes" resumen={cuantasEntradas(partes.anteriores)}>
                     <Seccion id="antes" className="antes-actividad" aria-labelledby="antes-actividad" data-anteriores titulo="Antes" idTitulo="antes-actividad">
-                      <DiasActividad dias={partes.anteriores} zona={zona} />
+                      <DiasActividad dias={partes.anteriores} zona={zona} fuera={pagina.fuera} />
                     </Seccion>
                   </SeccionPlegable>
                 ) : (
@@ -227,7 +227,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
                         : primera
                           ? "Lo último"
                           : "Sin novedades desde tu última visita"}</>} idTitulo="antes-actividad">
-                    <DiasActividad dias={partes.anteriores} zona={zona} />
+                    <DiasActividad dias={partes.anteriores} zona={zona} fuera={pagina.fuera} />
                   </Seccion>
                 )
               ) : null}

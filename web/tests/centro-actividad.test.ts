@@ -174,7 +174,7 @@ describe("mezcla de fuentes", () => {
     );
     expect(es.find((e) => e.tipo === "regla")!).toMatchObject({ texto: "Se dispara «Aviso de CO₂» (1450 ppm)", estacion: { id: caja1 } });
     expect(es.find((e) => e.tipo === "regla")!.enlace?.href).toMatch(/^\/reglas\/\d+$/);
-    expect(es.find((e) => e.tipo === "alerta")!).toMatchObject({ importante: true, texto: "Humedad baja: por debajo de la banda" });
+    expect(es.find((e) => e.tipo === "alerta")!).toMatchObject({ importante: true, texto: "Humedad baja", detalle: "Por debajo de la banda" });
     expect(es.find((e) => e.tipo === "desconexion")!.importante).toBe(true);
     expect(es.find((e) => e.tipo === "incidencia")!.importante).toBe(true);
     expect(es.find((e) => e.tipo === "cosecha")!.importante).toBe(false);
@@ -185,7 +185,7 @@ describe("mezcla de fuentes", () => {
   it("el título de la alerta, con mayúscula inicial como en el resto de la web, sin tocar lo guardado", () => {
     alerta(caja1, AHORA - 2 * H, AHORA - H, "toca rellenar el depósito");
     const es = todas();
-    expect(es.find((e) => e.tipo === "alerta")!.texto).toBe("Toca rellenar el depósito: por debajo de la banda");
+    expect(es.find((e) => e.tipo === "alerta")!.texto).toBe("Toca rellenar el depósito");
     expect(es.find((e) => e.tipo === "alerta_resuelta")!.texto).toBe("Toca rellenar el depósito");
     expect(db.prepare("SELECT titulo FROM alertas").get()).toEqual({ titulo: "toca rellenar el depósito" });
   });

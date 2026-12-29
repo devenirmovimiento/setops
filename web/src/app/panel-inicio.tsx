@@ -7,7 +7,9 @@ import Link from "@/app/componentes/enlace";
 import { VistaCamara } from "@/app/componentes/vista-camara";
 import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
-import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
+import { gruposLoUltimo } from "@/lib/lo-ultimo-visto";
+import { textoCursor } from "@/lib/centro-actividad";
+import { tituloGrupo } from "@/lib/grupos-actividad";
 import { fueraDeServicio, nombreSalida, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { ahoraSegundos, cultivosEnCursoPorCaja, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
@@ -41,7 +43,7 @@ import { cookies } from "next/headers";
 import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
-import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
+import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
 import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import {
@@ -895,11 +897,8 @@ export async function PanelInicio({
   const pedido = /^consignas-(\d+)$/.exec(panelPedido(parametros) ?? "");
   const enPanel = pedido ? (cajas.find((c) => c.estacion.id === Number(pedido[1])) ?? null) : null;
   // «Lo último»: las entradas importantes más recientes sin ver (src/lib/lo-ultimo-visto.ts),
-  // sin las alertas que siguen activas: esas están en «Qué toca ahora».
-  const ultimo = sinAlertasActivas(
-    loUltimo(LO_ULTIMO_LIMITE + alertas.length),
-    alertas.map((a) => a.id),
-  ).slice(0, LO_ULTIMO_LIMITE);
+  // sin las alertas que siguen activas (esas están en «Qué toca ahora») y las repetidas en una.
+  const ultimo = gruposLoUltimo(alertas.map((a) => a.id));
   const fechaHora = formatoFecha("diaSemanaHora", zona);
   const fecha = formatoFecha("diaSemanaCorta", zona);
   const resumen = resumenPanel({
@@ -1046,8 +1045,8 @@ export async function PanelInicio({
             <>
               {/* Hasta la más reciente que se ve: lo que llegue después sigue saliendo. */}
               <form action={marcarLoUltimoVisto} className="marcar-todo-visto">
-                <input type="hidden" name="ts" value={ultimo[0].ts} />
-                <input type="hidden" name="clave" value={ultimo[0].clave} />
+                <input type="hidden" name="ts" value={ultimo[0].entradas[0].ts} />
+                <input type="hidden" name="clave" value={ultimo[0].entradas[0].clave} />
                 <Boton type="submit" variante="secundario" tamano="pequeno" data-marcar-todo-visto>
                   Marcar todo como visto
                 </Boton>
@@ -1057,19 +1056,20 @@ export async function PanelInicio({
           }
         >
           <ListaActividad
-            entradas={ultimo}
+            grupos={ultimo}
             zona={zona}
             ahora={ahora_s}
-            accion={(e) => (
+            accion={(g) => (
               <form action={marcarEntradaVista}>
-                <input type="hidden" name="ts" value={e.ts} />
-                <input type="hidden" name="clave" value={e.clave} />
+                {g.entradas.map((e) => (
+                  <input key={e.clave} type="hidden" name="entrada" value={textoCursor(e)} />
+                ))}
                 <Boton
                   type="submit"
                   variante="secundario"
                   tamano="pequeno"
-                  data-marcar-visto={e.clave}
-                  aria-label={`Marcar como visto: ${e.nombre}, ${e.texto}`}
+                  data-marcar-visto={g.principal.clave}
+                  aria-label={`Marcar como visto: ${g.principal.nombre}, ${tituloGrupo(g)}${g.entradas.length > 1 ? ` (${g.entradas.length} entradas)` : ""}`}
                 >
                   Marcar como visto
                 </Boton>

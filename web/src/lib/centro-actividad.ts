@@ -23,7 +23,16 @@
 // las entradas nuevas que llegan mientras se lee no desplazan las siguientes páginas, y dos
 // sucesos con la misma hora se ordenan siempre igual por su clave.
 
-import { tituloAlerta } from "./titulo-alerta";
+import { detalleAlerta, tituloAlerta } from "./titulo-alerta";
+import {
+  CODIGO_CO2_PELIGROSO,
+  CODIGO_SIN_EFECTO,
+  MOTIVO_TOPE_DIARIO,
+  ORIGEN_HORA,
+  ORIGEN_RELLENADO,
+  ORIGEN_RIEGO,
+  esFalloDeCorteDeLuz,
+} from "./api-estacion/tipos";
 import type { DatabaseSync } from "node:sqlite";
 import { esMotivoCierre, motivoCorto } from "./cierre-cultivo";
 import { sumarUnidades, textoMedida, textoTotales, type MedidaCosecha } from "./cosecha";
@@ -152,7 +161,18 @@ export interface EntradaActividad {
   nombre: string;
   gravedad: GravedadActividad;
   importante: boolean;
+  /** Qué pasó. En una alerta, solo su título: lo que añade su mensaje va en `detalle`. */
   texto: string;
+  /** De una alerta que salta, la cifra o el motivo, sin repetir el título (`detalleAlerta`). */
+  detalle: string | null;
+  /**
+   * Qué lo provoca, igual en una alerta, en los eventos que llevan a ella y en su resolución
+   * (`tiempo_maximo:calentador`); con ella se juntan las repetidas (src/lib/grupos-actividad.ts).
+   * `null` en lo que no se repite por una avería: una nota, una tarea, un cambio de consignas…
+   */
+  causa: string | null;
+  /** Cuenta que aquello acabó (alerta resuelta, conexión o sensor recuperados), no que pasó. */
+  fin: boolean;
   estacion: { id: number; nombre: string } | null;
   cultivo: { id: number; nombre: string } | null;
   /** Dónde ver el detalle, si hay un sitio mejor que la caja o el cultivo. */
@@ -195,7 +215,7 @@ const cajaDelCultivo = (cultivo: string, ts: string, porDefecto: string) =>
 /**
  * Una fuente de la unión. Todas dan las mismas columnas: ts, clave, tipo, subtipo, gravedad,
  * texto, estacion_id, cultivo_id, ref (un id para el enlace) y extra (un dato suelto: el
- * peso de una cosecha, el motivo de un cierre).
+ * peso de una cosecha, el origen de un fallo, el título y la clave de una alerta).
  */
 interface Fuente {
   /** Tipos que puede dar: si el filtro no pide ninguno, la fuente ni se consulta. */
@@ -228,7 +248,8 @@ const FUENTES: readonly Fuente[] = [
           WHEN 'cultivo_trasladado' THEN 'traslado'
           ELSE 'evento' END AS tipo,
         ev.tipo AS subtipo, ev.gravedad AS gravedad, ev.mensaje AS texto, ev.estacion_id AS estacion_id,
-        CAST(${json("ev.datos", "$.cultivo")} AS INTEGER) AS cultivo_id, NULL AS ref, NULL AS extra
+        CAST(${json("ev.datos", "$.cultivo")} AS INTEGER) AS cultivo_id, NULL AS ref,
+        CASE WHEN ev.tipo IN ('tiempo_maximo', 'fallo_sensor_inicio', 'fallo_sensor_fin') AND json_valid(ev.datos) THEN ev.datos END AS extra
       FROM eventos ev`,
     donde: `NOT (ev.tipo = 'cultivo_trasladado' AND ${json("ev.datos", "$.destino")} IS NOT ev.estacion_id)
       AND NOT (ev.tipo = 'fase_programada' AND ${json("ev.datos", "$.solo_anotada")} IS 1)
@@ -243,7 +264,7 @@ const FUENTES: readonly Fuente[] = [
     ts: "al.activada_en",
     select: `SELECT al.activada_en AS ts, printf('aa%012d', al.id) AS clave, 'alerta' AS tipo, al.regla AS subtipo,
         al.gravedad AS gravedad, al.titulo || ': ' || al.mensaje AS texto, al.estacion_id AS estacion_id,
-        NULL AS cultivo_id, NULL AS ref, NULL AS extra
+        NULL AS cultivo_id, NULL AS ref, json_object('clave', al.clave, 'titulo', al.titulo, 'mensaje', al.mensaje) AS extra
       FROM alertas al`,
     donde: "1",
   },
@@ -251,7 +272,8 @@ const FUENTES: readonly Fuente[] = [
     tipos: ["alerta_resuelta"],
     ts: "al.resuelta_en",
     select: `SELECT al.resuelta_en AS ts, printf('ar%012d', al.id) AS clave, 'alerta_resuelta' AS tipo, al.regla AS subtipo,
-        'info' AS gravedad, al.titulo AS texto, al.estacion_id AS estacion_id, NULL AS cultivo_id, NULL AS ref, NULL AS extra
+        'info' AS gravedad, al.titulo AS texto, al.estacion_id AS estacion_id, NULL AS cultivo_id, NULL AS ref,
+        json_object('clave', al.clave, 'titulo', al.titulo, 'mensaje', al.mensaje) AS extra
       FROM alertas al`,
     donde: "al.resuelta_en IS NOT NULL",
   },
@@ -346,7 +368,7 @@ const SQL_IMPORTANTE = `u.tipo IN (${TIPOS_IMPORTANTES.map((t) => `'${t}'`).join
 
 /**
  * La unión de las fuentes con el filtro ya puesto, como subconsulta `u` unida a la caja y
- * al cultivo. Las cotas de fecha (y la del cursor) se ponen dentro de cada fuente, para que
+ * al cultivo; la del cursor entra también. Las cotas de fecha (y la del cursor) se ponen dentro de cada fuente, para que
  * cada una use sus índices; lo demás, fuera.
  */
 function consulta(f: FiltroActividad, cursor: Cursor | null): { sql: string; valores: (string | number)[] } | null {
@@ -392,7 +414,7 @@ function consulta(f: FiltroActividad, cursor: Cursor | null): { sql: string; val
     valores.push(`%${palabra.replace(/[\\%_]/g, "\\$&")}%`);
   }
   if (cursor) {
-    fuera.push("(u.ts < ? OR (u.ts = ? AND u.clave < ?))");
+    fuera.push("(u.ts < ? OR (u.ts = ? AND u.clave <= ?))");
     valores.push(cursor.ts, cursor.ts, cursor.clave);
   }
   const sql = `SELECT u.*, e.nombre AS estacion_nombre, c.nombre AS cultivo_nombre, ${SQL_IMPORTANTE} AS importante
@@ -413,7 +435,8 @@ interface Fila {
   estacion_id: number | null;
   cultivo_id: number | null;
   ref: number | null;
-  /** En una cosecha, su medida en JSON (`MedidaCosecha`); en el cierre de un cultivo, su tipo. */
+  /** En una cosecha, su medida en JSON (`MedidaCosecha`); en el cierre de un cultivo, su tipo; en una alerta, su
+   * clave, título y mensaje (JSON); en un fallo o un tiempo máximo, los `datos` del evento. */
   extra: string | null;
   estacion_nombre: string | null;
   cultivo_nombre: string | null;
@@ -424,9 +447,50 @@ function gramosTexto(g: number): string {
   return g >= 1000 ? `${(g / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg` : `${Math.round(g).toLocaleString("es-ES")} g`;
 }
 
+/** Reglas de alerta que cuentan lo mismo: cada reinicio y que se repitan. */
+const CAUSA_REINICIO = "reinicio:";
+
+/**
+ * La causa de un fallo de la caja (`fallos[]`), con la regla de alerta que lo vigila: casi
+ * todos, `fallo_sensor` con su origen; los que tienen regla propia, esa (src/lib/alertas.ts).
+ */
+function causaDeFallo(sensor: string, codigo: string): string {
+  if (sensor === ORIGEN_RELLENADO && codigo === CODIGO_SIN_EFECTO) return "bomba_bloqueada:";
+  if (sensor === ORIGEN_RIEGO && codigo === CODIGO_SIN_EFECTO) return "riego_bloqueado:";
+  if (codigo === MOTIVO_TOPE_DIARIO) return sensor === ORIGEN_RIEGO ? "riego_tope:" : "co2_tope:";
+  if (codigo === CODIGO_CO2_PELIGROSO) return "co2_peligroso:";
+  if (sensor === ORIGEN_HORA) return "sin_hora:";
+  if (esFalloDeCorteDeLuz({ codigo })) return `luz_cortada:${sensor}`;
+  return `fallo_sensor:${sensor}`;
+}
+
+/** La causa de una fila (`EntradaActividad.causa`). */
+function causaDe(f: Fila, extra: Record<string, unknown>): string | null {
+  const texto = (k: string) => (typeof extra[k] === "string" ? (extra[k] as string) : "");
+  if (f.tipo === "alerta" || f.tipo === "alerta_resuelta") {
+    return f.subtipo === "reinicio" || f.subtipo === "reinicios_repetidos" ? CAUSA_REINICIO : `${f.subtipo}:${texto("clave")}`;
+  }
+  if (f.tipo === "desconexion" || f.tipo === "reconexion") return "desconectada:";
+  if (f.tipo === "reinicio") return CAUSA_REINICIO;
+  if (f.subtipo === "tiempo_maximo" && texto("actuador")) return `tiempo_maximo:${texto("actuador")}`;
+  if ((f.subtipo === "fallo_sensor_inicio" || f.subtipo === "fallo_sensor_fin") && texto("sensor")) {
+    return causaDeFallo(texto("sensor"), texto("codigo"));
+  }
+  return null;
+}
+
+/** El `extra` de una fila de alerta o de evento, que es un objeto JSON; vacío en las demás. */
+function objetoExtra(f: Fila): Record<string, unknown> {
+  if (f.extra === null || !/^(aa|ar|ev)/.test(f.clave)) return {};
+  const v: unknown = JSON.parse(f.extra);
+  return v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
+}
+
 function deFila(f: Fila): EntradaActividad {
   let texto = f.texto;
+  let detalle: string | null = null;
   let enlace: EntradaActividad["enlace"] = null;
+  const extra = objetoExtra(f);
   if (f.tipo === "cosecha") {
     const medida = f.extra === null ? null : textoMedida(JSON.parse(f.extra) as MedidaCosecha, gramosTexto);
     const cosecha = medida ? `Cosecha de ${medida}` : "Cosecha sin pesar";
@@ -434,8 +498,11 @@ function deFila(f: Fila): EntradaActividad {
   } else if (f.tipo === "cultivo_cierre" && esMotivoCierre(f.subtipo)) {
     texto = `${texto} (${motivoCorto(f.subtipo, leerTipoCultivo(f.extra))})`;
   } else if (f.tipo === "alerta" || f.tipo === "alerta_resuelta") {
-    // «Título: mensaje» o el título solo: el título, como en el resto de la web.
-    texto = tituloAlerta(texto);
+    // El título solo, como en el resto de la web; al saltar, además, lo que añade su mensaje.
+    // (El `texto` de la consulta lleva los dos: es donde busca el filtro.)
+    const titulo = String(extra.titulo ?? "");
+    texto = tituloAlerta(titulo);
+    if (f.tipo === "alerta") detalle = detalleAlerta(titulo, String(extra.mensaje ?? ""));
   } else if ((f.tipo === "anotacion" || f.tipo === "fase" || f.tipo === "incidencia") && !texto) {
     texto = "(sin texto)";
   }
@@ -454,6 +521,9 @@ function deFila(f: Fila): EntradaActividad {
     gravedad: f.gravedad,
     importante: f.importante === 1,
     texto,
+    detalle,
+    causa: causaDe(f, extra),
+    fin: f.tipo === "alerta_resuelta" || f.tipo === "reconexion" || f.subtipo === "fallo_sensor_fin",
     estacion: f.estacion_id !== null && f.estacion_nombre !== null ? { id: f.estacion_id, nombre: f.estacion_nombre } : null,
     cultivo: f.cultivo_id !== null && f.cultivo_nombre !== null ? { id: f.cultivo_id, nombre: f.cultivo_nombre } : null,
     enlace,
@@ -464,6 +534,8 @@ export interface PaginaActividad {
   entradas: EntradaActividad[];
   /** Para pedir la página siguiente (más antigua); `null` si no hay más. */
   siguiente: Cursor | null;
+  /** Las que quedan justo fuera, antes y después: para saber si algo repetido se parte entre páginas. */
+  fuera: { anterior: EntradaActividad | null; siguiente: EntradaActividad | null };
 }
 
 /**
@@ -476,12 +548,19 @@ export function listarActividad(
   db: DatabaseSync = dbCompartida(),
 ): PaginaActividad {
   const limite = Math.max(1, Math.floor(opciones.limite ?? ACTIVIDAD_POR_PAGINA));
-  const q = consulta(filtro, opciones.cursor ?? null);
-  if (!q) return { entradas: [], siguiente: null };
-  const filas = db.prepare(`${q.sql} ORDER BY u.ts DESC, u.clave DESC LIMIT ?`).all(...q.valores, limite + 1) as unknown as Fila[];
+  const cursor = opciones.cursor ?? null;
+  const q = consulta(filtro, cursor);
+  if (!q) return { entradas: [], siguiente: null, fuera: { anterior: null, siguiente: null } };
+  // Con cursor, la consulta lo incluye: esa fila es la última de la página anterior.
+  const filas = db.prepare(`${q.sql} ORDER BY u.ts DESC, u.clave DESC LIMIT ?`).all(...q.valores, limite + (cursor ? 2 : 1)) as unknown as Fila[];
+  const previa = cursor && filas[0]?.ts === cursor.ts && filas[0].clave === cursor.clave ? filas.shift()! : null;
   const entradas = filas.slice(0, limite).map(deFila);
   const ultima = entradas[entradas.length - 1];
-  return { entradas, siguiente: filas.length > limite && ultima ? { ts: ultima.ts, clave: ultima.clave } : null };
+  return {
+    entradas,
+    siguiente: filas.length > limite && ultima ? { ts: ultima.ts, clave: ultima.clave } : null,
+    fuera: { anterior: previa ? deFila(previa) : null, siguiente: filas.length > limite ? deFila(filas[limite]) : null },
+  };
 }
 
 /** Cuántas entradas pasan el filtro y la fecha de la más reciente (`null` si ninguna). */
@@ -585,7 +664,8 @@ export interface DiaActividad {
 
 const dos = (n: number) => String(n).padStart(2, "0");
 
-function diaDe(t_s: number, zona: string): string {
+/** El día de un instante en la zona de la web: `2026-12-06`. */
+export function diaDe(t_s: number, zona: string): string {
   const p = partesLocales(t_s, zona);
   return `${p.anio}-${dos(p.mes)}-${dos(p.dia)}`;
 }

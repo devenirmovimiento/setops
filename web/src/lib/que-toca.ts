@@ -22,7 +22,7 @@
 // servicio). Dentro de cada grupo, lo más antiguo primero. La portada la pinta luego en grupos
 // con su rótulo (`gruposQueToca`): lo urgente, lo de las cajas, las tareas vencidas y las de hoy.
 
-import { tituloAlerta } from "./titulo-alerta";
+import { detalleAlerta, tituloAlerta } from "./titulo-alerta";
 import type { TareaConNombres } from "./tareas";
 
 export type TipoQueToca = "sin_respuesta" | "sin_agua" | "alerta" | "mantenimiento" | "aviso" | "pausa" | "fuera_de_servicio" | "tarea" | "copia";
@@ -178,7 +178,7 @@ export function colaQueToca({
           gravedad: "aviso",
           prioridad: PRIORIDAD.aviso,
           titulo: tituloAlerta(a.titulo) || "Mantenimiento",
-          detalle: a.mensaje || null,
+          detalle: detalleAlerta(a.titulo, a.mensaje),
           desde: a.desde,
           ir: null,
           apuntar: { href: c.rutas.mantenimiento, texto: "Apuntarlo" },
@@ -193,7 +193,7 @@ export function colaQueToca({
         gravedad: grave ? "grave" : "aviso",
         prioridad: grave ? PRIORIDAD.grave : PRIORIDAD.aviso,
         titulo: tituloAlerta(a.titulo),
-        detalle: a.mensaje || null,
+        detalle: detalleAlerta(a.titulo, a.mensaje),
         desde: a.desde,
         ir: irCaja,
       });

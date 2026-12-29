@@ -4380,6 +4380,13 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
 - **Páginas por cursor** (`?antes=<fecha>_<clave>`): 50 entradas por página, a igual hora
   ordenadas por su clave, así que no hay saltos ni repeticiones y lo que llega mientras se
   lee no desplaza las páginas siguientes.
+- **Lo repetido, junto** (`agruparRepetidas`, `src/lib/grupos-actividad.ts`): las entradas
+  seguidas de la misma caja y la misma causa (`EntradaActividad.causa`: una alerta, los eventos
+  que llevan a ella y su resolución) salen en una fila con cuántas veces y cuándo fue la última,
+  que se despliega (`<details>`, sin JavaScript) para verlas todas. Otra causa, otra caja u otro
+  día cortan el grupo. «Veces» no suma la alerta con sus eventos: es la mayor de las dos cuentas.
+  Si un grupo se parte entre dos páginas, cada parte cuenta lo suyo y lo dice. Es solo
+  presentación: ni la base ni el CSV ni `/api/v1` cambian.
 - **Filtros en la URL**: tipo (`tipo=`, se puede repetir), «solo lo importante»
   (`importante=1`: alertas, incidencias y desconexiones), caja (`caja=<id>`), zona
   (`zona=<id>`, si hay zonas creadas), cultivo
@@ -4395,9 +4402,9 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   solo las que están activas y sin posponer (ver «Centro de alertas» en «Alertas y notificaciones»).
 - **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
   cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
-  cinco entradas importantes más recientes que no se hayan marcado como vistas (sin las alertas que
+  cinco entradas importantes más recientes (un grupo de repetidas cuenta como una) que no se hayan marcado como vistas (sin las alertas que
   siguen activas, que salen en «Qué toca ahora»), con un enlace
-  a la actividad. Cada una lleva «Marcar como visto» y el bloque «Marcar todo como visto»
+  a la actividad. Cada una lleva «Marcar como visto» (en un grupo, marca todas las suyas) y el bloque «Marcar todo como visto»
   (formularios: funcionan sin JavaScript; en la demo no escriben): lo visto deja de salir ahí
   y entra la siguiente, pero en `/actividad` sigue saliendo todo. Lo visto es de la web, no
   del dispositivo, y se guarda en `ajustes_web` (clave `lo_ultimo_visto`,
@@ -4490,6 +4497,10 @@ por `tituloAlerta` (`src/lib/titulo-alerta.ts`), que le pone la mayúscula inici
 en el centro de alertas (activas, pospuestas y resueltas), en los avisos del panel, en
 «Mantenimiento», en «Qué toca ahora» y el estado de cada caja, en «Lo último» y `/actividad`
 y en la vista de pared. Ningún sitio la arregla por su cuenta.
+Debajo del título, el mensaje pasa por `detalleAlerta` (el mismo archivo), que le quita lo que
+repite del título y deja la cifra o el motivo («3 veces en 1 h: no consigue llegar a la
+consigna»). Por los canales, el CSV y la API sale entero, como se guarda. Si una regla nueva
+escribe un mensaje que empieza por decir su título, añádelo a `REPETICIONES`.
 
 **Centro de alertas** (`/actividad/alertas`, la pestaña «Alertas» de Actividad;
 `src/lib/centro-alertas.ts`). Todas las alertas de todas las cajas en un sitio; la insignia de
@@ -5699,7 +5710,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
-| `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
+| `src/lib/centro-actividad.ts`, `src/lib/grupos-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
 | `src/lib/lo-ultimo-visto.ts`, `src/app/acciones-actividad.ts` | Lo visto de «Lo último» del panel: el corte y las entradas sueltas en `ajustes_web`, su compactación y las acciones de marcar |
 | `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, las dos densidades (columnas y mosaico), el enlace para una pantalla, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
 | `src/lib/acciones-rapidas.ts`, `src/app/rapido/`, `src/app/componentes/acciones-rapidas.tsx`, `boton-accion-rapida.tsx`, `navegacion-inferior.tsx` | Acciones rápidas del móvil: qué acciones hay y sobre qué, el cultivo o la caja que ya viene elegido (página de origen o último usado, cookie `setops_rapido`), la página de cada acción, la navegación de abajo con «Más» y el «+» con su hoja |

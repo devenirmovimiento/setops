@@ -3,10 +3,12 @@
 
 import type { ReactNode } from "react";
 import Link from "./enlace";
-import type { DiaActividad, EntradaActividad, TipoActividad } from "@/lib/centro-actividad";
+import { diaDe, type DiaActividad, type EntradaActividad, type TipoActividad } from "@/lib/centro-actividad";
 import { fechaIso, formatoFecha } from "@/lib/fechas";
+import { agruparRepetidas, textoCorte, tituloGrupo, type GrupoActividad } from "@/lib/grupos-actividad";
 import { Fecha } from "./fecha";
 import { Bloque, claveBloque } from "./bloque";
+import { Plegable } from "./plegable";
 
 /** Un icono por tipo, dibujado a mano como los de la barra (icono-nav.tsx). Decorativos: el nombre va al lado. */
 const TRAZOS: Record<TipoActividad, ReactNode> = {
@@ -133,94 +135,168 @@ export function IconoActividad({ tipo }: { tipo: TipoActividad }) {
   );
 }
 
-/** Una entrada: icono y nombre del tipo, qué pasó, dónde (caja y cultivo, enlazados) y cuándo. */
-export function EntradaActividadFila({
-  entrada,
+/** Con ella, la hora sale relativa si es cercana («hace 3 h»), como en «Lo último». */
+type Relativa = { ahora: number; zona: string };
+
+/** La caja, el cultivo y el sitio del detalle, enlazados y separados por puntos. */
+function Donde({ entrada: e, enlace = e.enlace }: { entrada: EntradaActividad; enlace?: EntradaActividad["enlace"] }) {
+  return (
+    <>
+      {e.cultivo ? <Link href={`/cultivos/${e.cultivo.id}`}>{e.cultivo.nombre}</Link> : null}
+      {e.cultivo && e.estacion ? " · " : null}
+      {e.estacion ? <Link href={`/estaciones/${e.estacion.id}`}>{e.estacion.nombre}</Link> : null}
+      {enlace ? (
+        <>
+          {e.cultivo || e.estacion ? " · " : null}
+          <Link href={enlace.href}>{enlace.texto}</Link>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Una fila de la lista: icono y nombre del tipo, qué pasó (y, en una alerta, debajo lo que
+ * añade su mensaje), dónde y cuándo. Si junta varias repetidas (src/lib/grupos-actividad.ts),
+ * dice cuántas veces y cuándo fue la última, y se despliega para verlas una a una.
+ */
+function FilaActividad({
+  grupo: g,
   hora,
   relativa,
   nueva = false,
   accion = null,
+  corte = textoCorte(g),
 }: {
-  entrada: EntradaActividad;
+  grupo: GrupoActividad;
   /** Cómo se escribe su hora: solo la hora en la lista por días, fecha y hora en «Lo último». */
   hora: Intl.DateTimeFormat;
-  /** Con ella, la hora sale relativa si es cercana («hace 3 h»), como en «Lo último». */
-  relativa?: { ahora: number; zona: string };
+  relativa?: Relativa;
   nueva?: boolean;
-  /** Algo que hacer con la entrada, al final de la fila («Marcar como visto» en «Lo último»). */
+  /** Algo que hacer con la fila, al final («Marcar como visto» en «Lo último»). */
   accion?: ReactNode;
+  /** Lo que se dice de un grupo partido. */
+  corte?: string | null;
 }) {
-  const e = entrada;
+  const e = g.principal;
+  const varias = g.entradas.length > 1;
+  const cuando = (ts: number) =>
+    relativa ? <Fecha t={ts} ahora={relativa.ahora} zona={relativa.zona} /> : <time dateTime={fechaIso(ts)}>{hora.format(new Date(ts * 1000))}</time>;
+  const enlace = e.enlace ?? g.entradas.find((x) => x.enlace)?.enlace ?? null;
+  const titulo = tituloGrupo(g);
   return (
     <li
       className="entrada-actividad"
       data-actividad={e.clave}
       data-tipo={e.tipo}
-      data-gravedad={e.gravedad}
-      data-importante={e.importante ? "1" : undefined}
+      data-gravedad={g.gravedad}
+      data-importante={g.importante ? "1" : undefined}
       data-nueva={nueva ? "1" : undefined}
       data-con-accion={accion ? "1" : undefined}
+      data-grupo={varias ? g.entradas.length : undefined}
     >
       <span className="tipo-actividad">
         <IconoActividad tipo={e.tipo} />
         <span>{e.nombre}</span>
       </span>
-      <span className="que-actividad">
-        <span>{e.texto}</span>
-        {e.estacion || e.cultivo || e.enlace ? (
+      <div className="que-actividad">
+        <span>{titulo}</span>
+        {e.detalle ? <span className="detalle-actividad">{e.detalle}</span> : null}
+        {e.estacion || e.cultivo || enlace ? (
           <span className="donde-actividad">
-            {e.cultivo ? <Link href={`/cultivos/${e.cultivo.id}`}>{e.cultivo.nombre}</Link> : null}
-            {e.cultivo && e.estacion ? " · " : null}
-            {e.estacion ? <Link href={`/estaciones/${e.estacion.id}`}>{e.estacion.nombre}</Link> : null}
-            {e.enlace ? (
-              <>
-                {e.cultivo || e.estacion ? " · " : null}
-                <Link href={e.enlace.href}>{e.enlace.texto}</Link>
-              </>
+            <Donde entrada={e} enlace={enlace} />
+            {varias ? (
+              <span className="cuenta-actividad" data-veces={g.veces}>
+                {" · "}
+                {g.veces === 1 ? "1 vez" : `${g.veces} veces`}
+                {g.sigue || g.viene ? " aquí" : ""}
+                {g.veces === 1 ? ", " : ", la última "}
+                {relativa ? null : "a las "}
+                {cuando(g.ultima)}
+                {g.resuelto ? ", ya resuelto" : ""}
+              </span>
             ) : null}
           </span>
         ) : null}
-      </span>
-      {relativa ? (
-        <Fecha t={e.ts} ahora={relativa.ahora} zona={relativa.zona} />
-      ) : (
-        <time dateTime={fechaIso(e.ts)}>{hora.format(new Date(e.ts * 1000))}</time>
-      )}
+        {corte ? (
+          <span className="donde-actividad" data-corte>
+            {corte}
+          </span>
+        ) : null}
+        {varias ? (
+          <Plegable
+            forma="discreto"
+            resumen={`Ver las ${g.entradas.length} entradas`}
+            propsResumen={{ "aria-label": `Ver las ${g.entradas.length} entradas de «${titulo}»` }}
+          >
+            <ol className="entradas-grupo lista-limpia">
+              {g.entradas.map((x) => (
+                <li key={x.clave} data-entrada-grupo={x.clave}>
+                  <time dateTime={fechaIso(x.ts)}>{hora.format(new Date(x.ts * 1000))}</time>
+                  <span>
+                    {x.nombre}
+                    {/* El título de la alerta ya está arriba: aquí, solo lo que añade cada una. */}
+                    {x.tipo === "alerta" || x.tipo === "alerta_resuelta" ? (x.detalle ? `: ${x.detalle}` : "") : `: ${x.texto}`}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Plegable>
+        ) : null}
+      </div>
+      {/* En «Lo último», la hora de un grupo es la de la última, que ya va con su cuenta. */}
+      {varias && relativa ? null : cuando(g.entradas[0].ts)}
       {accion ? <span className="accion-actividad">{accion}</span> : null}
     </li>
   );
 }
 
-/** Entradas sueltas, sin días (el bloque «Lo último» del panel), cada una con su acción si la hay. */
+/** Filas sueltas, sin días (el bloque «Lo último» del panel), cada una con su acción si la hay. */
 export function ListaActividad({
-  entradas,
+  grupos,
   zona,
   ahora,
   accion,
 }: {
-  entradas: readonly EntradaActividad[];
+  grupos: readonly GrupoActividad[];
   zona: string;
   /** El momento de referencia (segundos Unix): con él, lo de las últimas horas sale «hace 3 h». */
   ahora?: number;
-  accion?: (e: EntradaActividad) => ReactNode;
+  accion?: (g: GrupoActividad) => ReactNode;
 }) {
   const hora = formatoFecha("fechaHora", zona);
   const relativa = ahora !== undefined ? { ahora, zona } : undefined;
   return (
     <ol className="lista-actividad lista-limpia compacta">
-      {entradas.map((e) => (
-        <EntradaActividadFila key={e.clave} entrada={e} hora={hora} relativa={relativa} accion={accion?.(e)} />
+      {grupos.map((g) => (
+        <FilaActividad key={g.clave} grupo={g} hora={hora} relativa={relativa} accion={accion?.(g)} corte={g.sigue ? "Hay más, anteriores, en la actividad" : null} />
       ))}
     </ol>
   );
 }
 
-/** Entradas por días, cada día con su título (la lista de /actividad). */
-export function DiasActividad({ dias, zona, nuevas = false }: { dias: readonly DiaActividad[]; zona: string; nuevas?: boolean }) {
+/**
+ * Entradas por días, cada día con su título (la lista de /actividad), con las repetidas de
+ * cada día juntas. `fuera`, las que quedan justo antes y después de la página: si un grupo
+ * sigue al otro lado, lo dice.
+ */
+export function DiasActividad({
+  dias,
+  zona,
+  nuevas = false,
+  fuera = {},
+}: {
+  dias: readonly DiaActividad[];
+  zona: string;
+  nuevas?: boolean;
+  fuera?: { anterior?: EntradaActividad | null; siguiente?: EntradaActividad | null };
+}) {
   const hora = formatoFecha("hora", zona);
+  // Las de otro día no parten el grupo: ya lo corta el título del día.
+  const delDia = (e: EntradaActividad | null | undefined, dia: string) => (e && diaDe(e.ts, zona) === dia ? e : null);
   return (
     <>
-      {dias.map((d) => (
+      {dias.map((d, i) => (
         <Bloque
           key={d.dia}
           clave={claveBloque("dia", d.dia)}
@@ -231,8 +307,11 @@ export function DiasActividad({ dias, zona, nuevas = false }: { dias: readonly D
           data-dia={d.dia}
         >
           <ol className="lista-actividad lista-limpia">
-            {d.entradas.map((e) => (
-              <EntradaActividadFila key={e.clave} entrada={e} hora={hora} nueva={nuevas} />
+            {agruparRepetidas(d.entradas, {
+              anterior: i === 0 ? delDia(fuera.anterior, d.dia) : null,
+              siguiente: i === dias.length - 1 ? delDia(fuera.siguiente, d.dia) : null,
+            }).map((g) => (
+              <FilaActividad key={g.clave} grupo={g} hora={hora} nueva={nuevas} />
             ))}
           </ol>
         </Bloque>

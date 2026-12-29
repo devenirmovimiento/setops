@@ -1,4 +1,4 @@
-import { tituloAlerta } from "@/lib/titulo-alerta";
+import { detalleAlerta, tituloAlerta } from "@/lib/titulo-alerta";
 import { haceCuanto, type Alerta, type GravedadAlerta } from "@/lib/alertas";
 import { duracion } from "@/lib/duracion";
 import type { OpcionesTabla } from "@/lib/tabla";
@@ -49,7 +49,7 @@ export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Al
               }
             >
               <span>
-                {a.mensaje} · desde hace {haceCuanto(a.desde, ahora)}
+                {[detalleAlerta(a.titulo, a.mensaje), `desde hace ${haceCuanto(a.desde, ahora)}`].filter(Boolean).join(" · ")}
               </span>
             </Aviso>
           ))}
@@ -100,7 +100,7 @@ export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
       celda: (a) => (
         <>
           {tituloAlerta(a.titulo)}
-          <span className="meta mensaje-alerta">{a.mensaje}</span>
+          <span className="meta mensaje-alerta">{detalleAlerta(a.titulo, a.mensaje)}</span>
         </>
       ),
     },

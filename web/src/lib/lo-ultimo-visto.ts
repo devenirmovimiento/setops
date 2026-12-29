@@ -20,12 +20,19 @@
 import type { DatabaseSync } from "node:sqlite";
 import { listarActividad, type Cursor, type EntradaActividad } from "./centro-actividad";
 import { db as dbCompartida } from "./db";
+import { agruparRepetidas, type GrupoActividad } from "./grupos-actividad";
 import { leerAjusteWeb } from "./informes";
+import { sinAlertasActivas } from "./que-toca";
 
 /** Clave de `ajustes_web` donde se guarda lo visto. */
 export const AJUSTE_LO_ULTIMO_VISTO = "lo_ultimo_visto";
-/** Cuántas entradas salen en «Lo último». */
+/** Cuántas entradas salen en «Lo último», contando como una las repetidas seguidas. */
 export const LO_ULTIMO_LIMITE = 5;
+/**
+ * Cuántas se leen para juntarlas: de sobra para que lo que se repite se cuente entero, y por
+ * debajo de `MAX_VISTAS`, para que un grupo marcado quepa en la lista de excepciones.
+ */
+export const LO_ULTIMO_LECTURA = 100;
 /** Cuántas excepciones sueltas se guardan como mucho. */
 export const MAX_VISTAS = 200;
 
@@ -92,6 +99,16 @@ export function loUltimo(limite = LO_ULTIMO_LIMITE, db: DatabaseSync = dbCompart
   return entradas.filter((e) => !estaVista(e, v)).slice(0, limite);
 }
 
+/**
+ * Lo que pinta «Lo último»: esas entradas sin las alertas que siguen activas (`idsActivas`:
+ * salen en «Qué toca ahora»), con las repetidas seguidas en una. Si el último grupo llega al
+ * final de lo leído, `sigue`.
+ */
+export function gruposLoUltimo(idsActivas: readonly number[] = [], limite = LO_ULTIMO_LIMITE, db: DatabaseSync = dbCompartida()): GrupoActividad[] {
+  const entradas = sinAlertasActivas(loUltimo(LO_ULTIMO_LECTURA + idsActivas.length + 1, db), idsActivas);
+  return agruparRepetidas(entradas.slice(0, LO_ULTIMO_LECTURA), { siguiente: entradas[LO_ULTIMO_LECTURA] }).slice(0, limite);
+}
+
 /** Ordena, quita repetidas y lo que alcanza el corte, y limita la lista. */
 function normalizar(v: VistoLoUltimo): VistoLoUltimo {
   const vistas = [...v.vistas]
@@ -125,11 +142,12 @@ function compactar(v: VistoLoUltimo, db: DatabaseSync): VistoLoUltimo {
   return corte === v.corte ? v : normalizar({ corte, vistas: v.vistas });
 }
 
-/** Marca una entrada de «Lo último» como vista. */
-export function marcarVista(e: Cursor, db: DatabaseSync = dbCompartida(), ahora_s = Math.floor(Date.now() / 1000)): void {
+/** Marca como vista una entrada de «Lo último», o todas las de un grupo. */
+export function marcarVista(e: Cursor | readonly Cursor[], db: DatabaseSync = dbCompartida(), ahora_s = Math.floor(Date.now() / 1000)): void {
   const v = leerVistoLoUltimo(db);
-  if (estaVista(e, v)) return;
-  guardar(compactar(normalizar({ corte: v.corte, vistas: [...v.vistas, { ts: e.ts, clave: e.clave }] }), db), db, ahora_s);
+  const nuevas = ("clave" in e ? [e] : e).filter((m) => !estaVista(m, v)).map((m) => ({ ts: m.ts, clave: m.clave }));
+  if (nuevas.length === 0) return;
+  guardar(compactar(normalizar({ corte: v.corte, vistas: [...v.vistas, ...nuevas] }), db), db, ahora_s);
 }
 
 /**

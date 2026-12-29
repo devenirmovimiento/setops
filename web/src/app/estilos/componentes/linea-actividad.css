@@ -68,6 +68,11 @@
   color: var(--texto-secundario);
 }
 
+/* Lo que el mensaje de una alerta añade a su título. */
+.detalle-actividad {
+  font-size: var(--letra-pequena);
+}
+
 .entrada-actividad time {
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
@@ -92,6 +97,34 @@
   grid-template-columns: 10rem 1fr auto auto;
 }
 
+/* Un grupo de repetidas en «Lo último»: su hora es la de la última, que va con la cuenta («6
+   veces, la última hace 23 min»), así que no lleva la columna de la hora. */
+.lista-actividad.compacta .entrada-actividad[data-grupo] {
+  grid-template-columns: 10rem 1fr;
+}
+
+.lista-actividad.compacta .entrada-actividad[data-grupo][data-con-accion="1"] {
+  grid-template-columns: 10rem 1fr auto;
+}
+
+/* Dentro de una frase, la hora en la letra de la frase. */
+.cuenta-actividad time {
+  font-family: inherit;
+}
+
+/* Las entradas de un grupo desplegado: la hora y qué fue cada una. */
+.entradas-grupo {
+  display: grid;
+  gap: var(--espacio-2);
+  font-size: var(--letra-pequena);
+}
+
+.entradas-grupo > li {
+  display: flex;
+  gap: var(--espacio-4);
+  align-items: baseline;
+}
+
 .accion-actividad form {
   margin: 0;
 }
@@ -113,7 +146,8 @@
     grid-row: 2;
   }
 
-  .lista-actividad.compacta .entrada-actividad[data-con-accion="1"] {
+  .lista-actividad.compacta .entrada-actividad[data-con-accion="1"],
+  .lista-actividad.compacta .entrada-actividad[data-grupo][data-con-accion="1"] {
     grid-template-columns: 1fr auto;
   }
 
