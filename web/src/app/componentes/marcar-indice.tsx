@@ -7,7 +7,8 @@
 // el primero. Manda el grupo al que se saltó desde el índice (el ancla de la dirección) mientras
 // su principio siga en el primer tercio de la ventana, aunque comparta fila con otros o sea tan
 // corto que el siguiente también haya pasado; y si la página no se puede desplazar hasta él (cabe
-// entera, o es de la última fila), mientras se vea. El enlace marcado lleva
+// entera, o es de la última fila), mientras se vea. Un grupo plegado (`SeccionPlegable`) cuenta
+// por su `<details>`, que es lo que se ve de él. El enlace marcado lleva
 // `aria-current="location"`. Sin JavaScript no se marca nada y los enlaces siguen llevando a su
 // grupo.
 
@@ -27,7 +28,8 @@ export function MarcarIndice() {
       const linea = window.innerHeight / 3;
       const arriba = new Map<HTMLAnchorElement, number>();
       for (const a of enlaces) {
-        const grupo = document.getElementById(a.dataset.indice ?? "");
+        const seccion = document.getElementById(a.dataset.indice ?? "");
+        const grupo = seccion?.closest("details:not([open])") ?? seccion;
         // Un grupo que no se pinta (oculto por la vista) no cuenta.
         if (grupo && grupo.getClientRects().length > 0) arriba.set(a, grupo.getBoundingClientRect().top);
       }
@@ -57,11 +59,14 @@ export function MarcarIndice() {
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
     window.addEventListener("hashchange", pedir);
+    // Abrir o plegar una sección mueve las demás sin desplazar la página (`toggle` no sube: en captura).
+    document.addEventListener("toggle", pedir, true);
     return () => {
       if (pendiente) cancelAnimationFrame(pendiente);
       window.removeEventListener("scroll", pedir);
       window.removeEventListener("resize", pedir);
       window.removeEventListener("hashchange", pedir);
+      document.removeEventListener("toggle", pedir, true);
     };
   }, []);
   return <span ref={ref} hidden />;

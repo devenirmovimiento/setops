@@ -14,8 +14,8 @@ export function CatalogoSeccion() {
           <code>SeccionPlegable</code> (<code>seccion-plegable.tsx</code>) la envuelve en un <code>&lt;details&gt;</code>{" "}
           con su título: lo que no se mira a diario en una subsección larga («Placa y composición»). Con{" "}
           <code>soloEstrecho</code> se pliega solo en pantallas estrechas: los grupos de una página con{" "}
-          <code>ConIndice</code> (<code>indice-lateral.tsx</code>), el índice lateral fijo de Sistema › Ajustes y de la
-          Configuración de una estación, que marca el grupo que se está viendo; en el móvil, el índice no se pinta y los
+          <code>ConIndice</code> (<code>indice-lateral.tsx</code>), el índice lateral fijo de Sistema › Ajustes y de
+          Configuración, Placa y composición y Registro de una estación, que marca el grupo que se está viendo; en el móvil, el índice no se pinta y los
           grupos son un acordeón.
         </>
       }

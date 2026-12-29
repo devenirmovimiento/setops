@@ -481,7 +481,7 @@ describe("páginas contra el simulador", () => {
     expect(peticiones.filter((p) => p === "GET /api/placa")).toHaveLength(1);
   });
 
-  it("«Placa y composición»: todo desplegado, con el esquema bajo la composición; el chip en Diagnóstico y la salud en Registro", async () => {
+  it("«Placa y composición»: el esquema bajo la composición y lo de consulta rara plegado; el chip en Diagnóstico y la salud en Registro", async () => {
     await arrancar();
     const html = await ficha();
     const composicion = await ficha({}, String(estacion.id), ["composicion"]);
@@ -494,10 +494,14 @@ describe("páginas contra el simulador", () => {
       "correccion",
       "consumo",
     ]);
-    // Nada plegado en escritorio: cada sección es un panel del acordeón solo en el móvil.
-    const plegables = [...composicion.matchAll(/<details [^>]*data-plegable="[^"]+"[^>]*>/g)].map((m) => m[0]);
+    // Salidas, sensores y composición son paneles del acordeón solo en el móvil; lo demás va plegado, cerrado, también en escritorio.
+    const plegables = [...composicion.matchAll(/<details [^>]*data-plegable="([^"]+)"[^>]*>/g)];
     expect(plegables).toHaveLength(7);
-    for (const d of plegables) expect(d).toContain("data-solo-estrecho");
+    const plegadas = plegables.filter((m) => !m[0].includes("data-solo-estrecho"));
+    expect(plegadas.map((m) => m[1])).toEqual(["esquema", "cambios", "correccion", "consumo"]);
+    for (const m of plegadas) expect(m[0]).not.toMatch(/\sopen/);
+    // El motivo de cada salida, junto a su estado, despliega la frase entera (como en «Ahora»).
+    expect(composicion).toMatch(/<td data-titulo="Estado"[^>]*>.*?<details[^>]*data-motivo-breve="true"[^>]*><summary>[^<]+<\/summary><span[^>]*data-detalle-salida="true">/);
     expect(await ficha({}, String(estacion.id), ["diagnostico"])).toContain('<section id="placa"');
     expect(await ficha({}, String(estacion.id), ["registro"])).toContain('<section id="salud"');
     // Es una subsección de su estación: sin migas, el título es el nombre de la estación y su

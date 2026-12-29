@@ -1,12 +1,14 @@
-// «Placa y composición» de una estación en el móvil (`npm run test:e2e`): con Chromium de
+// «Placa y composición» de una estación, en el móvil y en escritorio (`npm run test:e2e`): con Chromium de
 // Playwright sobre la web en modo demo.
 //
 // - a 390 px, cada sección es un panel del acordeón con su resumen junto al título («Salidas» y
-//   «Sensores», abiertas), la página mide menos de 6 000 px al cargar, los atajos «Más abajo:»
-//   no salen y cada ficha de salida deja lo secundario tras «Más datos»;
+//   «Sensores», abiertas), la página mide menos de 6 000 px al cargar, el índice
+//   lateral no sale y cada ficha de salida deja lo secundario tras «Más datos»;
 // - a 390 px, `#correccion` carga con «Corrección del SHT45» abierta, y un enlace a un ancla de
 //   dentro abre su panel;
-// - a 1440 px, como antes: todas las secciones abiertas con su título, sin resúmenes ni «Más datos».
+// - a 1440 px, el índice lateral marca la sección a la vista, la página mide menos de 5 000 px al
+//   cargar, el esquema, los cambios, la corrección y el consumo van plegados con su resumen, un
+//   enlace a su ancla (el índice, la paleta) los abre, y la tabla de salidas cabe entera.
 //
 // Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
 
@@ -26,7 +28,8 @@ const BASE_DEMO = path.join(carpeta, "demo.db");
 let e: EntornoE2E;
 let estacion = 0;
 
-const SECCIONES = ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"];
+const PLEGADAS = ["esquema", "cambios", "correccion", "consumo"];
+const SECCIONES = ["salidas", "sensores", "piezas", ...PLEGADAS];
 
 beforeAll(async () => {
   if (!navegador) return;
@@ -71,7 +74,7 @@ describe("Placa y composición de una estación", () => {
       844,
       async (p) => {
         await p.goto(ruta(), { waitUntil: "networkidle" });
-        const paneles = p.locator("details[data-plegable][data-solo-estrecho]");
+        const paneles = p.locator("details[data-plegable]");
         expect(await paneles.evaluateAll((l) => l.map((d) => d.getAttribute("data-plegable")))).toEqual(SECCIONES);
         for (const id of SECCIONES) {
           const resumen = p.locator(`details[data-plegable="${id}"] > summary [data-resumen-plegable]`);
@@ -81,8 +84,8 @@ describe("Placa y composición de una estación", () => {
         }
         const alto = await p.evaluate(() => document.documentElement.scrollHeight);
         expect(alto).toBeLessThan(6000);
-        // Los atajos «Más abajo:» sobran con el acordeón.
-        expect(await p.locator("[data-atajos-plegadas]").isVisible()).toBe(false);
+        // Con el acordeón, el índice lateral no se pinta.
+        expect(await p.locator("[data-indice-lateral]").isVisible()).toBe(false);
 
         // Cada ficha de salida: función, pin y estado a la vista; lo demás, tras «Más datos».
         const ficha = p.locator("table[data-salidas] tbody tr").first();
@@ -119,18 +122,51 @@ describe("Placa y composición de una estación", () => {
     );
   });
 
-  it.skipIf(!navegador)("a 1440 px, todo abierto como siempre, sin resúmenes ni «Más datos»", { timeout: 120_000 }, async () => {
+  it.skipIf(!navegador)("a 1440 px, índice lateral, lo de consulta rara plegado con su resumen y menos de 5 000 px de alto", { timeout: 120_000 }, async () => {
     await conVentana(1440, 900, async (p) => {
       await p.goto(ruta(), { waitUntil: "networkidle" });
+      expect(await p.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(5000);
       for (const id of SECCIONES) {
-        const seccion = p.locator(`section#${id}`);
-        await seccion.scrollIntoViewIfNeeded();
-        expect(await seccion.locator("h2").first().isVisible(), id).toBe(true);
-        expect(await p.locator(`details[data-plegable="${id}"] > summary`).isVisible(), id).toBe(false);
+        const plegada = PLEGADAS.includes(id);
+        const resumen = p.locator(`details[data-plegable="${id}"] > summary`);
+        expect(await resumen.isVisible(), id).toBe(plegada);
+        expect(await p.locator(`section#${id}`).isVisible(), id).toBe(!plegada);
+        if (plegada) expect((await resumen.locator("[data-resumen-plegable]").textContent())?.trim(), id).toBeTruthy();
+        else expect(await p.locator(`section#${id} h2`).first().isVisible(), id).toBe(true);
       }
       const ficha = p.locator("table[data-salidas] tbody tr").first();
       expect(await ficha.locator("td[data-secundario]").first().isVisible()).toBe(true);
       expect(await ficha.locator("[data-mas-datos]").isVisible()).toBe(false);
+      // Con el índice al lado, la tabla sigue cabiendo entera: su última columna es el estado.
+      expect(await p.locator("table[data-salidas]").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+      // El motivo breve despliega la frase entera.
+      const motivo = ficha.locator("[data-motivo-breve]");
+      expect(await motivo.locator("[data-detalle-salida]").isVisible()).toBe(false);
+      await motivo.locator("summary").click();
+      await expect.poll(() => motivo.locator("[data-detalle-salida]").isVisible()).toBe(true);
+    });
+  });
+
+  it.skipIf(!navegador)("a 1440 px, el índice marca la sección a la vista, y él y la paleta abren una plegada", { timeout: 120_000 }, async () => {
+    await conVentana(1440, 900, async (p) => {
+      await p.goto(ruta(), { waitUntil: "networkidle" });
+      const marcada = () => p.locator("[data-indice-lateral] [aria-current]").getAttribute("data-indice");
+      await expect.poll(marcada).toBe("salidas");
+      await p.evaluate(() => window.scrollTo(0, document.getElementById("piezas")!.getBoundingClientRect().top + window.scrollY - 150));
+      await expect.poll(marcada).toBe("piezas");
+      await p.locator('[data-indice="esquema"]').click();
+      await expect.poll(() => abierto(p, "esquema")).toBe(true);
+      await expect.poll(marcada).toBe("esquema");
+      expect(await p.locator("section#esquema").isVisible()).toBe(true);
+
+      // El buscador, desde la misma página.
+      expect(await abierto(p, "correccion")).toBe(false);
+      await p.keyboard.press("Control+k");
+      await p.locator("dialog[data-paleta]").waitFor();
+      await p.keyboard.type("corregir");
+      await p.locator(`dialog[data-paleta] a[href="/estaciones/${estacion}/composicion#correccion"]`).first().click();
+      await expect.poll(() => abierto(p, "correccion")).toBe(true);
+      expect(await p.locator("section#correccion").isVisible()).toBe(true);
     });
   });
 });

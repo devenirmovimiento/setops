@@ -150,8 +150,8 @@ describe("lista de secciones", () => {
       { id: "composicion", titulo: "Placa y composición", href: "/estaciones/7/composicion" },
       { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
     ]);
-    // Nada va plegado en escritorio: ni la instalación (escondía sus ajustes) ni «Placa y composición».
-    expect([...SECCIONES_PLEGADAS]).toEqual([]);
+    // En escritorio solo va plegado lo de consulta rara de «Placa y composición»; la instalación, no (escondía sus ajustes).
+    expect([...SECCIONES_PLEGADAS]).toEqual(["esquema", "cambios", "correccion", "consumo"]);
     expect(SECCIONES_PLEGADAS.has("instalacion")).toBe(false);
     expect(SECCIONES_PLEGADAS.has("salidas")).toBe(false);
   });
@@ -561,7 +561,8 @@ describe("panel contra el simulador", () => {
     }));
     // El orden y los `id` de siempre (son anclas publicadas).
     expect(paneles.map((p) => p.id)).toEqual(["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"]);
-    expect(paneles.every((p) => p.estrecho)).toBe(true);
+    // Las de consulta rara van plegadas también en escritorio (`SECCIONES_PLEGADAS`).
+    expect(paneles.filter((p) => !p.estrecho).map((p) => p.id)).toEqual(["esquema", "cambios", "correccion", "consumo"]);
     expect(paneles.filter((p) => p.abierto).map((p) => p.id)).toEqual(["salidas", "sensores"]);
     for (const p of paneles) expect(p.resumen, p.id).toBeTruthy();
     const resumen = Object.fromEntries(paneles.map((p) => [p.id, p.resumen]));
@@ -573,7 +574,7 @@ describe("panel contra el simulador", () => {
     expect(resumen.cambios).toBe("ninguno apuntado");
     expect(resumen.correccion).toBe("sin corrección");
     expect(resumen.consumo).toBe("0 de 4 salidas con potencia");
-    // El índice lateral (desde 80rem) sigue con las siete.
+    // El índice lateral lleva las siete, también las plegadas.
     const indice = /<nav[^>]*aria-label="Secciones de la placa"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
     expect([...indice.matchAll(/data-indice="([^"]+)"/g)].map((m) => m[1])).toEqual(paneles.map((p) => p.id));
   });

@@ -4,9 +4,10 @@
 // cada página de tests/e2e/paginas.ts:
 //
 // - cada «?» a la vista (el de una sección o un bloque, `Seccion` y `Explicacion` en
-//   compartidos.tsx, también el «Por qué» de la columna «Estado» de las salidas en «Placa y
-//   composición»; y el de un término, `AyudaTermino`) se toca en 44 × 44 px, abre su texto
+//   compartidos.tsx; y el de un término, `AyudaTermino`) se toca en 44 × 44 px, abre su texto
 //   junto al control, dentro de la pantalla, y se cierra al tocar fuera;
+// - el motivo de la columna «Estado» de las salidas, en «Placa y composición», abre su frase
+//   dentro de la ficha sin descuadrarla;
 // - nada de lo que se toca mide menos de 44 × 44 px (el mismo criterio que movil.e2e.ts, la
 //   auditoría del PR #255: el relleno apretado no baja la zona táctil);
 // - nada desborda en horizontal: el documento no pasa de 390 px de ancho.
@@ -212,11 +213,11 @@ describe("el «?» de las explicaciones y los espacios apretados en un móvil de
     }
   });
 
-  it.skipIf(!navegador)("en «Placa y composición», el «Por qué» de la columna «Estado» abre en su ficha sin descuadrarla", { timeout: 120_000 }, async () => {
+  it.skipIf(!navegador)("en «Placa y composición», el motivo de la columna «Estado» abre en su ficha sin descuadrarla", { timeout: 120_000 }, async () => {
     const p = await contexto.newPage();
     try {
       await abrir(p, `/estaciones/${estacion}/composicion`);
-      const porque = p.locator('td[data-titulo="Estado"] [data-interruptor-ayuda] > summary');
+      const porque = p.locator('td[data-titulo="Estado"] [data-motivo-breve] > summary');
       expect(await porque.count(), "alguna salida explica su estado").toBeGreaterThan(0);
       const boton = porque.first();
       await boton.scrollIntoViewIfNeeded();
@@ -224,7 +225,7 @@ describe("el «?» de las explicaciones y los espacios apretados en un móvil de
       const fila = boton.locator("xpath=ancestor::tr[1]");
       const filaAntes = (await fila.boundingBox())!;
       await boton.tap();
-      const texto = textoDe(boton, "plegable");
+      const texto = boton.locator("xpath=following-sibling::*");
       await expect.poll(() => texto.first().isVisible()).toBe(true);
       // El texto, dentro de su celda y de su ficha; la ficha solo crece hacia abajo.
       const t = (await texto.first().boundingBox())!;
@@ -237,7 +238,7 @@ describe("el «?» de las explicaciones y los espacios apretados en un móvil de
       expect(Math.abs(filaDespues.y - filaAntes.y)).toBeLessThan(1);
       expect(filaDespues.x + filaDespues.width).toBeLessThanOrEqual(ANCHO + 0.5);
       expect((await medir(p, TOQUE)).ancho).toBeLessThanOrEqual(ANCHO);
-      await tocarFuera(p);
+      await boton.tap();
       await expect.poll(() => texto.first().isVisible()).toBe(false);
     } finally {
       await p.close();

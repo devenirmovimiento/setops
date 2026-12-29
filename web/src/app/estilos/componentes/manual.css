@@ -118,6 +118,12 @@
   max-width: 22rem;
 }
 
+/* Recibe el foco al pedirse: que no quede bajo la cabecera pegada (como un ancla,
+   estructura/cabecera-seccion.css). */
+.campo-clave input {
+  scroll-margin-top: calc(6 * var(--espacio-6));
+}
+
 /* Luces a mano (`luces-a-mano.tsx`): el título y su resumen, en una línea si caben. */
 .luces-a-mano-resumen {
   display: inline-flex;
