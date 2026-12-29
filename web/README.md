@@ -1424,7 +1424,8 @@ rótulo (un título de nivel 3) y su lista: **«Urgente»** (lo grave, con el fo
 peligro, como un aviso de peligro), **«Las cajas»** (avisos, mantenimientos, pausa, fuera de
 servicio y el aviso de las copias), **«Tareas vencidas»** y **«Para hoy»**, en ese orden
 también en el móvil (`gruposQueToca`, `src/lib/que-toca.ts`); un grupo vacío no sale y, si
-solo hay uno, va la lista sin rótulo. Cada cosa sale **una vez**: la caja
+solo hay uno, va la lista sin rótulo. Bajo su rótulo, una tarea no repite la insignia
+(«Tarea vencida», «Tarea de hoy»): basta «hace 3 días». Cada cosa sale **una vez**: la caja
 caída es un solo elemento aunque estén su alerta y su aviso de desconexión, el depósito vacío
 tapa el fallo de su sensor y un mantenimiento vencido con su tarea pendiente sale como la tarea.
 Cada elemento lleva su acción, con formularios y enlaces (sin JavaScript): la casilla para
@@ -3040,8 +3041,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   de hoy en «Qué toca ahora», donde se hacen o se pasan a mañana, y las de los tres días siguientes
   en «Lo próximo»), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. En la barra lateral, junto a «Tareas», un contador dice cuántas hay vencidas o
-  para hoy (rojo si alguna está vencida). No son alertas, pero en «Alertas» de `/sistema`
-  se puede pedir un **resumen de la mañana** a una hora (`src/lib/resumen-tareas.ts`), por
+  para hoy. Una tarea vencida va siempre en el tono de aviso (`FechaTarea`, el calendario, la
+  línea de vida, la pared y el contador): el rojo es solo para las alertas graves. No son
+  alertas, pero en «Alertas» de `/sistema` se puede pedir un **resumen de la mañana** a una hora (`src/lib/resumen-tareas.ts`), por
   los canales de alerta y una vez al día, en secciones cortas que solo salen si tienen algo:
   las tareas vencidas y las de hoy (hasta 15 una a una; del resto, cuántas), los cambios de
   fase de los próximos 7 días y las cajas que han estado fuera de consigna una hora o más
@@ -3070,7 +3072,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   programados (con su hora, como hito: un rombo) y, como **barra continua** que cruza los
   días, la fase en la que está, estuvo o estará cada cultivo (de un cambio de fase de receta
   al siguiente, o hasta que acaba su duración, el cierre u hoy), con la ilustración de su
-  especie y un color por cultivo; las **tareas** con fecha (las vencidas en rojo y con «vencida» en el
+  especie y un color por cultivo; las **tareas** con fecha (las vencidas en ámbar y con «vencida» en el
   texto, las hechas tachadas) y las próximas **repeticiones** de las que se repiten, como
   previsión (desde su fecha o, si ya venció, desde hoy); las **cosechas** del diario y la
   **próxima oleada** estimada (la del tablero de rendimiento: un hito en el primer día de su

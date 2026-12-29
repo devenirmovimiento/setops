@@ -33,7 +33,7 @@ export function NavegacionInferior({ insigniaTareas, hayDeposito, hayLuces }: { 
         <IconoNav entrada={d.icono} />
         <span>{d.texto}</span>
         {d.id === "tareas" && insigniaTareas ? (
-          <span className="insignia-nav" data-insignia={insigniaTareas.urgente ? "urgente" : "hoy"}>
+          <span className="insignia-nav" data-insignia={insigniaTareas.urgente ? "urgente" : "aviso"}>
             <span aria-hidden="true">{insigniaTareas.texto}</span>
             <span className="solo-lector">{insigniaTareas.etiqueta}</span>
           </span>

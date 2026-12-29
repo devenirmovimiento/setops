@@ -230,9 +230,13 @@ a.lv-foto:focus-visible img {
   color: var(--exito);
 }
 
-.lv-hito[data-tipo="incidencia"],
-.lv-tarea[data-momento="vencida"] {
+.lv-hito[data-tipo="incidencia"] {
   color: var(--peligro);
+  font-weight: var(--peso-fuerte);
+}
+
+.lv-tarea[data-momento="vencida"] {
+  color: var(--aviso);
   font-weight: var(--peso-fuerte);
 }
 

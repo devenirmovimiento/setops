@@ -586,7 +586,8 @@ export function leerBarra(valor: unknown): Barra {
 
 /**
  * Contador de la entrada «Tareas»: cuántas hay vencidas o para hoy, con su texto para
- * lectores de pantalla; `undefined` si no hay ninguna. `urgente` si alguna está vencida.
+ * lectores de pantalla; `undefined` si no hay ninguna. Nunca es `urgente` (el rojo es
+ * para las alertas graves): cuántas están vencidas lo dice el texto.
  */
 export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav["insignia"] {
   const n = r.vencidas + r.hoy;
@@ -595,7 +596,7 @@ export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav
     r.vencidas > 0 ? (r.vencidas === 1 ? "1 vencida" : `${r.vencidas} vencidas`) : "",
     r.hoy > 0 ? `${r.hoy} para hoy` : "",
   ].filter(Boolean);
-  return { texto: String(n), etiqueta: `${n === 1 ? "1 tarea" : `${n} tareas`}: ${partes.join(" y ")}`, urgente: r.vencidas > 0 };
+  return { texto: String(n), etiqueta: `${n === 1 ? "1 tarea" : `${n} tareas`}: ${partes.join(" y ")}`, urgente: false };
 }
 
 /**

@@ -192,7 +192,7 @@ html[data-demo] .pared {
 }
 
 .pared-pie li[data-tarea="vencida"] {
-  color: var(--peligro);
+  color: var(--aviso);
 }
 
 .pared-nota {

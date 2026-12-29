@@ -217,10 +217,6 @@
   padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
 }
 
-.tareas-rapidas li[data-urgencia="vencida"] {
-  border-color: var(--peligro-borde);
-}
-
 .tareas-rapidas form {
   margin: 0;
 }
