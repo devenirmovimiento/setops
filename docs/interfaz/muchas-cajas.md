@@ -75,9 +75,6 @@ umbrales y siguen con lo suyo.
 - `/graficas` sigue siendo la página más lenta y pesada.
 - `/tareas` aún son 7 pantallas a 1440 px: las vencidas y las de hoy salen todas.
 - En `/cultivos` a 1440 px los nombres de caja largos parten de línea por el guion.
-- Las referencias visuales del escenario se generaron con Chromium 158
-  (`fedora-45-chromium-158`), porque en esa ejecución no estaba el 159 que fija `playwright-core`;
-  hay que regenerarlas con él y borrar esa carpeta.
 
 ## El escenario
 
