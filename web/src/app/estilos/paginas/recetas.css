@@ -23,14 +23,13 @@
   font-size: var(--letra-pequena);
 }
 
-/* Duplicar, borrar y las demás acciones al pie de la ficha de una receta. */
-.acciones-receta,
-.duplicar-receta {
+/* «Empezar un cultivo» y el menú «⋯» al pie de una receta, y las acciones de una especie. */
+.acciones-receta {
   margin-top: var(--espacio-3);
 }
 
 /* «Especies y recetas»: la ficha de cada especie (recetas/ficha-especie.tsx), con sus recetas
-   debajo, dentro de su sección plegada; el índice de arriba y la explicación plegada del final. */
+   debajo, dentro de su sección plegada; los enlaces a las recetas propias, arriba, y la explicación plegada del final. */
 .ficha-de-especie {
   max-width: var(--ancho-lectura);
 }
@@ -39,12 +38,19 @@
   margin-top: var(--espacio-4);
 }
 
-/* Las especies, una debajo de otra (una `pila`), juntas: son muchas y cada una trae su línea y su
-   aire. Con sitio
-   (desde el corte de la barra), una rejilla de fichas: cada especie plegada es una tarjeta con
-   su nombre y, debajo, el científico, sus recetas y el dato clave; la que se abre ocupa la
-   fila entera, sin caja, como una sección. En orden del documento, sin `dense`: el teclado y
-   el lector las recorren como se ven. */
+/* Las especies de un tipo, en tarjetas cerradas: el dibujo a la izquierda y, al lado, el nombre
+   y sus datos. En estrecho, una debajo de otra; con sitio (desde el corte de la barra), en
+   rejilla. La que se abre ocupa la fila entera, sin caja, como una sección. En orden del
+   documento, sin `dense`: el teclado y el lector las recorren como se ven. */
+.grupo-especies {
+  margin-top: var(--espacio-6);
+}
+
+/* Todas ocultas en la vista: sin el título suelto. */
+.grupo-especies:not(:has(.especie-plegable)) {
+  display: none;
+}
+
 .rejilla-especies {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-2);
@@ -52,6 +58,36 @@
 
 .seccion-plegable.especie-plegable {
   margin-top: 0;
+}
+
+.nombre-especie {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.seccion-plegable.especie-plegable:not([open]) {
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+}
+
+.seccion-plegable.especie-plegable:not([open]):hover {
+  border-color: var(--borde-control);
+}
+
+/* Plegada, el resumen en dos líneas: el triángulo, el dibujo y el nombre arriba, y los datos
+   debajo. */
+.seccion-plegable.especie-plegable:not([open]) > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--espacio-1) var(--espacio-2);
+}
+
+.seccion-plegable.especie-plegable:not([open]) > summary > span {
+  grid-column: 2;
 }
 
 @container contenido (width > 56rem) {
@@ -63,30 +99,10 @@
 
   .seccion-plegable.especie-plegable:not([open]) {
     height: 100%;
-    padding: var(--espacio-4) var(--espacio-5);
-    background: var(--superficie-papel);
-    border: var(--grosor-fino) solid var(--borde-sutil);
-    border-radius: var(--radio);
-  }
-
-  .seccion-plegable.especie-plegable:not([open]):hover {
-    border-color: var(--borde-control);
   }
 
   .seccion-plegable.especie-plegable[open] {
     grid-column: 1 / -1;
-  }
-
-  /* Plegada, el resumen en dos líneas: el triángulo y el nombre arriba, y los datos debajo
-     del nombre. */
-  .seccion-plegable.especie-plegable:not([open]) > summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--espacio-1) var(--espacio-2);
-  }
-
-  .seccion-plegable.especie-plegable:not([open]) > summary > span {
-    grid-column: 2;
   }
 }
 
@@ -119,7 +135,7 @@ section > .aviso-valores {
   margin: var(--espacio-4) 0;
 }
 
-.indice-especies ul {
+.recetas-propias ul {
   list-style: none;
   padding: 0;
   margin: 0 0 var(--espacio-5);

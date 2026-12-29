@@ -10,6 +10,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Especies y recetas es una lista para elegir.** Las especies van en tarjetas agrupadas por tipo (setas, plantas,
+  brotes y propagación), con su dibujo, su dificultad y cuántas recetas tienen, todas cerradas de entrada. Se buscan por
+  nombre común o científico y se filtran por tipo, también sin JavaScript. Tus recetas llevan la insignia «Propia», van las
+  primeras de su especie y tienen su enlace arriba. En cada receta queda a la vista «Empezar un cultivo»; crear otra a
+  partir de ella, descargarla y borrarla van en el «⋯». Los enlaces de antes a una especie o a una receta siguen llegando.
 - (web) **Rendimiento ya no dibuja comparaciones con un solo dato.** En «Por grupos», una gráfica sale solo si al menos
   dos grupos tienen esa cifra, y en ella van solo esos; si no sale ninguna, se dice cuándo saldrán. En la tabla, una
   columna sin ningún dato va con «—», y las especies salen con su nombre común.

@@ -60,7 +60,7 @@
   }
 }
 
-/* Sección plegada: el resumen lleva el título de la sección como <h2>. Dentro va la sección
+/* Sección plegada: el resumen lleva el título de la sección como <h2> (o <h3>, con `nivel`). Dentro va la sección
    entera; su propio título no se repite (como en el panel derecho), pero sus acciones sí. Un
    bloque de dentro de una sección (la actividad del Histórico de una caja) se pliega igual, con
    su <h3> en el resumen y el de dentro escondido. */
@@ -107,6 +107,8 @@
 
 .seccion-plegable > section > h2,
 .seccion-plegable > section > .titulo-seccion > h2,
+.seccion-plegable > section > h3:first-child,
+.seccion-plegable > section > .titulo-seccion:first-child > h3,
 .seccion-plegable > div > h3:first-child {
   display: none;
 }
