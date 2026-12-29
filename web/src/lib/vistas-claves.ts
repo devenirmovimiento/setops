@@ -33,6 +33,15 @@ export const LARGO_NOMBRE_VISTA = 40;
 export type TipoVista = "todo" | "defecto" | "propia";
 
 /**
+ * Si la barra enseña el desplegable de la vista o solo «Gestionar vistas». Recién instalada no
+ * hay nada que elegir: solo están las de fábrica y se usa «Por defecto», que no oculta nada.
+ * Con una vista propia, con «Por defecto» ocultando algo o usando «Todo», cambiar sirve.
+ */
+export function hayVistasQueElegir(vistas: readonly { tipo: TipoVista }[], enUso: { tipo: TipoVista }, ocultos: number): boolean {
+  return enUso.tipo !== "defecto" || ocultos > 0 || vistas.some((v) => v.tipo === "propia");
+}
+
+/**
  * Cómo enseña una vista las explicaciones (la `ayuda` de cada sección): `abiertas`, debajo del
  * título, o `plegadas`, tras el «?» de la sección, que las despliega en su sitio. «Por defecto»
  * nace con ellas plegadas; «Todo», siempre abiertas.

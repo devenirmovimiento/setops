@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Las estaciones se ven en la barra lateral sin desplazarla.** El nombre de cada cultivo ocupa una línea (entero,
+  al pasar el ratón y para el lector de pantalla) y «Vista» con «Gestionar vistas» baja al pie, junto al tema. Si
+  no hay otra vista que elegir, queda solo el enlace.
 - (web) **Lo que se repite en la actividad ya no llena la pantalla.** En Actividad y en «Lo último» del Panel, los
   avisos seguidos de la misma causa y la misma caja salen en una fila («Calentador en tiempo máximo · caja3 ·
   6 veces, la última hace 23 min») que se despliega para ver cada uno con su hora, y «Marcar como visto» los marca
