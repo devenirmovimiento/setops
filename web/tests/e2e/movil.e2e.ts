@@ -328,7 +328,9 @@ describe("el «⋯» de la cabecera en el móvil", () => {
       expect(await acciones.isVisible()).toBe(false);
       await p.locator("[data-mas-cabecera]").click();
       await expect.poll(() => acciones.isVisible()).toBe(true);
-      expect(await acciones.locator("[data-botones-panel] a").allTextContents()).toEqual(["Consignas", "Instalación", "Mantenimiento"]);
+      // Nada que repita una pestaña, y un solo «⋯»: el del menú de escritorio no sale aquí.
+      expect(await acciones.locator("a").allTextContents()).toEqual(["Editar vista"]);
+      expect(await p.locator("[data-abre-menu-cabecera]").isVisible()).toBe(false);
       expect(await acciones.locator("[data-editar-vista]").isVisible()).toBe(true);
       await p.keyboard.press("Escape");
       await expect.poll(() => acciones.isVisible()).toBe(false);
@@ -584,7 +586,7 @@ describe("una tablet táctil de 1024 px", () => {
         await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
         await p.waitForLoadState("networkidle").catch(() => {});
         expect(await p.evaluate(() => matchMedia("(pointer: coarse)").matches), "la tablet se emula táctil").toBe(true);
-        // Con sitio, las acciones van en la fila del título y el «⋯» no sale.
+        // Con sitio, las acciones van en la fila del título y el «⋯» del móvil no sale (sí el del menú).
         expect(await p.locator("[data-mas-cabecera]").isVisible(), `«⋯» en ${ruta}`).toBe(false);
         const m = await medir(p, TOQUE, Boolean(process.env.SETOPS_E2E_INFORME));
         if (process.env.SETOPS_E2E_INFORME) console.log(`tablet ${ruta}: ${m.pequenos.length} pequeños`);

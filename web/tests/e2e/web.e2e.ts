@@ -231,7 +231,7 @@ describe("web contra el simulador", () => {
     for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "firmware", "piezas", "esquema", "cambios", "placa", "salud", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
-    // Desde el control, los botones que abren una sección en el panel derecho.
+    // Desde el control, el enlace que abre las consignas en el panel derecho.
     expect(pagina).toContain(`href="/estaciones/${id}?panel=consignas"`);
     const conPanel = await html(`/estaciones/${id}?panel=consignas`);
     expect(conPanel).toMatch(/<aside[^>]*data-panel="consignas"/);

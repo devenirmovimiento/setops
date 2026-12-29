@@ -33,7 +33,7 @@ import { seccionOculta } from "@/lib/vistas-estado";
 import { AutoRefresco } from "../../componentes/auto-refresco";
 import { EstadoConexion } from "../../componentes/avisos";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
-import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
+import { PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { PanelEditarTarea } from "../../componentes/tareas";
 import { AbrirPlegada } from "../../componentes/abrir-plegada";
@@ -47,17 +47,15 @@ import { Aviso } from "@/app/componentes/aviso";
 import { contextoPanel } from "./secciones/contexto";
 import { PINTORES_ESTACION } from "./secciones";
 
-/** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 /** Las secciones de «Configuración» que van a todo el ancho: reparten dentro sus grupos de campos. */
 const SECCIONES_ANCHAS: ReadonlySet<string> = new Set(["consignas", "funciones", "instalacion"]);
 
+/**
+ * Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico».
+ * Sin botones en la cabecera, que repetirían las pestañas: las consignas se abren con «Cambiar
+ * consignas», junto a las medidas (secciones/ahora.tsx), y las demás, por su enlace.
+ */
 const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "firmware", "nombre", "token"] as const;
-/** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
-const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
-  consignas: "Consignas",
-  instalacion: "Instalación",
-  mantenimiento: "Mantenimiento",
-};
 /** Los paneles del acordeón de «Placa y composición» que van abiertos de entrada en el móvil. */
 const ABIERTAS_COMPOSICION: ReadonlySet<string> = new Set<IdSeccionEstacion>(["salidas", "sensores"]);
 
@@ -243,19 +241,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <EstadoConexion conexion={conexion} />
             <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
           </>
-        }
-        acciones={
-          abribles.some((x) => BOTONES_DE_PANEL[x.id as IdSeccionEstacion]) ? (
-            <span className="botones-panel" data-botones-panel>
-              {(Object.keys(BOTONES_DE_PANEL) as IdSeccionEstacion[])
-                .flatMap((id) => abribles.filter((x) => x.id === id))
-                .map((x) => (
-                  <EnlacePanel key={x.id} ruta={ruta} parametros={parametros} panel={x.id}>
-                    {BOTONES_DE_PANEL[x.id as IdSeccionEstacion]}
-                  </EnlacePanel>
-                ))}
-            </span>
-          ) : null
         }
         pestanas={pestanasConMarcas(pestanasEstacion(estacion.id), ctx.general, vencidosSinPosponer(ctx.mantenimiento, ctx.mantenimientoPospuesto).length, actualizacionPendiente && !estacion.ota_auto ? actualizacionPendiente.version : null)}
         actual={pagina}

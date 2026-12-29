@@ -1507,7 +1507,7 @@ con el contenido que quiera. Hoy lo usan:
 |---|---|---|
 | Panel de inicio, en cada caja («Consignas») | `?panel=consignas-<id de la estación>` | Las consignas de esa caja |
 | Panel de inicio, junto a «Vista de pared» («Enlace para una pantalla») | `?panel=pared` | El generador del enlace de la pared: zona, densidad y tema (`GeneradorPared`) |
-| Una estación, en Ahora e Histórico (botones «Consignas», «Instalación» y «Mantenimiento») | `?panel=consignas`, `instalacion`, `mantenimiento` (y, sin botón, `prueba`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
+| Una estación, en Ahora e Histórico (en Ahora, «Cambiar consignas», bajo las medidas) | `?panel=consignas` (y, sin enlace en la página, `instalacion`, `mantenimiento`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
 | Un cultivo en curso, sección «Caja» («Consignas de la caja») | `?panel=consignas` | Las consignas de la caja en la que está |
 
 Las páginas no llevan migas de pan: dónde estás lo dicen la entrada marcada de la barra, la
@@ -1632,12 +1632,13 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   que se arrastra, o lo marcado con `data-sin-deslizar`), con un modal o el panel derecho
   abiertos, con dos dedos o con la página ampliada. En estas páginas, con pantalla táctil, el
   «atrás» que Chrome hace con ese mismo gesto va apagado (`overscroll-behavior-x` en
-  `estructura/cabecera-seccion.css`): haría las dos cosas a la vez. A la derecha lleva siempre «Editar vista» («Vistas»).
+  `estructura/cabecera-seccion.css`): haría las dos cosas a la vez. A la derecha van los
+  botones de la página, que nunca llevan a una de sus pestañas, y un «⋯» que abre, en un `popover`
+  (`popovertarget`: sin JavaScript), «Editar vista» («Vistas») y «Pausar la actualización».
   **En el móvil** (hasta 40rem) ocupa como mucho dos filas: la del título, que no se parte (el
   título se corta con «…», el refresco es solo su punto de en vivo y el resto de lo de junto
-  no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
-  (`popovertarget`: sin JavaScript), y la de las pestañas, que se desplazan. La línea bajo el
-  título (`debajo`, un resumen de la página) va después de la cabecera y no se queda pegada.
+  no encoge), con el «⋯» al final, que ahí abre también los botones de la página, y la de
+  las pestañas, que se desplazan. La línea bajo el título (`debajo`, un resumen de la página) va después de la cabecera y no se queda pegada.
   En la de una estación, con más de una caja, el nombre lleva al lado un ▾ (`SelectorCaja`,
   `selector-caja.tsx`) que abre en otro `popover` las demás cajas, cada una en la misma
   subsección (`hrefEstacionEn`) y con sus alertas pendientes (`insigniaEstacion`): se cambia
@@ -1868,7 +1869,7 @@ cosa hasta diciembre de 2026 y no se reutiliza).
   caja o de un cultivo concretos sí van una a una (`nav:estacion-3`): es la forma de quitar de
   la barra una caja que no interesa; para todas a la vez está el grupo. Lo mismo los bloques
   de cada caja en `/informes` (`seccion:informes/estacion-3`).
-- **Editar vista.** La cabecera de cada página (`CabeceraSeccion`, nivel 1) lleva «Editar
+- **Editar vista.** La cabecera de cada página (`CabeceraSeccion`, nivel 1) lleva en su «⋯» «Editar
   vista», que pone la página en ese modo con `?editar-vista=1` (también funciona sin
   JavaScript). Sale una franja con la vista que se edita, «Terminar» y «Gestionar vistas»; cada
   sección enseña sus casillas («Sección», y «Datos» y «Explicación» si los tiene), cada pestaña
@@ -2114,14 +2115,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   día en que va y lo cosechado. Las 24 h salen de la misma caché que las gráficas del
   panel (`historicoEnCache`), que se recalcula como mucho una vez por minuto, y lo
   demás del recolector y de la base de datos: la portada no hace ninguna petición a las
-  placas. Se actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la
-  hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar. En el
-  móvil está en el «⋯» de la cabecera (junto al nombre de una caja un botón de pausa se
-  leería como «pausar la caja») y junto al título queda el punto de en vivo (en una
+  placas. Se actualiza sola cada 5 s; «Pausar la actualización», en el «⋯» de la
+  cabecera (junto al nombre de una caja un botón de pausa se leería como «pausar la caja»), la para
+  en todas las páginas hasta que se reanude; en pausa, «Reanudar la actualización» sale junto a la
+  hora. En el móvil, en vez de la hora, junto al título queda el punto de en vivo (en una
   estación, el de su insignia de conexión; en las demás, relleno en vivo y hueco si se pide
   la página cada pocos segundos); en pausa, se ve ahí
   «Actualización en pausa · Reanudar».
-  La hora que se ve junto al botón es la de los datos que manda el servidor (en la zona
+  La hora que se ve es la de los datos que manda el servidor (en la zona
   de `SETOPS_TZ`), no la del navegador: si la web deja de responder, se queda quieta y,
   pasados tres intervalos sin datos nuevos, el indicador lo dice en ámbar («Sin
   respuesta de la web desde las 14:05:09») hasta que vuelvan a llegar
@@ -5505,6 +5506,9 @@ toca y su pista remite a la lista, y que las ocho salidas, una línea cada una, 
 entero; en una tablet táctil de 1024 × 768, que el dibujo tampoco se toca y la lista abre los menús;
 a 1440 px, que el dibujo es el de siempre (letra del atributo y piezas tocables). Con
 `SETOPS_E2E_CAPTURAS=<carpeta>` deja las capturas del dibujo y de la lista en cada ancho.
+`tests/e2e/cabecera-ancha.e2e.ts` mira la cabecera de una estación a 1440 y a 820 px: como mucho tres
+filas, ningún enlace que repita una pestaña, las consignas a un clic y el «⋯» con el ratón, con el
+teclado y sin JavaScript.
 `tests/e2e/calendario-movil.e2e.ts` mira el calendario de la demo sin JavaScript: a 390 px, que el
 mes en curso empieza en hoy, que los días pasados se despliegan y su resumen dice cuántas tareas
 quedan vencidas, y que los títulos de las fases van a la izquierda; a 1440 px, que sigue la rejilla.
@@ -5517,7 +5521,7 @@ salidas, en Placa y composición, abre su frase sin descuadrar la ficha.
 (`devices`), con WebKit o, si no arranca, con Chromium (lo dice al empezar): en el iPhone, el «⋯»
 de la cabecera abre la hoja de acciones dentro de la pantalla, debajo del «⋯» y de la leyenda de
 la demo y sin que nada la tape, arriba del todo y con la página desplazada, y se cierra al tocar
-fuera, con Escape y con el propio «⋯»; en el iPad el «⋯» no sale y las pestañas y acciones de la
+fuera, con Escape y con el propio «⋯»; en el iPad ese «⋯» no sale (sí el del menú) y las pestañas y acciones de la
 cabecera miden 44 px. En los dos, las secciones plegadas (Rendimiento, Ayuda, «Equipo de las
 cajas» de Inventario, «Filtros» del Calendario) se abren y se cierran al tocarlas, y un ancla
 (`/referencia/ayuda#vpd`, el índice de la Ayuda, «Más en el glosario») despliega su sección y

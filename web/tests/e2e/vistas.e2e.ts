@@ -50,11 +50,14 @@ async function marcar(p: Page, clave: string): Promise<void> {
 }
 
 describe.skipIf(!navegador)("vistas sin JavaScript", () => {
-  it("«Editar vista» está en la cabecera y pone la página en modo edición con su franja", async () => {
+  it("«Editar vista» está en el «⋯» de la cabecera y pone la página en modo edición con su franja", async () => {
     const p = await ir(`/estaciones/${caja1}/configuracion`);
     expect(await p.locator("[data-cabecera-seccion] [data-editar-vista]").textContent()).toBe("Editar vista");
     // Sin editar no hay casillas.
     expect(await p.locator("[data-casilla-vista]").count()).toBe(0);
+    // El menú es un `popover` de HTML: se abre sin JavaScript.
+    expect(await p.locator("[data-editar-vista]").isVisible()).toBe(false);
+    await p.locator("[data-abre-menu-cabecera]").click();
     await Promise.all([p.waitForLoadState("load"), p.locator("[data-editar-vista]").click()]);
     expect(p.url()).toContain("editar-vista=1");
     expect(await p.locator('[data-franja-vista="editable"]').textContent()).toContain("«Por defecto»");

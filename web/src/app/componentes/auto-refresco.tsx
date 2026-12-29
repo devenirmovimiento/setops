@@ -48,8 +48,8 @@ function suscribir(avisar: () => void): () => void {
 /** La cabecera de sección (cabecera-seccion.tsx) que contiene el refresco. */
 interface Cabecera {
   titulo: Element | null;
-  /** El `popover` del «⋯», si la cabecera lo tiene. */
-  menu: Element | null;
+  /** El menú del «⋯» (`data-menu-cabecera`), si la cabecera lo tiene. */
+  menu: HTMLElement | null;
   /** El refresco va dentro de las acciones, no junto al título. */
   enMenu: boolean;
 }
@@ -114,10 +114,11 @@ const RUTA_EVENTOS = "/api/eventos";
  * actualización (y con ella el flujo), para leer o rellenar un formulario sin que la
  * página se mueva. Sin JavaScript no hace nada: la página se ve como se cargó.
  *
- * En la cabecera de una sección, en el móvil, junto al título no hay botón de pausa (al lado
- * del nombre de una caja se leería como «pausar la caja»): se ve el punto de en vivo y el
- * botón, con su texto, va en el menú «⋯». Con la actualización en pausa sí se ve junto al
- * título, sin abrir nada: «Actualización en pausa · Reanudar».
+ * En la cabecera de una sección no hay botón de pausa junto al título (al lado del nombre de
+ * una caja se leería como «pausar la caja»): va, con su texto, en el menú «⋯». A la vista
+ * queda la hora de los datos; en el móvil, solo el punto de en vivo. Con la actualización en
+ * pausa sí hay botón, sin abrir nada: «Reanudar la actualización» y, en el móvil,
+ * «Actualización en pausa · Reanudar».
  *
  * Con `pared` (la vista de pared, /pared) no hay botón ni pausa que valga (la guardada en
  * el dispositivo no cuenta: una pantalla fija no se queda parada), y cuando la web deja de
@@ -153,7 +154,7 @@ export function AutoRefresco({
   const ambitoActual = useRef(ambito);
   // Los datos con los que se ha visto que la web no responde: deja de valer en cuanto llegan otros.
   const [sinRespuestaCon, setSinRespuestaCon] = useState<number | null>(null);
-  // La cabecera de sección en la que está, si está en una: dónde van los botones del móvil.
+  // La cabecera de sección en la que está, si está en una: dónde van sus botones.
   const [cabecera, setCabecera] = useState<Cabecera | null>(null);
   const situar = useCallback((elemento: HTMLSpanElement | null) => {
     const raiz = elemento?.closest("[data-cabecera-seccion]");
@@ -161,7 +162,7 @@ export function AutoRefresco({
     const acciones = raiz.querySelector("[data-cabecera-acciones]");
     setCabecera({
       titulo: raiz.querySelector("[data-cabecera-titulo]"),
-      menu: acciones?.hasAttribute("popover") ? acciones : null,
+      menu: raiz.querySelector<HTMLElement>("[data-menu-cabecera]"),
       enMenu: acciones?.contains(elemento) ?? false,
     });
   }, []);
@@ -266,6 +267,12 @@ export function AutoRefresco({
     }
   }
 
+  /** Desde el «⋯»: cierra el `popover` en el que está (en el móvil, el de las acciones). */
+  function alternarDesdeMenu() {
+    alternar();
+    cabecera?.menu?.closest<HTMLElement>(":popover-open")?.hidePopover();
+  }
+
   const { estado, texto } = estadoRefresco({
     segundos,
     segundosLecturas,
@@ -316,23 +323,18 @@ export function AutoRefresco({
         onClick={alternar}
         title={texto}
         data-pausado={pausado ? "" : undefined}
-        // Dentro del «⋯», lo cierra: lo que ha cambiado está en la cabecera.
-        popoverTarget={cabecera?.enMenu ? cabecera.menu?.id : undefined}
-        popoverTargetAction={cabecera?.enMenu && cabecera.menu ? "hide" : undefined}
       >
         <span className="refresco-texto-boton">{textoBoton}</span>
         {pausado ? <span className="refresco-texto-movil">{textoEnPausa}</span> : null}
       </Boton>
-      {cabecera?.menu && !cabecera.enMenu
+      {cabecera?.menu
         ? createPortal(
             <Boton
               type="button"
               variante="secundario"
               tamano="pequeno"
               className="boton-refresco-menu"
-              onClick={alternar}
-              popoverTarget={cabecera.menu.id}
-              popoverTargetAction="hide"
+              onClick={alternarDesdeMenu}
               data-pausado={pausado ? "" : undefined}
             >
               {textoBoton}
@@ -340,7 +342,8 @@ export function AutoRefresco({
             cabecera.menu,
           )
         : null}
-      {/* Cuando todo el refresco va dentro del «⋯» (el inicio), la pausa se dice además junto al título. */}
+      {/* Cuando el refresco va en las acciones (el inicio), que en el móvil se abren con el «⋯», la
+          pausa se dice ahí además junto al título. */}
       {pausado && cabecera?.enMenu && cabecera.titulo
         ? createPortal(
             <span className="refresco refresco-junto-titulo" data-en-pausa="">
