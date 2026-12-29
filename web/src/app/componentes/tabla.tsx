@@ -330,6 +330,7 @@ function FiltrosTabla<F>({
       quitar={quitar}
       textoQuitar="Quitar el filtro"
       desplazar={false}
+      plegarEnEstrecho
     >
       {buscar !== false ? (
         <Campo etiqueta={typeof buscar === "string" ? buscar : "Buscar"}>
