@@ -246,14 +246,21 @@ describe("página «Especies y recetas» (/recetas)", () => {
     const html = await pintar();
     expect(metadata.title).toBe("Especies y recetas · Cultivos");
     const plegadas = [...html.matchAll(/<details [^>]*data-plegable="([^"]+)"( open="")?>/g)];
-    expect(plegadas.map((p) => p[1])).toEqual(ESPECIES.map((e) => e.clave));
-    // Sin recetas propias, todas plegadas: la página no es interminable.
+    expect(plegadas.map((p) => p[1]).sort()).toEqual(ESPECIES.map((e) => e.clave).sort());
+    // Ninguna abierta de entrada.
     expect(plegadas.every((p) => p[2] === undefined)).toBe(true);
-    // Todas dentro de la rejilla de fichas, y cada una dice plegada su dato clave.
-    const rejilla = html.slice(html.indexOf("data-rejilla-especies"), html.indexOf('id="propias"'));
-    expect([...rejilla.matchAll(/<details [^>]*data-plegable="/g)]).toHaveLength(ESPECIES.length);
+    // Agrupadas por tipo, en rejilla, y cada una dice plegada su dato clave.
+    const grupos = html.split('data-grupo-especies="').slice(1);
+    expect(grupos.map((g) => g.split('"')[0])).toEqual(["seta", "planta", "brotes", "propagacion"]);
+    for (const g of grupos) {
+      expect(g).toContain("data-rejilla-especies");
+      const claves = [...g.matchAll(/<details [^>]*data-plegable="([^"]+)"/g)].map((m) => m[1]);
+      expect(claves).toEqual(ESPECIES.filter((e) => e.tipo === g.split('"')[0]).map((e) => e.clave));
+    }
     for (const e of ESPECIES) {
       const resumen = new RegExp(`data-plegable="${e.clave}"[^>]*><summary>([\\s\\S]*?)</summary>`).exec(html)?.[1].replace(/<[^>]+>|<!-- -->/g, "");
+      expect(html, e.clave).toMatch(new RegExp(`data-plegable="${e.clave}"[^>]*><summary><h3[^>]*><span[^>]*><svg[^>]*data-ilustracion="${e.clave}"`));
+      expect(resumen, e.clave).toMatch(/\d recetas?/);
       expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad} · ${textoUltimaFase(e)}`);
     }
     for (const e of ESPECIES) {
@@ -271,17 +278,16 @@ describe("página «Especies y recetas» (/recetas)", () => {
     expect(html).toContain("<strong>Valores de partida a ajustar.</strong>");
   });
 
-  it("lleva la cabecera con «Especies y recetas» marcada, sin pestaña «Especies», y un índice de las especies", async () => {
+  it("lleva la cabecera con «Especies y recetas» marcada y sin pestaña «Especies»; cada ficha, con su enlace propio", async () => {
     const html = await pintar();
     expect(html).toMatch(/<header [^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>Cultivos<[\s\S]*?<\/header>/);
     expect(html).toMatch(/<nav [^>]*aria-label="Subsecciones de Cultivos"/);
     expect(html).toMatch(/<li data-pestana="recetas"><a aria-current="page" href="\/recetas">Especies y recetas<\/a>/);
     expect(html).not.toContain('data-pestana="especies"');
     for (const e of ESPECIES) expect(html).toContain(`href="#${e.clave}"`);
-    expect(html).toContain('href="#propias"');
   });
 
-  it("las propias van con su especie (que se pinta abierta) o, sin ella, en «Recetas sin especie»", async () => {
+  it("las propias van las primeras de su especie, con su insignia y un enlace arriba, o, sin ella, en «Recetas sin especie»", async () => {
     const shiitake = guardarReceta({
       nombre: "Shiitake corto",
       especie: "shiitake",
@@ -292,14 +298,37 @@ describe("página «Especies y recetas» (/recetas)", () => {
       ],
     });
     const html = await pintar();
-    expect(html).toMatch(/<details(?=[^>]*data-plegable="shiitake")[^>]*open=""/);
-    expect(html).toMatch(/<details [^>]*data-plegable="girgola">/);
+    expect(html).not.toMatch(/<details(?=[^>]*data-plegable=)[^>]*open=""/);
+    expect([...seccion(html, "shiitake").matchAll(/data-receta="([^"]+)"/g)].map((m) => m[1])[0]).toBe("Shiitake corto");
+    expect(seccion(html, "shiitake")).toMatch(/Shiitake corto<\/h4><span[^>]*>Propia</);
+    expect(/<nav[^>]*data-tus-recetas[\s\S]*?<\/nav>/.exec(html)?.[0]).toMatch(/href="#receta-propia-\d+">Shiitake corto<\/a>/);
     expect(seccion(html, "shiitake")).toContain('data-receta="Shiitake corto"');
     expect(seccion(html, "shiitake")).toContain(`href="/cultivos/nuevo?especie=Shiitake&amp;receta=${encodeURIComponent(shiitake.id)}"`);
     const sin = seccion(html, "propias");
     expect(sin).toContain("Recetas sin especie");
     expect(sin).not.toContain("data-receta=");
     expect(sin).toContain("Todas tus recetas son de una especie");
+  });
+});
+
+describe("buscar y filtrar las especies de /recetas", () => {
+  const pintar = async (parametros: Record<string, string>) => renderToStaticMarkup(await Recetas({ searchParams: Promise.resolve(parametros) }));
+  const claves = (html: string) => [...html.matchAll(/<details [^>]*data-plegable="([^"]+)"/g)].map((m) => m[1]);
+
+  it("por nombre común o científico, sin mirar mayúsculas ni tildes", async () => {
+    for (const q of ["albahaca", "Ocimum", " ALBAHÁCA "]) {
+      const html = await pintar({ q });
+      expect(claves(html), q).toEqual(["albahaca"]);
+      expect(html, q).toContain("data-quitar-filtro");
+      expect(html, q).not.toContain('id="propias"');
+    }
+  });
+
+  it("por tipo, y las dos cosas a la vez; un tipo que no existe no filtra", async () => {
+    expect(claves(await pintar({ tipo: "planta" }))).toEqual(ESPECIES.filter((e) => e.tipo === "planta").map((e) => e.clave));
+    expect(claves(await pintar({ tipo: "seta", q: "albahaca" }))).toEqual([]);
+    expect(await pintar({ tipo: "seta", q: "albahaca" })).toContain('data-vacio="filtro"');
+    expect(claves(await pintar({ tipo: "nada" }))).toHaveLength(ESPECIES.length);
   });
 });
 

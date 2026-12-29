@@ -1,6 +1,6 @@
 // La ficha de una especie, de serie (src/lib/especies.ts) o propia, en «Especies y recetas»: su
 // aviso de valores de partida, los días y rangos de cada fase, sus perfiles y las notas
-// de cultivo. Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
+// de cultivo (el dibujo va en su tarjeta, page.tsx). Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
 // /especies, que ahora lleva aquí.
 
 import type { ReactNode } from "react";
@@ -10,7 +10,6 @@ import type { Perfil } from "@/lib/perfiles";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
-import { IlustracionEspecie } from "@/app/componentes/ilustracion";
 import { Plegable } from "@/app/componentes/plegable";
 
 const celda = (r: Rango | null) => (r ? textoRango(r) : "—");
@@ -27,13 +26,10 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
   const conPerfil = especie.fases.filter((f) => f.perfil !== null);
   return (
     <Tarjeta className="ficha-de-especie" data-ficha-especie={especie.clave}>
-      <div className="con-ilustracion">
-        <IlustracionEspecie especie={especie.nombre} />
-        <p className="meta">
-          {especie.cientifico ? <i>{especie.cientifico}</i> : especie.propia ? "Sin nombre científico" : "Varias especies"}
-          {notas.dificultad ? <> · dificultad {notas.dificultad}</> : null}
-        </p>
-      </div>
+      <p className="meta">
+        {especie.cientifico ? <i>{especie.cientifico}</i> : especie.propia ? "Sin nombre científico" : "Varias especies"}
+        {notas.dificultad ? <> · dificultad {notas.dificultad}</> : null}
+      </p>
       <Aviso tono="info" como="p" className="aviso-valores">
         Valores de partida a ajustar: revísalos con tu {especie.tipo === "seta" ? "cepa" : "variedad"} y tu caja.
       </Aviso>

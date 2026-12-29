@@ -120,4 +120,9 @@
     min-width: var(--toque-min);
     padding: 0;
   }
+
+  /* En un menú «⋯», alineado con las demás acciones. */
+  .menu-acciones-lista .boton-confirmar summary {
+    justify-content: flex-start;
+  }
 }
