@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Firmware 0.46.1 — 2026-12-29
+
+- (firmware 0.46.1) **Arreglado: el 0.46.0 no arrancaba.** La placa se reiniciaba con la primera consulta de la
+  web, por falta de memoria de pila, y volvía sola al firmware anterior («se ha reiniciado pero sigue con el
+  firmware…»). La tarea principal tiene ahora 16 KB de pila en vez de 8, cada petición gasta un tercio, y la
+  compilación falla si una función vuelve a pasarse. Trae lo mismo que el 0.46.0: las luces a mano. No
+  instales el 0.46.0.
+  Tamaño: 1447040 bytes de 1966080 (73,6 %).
+
 ## Web 0.37.0 — 2026-12-28
 
 - (web) **Encender cualquier luz el tiempo que haga falta**, para revisar el cultivo o fotografiarlo. En «Ahora»

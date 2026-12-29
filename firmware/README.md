@@ -72,6 +72,15 @@ conecta, su IP:
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
 
+### Pila
+
+`loop()` y las peticiones HTTP van en la misma tarea, con 16 KB de pila (`SET_LOOP_TASK_STACK_SIZE` en
+`src/main.cpp`; Arduino trae 8). Al compilar, `tools/pila_firmware.py` falla si una función nuestra reserva
+más de 5120 bytes, o `setops::atender()`, que la pagan todas las peticiones, más de 2048. Si falla:
+una `Instantanea` ocupa más de 2 KB, así que la función que la lleve va con `SIN_INCRUSTAR` (`api.cpp`) para
+que el compilador no la meta dentro de `atender()`. Los tests nativos no detectan un desbordamiento: el
+0.46.0 los pasaba y la placa se reiniciaba con la primera consulta.
+
 ### Tamaño del firmware
 
 Toda compilación para la placa termina diciendo cuánto ocupa el binario y de cuánto es su
@@ -839,6 +848,7 @@ libres. Solo informa: nada del lazo de control la mira.
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
+| `tools/pila_firmware.py` | Al compilar, falla si una función reserva demasiada pila (ver «Pila») |
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
