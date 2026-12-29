@@ -3666,7 +3666,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     actividad cultivo a cultivo, así que no entra, y la página lo dice; el resumen y el
     informe de un cultivo sí la suman con el precio del kWh puesto. Con menos de
     tres cultivos en la muestra de un grupo no se da media: se dice «2 cultivos: poco para
-    comparar». Si ningún grupo llega, no se dibujan barras.
+    comparar». Una gráfica sale solo si al menos dos grupos tienen esa cifra, y en ella van
+    solo esos (los demás siguen en la tabla); si no sale ninguna, una frase dice cuándo
+    saldrán. Una columna en la que ningún grupo tiene nada va con «—». La especie sale con su
+    nombre común si es del catálogo, aunque el cultivo guarde el científico.
   - **Cultivo a cultivo**: cerrados y en curso en una tabla (prefijo `c-`) con lo cosechado,
     la eficiencia, las oleadas, los gramos por oleada, los días hasta la primera cosecha,
     las incidencias, el coste de los insumos por kilo y el motivo del cierre, y su descarga

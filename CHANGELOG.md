@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Rendimiento ya no dibuja comparaciones con un solo dato.** En «Por grupos», una gráfica sale solo si al menos
+  dos grupos tienen esa cifra, y en ella van solo esos; si no sale ninguna, se dice cuándo saldrán. En la tabla, una
+  columna sin ningún dato va con «—», y las especies salen con su nombre común.
 - (web) **La cabecera de una estación ya no repite las pestañas.** Se van los botones «Consignas», «Instalación» y
   «Mantenimiento»; las consignas se abren con «Cambiar consignas», bajo las medidas de «Ahora». «Editar vista» y
   «Pausar la actualización» pasan al «⋯» en todas las páginas y anchos, como en el móvil. El estado, la conexión y la

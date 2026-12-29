@@ -317,7 +317,7 @@ describe("npm run sembrar", () => {
     const tablero = tableroRendimiento(leerPeticionRendimiento({}, ZONA), ZONA, AHORA, db);
     expect(tablero.total).toBe(7);
     // Tres gírgolas cerradas: ya hay media de eficiencia de su especie.
-    const pleurotus = tablero.grupos.find((g) => g.nombre.includes("Pleurotus ostreatus"));
+    const pleurotus = tablero.grupos.find((g) => g.nombre === "Gírgola");
     expect(pleurotus).toMatchObject({ cultivos: 4, cerrados: 3 });
     const tiposActividad = new Set(listarActividad({}, { limite: 500 }, db).entradas.map((e) => e.tipo));
     expect(contarActividad({}, db).n).toBeGreaterThan(40);

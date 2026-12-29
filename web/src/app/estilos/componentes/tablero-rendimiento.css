@@ -5,11 +5,6 @@
   fill: var(--acento);
 }
 
-.barras-grupos .poco {
-  fill: var(--texto-secundario);
-  font-style: italic;
-}
-
 .resumen-grafica {
   margin: var(--espacio-2) 0 0;
 }

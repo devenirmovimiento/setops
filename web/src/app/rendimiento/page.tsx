@@ -84,7 +84,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const lex = lexicoTablero(t.fichas.map((f) => f.cultivo.tipo));
   const { tanda } = lex.voc;
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
-    enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, ancla);
+    enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...t.peticion, ...cambio }) }, ancla);
 
   return (
     <>
@@ -156,7 +156,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               opciones={(Object.keys(AGRUPACIONES) as Agrupacion[]).map((a) => ({ id: a, texto: AGRUPACIONES[a], href: enlace({ agrupar: a }, "grupos") }))}
             />
             <TablaGrupos grupos={t.grupos} parametros={parametros} agrupar={peticion.agrupar} lex={lex} />
-            <BarrasRendimiento grupos={t.grupos} lex={lex} />
+            <BarrasRendimiento grupos={t.grupos} agrupar={peticion.agrupar} lex={lex} />
           </Seccion>
 
           <SeccionPlegable id="cultivos" titulo="Cultivo a cultivo" soloEstrecho>
@@ -166,7 +166,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               ayuda={
                 <Ayuda>
                   Cerrados y en curso. En los en curso, lo cosechado{lex.conEficiencia ? " y la eficiencia" : ""} son hasta hoy.{" "}
-                  <a href={conRutaBase(enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null })))} download data-csv-rendimiento>
+                  <a href={conRutaBase(enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...t.peticion, agrupar: "especie", periodo: null })))} download data-csv-rendimiento>
                     Descargar esta tabla en CSV
                   </a>{" "}
                   (con los mismos filtros).
@@ -354,21 +354,31 @@ function Indicadores({ t, lex }: { t: Tablero; lex: LexicoTablero }) {
   );
 }
 
-/** Una gráfica de barras por cifra, solo de las que algún grupo tiene media. */
-function BarrasRendimiento({ grupos, lex }: { grupos: GrupoRendimiento[]; lex: LexicoTablero }) {
-  const conMedia = metricasGrupo(lex).filter((m) => grupos.some((g) => m.valor(g).media !== null));
-  if (conMedia.length === 0) {
+/** Quiénes se comparan en cada agrupación, para decir cuándo saldrán las gráficas. */
+const SE_COMPARAN: Record<Agrupacion, string> = {
+  especie: "dos especies o más con al menos {n} cultivos cerrados cada una",
+  receta: "dos recetas o más con al menos {n} cultivos cerrados cada una",
+  caja: "dos cajas o más con al menos {n} cultivos cerrados cada una",
+  linaje: "dos linajes o más con al menos {n} cultivos cerrados cada uno",
+  lote: "dos lotes de origen o más con al menos {n} cultivos cerrados cada uno",
+};
+
+/** Una gráfica de barras por cifra, solo de las que comparan algo: dos grupos o más con media. */
+function BarrasRendimiento({ grupos, agrupar, lex }: { grupos: GrupoRendimiento[]; agrupar: Agrupacion; lex: LexicoTablero }) {
+  const graficas = metricasGrupo(lex)
+    .map((m) => ({ metrica: m, con: grupos.filter((g) => m.valor(g).media !== null) }))
+    .filter(({ con }) => con.length >= 2);
+  if (graficas.length === 0) {
     return (
       <p className="meta" data-sin-barras>
-        Ningún grupo tiene todavía cultivos suficientes para dar medias (hacen falta {MINIMO_GRUPO}): no hay barras que
-        comparar.
+        Con {SE_COMPARAN[agrupar].replace("{n}", String(MINIMO_GRUPO))}, aquí se comparan.
       </p>
     );
   }
   return (
     <div className="graficas barras-rendimiento">
-      {conMedia.map((m) => (
-        <BarrasGrupos key={m.id} grupos={grupos} metrica={m} />
+      {graficas.map(({ metrica, con }) => (
+        <BarrasGrupos key={metrica.id} grupos={con} metrica={metrica} />
       ))}
     </div>
   );
@@ -402,6 +412,15 @@ function TablaGrupos({
         titulo: m.titulo,
         celda: (g) => {
           const v = m.valor(g);
+          // Si ningún grupo tiene nada en la columna, una raya en vez de «sin datos» en cada fila.
+          if (grupos.every((o) => m.valor(o).n === 0)) {
+            return (
+              <span className="poco-para-comparar">
+                <span aria-hidden="true">{SIN_DATO}</span>
+                <span className="solo-lector">sin datos</span>
+              </span>
+            );
+          }
           return v.media === null ? <span className="poco-para-comparar">{pocoParaComparar(v.n)}</span> : textoMedia(v, m.formato);
         },
         orden: (g) => m.valor(g).media,
@@ -460,7 +479,7 @@ function TablaCultivos({
       ),
       cabeceraDeFila: true,
       orden: (f) => f.cultivo.nombre,
-      texto: (f) => `${f.cultivo.nombre} ${f.cultivo.especie} ${f.cultivo.receta ?? ""} ${f.caja.nombre}`,
+      texto: (f) => `${f.cultivo.nombre} ${f.especie.nombre} ${f.cultivo.especie} ${f.cultivo.receta ?? ""} ${f.caja.nombre}`,
     },
     {
       id: "estado",
@@ -474,7 +493,12 @@ function TablaCultivos({
         ],
       },
     },
-    { id: "especie", titulo: "Especie", celda: (f) => f.cultivo.especie || SIN_DATO, orden: (f) => f.cultivo.especie || null },
+    {
+      id: "especie",
+      titulo: "Especie",
+      celda: (f) => (f.cultivo.especie.trim() ? f.especie.nombre : SIN_DATO),
+      orden: (f) => (f.cultivo.especie.trim() ? f.especie.nombre : null),
+    },
     { id: "receta", titulo: "Receta", celda: (f) => f.cultivo.receta ?? SIN_DATO, orden: (f) => f.cultivo.receta },
     { id: "caja", titulo: "Caja", celda: (f) => f.caja.nombre, orden: (f) => f.caja.nombre },
     {

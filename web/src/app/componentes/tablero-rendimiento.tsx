@@ -134,32 +134,39 @@ export function metricasGrupo({ voc, conEficiencia }: LexicoTablero): MetricaGru
 /** Barras por grupo: ancho fijo, una fila por grupo, con el nombre a la izquierda y la cifra al final. */
 const ANCHO_BARRAS = 340;
 const FILA = 26;
-const ETIQUETA = 96;
+/** Sitio para los nombres: el del más largo, entre estos dos. Por letra, lo que ocupa a 12 px. */
+const ETIQUETA_MINIMA = 64;
+const ETIQUETA_MAXIMA = 170;
+const LETRA = 6.8;
 
 /** Recorta un nombre largo para que quepa en el SVG; el entero va en su `<title>`. */
-function corto(s: string, max = 14): string {
+function corto(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-/** Barras horizontales de una cifra, una por grupo; los grupos con poca muestra lo dicen en vez de barra. */
+/** Barras horizontales de una cifra, una por grupo. Los grupos han de tener media (los demás, en la tabla). */
 export function BarrasGrupos({ grupos, metrica }: { grupos: GrupoRendimiento[]; metrica: MetricaGrupo }) {
-  const valores = grupos.map((g) => metrica.valor(g));
-  const maximo = Math.max(0, ...valores.map((v) => v.media ?? 0));
+  const valores = grupos.map((g) => metrica.valor(g).media as number);
+  const textos = valores.map((v) => metrica.formato(v));
+  const maximo = Math.max(0, ...valores);
+  const largo = (lista: string[]) => Math.ceil(Math.max(0, ...lista.map((s) => s.length)) * LETRA);
+  const etiqueta = Math.min(ETIQUETA_MAXIMA, Math.max(ETIQUETA_MINIMA, largo(grupos.map((g) => g.nombre)) + 8));
   const geo = geometria({
     ancho: ANCHO_BARRAS,
     alto: Math.max(1, grupos.length) * FILA + 6,
-    margenes: { izq: ETIQUETA, der: 60, arr: 4, aba: 2 },
+    margenes: { izq: etiqueta, der: Math.max(60, largo(textos) + 8), arr: 4, aba: 2 },
   });
+  const letras = Math.floor((etiqueta - 8) / LETRA);
   const px = (v: number) => (maximo > 0 ? Math.max(1, (v / maximo) * geo.anchoArea) : 0);
   const id = `barras-${metrica.id}`;
-  const resumen = grupos.map((g, i) => `${g.nombre}: ${textoMedia(valores[i], metrica.formato)}`).join("; ");
+  const resumen = grupos.map((g, i) => `${g.nombre}: ${textos[i]}`).join("; ");
   const fila = (i: number) => geo.y0 + i * FILA;
   // Lo que se lee con el puntero o el teclado: una por grupo, a la altura de su fila.
   const lectura: PuntoLectura[] = grupos.map((g, i) => ({
-    x: redondear(geo.x0 + px(valores[i].media ?? 0)),
+    x: redondear(geo.x0 + px(valores[i])),
     y: redondear(fila(i) + FILA / 2),
     titulo: g.nombre,
-    valores: [{ texto: textoMedia(valores[i], metrica.formato) }],
+    valores: [{ texto: textos[i] }],
   }));
   return (
     <MarcoGrafica
@@ -178,27 +185,18 @@ export function BarrasGrupos({ grupos, metrica }: { grupos: GrupoRendimiento[]; 
       }
     >
       {grupos.map((g, i) => {
-        const v = valores[i];
         const y = fila(i);
-        const w = v.media !== null ? px(v.media) : 0;
+        const w = px(valores[i]);
         return (
-          <g key={g.clave} className={v.media === null ? "fila-barra sin-media" : "fila-barra"}>
+          <g key={g.clave}>
             <title>{g.nombre}</title>
             <text className="eje" x={geo.x0 - 8} y={y + FILA / 2 + 1} textAnchor="end" dominantBaseline="middle">
-              {corto(g.nombre)}
+              {corto(g.nombre, letras)}
             </text>
-            {v.media === null ? (
-              <text className="poco" x={geo.x0} y={y + FILA / 2 + 1} dominantBaseline="middle">
-                {pocoParaComparar(v.n)}
-              </text>
-            ) : (
-              <>
-                <Barras className="barra-grupo" rx={2} barras={[{ clave: "b", x: geo.x0, y: y + 3, ancho: w, alto: FILA - 8 }]} />
-                <text className="valor" x={(geo.x0 + w + 6).toFixed(1)} y={y + FILA / 2 + 1} dominantBaseline="middle">
-                  {metrica.formato(v.media)}
-                </text>
-              </>
-            )}
+            <Barras className="barra-grupo" rx={2} barras={[{ clave: "b", x: geo.x0, y: y + 3, ancho: w, alto: FILA - 8 }]} />
+            <text className="valor" x={(geo.x0 + w + 6).toFixed(1)} y={y + FILA / 2 + 1} dominantBaseline="middle">
+              {textos[i]}
+            </text>
           </g>
         );
       })}
