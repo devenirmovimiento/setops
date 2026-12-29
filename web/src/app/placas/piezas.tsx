@@ -43,6 +43,7 @@ import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { MenuSalida } from "@/app/componentes/menu-salida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import { contextoDe, estadoSalida, motivoBreve } from "@/lib/explicacion";
+import { estadoVista } from "@/lib/vistas-estado";
 import { formatoFecha } from "@/lib/fechas";
 import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
@@ -647,17 +648,27 @@ export function BloqueSalidas({
                     ) : null}
                     <td data-titulo="Instalada" data-secundario>{siNo(s.instalada)}</td>
                     <td data-titulo="Estado" className="estado-salida">
-                      {s.encendida === null || s.instalada === false || !vivo.estado?.actuadores[s.id] ? (
-                        s.frase ? null : "—"
+                      {vivo.estado?.actuadores[s.id] && (s.frase || s.encendida !== null) ? (
+                        <div className="estado-y-motivo">
+                          {s.encendida === null || s.instalada === false ? null : (
+                            <EstadoActuador id={s.id} actuador={vivo.estado.actuadores[s.id]} contexto={contexto!} forma="punto" rotulo="estado" />
+                          )}
+                          {/* El motivo breve, como en «Ahora», despliega la frase entera; abierta si la vista no pliega las explicaciones. */}
+                          {s.frase ? (
+                            <Plegable
+                              forma="discreto"
+                              className="motivo-salida"
+                              resumen={motivoBreve(s.id, vivo.estado.actuadores[s.id], contexto!)}
+                              abierto={!estadoVista().plegarExplicaciones}
+                              data-motivo-breve
+                            >
+                              <span className="detalle-fila" data-detalle-salida>{s.frase}</span>
+                            </Plegable>
+                          ) : null}
+                        </div>
                       ) : (
-                        <EstadoActuador id={s.id} actuador={vivo.estado.actuadores[s.id]} contexto={contexto!} forma="punto" rotulo="estado" />
+                        "—"
                       )}
-                      {/* El motivo, tras su «?» en la vista «Por defecto»: la insignia ya dice qué hace. */}
-                      {s.frase ? (
-                        <Explicacion resumen="Por qué">
-                          <span className="detalle-fila">{s.frase}</span>
-                        </Explicacion>
-                      ) : null}
                     </td>
                     {/* En el móvil, cada salida es una ficha con su función, su pin y su estado a la
                         vista; lo demás (`data-secundario`), tras «Más datos». En la tabla no se pinta. */}

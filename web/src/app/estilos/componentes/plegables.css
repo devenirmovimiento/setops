@@ -114,7 +114,8 @@
 /* Sección plegada solo en pantallas estrechas (`SeccionPlegable` con `soloEstrecho`): un grupo
    de una página con índice lateral (indice-lateral.css). Con sitio para el índice se ve
    abierta, sin el resumen y con su título de siempre; plegada o no, `::details-content` deja
-   ver lo de dentro. En el móvil es un acordeón. Al imprimir, abierta. */
+   ver lo de dentro. En el móvil es un acordeón. Al imprimir, abierta, como las plegadas de una
+   página de una estación. */
 @container contenido (width > 56rem) {
   .plegable-estrecho {
     margin-top: 0;
@@ -138,17 +139,17 @@
 }
 
 @media print {
-  .plegable-estrecho > summary {
+  :is(.plegable-estrecho, .grupo-estacion > .seccion-plegable) > summary {
     display: none;
   }
 
-  .plegable-estrecho::details-content {
+  :is(.plegable-estrecho, .grupo-estacion > .seccion-plegable)::details-content {
     content-visibility: visible;
   }
 
-  .plegable-estrecho > section > h2,
-  .plegable-estrecho > section > .titulo-seccion > h2,
-  .plegable-estrecho > div > h3:first-child {
+  :is(.plegable-estrecho, .grupo-estacion > .seccion-plegable) > section > h2,
+  :is(.plegable-estrecho, .grupo-estacion > .seccion-plegable) > section > .titulo-seccion > h2,
+  :is(.plegable-estrecho, .grupo-estacion > .seccion-plegable) > div > h3:first-child {
     display: revert;
   }
 }

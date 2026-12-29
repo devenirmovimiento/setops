@@ -1,6 +1,6 @@
-// Secciones de «Placa y composición» del panel de una estación, todas desplegadas: salidas y
-// sensores con su pieza, pin, conmutador y estado; la composición con su esquema; los cambios,
-// la corrección del SHT45 y el consumo. La
+// Secciones de «Placa y composición» del panel de una estación: salidas y sensores con su pieza,
+// pin, conmutador y estado, y la composición; y, plegadas de entrada (`SECCIONES_PLEGADAS`,
+// src/lib/secciones-estacion.ts), el esquema, los cambios, la corrección del SHT45 y el consumo. La
 // placa se pregunta una sola vez (con las mismas cachés de un minuto que «Instalación»; ver
 // `datosPlaca` en contexto.ts), y se apunta lo que haya cambiado sin pasar por la web, en su
 // composición y en el equipo del inventario.

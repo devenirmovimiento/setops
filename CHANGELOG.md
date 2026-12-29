@@ -16,6 +16,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **En el móvil, el calendario empieza en hoy.** Los días pasados del mes en curso van plegados arriba («29 días
   anteriores · 24 hechas, 4 vencidas»), igual que las fases terminadas, y lo vencido sin hacer se ve sin desplegar.
   Los títulos de las fases salen siempre a la izquierda.
+- (web) **«Placa y composición» se recorre con un índice y mide la mitad.** En escritorio lleva a la izquierda el mismo
+  índice que «Configuración», con la sección a la vista marcada. El esquema, los cambios, la corrección y el consumo van
+  plegados con su resumen, y un enlace o el buscador los abre. En la tabla de salidas, el motivo va junto al estado
+  («humedad baja»), como en «Ahora», y al tocarlo sale la explicación entera.
 
 ## Web 0.38.0 — 2026-12-29
 

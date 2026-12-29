@@ -108,42 +108,57 @@
   gap: var(--espacio-2) var(--espacio-5);
 }
 
-/* Atajos a lo plegado de más abajo: más pequeños que los enlaces a otras páginas. */
-.enlaces-placa.atajos-plegadas {
-  margin-top: calc(-1 * var(--espacio-2));
-  align-items: center;
-  font-size: var(--letra-pequena);
-}
-
-/* Con el índice lateral a la vista (desde 80rem) los atajos sobran, y con el acordeón del móvil
-   (hasta 56rem, `.plegable-estrecho` en plegables.css) también: cada sección es un panel con su
-   título a la vista. Quedan entre los dos. */
-@container contenido (width >= 80rem) {
-  .enlaces-placa.atajos-plegadas {
-    display: none;
-  }
-}
-
-@container contenido (width <= 56rem) {
-  .enlaces-placa.atajos-plegadas {
-    display: none;
-  }
-}
-
 /* «Estado y motivo» de cada salida (la insignia y, debajo, su frase): no se estrecha hasta una
    palabra por línea, que estiraba las filas a lo alto. */
 .tabla-placa .estado-salida {
   min-width: 13rem;
 }
 
-.tabla-placa .estado-salida .detalle-fila {
-  margin-top: var(--espacio-1);
+/* El estado y, a su lado, el motivo breve, que despliega la frase entera; sin sitio, debajo. */
+.tabla-placa .estado-y-motivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--espacio-3);
+}
+
+.tabla-placa .estado-y-motivo > .motivo-salida {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tabla-placa .estado-y-motivo > .motivo-salida[open] {
+  flex-basis: 100%;
+}
+
+.tabla-placa .estado-y-motivo > .motivo-salida[open] > summary {
+  margin-bottom: 0;
 }
 
 /* «Más datos» de cada salida: solo en el móvil, con la tabla en fichas (abajo). La tabla ancha
    lo enseña todo. */
 .tabla-placa .mas-datos-salida {
   display: none;
+}
+
+/* Con el índice lateral al lado (desde 56rem) y sin llegar a un monitor ancho, las tablas de
+   salidas y sensores van en letra pequeña y sus nombres y estados se parten, para que «Estado y
+   motivo», la última columna, no quede fuera al desplazar. */
+@container contenido (width > 56rem) {
+  @container contenido (width < 80rem) {
+    .tabla-placa.tabla-fichas table {
+      font-size: var(--letra-pequena);
+    }
+
+    .tabla-placa.tabla-fichas th[scope="row"],
+    .tabla-placa.tabla-fichas .estado-y-motivo > :first-child {
+      white-space: normal;
+    }
+
+    .tabla-placa.tabla-fichas .estado-salida {
+      min-width: 9rem;
+    }
+  }
 }
 
 /* Contenido estrecho: en «Placa y composición» las tablas de salidas y sensores van en fichas

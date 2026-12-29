@@ -1018,7 +1018,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `TablaEstaciones` (`tabla-estaciones.tsx`), `SeleccionCajas`, `CasillaCaja`, `BarraSeleccion` (`seleccion-cajas.tsx`) | `.tabla-estaciones`, `.rotulo-ficha`, `.barra-estaciones`; `.casilla-caja`, `.barra-seleccion` | La tabla de «Estaciones»: las celdas de `CajasCompactas` más la casilla, las alertas, el firmware y la última lectura, con orden, búsqueda, filtro por estado y páginas. `SeleccionCajas` guarda las cajas elegidas y la barra, que con alguna se queda pegada abajo como `BarraAplicar`, lleva sus acciones (`ACCIONES_SELECCION` en `src/lib/lista-estaciones.ts`). En el catálogo, con la tabla de datos. |
 | `MenuLote` (`menu-lote.tsx`), `ResultadoLote` (`resultado-lote.tsx`) | `.menu-lote`, `.resultado-lote` | Las acciones sobre varias cajas («Acciones sobre varias cajas»): el «⋯» de la cabecera de una zona, con los enlaces a la confirmación, y el resultado caja a caja con su progreso, «Reintentar las que fallaron» y, con el firmware en marcha, «No seguir con las que faltan». |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
-| `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
+| `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Una sección plegada también en escritorio cuenta para el índice por su `<details>`. Sistema › Ajustes y, de una estación, Configuración, Placa y composición y Registro. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `SelectorZona` (`selector-zona.tsx`) | `.selector-zona-cajas` (sobre `.selector-segmentado`) | Filtrar una lista de cajas por su zona (ver «Zonas»): un `SelectorSegmentado` con «Todas», cada zona con cuántas cajas tiene y «Sin zona», que lleva a la misma página con `?zona=<id>`. Recibe la `ruta`, las `opciones` de `opcionesZona` y el `filtro` de `leerFiltroZona`; sin zonas creadas no pinta nada. |
 | `DesplegableCajas` (`desplegable-cajas.tsx`), `ListaCajasElegibles` (`lista-cajas-elegibles.tsx`) | `.desplegable-cajas-panel`, `.cajas-elegibles` | Elegir varias cajas cuando son muchas para un botón por caja (`/graficas`): las casillas por zona, con «Elegir toda la zona» y buscador, en un formulario GET. `ListaCajasElegibles` es solo la lista, para ir dentro de un formulario mayor (el panel «Configurar»). Un `popover` nativo, en `componentes/elegir-cajas.css`. |
@@ -1660,7 +1660,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
 `pestanasCultivo`); las de Cultivos, Sistema y Referencia, de `src/lib/secciones-web.ts`.
-Las páginas largas, Sistema › Ajustes, la Configuración y el Registro de una estación, llevan
+Las páginas largas, Sistema › Ajustes y la Configuración, Placa y composición y el Registro de una estación, llevan
 índice lateral (`ConIndice`, `componentes/indice-lateral.tsx`): fijo a la izquierda en
 escritorio, con un enlace al ancla de cada grupo y el que se está viendo marcado; en el móvil
 no se pinta y, en las de ajustes, cada grupo es una `SeccionPlegable` con `soloEstrecho`, un
@@ -1669,9 +1669,9 @@ Configuración de una estación, cada panel del acordeón lleva junto al título
 («HR 90 % · CO₂ 800 ppm · 21 °C», «2 plazas», «con calentador · flotador · sin sonda del
 sustrato», «avisa de todo»), sacado de lo que ya tiene el contexto, sin preguntar a la placa
 (`src/lib/resumen-secciones.ts`); si un valor no está ahí, dice lo que hay dentro. «Placa y
-composición» lleva el índice solo desde 80rem de contenido (su tabla de salidas no cabe con él
-al lado antes) y, en el móvil, el mismo acordeón con resumen, con «Salidas» y «Sensores»
-abiertas; entre los dos, sus atajos «Más abajo:». En escritorio ningún grupo pasa de dos pantallas.
+composición» lleva en el móvil el mismo acordeón con resumen, con «Salidas» y «Sensores»
+abiertas, y en escritorio deja plegadas las de consulta rara (`SECCIONES_PLEGADAS`,
+`src/lib/secciones-estacion.ts`).
 `tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
 cargadores caros vigilados (`ajustesDelPanel`, `placaDeLaEstacion`, `listarPerfiles`, `climaCultivoEnCache`…):
 la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
@@ -2153,7 +2153,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Diagnóstico | `/estaciones/<id>/diagnostico` | Diagnóstico, con «Chip, red y diagnóstico» |
   | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
   | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
-  | Placa y composición | `/estaciones/<id>/composicion` | Placa y composición, todo desplegado: salidas, sensores, composición, esquema, cambios, corrección y consumo («Placa y composición de una estación», abajo) |
+  | Placa y composición | `/estaciones/<id>/composicion` | Placa y composición: salidas, sensores y composición, abiertas; esquema, cambios, corrección y consumo, plegadas con su resumen («Placa y composición de una estación», abajo) |
   | Registro | `/estaciones/<id>/registro` | Registro, con «Salud en el último mes» |
 
   Todas llevan la misma cabecera (`CabeceraSeccion`: nombre, conexión, el indicador de
@@ -4795,14 +4795,15 @@ La subsección **«Placa y composición»** (`/estaciones/<id>/composicion`) jun
 eran la subsección «Composición» y la ficha de la placa de `/placas/<id>`, que ahora redirige
 aquí (el navegador conserva el ancla: `#correccion`, `#consumo`, `#esquema` y `#salud` son las
 mismas secciones; `/placas/<id>/esquema.svg` sigue respondiendo). Ya no hay pestaña «Placa».
-Desde diciembre de 2026 va **todo desplegado**, en este orden: salidas, sensores, cambiar la
-composición, el esquema de conexión (justo debajo del formulario), cambios, corrección del
-SHT45 y consumo; «Chip, red y diagnóstico» (`#placa`) pasó a «Diagnóstico» y «Salud en el
+Van en este orden: salidas, sensores y cambiar la composición, abiertas; y, **plegadas de
+entrada con su resumen**, el esquema de conexión (justo debajo del formulario), los cambios, la
+corrección del SHT45 y el consumo (desplegado todo, la página pasaba de 8000 px); «Chip, red y diagnóstico» (`#placa`) pasó a «Diagnóstico» y «Salud en el
 último mes» (`#salud`) a «Registro». Todo en **una sola columna**: las tablas y el esquema
-necesitan el ancho. Encima, los avisos de la placa, por qué falta su ficha si falta, los
-enlaces a otras páginas («Armado» y el equipo en el inventario) y, aparte y en pequeño, «Más
-abajo:» con los atajos (cambiar la composición, el esquema, los cambios, la corrección y el
-consumo), que solo salen entre el acordeón del móvil y el índice lateral (desde 80rem). La
+necesitan el ancho. Encima, los avisos de la placa, por qué falta su ficha si falta y los
+enlaces a otras páginas («Armado» y el equipo en el inventario). A la izquierda, el índice
+lateral de «Configuración» (desde 56rem de contenido), con las siete secciones; entre ese corte
+y 80rem las tablas van en letra pequeña, para que quepan a su lado. Un enlace a una plegada (el
+índice, el buscador) la abre, y al imprimir salen todas abiertas. La
 placa se pregunta una sola vez por página (las mismas cachés de un minuto que «Instalación»).
 
 En el móvil (hasta 56rem de contenido) cada sección es un panel de un acordeón
@@ -4812,7 +4813,7 @@ que guarda la web, sin otra petición: «8 salidas · 2 encendidas», «SHT45 y 
 «4 sin declarar» o «todo declarado» (conmutadores), «38 cables», «el último, 11 dic 2026»,
 «sin corrección» o «+1,5 % · −0,3 °C» (corregido menos medido en el último estado) y «9 de 10
 salidas con potencia». Un enlace a un ancla de dentro (`#correccion`, `#piezas`, el buscador)
-abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como siempre.
+abre su panel y lo que lo envuelva (`AbrirPlegada`), también en escritorio.
 
 - **Salidas** (`#salidas`) y **Sensores** (`#sensores`), abiertas: las tablas de la placa
   (`src/app/placas/piezas.tsx`, abajo en «Placas») con, además, la **pieza** que la web sabe
@@ -4824,7 +4825,7 @@ abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como si
   alguna está apuntada. En el móvil las dos tablas van en fichas (`tabla-fichas`, como las
   tablas de datos): una por salida o sensor, con el título de cada columna delante, para que
   el estado y el motivo se vean sin desplazar la tabla. Cada ficha de salida deja a la vista
-  su función, su pin y su estado; la pieza, el conmutador, el nivel activo, el PWM y si está
+  su función, su pin y su estado con el motivo breve al lado, que despliega la frase entera (como en «Ahora»); la pieza, el conmutador, el nivel activo, el PWM y si está
   instalada (`data-secundario`) van tras su «Más datos».
 - **Cambiar la composición** (`#piezas`; `seccion-composicion.tsx` y
   `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
@@ -5476,9 +5477,9 @@ mes en curso empieza en hoy, que los días pasados se despliegan y su resumen di
 quedan vencidas, y que los títulos de las fases van a la izquierda; a 1440 px, que sigue la rejilla.
 `tests/e2e/explicaciones-movil.e2e.ts` repite la medida de 44 px y la de desbordes en las mismas
 páginas (el relleno apretado no baja la zona táctil), y toca cada «?» a la
-vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las
-salidas en Placa y composición, y el de un término): mide 44 × 44, abre su texto junto a él y
-dentro de la pantalla, no descuadra la ficha de la tabla y se cierra al tocar fuera.
+vista (el de una sección, el de un bloque y el de un término): mide 44 × 44, abre su texto junto
+a él y dentro de la pantalla y se cierra al tocar fuera. El motivo de la columna «Estado» de las
+salidas, en Placa y composición, abre su frase sin descuadrar la ficha.
 `tests/e2e/dispositivos.e2e.ts` usa los perfiles «iPhone 13» e «iPad (gen 7)» de Playwright
 (`devices`), con WebKit o, si no arranca, con Chromium (lo dice al empezar): en el iPhone, el «⋯»
 de la cabecera abre la hoja de acciones dentro de la pantalla, debajo del «⋯» y de la leyenda de

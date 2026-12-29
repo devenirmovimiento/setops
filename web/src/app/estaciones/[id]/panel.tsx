@@ -178,14 +178,12 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // móvil, cada sección es un acordeón (la primera, abierta), con su valor actual junto al
   // título. En un monitor ancho, las secciones cortas (plazas, alertas, nombre, contraseña…) se
   // reparten en columnas (`rejilla-secciones`) y las largas (`SECCIONES_ANCHAS`), que reparten
-  // sus propios grupos, van a todo el ancho. Lo que va plegado (`SECCIONES_PLEGADAS`, hoy nada) sigue plegado en los dos.
-  // «Placa y composición», igual en el móvil (abiertas «Salidas» y «Sensores»), pero con el
-  // índice solo desde 80rem de contenido (su tabla de salidas no cabe con el índice al lado
-  // antes); entre el acordeón y el índice, sus atajos «Más abajo:». «Registro» también es larga:
-  // el mismo índice, pero sin el acordeón en el móvil (sus secciones son cortas).
+  // sus propios grupos, van a todo el ancho. «Placa y composición», igual (en el móvil, abiertas
+  // «Salidas» y «Sensores»), con lo de consulta rara (`SECCIONES_PLEGADAS`) plegado también en
+  // escritorio, con su resumen. «Registro» también es larga: el mismo índice, pero sin el
+  // acordeón en el móvil (sus secciones son cortas).
   const acordeon = pagina === "configuracion" || pagina === "composicion";
-  const anchoComposicion = pagina === "composicion";
-  const conIndice = acordeon || pagina === "registro" || anchoComposicion;
+  const conIndice = acordeon || pagina === "registro";
   const gruposPintados = pintados.map((g) => (
         <div
           key={g.id}
@@ -293,19 +291,10 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <>
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
-              {/* Lo que está en otras páginas, y aparte los atajos a lo de más abajo (solo entre el
-                  acordeón del móvil y el índice lateral: paginas/placas.css). */}
+              {/* Lo que está en otras páginas. */}
               <p className="fila hueco-2 enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>
-              </p>
-              <p className="fila hueco-2 enlaces-placa atajos-plegadas" data-atajos-plegadas>
-                <span className="meta">Más abajo:</span>
-                <a href="#piezas">Cambiar la composición</a>
-                <a href="#esquema">Esquema</a>
-                <a href="#cambios">Cambios</a>
-                <a href="#correccion">Corregir temperatura y humedad</a>
-                <a href="#consumo">Consumo</a>
               </p>
             </>
           ) : null}
@@ -318,7 +307,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </p>
           ) : null}
       {conIndice ? (
-        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta={pagina === "configuracion" ? "Secciones de la configuración" : anchoComposicion ? "Secciones de la placa" : "Secciones del registro"} ancho={anchoComposicion} data-indice-estacion={pagina}>
+        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta={pagina === "configuracion" ? "Secciones de la configuración" : pagina === "composicion" ? "Secciones de la placa" : "Secciones del registro"} data-indice-estacion={pagina}>
           {gruposPintados}
         </ConIndice>
       ) : (

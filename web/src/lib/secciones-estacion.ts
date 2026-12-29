@@ -142,7 +142,7 @@ export const SECCIONES_ESTACION = [
   // La contraseña de actualización de la placa: si la tiene, y cambiarla o quitarla (PUT /api/clave).
   { id: "clave", titulo: "Contraseña de la caja", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
-  // «Placa y composición», todo desplegado: cada salida y cada sensor con su pieza, su pin, su
+  // «Placa y composición», con lo de consulta rara plegado (`SECCIONES_PLEGADAS`): cada salida y cada sensor con su pieza, su pin, su
   // conmutador y su estado (src/lib/placas.ts y la composición de la web; el nombre de cada
   // salida despliega su menú: modo manual y prueba), el formulario de la composición (GET y PUT
   // /api/composicion) con su esquema de conexión justo debajo, y lo demás.
@@ -168,10 +168,11 @@ export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
 
 /**
  * Las secciones que se pintan plegadas también en escritorio (un `<details>` con su título y su
- * resumen): lo que no se mira a diario. Un enlace a su ancla las abre (`SeccionPlegable`). Hoy
- * no hay ninguna: plegar un formulario esconde sus ajustes (ver «Configuración» arriba).
+ * resumen): lo que no se mira a diario. Un enlace a su ancla las abre (`SeccionPlegable`). Son
+ * las de consulta rara de «Placa y composición», que desplegada medía más de 8000 px. En
+ * «Configuración» no hay ninguna: plegar un formulario esconde sus ajustes (ver arriba).
  */
-export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>([]);
+export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>(["esquema", "cambios", "correccion", "consumo"]);
 
 /** Eventos de la subpágina «Registro»; el registro completo está en `/estaciones/<id>/eventos`. */
 export const EVENTOS_EN_PANEL = 20;

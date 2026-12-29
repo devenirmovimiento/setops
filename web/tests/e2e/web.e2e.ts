@@ -216,8 +216,9 @@ describe("web contra el simulador", () => {
     expect(composicion).toContain('<section id="salidas"');
     expect(composicion).toContain('<section id="piezas"');
     expect(composicion).toContain('<section id="cambios"');
-    // Todo desplegado en escritorio: lo plegable es el acordeón del móvil (`data-solo-estrecho`).
-    for (const m of composicion.matchAll(/<details[^>]*data-plegable=[^>]*>/g)) expect(m[0]).toContain("data-solo-estrecho");
+    // En escritorio solo va plegado lo de consulta rara; lo demás es el acordeón del móvil (`data-solo-estrecho`).
+    const plegadas = [...composicion.matchAll(/<details[^>]*data-plegable="([^"]+)"[^>]*>/g)].filter((m) => !m[0].includes("data-solo-estrecho"));
+    expect(plegadas.map((m) => m[1])).toEqual(["esquema", "cambios", "correccion", "consumo"]);
     expect(composicion).toContain('name="pin_ventilador"');
     expect(composicion).toContain("data-salida-nueva");
   });
