@@ -571,6 +571,9 @@ describe("la web con 30 cajas", () => {
         if (!v.movil) {
           // En el escritorio, la cola entera cabe en la primera pantalla.
           expect(cola.y + cola.height, "la cola, entera").toBeLessThanOrEqual(alto);
+          // El resumen del día no crece con las cajas: cinco líneas, y cuenta las que no caben.
+          expect(await p.locator("[data-resumen-dia] [data-asunto]").count()).toBeLessThanOrEqual(5);
+          expect(Number(await p.locator('[data-asunto="fuera-mas"]').getAttribute("data-asuntos-fuera"))).toBeGreaterThan(10);
         }
 
         // La franja cuenta las 30 y dice la caída y las paradas.
