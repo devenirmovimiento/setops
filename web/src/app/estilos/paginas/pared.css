@@ -168,12 +168,6 @@ html[data-demo] .pared {
   padding-top: var(--espacio-5);
 }
 
-.pared-avance progress {
-  flex: 1;
-  height: 1em;
-  accent-color: var(--acento);
-}
-
 /* Indicador de página cuando no caben todas las cajas. */
 .pared-paginas {
   text-align: center;

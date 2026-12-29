@@ -26,6 +26,7 @@ import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { AutoRefresco } from "../../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../../componentes/avisos";
+import { BarraProgreso } from "../../../componentes/barra-progreso";
 import { NoDisponible, Seccion } from "../../../componentes/compartidos";
 import { porcentaje } from "../../../componentes/lista-cultivos";
 import { ResumenActividadMicelio } from "../../../componentes/micelio";
@@ -117,7 +118,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                   {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
                 </p>
                 {progreso !== null ? (
-                  <progress max={100} value={progreso} aria-label={`Avance de la fase: ${progreso} %`} />
+                  <BarraProgreso porcentaje={progreso} etiqueta="Avance de la fase" sinTexto />
                 ) : null}
                 {linea.siguiente ? (
                   <p className="meta">

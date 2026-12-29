@@ -15,7 +15,7 @@ export function CatalogoFocoCultivo() {
           <code>FocoCultivo</code> (<code>foco-cultivo.tsx</code>): la cabecera del resumen de un cultivo, con la
           ilustración de su especie, la fase con su anillo de avance, lo siguiente que toca y su última foto (o, sin
           fotos, el enlace para anotar una). <code>ProgresoFase</code> es ese avance: en anillo en la cabecera y en barra
-          (un <code>progress</code>) bajo la fase en las listas de cultivos. Una fase sin duración no lo lleva; con la
+          (<code>BarraProgreso</code>) bajo la fase en las listas de cultivos. Una fase sin duración no lo lleva; con la
           duración orientativa (sale por un hito o a mano), los días van con «~».
         </>
       }

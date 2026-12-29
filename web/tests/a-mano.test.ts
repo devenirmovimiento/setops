@@ -2,7 +2,8 @@
 // `TablaDatos` (tabla.tsx, el `Table` de @bardioc/ui), una tecla es `Tecla` (tecla.tsx, su
 // `Kbd`), una lista de datos es `ListaDatos` (lista-datos.tsx, su `DescriptionList`), un
 // estado vacío es `EstadoVacio` (compartidos.tsx, el `Empty` de shadcn) y una casilla con su
-// etiqueta es `CampoCasilla` (campo.tsx, que enlaza etiqueta, ayuda y error). Como la guarda de
+// etiqueta es `CampoCasilla` (campo.tsx, que enlaza etiqueta, ayuda y error) y una barra de avance
+// es `BarraProgreso` (barra-progreso.tsx: `<progress>` sale con los colores del navegador). Como la guarda de
 // `<button>` (tests/primitivas-boton-campo.test.ts), se lee el JSX de cada `.tsx` de `src/`.
 //
 // Las excepciones van en una lista blanca, archivo a archivo y con su porqué. Un archivo de la
@@ -17,7 +18,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 
-type Pieza = "table" | "kbd" | "dl" | "vacio" | "casilla";
+type Pieza = "table" | "kbd" | "dl" | "vacio" | "casilla" | "progress";
 
 /** El componente de cada pieza: el único archivo que la escribe. */
 const COMPONENTE: Record<Pieza, string> = {
@@ -26,6 +27,7 @@ const COMPONENTE: Record<Pieza, string> = {
   dl: "app/componentes/lista-datos.tsx",
   vacio: "app/componentes/compartidos.tsx",
   casilla: "app/componentes/campo.tsx",
+  progress: "app/componentes/barra-progreso.tsx",
 };
 
 /** Las clases de un estado vacío: solo las pone `EstadoVacio`. */
@@ -74,6 +76,7 @@ const LISTA_BLANCA: Record<Pieza, Record<string, string>> = {
   },
   vacio: {},
   casilla: {},
+  progress: {},
 };
 
 /** Las piezas que una fuente TSX escribe a mano, con su línea. */
@@ -93,7 +96,7 @@ export function piezasAMano(fuente: string, archivo = "x.tsx"): { pieza: Pieza; 
   const visitar = (n: ts.Node) => {
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
       const etiqueta = n.tagName.getText(sf);
-      if (etiqueta === "table" || etiqueta === "kbd" || etiqueta === "dl") usos.push({ pieza: etiqueta, linea: linea(n) });
+      if (etiqueta === "table" || etiqueta === "kbd" || etiqueta === "dl" || etiqueta === "progress") usos.push({ pieza: etiqueta, linea: linea(n) });
       for (const a of n.attributes.properties) {
         if (!ts.isJsxAttribute(a) || !/^class(Name)?$/.test(a.name.getText(sf)) || !a.initializer) continue;
         const palabras = textos(a.initializer).flatMap((t) => t.split(/\s+/));
@@ -120,7 +123,7 @@ const NOMBRE_PIEZA: Partial<Record<Pieza, string>> = { vacio: "estado vacío", c
 const usosPorArchivo = () =>
   fuentes().map((f) => ({ archivo: f, usos: piezasAMano(readFileSync(path.join(SRC, f), "utf8"), f) }));
 
-describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su componente", () => {
+describe("tablas, teclas, listas de datos, estados vacíos, casillas y barras de avance, con su componente", () => {
   it("ningún .tsx las escribe a mano fuera de su componente y de la lista blanca", () => {
     const archivos = usosPorArchivo();
     expect(archivos.length).toBeGreaterThan(100);
@@ -144,7 +147,7 @@ describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su co
 
   it("cada componente escribe su pieza", () => {
     for (const [pieza, archivo] of Object.entries(COMPONENTE) as [Pieza, string][]) {
-      // Tabla, Tecla y ListaDatos pintan la pieza con el componente de Bardioc: basta con que lo
+      // BarraProgreso pinta el `role="progressbar"`, no un `<progress>`. Tabla, Tecla y ListaDatos pintan la pieza con el componente de Bardioc: basta con que lo
       // nombren. CampoCasilla pone la clase con `clases`, como los demás campos.
       const fuente = readFileSync(path.join(SRC, archivo), "utf8");
       const marca = {
@@ -153,6 +156,7 @@ describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su co
         dl: "<ListaDescripcionBardioc",
         vacio: "<VacioShadcn",
         casilla: 'clases("casilla"',
+        progress: 'role="progressbar"',
       }[pieza];
       expect(fuente, archivo).toContain(marca);
     }
@@ -160,6 +164,7 @@ describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su co
 
   it("detecta cada forma de escribirlas a mano y deja pasar lo demás", () => {
     const cl = "class" + "Name";
+    expect(piezasAMano(`<progress max={100} value={4} />`)).toEqual([{ pieza: "progress", linea: 1 }]);
     expect(piezasAMano(`<table><tbody /></table>`)).toEqual([{ pieza: "table", linea: 1 }]);
     expect(piezasAMano(`<kbd>G</kbd>`)).toEqual([{ pieza: "kbd", linea: 1 }]);
     expect(piezasAMano(`<dl ${cl}="datos-cultivo" />`)).toEqual([{ pieza: "dl", linea: 1 }]);
@@ -173,6 +178,7 @@ describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su co
 
     expect(piezasAMano(`<Tabla filas={[]} columnas={[]} />`)).toEqual([]);
     expect(piezasAMano(`<Tecla>G</Tecla>`)).toEqual([]);
+    expect(piezasAMano(`<BarraProgreso porcentaje={4} etiqueta="Avance" />`)).toEqual([]);
     expect(piezasAMano(`<ListaDatos><Dato termino="Especie">Ostra</Dato></ListaDatos>`)).toEqual([]);
     expect(piezasAMano(`<div ${cl}="pared-vacia" data-vacio="si" />`)).toEqual([]);
     expect(piezasAMano(`<CampoCasilla etiqueta="Activa"><input type="checkbox" /></CampoCasilla>`)).toEqual([]);

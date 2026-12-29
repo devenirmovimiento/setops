@@ -14,6 +14,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   el cultivo, el calendario, la pared, las acciones rápidas y el contador de la barra. En Tareas, la tarjeta es normal y
   el color va solo en la fecha («vencida hace 3 días»). En «Qué toca ahora», las filas de «Tareas vencidas» y «Para hoy»
   ya no repiten la insignia de su grupo.
+- (web) **Las barras de avance van con los colores de setops.** El avance de una fase (Panel, Cultivos, el resumen de un
+  cultivo y la pared) sale en el color de acento, y el tiempo en consigna del Histórico, en el de su magnitud, en vez
+  del verde y el gris del navegador.
 - (web) **En Gráficas se elige entre lo que tiene datos, y cada límite dice de qué caja es.** A la vista quedan las
   magnitudes que alguna de las cajas elegidas mide en ese periodo, con las salidas en su propia fila; las demás, tras
   «Más magnitudes», con el motivo. Con varias cajas, cada objetivo y cada máximo lleva su cifra y el nombre de su caja

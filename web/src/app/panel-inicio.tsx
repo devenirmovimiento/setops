@@ -108,6 +108,7 @@ import { haceCuanto } from "@/lib/alertas";
 import { conRutaBase } from "@/lib/ruta-base";
 import { nombreTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { ChipTipo } from "./componentes/chip-tipo";
+import { BarraProgreso } from "./componentes/barra-progreso";
 import { segundosDeLecturas } from "@/lib/refresco";
 import { UMBRAL_RESUMEN, UMBRAL_MOSAICO } from "@/lib/umbrales-cajas";
 
@@ -348,7 +349,7 @@ function CultivoEnTesela({
         )}
         {` · día ${diasTranscurridos(cultivo.inicio, ahora_s, zona)} del cultivo`}
       </p>
-      {avance !== null ? <progress max={100} value={avance} aria-label={`Avance de la fase de ${cultivo.nombre}: ${avance} %`} /> : null}
+      {avance !== null ? <BarraProgreso porcentaje={avance} etiqueta={`Avance de la fase de ${cultivo.nombre}`} sinTexto /> : null}
       {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} tipo={cultivo.tipo} /> : null}
       <div className="cultivo-en-marcha-acciones fila meta">
         {/* La anotación mínima (foto, peso y una línea) en un modal, sin pasar por el panel derecho. */}
