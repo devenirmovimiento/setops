@@ -47,16 +47,17 @@ import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, type
 import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import {
-  componerResumenDia,
   cuentaOleada,
   datosDepositos,
   datosResumenDia,
+  gruposResumenDia,
   oleadasEnCurso,
   textoCuentaOleada,
   textoHoras,
   type CuentaDeposito,
   type CuentaOleada,
-  type ParteResumen,
+  type GrupoResumen,
+  type TrozoResumen,
 } from "@/lib/resumen-dia";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { medidasDeLaCaja, piezasDeLaCaja } from "@/lib/piezas-caja";
@@ -74,6 +75,7 @@ import { GeneradorPared } from "./componentes/generador-pared";
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
+import { IconoNav } from "./componentes/icono-nav";
 import { InsigniaManual } from "./componentes/insignia-manual";
 import { ListaActividad } from "./componentes/lista-actividad";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
@@ -545,23 +547,47 @@ export function TeselaCaja({
   );
 }
 
+/** El icono de cada asunto del resumen del día (icono-nav.tsx). */
+const ICONO_ASUNTO = { tareas: "tareas", fase: "calendario", caja: "estacion" } as const;
+
 /**
- * El resumen del día, en una frase: «Hoy: 2 tareas; Shiitake pasa a Fructificación el jueves;
- * caja2 estuvo fría 3 h esta noche». Cada trozo lleva a lo suyo.
+ * El resumen del día, en una lista corta: lo que hay que hacer (tareas y cambios de fase) y cómo
+ * han ido las cajas (fuera de consigna), un asunto y un enlace por línea
+ * (src/lib/resumen-dia.ts, `gruposResumenDia`). Sin nada, una frase; con algo en «Qué toca
+ * ahora», no dice que todo está en orden.
  */
-function ResumenDia({ partes }: { partes: ParteResumen[] }) {
+function ResumenDia({ grupos, enCola }: { grupos: GrupoResumen[]; enCola: number }) {
+  if (grupos.length === 0) {
+    return (
+      <p className="resumen-dia-nada" data-resumen-dia={0}>
+        <strong>Hoy:</strong> {enCola === 0 ? "todo en orden, " : null}sin tareas ni cambios de fase en los próximos días, y las cajas dentro de consigna.
+      </p>
+    );
+  }
+  const trozos = (lista: TrozoResumen[]) => lista.map((t, i) => (typeof t === "string" ? t : <strong key={i}>{t.cifra}</strong>));
   return (
-    <p className="resumen-dia" data-resumen-dia={partes.length}>
-      <strong>Hoy:</strong>{" "}
-      {partes.length === 0
-        ? "nada pendiente, ningún cambio de fase en los próximos días y las cajas dentro de consigna."
-        : partes.map((p, i) => (
-            <span key={p.clave} data-parte-resumen={p.clave}>
-              {p.href.startsWith("#") ? <a href={conRutaBase(p.href)}>{p.texto}</a> : <Link href={p.href}>{p.texto}</Link>}
-              {i < partes.length - 1 ? "; " : "."}
-            </span>
-          ))}
-    </p>
+    <div className="resumen-dia" data-resumen-dia={grupos.reduce((n, g) => n + g.asuntos.length, 0)}>
+      {grupos.map((g) => (
+        <div key={g.grupo} data-grupo-resumen={g.grupo}>
+          <p id={`resumen-dia-${g.grupo}`} className="resumen-dia-rotulo">
+            {g.rotulo}
+          </p>
+          <ul className="lista-limpia" aria-labelledby={`resumen-dia-${g.grupo}`}>
+            {g.asuntos.map((a) => (
+              <li key={a.clave} className="resumen-dia-asunto" data-asunto={a.clave} data-asuntos-fuera={a.fuera}>
+                <span className="resumen-dia-icono">
+                  <IconoNav entrada={ICONO_ASUNTO[a.tipo]} />
+                </span>
+                <span>
+                  <Link href={a.href}>{trozos(a.enlace)}</Link>
+                  {trozos(a.resto)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -907,8 +933,8 @@ export async function PanelInicio({
     alertas: alertas.length,
     plazasLibres: conSitio.reduce((n, c) => n + c.estacion.plazas - c.cultivos.length, 0),
   });
-  // El resumen del día: tareas, cambios de fase, cajas fuera de consigna y alertas, en una frase.
-  const resumenDia = componerResumenDia(
+  // El resumen del día: tareas, cambios de fase, y cajas fuera de consigna.
+  const resumenDia = gruposResumenDia(
     datosResumenDia(
       estaciones,
       pasos.map((p) => ({ cultivo_id: p.cultivo_id, cultivo: p.cultivo, fase: p.fase, cuando: p.cuando })),
@@ -1089,7 +1115,7 @@ export async function PanelInicio({
         debajo={
           cajas.length > 0 ? (
             <>
-              <ResumenDia partes={resumenDia} />
+              <ResumenDia grupos={resumenDia} enCola={cola.length} />
               <p className="resumen-portada" data-resumen>
                 {resumen}
               </p>

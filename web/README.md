@@ -738,8 +738,7 @@ Dónde va lo nuevo:
   de la fila. La página pide el de lectura con
   `ancho="lectura"` en su `CabeceraSeccion` o, si no tiene, con `data-ancho-pagina="lectura"`
   en su raíz; ninguna hoja de página pone su propio `max-width`. El texto corrido (`main p`)
-  no pasa del ancho de lectura en ninguna página (la única excepción es el resumen «Hoy:» del
-  panel, `.resumen-dia`, que es una fila de enlaces y desde el corte amplio usa el ancho): lo que se ensancha son las rejillas, las
+  no pasa del ancho de lectura en ninguna página: lo que se ensancha son las rejillas, las
   tablas y las tarjetas. Los formularios largos y las páginas de ajustes van en dos columnas
   en escritorio (`.dos-columnas`, `utilidades.css`), o en tantas como quepan con
   `.rejilla-secciones` (columnas de 36rem como poco: una en el portátil y en el móvil, dos a
@@ -1347,14 +1346,17 @@ Registro») y un enlace lleva a la otra.
 
 **Panel de inicio** (`/`, `src/app/panel-inicio.tsx`, `src/lib/panel-cultivos.ts` y
 `src/lib/que-toca.ts`): un cuadro de mandos de las cajas y sus cultivos. Arriba, el **resumen
-del día** (`src/lib/resumen-dia.ts`): una frase con un enlace por cosa, hecha con las tareas de
-hoy y las vencidas, los cambios de fase de los próximos siete días, lo que cada caja estuvo
-fuera de consigna una hora o más en las últimas 24 h («caja2 estuvo fría 3 h esta noche»: de
-noche si dos tercios o más cayeron entre las 22:00 y las 8:00) y las alertas activas, solo
-contadas. Con muchas cajas la frase no crece con ellas: nombra los dos primeros cambios de fase
-y las dos cajas que más tiempo estuvieron fuera, y cuenta el resto («otros 2 cambios de fase
-esta semana», «otras 28 cajas estuvieron fuera de consigna»; `MAXIMO_FASES` y
-`MAXIMO_CAJAS_FUERA`). Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin
+del día** (`gruposResumenDia`, `src/lib/resumen-dia.ts`): una lista corta, con un icono, un enlace
+y la cifra en negrita en cada línea, en dos grupos. «Qué hacer» lleva las tareas de hoy y las
+vencidas, contadas, y los cambios de fase de los próximos siete días; «Cómo han ido las cajas», lo
+que cada caja estuvo fuera de consigna una hora o más en las últimas 24 h («caja2 estuvo fría 3 h
+esta noche»: de noche si dos tercios o más cayeron entre las 22:00 y las 8:00), primero la que
+más. Entre los dos ocupan cinco líneas como mucho (`MAXIMO_LINEAS_RESUMEN`), también con 30 cajas:
+lo que no cabe se cuenta en la última línea de su grupo («y 28 cajas más fuera de consigna»), que
+lleva al calendario o a Estaciones. Sin nada que contar, una frase, que solo dice «todo en orden»
+si tampoco hay nada en «Qué toca ahora». Las alertas no van en la lista: están en la línea de
+recuentos y en esa cola. El resumen de la mañana de los canales de aviso tiene su propio texto
+(`componerResumenDia`, con `MAXIMO_FASES` y `MAXIMO_CAJAS_FUERA`). Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin
 alertas activas · 2 plazas libres»). En el móvil no sale ninguna de las dos.
 
 **Lo urgente va arriba**: lo primero del panel es «Qué toca ahora» (abajo), con seis cosas como

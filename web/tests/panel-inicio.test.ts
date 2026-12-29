@@ -210,15 +210,21 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(cola).not.toContain("toca cambiar el filtro");
   });
 
-  it("arriba, el resumen del día con un enlace por cosa; sin nada, lo dice", async () => {
-    expect(await pintar()).toMatch(/data-resumen-dia="0"[^>]*><strong>Hoy:<\/strong> nada pendiente/);
-    tarea("Girar los bloques", inicioDelDia(ahora(), zonaHoraria()), { cultivo: lote });
+  it("arriba, el resumen del día en una lista, con un enlace por línea; sin nada, una frase", async () => {
+    const vacio = await pintar();
+    expect(vacio).toMatch(/<p[^>]*data-resumen-dia="0"[^>]*><strong>Hoy:<\/strong> [^<]*sin tareas ni cambios de fase/);
+    expect(vacio).not.toContain("data-grupo-resumen");
+    // Con una alerta y nada más, no dice que todo está en orden.
     alerta(caja2, "humedad", "Humedad baja en caja2");
+    expect(/<p[^>]*data-resumen-dia="0"[\s\S]*?<\/p>/.exec(await pintar())?.[0]).toMatch(/Hoy:<\/strong> sin tareas/);
+    tarea("Girar los bloques", inicioDelDia(ahora(), zonaHoraria()), { cultivo: lote });
     const html = await pintar();
-    const resumen = /<p[^>]*data-resumen-dia[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
-    expect(resumen).toContain('href="/tareas"');
-    expect(resumen).toContain(">1 tarea</a>");
-    expect(resumen).toContain('<a href="#que-toca">1 alerta activa</a>');
+    const lineas: string[] = html.match(/<li[^>]*data-asunto=[\s\S]*?<\/li>/g) ?? [];
+    expect(lineas).toHaveLength(1);
+    expect(lineas[0].match(/<a /g)).toHaveLength(1);
+    expect(lineas[0]).toMatch(/href="\/tareas"[^>]*><strong>1<\/strong> tarea para hoy<\/a>/);
+    expect(html).toContain('data-grupo-resumen="hacer"');
+    expect(html).not.toContain('data-grupo-resumen="cajas"');
     // La alerta, por su título, sigue saliendo una sola vez (en la cola).
     expect(html.match(/Humedad baja en caja2/g)).toHaveLength(1);
   });

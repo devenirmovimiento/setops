@@ -1,9 +1,10 @@
 // El resumen del día y las cuentas atrás del panel de inicio (src/app/panel-inicio.tsx).
 //
-// - Resumen del día: una frase con lo de hoy, cada trozo con su enlace: las tareas que tocan
-//   hoy (y las vencidas), los cambios de fase de los próximos días, las alertas activas y lo
-//   que cada caja estuvo fuera de consigna en las últimas 24 h («caja2 estuvo fría 3 h esta
-//   noche»). Las alertas solo se cuentan: cada una sale una vez, en «Qué toca ahora».
+// - Resumen del día: las tareas que tocan hoy (y las vencidas), los cambios de fase de los
+//   próximos días y lo que cada caja estuvo fuera de consigna en las últimas 24 h («caja2 estuvo
+//   fría 3 h esta noche»). El panel lo enseña en una lista corta (`gruposResumenDia`); el resumen
+//   de la mañana que se envía por los canales de aviso (src/lib/resumen-tareas.ts) usa los
+//   textos de `componerResumenDia`.
 // - Depósito: las horas de atomizador que le quedan (lo que aguanta, de Mantenimiento, menos
 //   lo gastado desde el último relleno apuntado) y, al ritmo de los últimos días, cuántos
 //   días son, del día que más gastó al que menos.
@@ -108,6 +109,9 @@ export function diaRelativo(t_s: number, ahora_s: number, zona: string): string 
 
 const cuenta = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
 
+/** «esta noche» si casi todo (dos tercios o más) fue de noche; si no, «en las últimas 24 h». */
+const cuandoFuera = (f: FueraDeConsigna) => (f.minutos_noche * 3 >= f.minutos * 2 ? "esta noche" : "en las últimas 24 h");
+
 /**
  * Lo que cuenta de cada caja fuera de consigna (`MINIMO_FUERA_MIN` o más), agrupado por caja
  * y con lo que más tiempo duró primero.
@@ -123,7 +127,7 @@ export function fueraPorCaja(fuera: readonly FueraDeConsigna[]): Map<number, Fue
 
 /**
  * Los trozos del resumen, en orden: tareas, cambios de fase, cajas fuera de consigna y
- * alertas. Vacío si no hay nada que contar (la página dice entonces que el día está tranquilo).
+ * alertas. Vacío si no hay nada que contar.
  */
 export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: string): ParteResumen[] {
   const partes: ParteResumen[] = [];
@@ -158,11 +162,7 @@ export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: st
   for (const [id, lista] of nombradas) {
     const trozos = lista
       .slice(0, 2)
-      .map((f) => {
-        // «esta noche» si casi todo (dos tercios o más) fue de noche.
-        const cuando = f.minutos_noche * 3 >= f.minutos * 2 ? "esta noche" : "en las últimas 24 h";
-        return `${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)} ${cuando}`;
-      });
+      .map((f) => `${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)} ${cuandoFuera(f)}`);
     partes.push({ clave: `fuera-${id}`, texto: `${lista[0].nombre} estuvo ${trozos.join(" y ")}`, href: `/estaciones/${id}/historico` });
   }
   if (nombradas.length < fuera.length) {
@@ -173,6 +173,92 @@ export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: st
     partes.push({ clave: "alertas", texto: cuenta(d.alertas, "alerta activa", "alertas activas"), href: "#que-toca" });
   }
   return partes;
+}
+
+/** Líneas que ocupan como mucho los asuntos del resumen en el panel, entre los dos grupos. */
+export const MAXIMO_LINEAS_RESUMEN = 5;
+/** De esas, las de «Qué hacer» cuando los dos grupos tienen más de lo que cabe. */
+const LINEAS_QUE_HACER = 3;
+
+/** Un trozo de texto de una línea; con `cifra`, lo importante (va en negrita). */
+export type TrozoResumen = string | { cifra: string };
+
+/** Una línea de la lista: un solo enlace y, detrás, lo que se dice de ello. */
+export interface AsuntoResumen {
+  clave: string;
+  tipo: "tareas" | "fase" | "caja";
+  href: string;
+  enlace: TrozoResumen[];
+  resto: TrozoResumen[];
+  /** En la línea que cuenta los asuntos que no caben («y 3 cajas más»), cuántos son. */
+  fuera?: number;
+}
+
+export interface GrupoResumen {
+  grupo: "hacer" | "cajas";
+  rotulo: string;
+  asuntos: AsuntoResumen[];
+}
+
+/** Los primeros `lineas - 1` asuntos y, en la última línea, cuántos quedan; si caben todos, todos. */
+function recortar(asuntos: AsuntoResumen[], lineas: number, resto: Pick<AsuntoResumen, "clave" | "tipo" | "href"> & { texto: string }): AsuntoResumen[] {
+  if (asuntos.length <= lineas) return asuntos;
+  const { texto, ...comun } = resto;
+  const fuera = asuntos.length - (lineas - 1);
+  return [...asuntos.slice(0, lineas - 1), { ...comun, enlace: ["y ", { cifra: String(fuera) }, ` ${texto}`], resto: [], fuera }];
+}
+
+/**
+ * El resumen del día del panel, en dos grupos: «Qué hacer» (tareas y cambios de fase) y «Cómo han
+ * ido las cajas» (las que estuvieron fuera de consigna, primero la que más tiempo). Entre los dos,
+ * `MAXIMO_LINEAS_RESUMEN` líneas como mucho, contando la que dice cuántos asuntos quedan fuera; las
+ * que un grupo no usa, las aprovecha el otro. Un grupo sin nada no sale. Las alertas no van aquí:
+ * las cuenta la línea de debajo y están en «Qué toca ahora».
+ */
+export function gruposResumenDia(d: Pick<DatosResumenDia, "tareas" | "fases" | "fuera">, ahora_s: number, zona: string): GrupoResumen[] {
+  const hacer: AsuntoResumen[] = [];
+  const { hoy, vencidas } = d.tareas;
+  if (hoy > 0 || vencidas > 0) {
+    const deHoy: TrozoResumen[] = hoy > 0 ? [{ cifra: String(hoy) }, hoy === 1 ? " tarea para hoy" : " tareas para hoy"] : [];
+    const deAntes: TrozoResumen[] = vencidas > 0 ? [{ cifra: String(vencidas) }, `${hoy > 0 ? "" : vencidas === 1 ? " tarea" : " tareas"}${vencidas === 1 ? " vencida" : " vencidas"}`] : [];
+    hacer.push({ clave: "tareas", tipo: "tareas", href: "/tareas", enlace: [...deHoy, ...(hoy > 0 && vencidas > 0 ? [" y "] : []), ...deAntes], resto: [] });
+  }
+  for (const f of d.fases) {
+    hacer.push({
+      clave: `fase-${f.cultivo_id}-${f.cuando}`,
+      tipo: "fase",
+      href: `/cultivos/${f.cultivo_id}`,
+      enlace: [f.cultivo],
+      resto: [` pasa a ${f.fase} `, { cifra: diaRelativo(f.cuando, ahora_s, zona) }],
+    });
+  }
+  const cajas = [...fueraPorCaja(d.fuera)]
+    .sort((a, b) => b[1][0].minutos - a[1][0].minutos)
+    .map(
+      ([id, lista]): AsuntoResumen => ({
+        clave: `fuera-${id}`,
+        tipo: "caja",
+        href: `/estaciones/${id}/historico`,
+        enlace: [lista[0].nombre],
+        resto: lista
+          .slice(0, 2)
+          .flatMap((f, i): TrozoResumen[] => [`${i === 0 ? " estuvo" : " y"} ${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} `, { cifra: textoHoras(f.minutos) }, ` ${cuandoFuera(f)}`]),
+      }),
+    );
+  const paraCajas = Math.min(cajas.length, Math.max(MAXIMO_LINEAS_RESUMEN - LINEAS_QUE_HACER, MAXIMO_LINEAS_RESUMEN - hacer.length));
+  const grupos: GrupoResumen[] = [
+    {
+      grupo: "hacer",
+      rotulo: "Qué hacer",
+      asuntos: recortar(hacer, MAXIMO_LINEAS_RESUMEN - paraCajas, { clave: "fases-mas", tipo: "fase", href: "/calendario", texto: "cambios de fase más" }),
+    },
+    {
+      grupo: "cajas",
+      rotulo: "Cómo han ido las cajas",
+      asuntos: recortar(cajas, paraCajas, { clave: "fuera-mas", tipo: "caja", href: "/estaciones", texto: "cajas más fuera de consigna" }),
+    },
+  ];
+  return grupos.filter((g) => g.asuntos.length > 0);
 }
 
 /** Inicio y fin de «esta noche»: de las 22:00 de ayer a las 8:00 de hoy (o hasta ahora). */

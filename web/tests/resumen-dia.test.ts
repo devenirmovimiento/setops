@@ -14,13 +14,18 @@ import {
   datosResumenDia,
   diaRelativo,
   fueraDeConsigna,
+  gruposResumenDia,
+  MAXIMO_LINEAS_RESUMEN,
   MINIMO_DIAS_RITMO,
   oleadasEnCurso,
   ritmoDeposito,
   textoCuentaOleada,
   textoHoras,
   ventanaNoche,
+  type AsuntoResumen,
   type DatosResumenDia,
+  type FueraDeConsigna,
+  type TrozoResumen,
 } from "@/lib/resumen-dia";
 import type { EstimacionOleada } from "@/lib/tablero-rendimiento";
 
@@ -102,6 +107,46 @@ describe("resumen del día", () => {
     expect(ventanaNoche(AHORA, ZONA)).toEqual({ desde_s: Date.UTC(2026, 11, 8, 21) / 1000, hasta_s: Date.UTC(2026, 11, 9, 7) / 1000 });
     const madrugada = Date.UTC(2026, 11, 9, 2) / 1000;
     expect(ventanaNoche(madrugada, ZONA)).toEqual({ desde_s: Date.UTC(2026, 11, 8, 21) / 1000, hasta_s: madrugada });
+  });
+});
+
+describe("la lista del panel", () => {
+  const texto = (l: TrozoResumen[]) => l.map((t) => (typeof t === "string" ? t : `*${t.cifra}*`)).join("");
+  const linea = (a: AsuntoResumen) => `[${texto(a.enlace)}](${a.href})${texto(a.resto)}`;
+  const fases = (n: number) => Array.from({ length: n }, (_, i) => ({ cultivo_id: i + 1, cultivo: `Lote ${i + 1}`, fase: "Reposo", cuando: AHORA + DIA }));
+  const fuera = (n: number): FueraDeConsigna[] =>
+    Array.from({ length: n }, (_, i) => ({ estacion_id: i + 1, nombre: `caja${i + 1}`, variable: "temperatura", sentido: "bajo", minutos: 60 * (i + 1), minutos_noche: 0 }));
+  const lineas = (d: Partial<DatosResumenDia>) => gruposResumenDia({ ...VACIO, ...d }, AHORA, ZONA).map((g) => [g.grupo, g.asuntos.map(linea)]);
+
+  it("sin nada, sin grupos; con un asunto, solo el suyo", () => {
+    expect(lineas({})).toEqual([]);
+    expect(lineas({ alertas: 3 })).toEqual([]);
+    expect(lineas({ tareas: { hoy: 0, vencidas: 1 } })).toEqual([["hacer", ["[*1* tarea vencida](/tareas)"]]]);
+    expect(lineas({ tareas: { hoy: 2, vencidas: 1 } })).toEqual([["hacer", ["[*2* tareas para hoy y *1* vencida](/tareas)"]]]);
+    expect(lineas({ fuera: fuera(1) })).toEqual([["cajas", ["[caja1](/estaciones/1/historico) estuvo fría *1 h* en las últimas 24 h"]]]);
+  });
+
+  it("lo que un grupo no usa lo aprovecha el otro", () => {
+    expect(lineas({ tareas: { hoy: 1, vencidas: 0 }, fuera: fuera(4) }).map(([, l]) => l.length)).toEqual([1, 4]);
+    expect(lineas({ fases: fases(4), fuera: fuera(1) }).map(([, l]) => l.length)).toEqual([4, 1]);
+    expect(lineas({ fuera: fuera(5) }).map(([, l]) => l.length)).toEqual([5]);
+  });
+
+  it("con mucho de todo, cinco líneas y cuántos asuntos quedan fuera", () => {
+    expect(lineas({ tareas: { hoy: 3, vencidas: 0 }, fases: fases(6), fuera: fuera(29) })).toEqual([
+      ["hacer", ["[*3* tareas para hoy](/tareas)", "[Lote 1](/cultivos/1) pasa a Reposo *mañana*", "[y *5* cambios de fase más](/calendario)"]],
+      ["cajas", ["[caja29](/estaciones/29/historico) estuvo fría *29 h* en las últimas 24 h", "[y *28* cajas más fuera de consigna](/estaciones)"]],
+    ]);
+  });
+
+  it("nunca pasa del máximo ni pierde un asunto", () => {
+    for (let h = 0; h <= 8; h++) {
+      for (let c = 0; c <= 8; c++) {
+        const asuntos = gruposResumenDia({ ...VACIO, fases: fases(h), fuera: fuera(c) }, AHORA, ZONA).flatMap((g) => g.asuntos);
+        expect(asuntos.length).toBeLessThanOrEqual(MAXIMO_LINEAS_RESUMEN);
+        expect(asuntos.reduce((n, a) => n + (a.fuera ?? 1), 0)).toBe(h + c);
+      }
+    }
   });
 });
 
