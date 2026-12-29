@@ -27,6 +27,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { diasTranscurridos, leerFecha, listarCultivos, rendimientos, type CultivoConTotales, type Rendimiento } from "./cultivos";
+import { buscarEspecie, type Especie } from "./especies";
+import { catalogoEspecies } from "./especies-propias";
 import { sumarUnidades, type TotalUnidad, type UnidadCosecha } from "./cosecha";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, fasesCultivo, FASE_INICIAL, VARIABLES_CLIMA, type VariableClima } from "./estadisticas";
@@ -73,7 +75,7 @@ export interface FiltrosRendimiento {
   /** `AAAA-MM-DD`, o `null` sin filtro. */
   desde: string | null;
   hasta: string | null;
-  /** La especie tal cual, `SIN_ESPECIE`, o `null` sin filtro. */
+  /** El nombre de la especie (común o como esté escrita), `SIN_ESPECIE`, o `null` sin filtro. */
   especie: string | null;
   /** Id de la caja, o `null`. */
   caja: number | null;
@@ -151,6 +153,8 @@ export interface CosechaTablero {
 /** Lo que el tablero sabe de cada cultivo. */
 export interface FichaRendimiento {
   cultivo: CultivoConTotales;
+  /** Su especie, con el nombre común si es del catálogo (`especieDe`). */
+  especie: { clave: string; nombre: string };
   en_curso: boolean;
   /** La caja en la que estaba en su primera cosecha; sin cosechas, la suya. */
   caja: { id: number; nombre: string };
@@ -169,9 +173,16 @@ export interface FichaRendimiento {
   linaje: Linaje;
 }
 
-/** Clave y nombre de la especie de un cultivo, para filtrar y agrupar. */
-export function especieDe(c: Pick<CultivoConTotales, "especie">): { clave: string; nombre: string } {
-  const e = c.especie.trim();
+/**
+ * Clave y nombre de la especie de un cultivo, para filtrar y agrupar: el nombre común si es
+ * del catálogo (el campo suele guardar el científico) y, si no, lo escrito.
+ */
+export function especieDe(
+  c: Pick<CultivoConTotales, "especie">,
+  catalogo: readonly Especie[],
+): { clave: string; nombre: string } {
+  const escrita = c.especie.trim();
+  const e = buscarEspecie(escrita, catalogo)?.nombre ?? escrita;
   return e ? { clave: e, nombre: e } : { clave: SIN_ESPECIE, nombre: NOMBRE_SIN_ESPECIE };
 }
 
@@ -216,6 +227,7 @@ export function fichasRendimiento(
     ).map((f) => [Number(f.cultivo_id), Number(f.n)]),
   );
   const linajeDe = linajes(db);
+  const catalogo = catalogoEspecies(db);
   const costes = costesDeCultivos(db);
   const estancias = new Map<number, FilaEstancia[]>();
   for (const f of db
@@ -244,6 +256,7 @@ export function fichasRendimiento(
     const oleadas = r.oleadas.length;
     return {
       cultivo: c,
+      especie: especieDe(c, catalogo),
       en_curso: c.fin === null,
       caja,
       rendimiento: r,
@@ -269,6 +282,14 @@ export function intervaloFiltros(f: FiltrosRendimiento, zona: string): { desde_s
 }
 
 /**
+ * La clave de la especie pedida. Un enlace guardado puede llevarla como está escrita en el
+ * cultivo (el científico): pasa a su nombre común, el que sale en el desplegable.
+ */
+function especiePedida(fichas: readonly FichaRendimiento[], pedida: string | null): string | null {
+  return fichas.find((f) => f.cultivo.especie.trim() === pedida)?.especie.clave ?? pedida;
+}
+
+/**
  * Los cultivos que pasan los filtros: los que estuvieron en marcha algún día del rango de
  * fechas (empezaron antes de que acabe y no se cerraron antes de que empiece), de la
  * especie y de la caja pedidas.
@@ -280,11 +301,12 @@ export function filtrarFichas(
   ahora_s: number,
 ): FichaRendimiento[] {
   const { desde_s, hasta_s } = intervaloFiltros(filtros, zona);
+  const especie = especiePedida(fichas, filtros.especie);
   return fichas.filter(
     (f) =>
       f.cultivo.inicio < hasta_s &&
       (f.cultivo.fin ?? ahora_s) >= desde_s &&
-      (filtros.especie === null || especieDe(f.cultivo).clave === filtros.especie) &&
+      (especie === null || f.especie.clave === especie) &&
       (filtros.caja === null || f.caja.id === filtros.caja),
   );
 }
@@ -297,7 +319,7 @@ export function opcionesFiltros(fichas: readonly FichaRendimiento[]): {
   const especies = new Map<string, string>();
   const cajas = new Map<string, string>();
   for (const f of fichas) {
-    const e = especieDe(f.cultivo);
+    const e = f.especie;
     especies.set(e.clave, e.nombre);
     cajas.set(String(f.caja.id), f.caja.nombre);
   }
@@ -353,7 +375,7 @@ function proporcion(con: number, n: number): { con: number; n: number; pct: numb
 }
 
 function claveGrupo(f: FichaRendimiento, por: Agrupacion): { clave: string; nombre: string } {
-  if (por === "especie") return especieDe(f.cultivo);
+  if (por === "especie") return f.especie;
   if (por === "receta") {
     const r = f.cultivo.receta?.trim();
     return r ? { clave: r, nombre: r } : { clave: "_sin", nombre: NOMBRE_SIN_RECETA };
@@ -544,7 +566,7 @@ export function cosechasEnElTiempo(
   const cosechas = fichas.flatMap((f) =>
     f.cosechas
       .filter((c) => c.peso_g !== null && c.ts >= desde_s && c.ts < hasta_s)
-      .map((c) => ({ ts: c.ts, g: c.peso_g as number, especie: especieDe(f.cultivo).nombre })),
+      .map((c) => ({ ts: c.ts, g: c.peso_g as number, especie: f.especie.nombre })),
   );
   if (cosechas.length === 0) return null;
   const primera = Math.min(...cosechas.map((c) => c.ts));
@@ -744,9 +766,9 @@ export function proximasOleadas(
   return enCurso.flatMap((f): EstimacionOleada[] => {
     if (!f.en_curso || f.rendimiento.ultima_oleada === null) return [];
     const ultima = f.rendimiento.oleadas.find((o) => o.oleada === f.rendimiento.ultima_oleada)!;
-    const especie = normalizar(f.cultivo.especie.trim());
+    const especie = f.especie.clave === SIN_ESPECIE ? "" : normalizar(f.especie.nombre);
     const hermanos = especie
-      ? todas.filter((o) => !o.en_curso && o.cultivo.id !== f.cultivo.id && normalizar(o.cultivo.especie.trim()) === especie)
+      ? todas.filter((o) => !o.en_curso && o.cultivo.id !== f.cultivo.id && normalizar(o.especie.nombre) === especie)
       : [];
     const propios = intervalos(f.rendimiento);
     const porHermano = hermanos.map((h) => intervalos(h.rendimiento)).filter((l) => l.length > 0);
@@ -774,7 +796,7 @@ export function proximasOleadas(
       {
         id: f.cultivo.id,
         nombre: f.cultivo.nombre,
-        especie: f.cultivo.especie,
+        especie: f.especie.clave === SIN_ESPECIE ? "" : f.especie.nombre,
         tipo: f.cultivo.tipo,
         ultima_oleada: ultima.oleada as number,
         ultima_desde_s: ultima.primera,
@@ -807,16 +829,17 @@ export function tableroRendimiento(
   db: DatabaseSync = dbCompartida(),
 ): Tablero {
   const todas = fichasRendimiento(zona, ahora_s, db);
-  const fichas = filtrarFichas(todas, peticion.filtros, zona, ahora_s);
+  const filtros = { ...peticion.filtros, especie: especiePedida(todas, peticion.filtros.especie) };
+  const fichas = filtrarFichas(todas, filtros, zona, ahora_s);
   return {
-    peticion,
+    peticion: { ...peticion, filtros },
     total: todas.length,
     fichas,
     opciones: opcionesFiltros(todas),
     indicadores: indicadores(fichas, zona, ahora_s),
     grupos: agruparFichas(fichas, peticion.agrupar),
     curvas: curvasCosecha(fichas, zona, ahora_s),
-    tiempo: cosechasEnElTiempo(fichas, peticion.filtros, peticion.periodo, zona),
+    tiempo: cosechasEnElTiempo(fichas, filtros, peticion.periodo, zona),
     clima: climaYRendimiento(fichas, ahora_s, db),
     proximas: proximasOleadas(fichas, todas, zona, ahora_s),
   };
