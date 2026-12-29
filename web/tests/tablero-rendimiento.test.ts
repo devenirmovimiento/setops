@@ -475,16 +475,9 @@ describe("página /rendimiento", () => {
     expect(html).toContain('data-tabla-grupos="especie"');
     expect(html).toContain("1 cultivo: poco para comparar");
     expect(html).toContain("33,3 %");
-    // Las barras de las siete cifras.
-    expect([...html.matchAll(/data-metrica="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      "eficiencia",
-      "gramos_por_oleada",
-      "oleadas",
-      "dias_primera",
-      "incidencias",
-      "contaminados",
-      "coste_por_kg",
-    ]);
+    // Solo Gírgola da medias: con un grupo no hay barras, y se dice cuándo saldrán.
+    expect(html).not.toContain("data-metrica=");
+    expect(html).toContain("Con dos especies o más con al menos 3 cultivos cerrados cada una, aquí se comparan.");
     expect(html).toContain("Cerrados por contaminación");
     expect(html).toContain("25 %");
     expect(html).toContain("9,33 por kg");
@@ -535,5 +528,44 @@ describe("página /rendimiento", () => {
     const html = await pagina({ desde: "mañana" });
     expect(html).toContain('role="alert"');
     expect(html).toContain("no es una fecha");
+  });
+
+  it("la especie escrita con su científico sale y se filtra por su nombre común", async () => {
+    const d = db();
+    d.exec("SAVEPOINT especies");
+    try {
+      d.prepare("UPDATE cultivos SET especie = 'Pleurotus ostreatus' WHERE nombre IN ('A', 'E')").run();
+      const html = await pagina({ especie: "Pleurotus ostreatus" });
+      // Los enlaces conservan la URL tal cual llegó; lo que se lee va con el nombre común.
+      expect(html.replace(/<[^>]*>/g, " ")).not.toContain("Pleurotus");
+      expect(html).toMatch(/<option value="Gírgola" selected="">Gírgola<\/option>/);
+      for (const n of ["A", "B", "C", "E", "F"]) expect(html).toContain(`data-cultivo="${n}"`);
+    } finally {
+      d.exec("ROLLBACK TO especies; RELEASE especies");
+    }
+  });
+
+  it("con dos grupos con media, cada gráfica compara solo los que la tienen", async () => {
+    const d = db();
+    d.exec("SAVEPOINT dos_grupos");
+    try {
+      // Tres Shiitake cerrados sin cosechas y un Maitake: dos especies con media de oleadas, una sin nada.
+      const caja = Number((d.prepare("SELECT id FROM estaciones WHERE nombre = 'caja1'").get() as { id: number }).id);
+      for (const [i, especie] of ["Shiitake", "Shiitake", "Shiitake", "Maitake"].entries()) {
+        const c = crearCultivo(caja, { nombre: `S${i}`, especie, inicio: AHORA - 3600 }, d);
+        d.prepare("UPDATE cultivos SET fin = ? WHERE id = ?").run(AHORA - 60, c.id);
+      }
+      const html = await pagina();
+      const oleadas = html.match(/id="resumen-barras-oleadas"[^>]*>([^<]*)</)![1];
+      expect(oleadas).toContain("Gírgola: ");
+      expect(oleadas).toContain("Shiitake: ");
+      expect(oleadas).not.toContain("Maitake");
+      // Los gramos por oleada solo los tiene Gírgola: esa gráfica no sale.
+      expect(html).not.toContain('data-metrica="gramos_por_oleada"');
+      // La tabla conserva todos los grupos.
+      expect(html).toMatch(/<th[^>]*>Maitake<\/th>/);
+    } finally {
+      d.exec("ROLLBACK TO dos_grupos; RELEASE dos_grupos");
+    }
   });
 });

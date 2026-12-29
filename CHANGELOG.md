@@ -15,6 +15,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   nombre común o científico y se filtran por tipo, también sin JavaScript. Tus recetas llevan la insignia «Propia», van las
   primeras de su especie y tienen su enlace arriba. En cada receta queda a la vista «Empezar un cultivo»; crear otra a
   partir de ella, descargarla y borrarla van en el «⋯». Los enlaces de antes a una especie o a una receta siguen llegando.
+- (web) **Rendimiento ya no dibuja comparaciones con un solo dato.** En «Por grupos», una gráfica sale solo si al menos
+  dos grupos tienen esa cifra, y en ella van solo esos; si no sale ninguna, se dice cuándo saldrán. En la tabla, una
+  columna sin ningún dato va con «—», y las especies salen con su nombre común.
 - (web) **Una sola ayuda por bloque en consignas y perfiles.** «Humedad relativa», «Temperatura», «CO₂» y «Renovación de
   aire» llevan un único «?» junto al título, con cómo regulan y sus términos del glosario; ya no está la línea «Cómo
   regula». En Gráficas, Rendimiento, Especies y recetas, Sistema, el diario y Referencia, «Cómo funciona» va en un «?»
