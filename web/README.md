@@ -897,7 +897,7 @@ varias comparten las mismas (el «Histórico», con cuatro), pasan `sinListaMarc
 una vez, bajo todas, en «Alertas y diario del periodo». Dentro van las primitivas de
 `primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`,
 `BandaExtremos`, `Barras`, `FranjasActuador` —cada franja con el nombre entero de su salida
-encima; agranda el margen de abajo en `ALTO_FRANJA`—, `MarcasVerticales`, `SinDatos`, `Leyenda`
+encima; agranda el margen de abajo en `ALTO_FRANJA`—, `MarcasVerticales`, `RotulosLimite`, `SinDatos`, `Leyenda`
 con `MuestraTrazo` o `MuestraColor`) con la geometría de `src/lib/grafica.ts`: `geometria()` da el viewBox y el área
 con los márgenes comunes (720 × 220, izquierdo de 52; se cambia solo el que haga falta) y
 `escalaX()` y `escalaVertical()` pasan de datos a coordenadas. No se declaran `ANCHO`, `ALTO` ni
@@ -4044,8 +4044,14 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   magnitudes con `elegidas`, que pone o quita cada una). Son enlaces, así que valen sin
   JavaScript, y quitan el acercamiento. La última caja o magnitud puesta no se puede quitar, ni
   pasar de 6 cajas (40 en «Comparar cajas»); en el mapa de calor y la distribución salen solo sus cuatro magnitudes, y en
-  la actividad, ninguna. En líneas, detrás de las magnitudes van las salidas añadidas de las
-  cajas que se ven. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
+  la actividad, ninguna. En líneas, las salidas van en su propia fila, con las añadidas de las
+  cajas que se ven detrás de las de siempre. **A la vista queda solo lo que tiene datos** en
+  alguna de esas cajas y en lo que se ve (y lo que ya está puesto en la dirección, siempre); lo
+  demás va tras «Más magnitudes», agrupado por el motivo: sin su sensor, sin datos en el periodo
+  o sin actividad guardada. El panel «Configurar» lo reparte igual. Lo decide
+  `seriesDisponibles` (`src/lib/magnitudes-disponibles.ts`) con los puntos ya leídos, sin otra
+  consulta del histórico; en el mapa de calor, la distribución y la actividad, que no los leen,
+  con los resúmenes por hora. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
   cultivo, el rango libre, juntas o separadas, marcas, consigna, minuto a minuto, el color del
   mapa) está en el panel «Configurar» (`?panel=configurar`), que enseña solo lo que cuenta en
   el tipo marcado, en cuanto se marca y sin JavaScript (`:has()` en `paginas/graficas.css`), y
@@ -4099,7 +4105,9 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   (continuo, discontinuo, punteado…), el mismo marcador (círculos, cuadrados, triángulos…)
   y el mismo color en todas las gráficas, y la leyenda y el resumen lo dicen en texto: no
   depende solo del color. Detrás de todo, la franja de consigna de cada caja (banda en
-  humedad y temperatura, máximo en CO₂), que se puede ocultar; encima, las bandas mín–máx y
+  humedad y temperatura, máximo en CO₂), que se puede ocultar. Con varias cajas, cada objetivo y cada máximo dice de
+  cuál es al final de su línea («máx. 75 %: caja2», `RotulosLimite`), y el que comparten se dibuja
+  una vez con los nombres de todas (`agruparLimites`); enteros, también en «En cifras». Encima, las bandas mín–máx y
   después las medias, para que ninguna línea quede tapada. Con una gráfica por caja, las de una
   misma magnitud tienen **la misma escala** (abarcan lo de todas las cajas), para poder
   compararlas de un vistazo. El **cursor es común**: leer un instante en una gráfica (puntero,
@@ -4111,7 +4119,9 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 - **Marcas.** Las anotaciones del diario (notas, incidencias, cambios de fase y cosechas;
   las de la papelera no), los traslados y las alertas que saltaron en el periodo son
   líneas verticales, cada tipo con su forma arriba; al señalarlas se lee su texto, y
-  debajo de las gráficas están todas en una lista. Cada caja lleva las de los cultivos que
+  debajo de las gráficas están todas en una lista. Las alertas a menos de 18 unidades del dibujo
+  van juntas en una marca con su número, y al señalarla se leen todas (`juntarAlertas`; también
+  en el histórico de una caja). Cada caja lleva las de los cultivos que
   estaban en ella en ese momento. Se dibujan como mucho 150 (si hay más, se quedan las
   fases y las cosechas antes que las alertas y las notas, y la página dice cuántas faltan)
   y se pueden ocultar.
@@ -5751,7 +5761,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/envios-pendientes.ts` | Lo que el informe semanal y el resumen diario no han entregado por un canal: se apunta en `ajustes_web`, se reintenta con espera creciente dentro de su plazo y, al acabarse, se abandona con un suceso en la actividad |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
-| `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/lib/graficas-guardadas.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), la lectura de cajas, cultivos y marcas (`explorador-datos.ts`), y las gráficas guardadas con sus acciones (`graficas-guardadas.ts`, `acciones.ts`) |
+| `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/lib/magnitudes-disponibles.ts`, `src/lib/graficas-guardadas.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), la lectura de cajas, cultivos y marcas (`explorador-datos.ts`), qué magnitudes tienen datos (`magnitudes-disponibles.ts`), y las gráficas guardadas con sus acciones (`graficas-guardadas.ts`, `acciones.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
 | `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/lib/actividad-sql.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), lo que se suma por horas y cuartos de hora en SQL (`actividad-sql.ts`), y el dibujo |
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |

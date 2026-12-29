@@ -10,7 +10,6 @@ import {
   COOKIE_CAJAS_GRAFICAS,
   ESTILOS_SERIE,
   IDS_MAGNITUD,
-  MAGNITUDES_DE_SALIDA,
   MAX_ESTACIONES,
   RANGOS_RAPIDOS,
   TIPOS_GRAFICA,
@@ -35,6 +34,7 @@ import {
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
+import { esActividadDeSalida, seriesDisponibles, type SeriesDisponibles } from "@/lib/magnitudes-disponibles";
 import { MarcarLibreAlCambiarFecha } from "./marcar-libre";
 import { cargarActividadExplorador } from "@/lib/actividad-datos";
 import { cargarExplorador, type DatosExplorador } from "@/lib/explorador-datos";
@@ -103,7 +103,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     const actividad = cargarActividadExplorador(parametros, { zona, ultimas });
     return (
       <>
-        <Cabecera datos={actividad} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
+        <Cabecera datos={actividad} disponibles={seriesDisponibles(actividad.vistas, actividad.salidas)} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
         {actividad.estaciones.length > 0 ? <SeccionActividad datos={actividad} zona={zona} /> : null}
       </>
     );
@@ -112,13 +112,18 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     const patrones = cargarPatrones(parametros, { zona, ultimas });
     return (
       <>
-        <Cabecera datos={patrones} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
+        <Cabecera datos={patrones} disponibles={seriesDisponibles(patrones.vistas, patrones.salidas)} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
         {patrones.estaciones.length > 0 ? <SeccionPatrones datos={patrones} zona={zona} /> : null}
       </>
     );
   }
   const datos = cargarExplorador(parametros, { zona, ultimas });
   const { estado, rango, visible, resolucion, series } = datos;
+  // De los puntos ya leídos: saber qué tiene datos no vuelve a recorrer el histórico.
+  const disponibles = seriesDisponibles(
+    series.map((s) => ({ id: s.estacion.id, tramos: s.tramos, puntos: s.puntos })),
+    datos.salidas,
+  );
   const acercado = estado.zoom !== null;
   const hrefSinZoom = enlaceExplorador(estado, { zoom: null });
   // El enlace de un paso del zoom, o ninguno (inactivo) si ese paso no se puede dar.
@@ -170,7 +175,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
+      <Cabecera datos={datos} disponibles={disponibles} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
 
       {series.length > 0 ? (
         <Seccion id="graficas" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
@@ -397,16 +402,20 @@ const llegaARejilla = (tipo: EstadoExplorador["tipo"]) => tipo === "lineas" || t
  */
 function Cabecera({
   datos,
+  disponibles,
   cultivos,
   parametros,
   guardadas,
 }: {
   datos: Pick<DatosExplorador, "estado" | "estaciones" | "origen" | "salidas" | "avisos">;
+  disponibles: SeriesDisponibles;
   cultivos: ReturnType<typeof listarCultivos>;
   parametros: Parametros;
   guardadas: GraficaGuardada[];
 }) {
   const { estado } = datos;
+  // En el panel van todas: el tipo se cambia ahí mismo.
+  const reparto = repartirSeries([...IDS_MAGNITUD, ...datos.salidas.map(serieDeSalida)], estado.magnitudes, disponibles);
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
   const zonas = listarZonas();
   const pedidas = leerEstado(parametros);
@@ -447,7 +456,7 @@ function Cabecera({
         <RecordarDensidad densidad={cajasParaCookie(estado.estaciones)} cookie={COOKIE_CAJAS_GRAFICAS} duracion_s={DURACION_DENSIDAD_S} />
       ) : null}
 
-      {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} cultivos={cultivos} zonas={zonas} /> : null}
+      {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} disponibles={disponibles} cultivos={cultivos} zonas={zonas} /> : null}
 
       <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
@@ -532,25 +541,33 @@ function Cabecera({
             <fieldset data-sin-actividad>
               <legend>Magnitudes</legend>
               <div className="opciones-explorador">
-                {IDS_MAGNITUD.filter((m) => !MAGNITUDES_DE_SALIDA.includes(m)).map((m) => (
-                  <CasillaMagnitud
-                    key={m}
-                    id={m}
-                    marcada={estado.magnitudes.includes(m)}
-                    soloLineas={!MAGNITUDES_PATRON.includes(m)}
-                  />
+                {reparto.magnitudes.map((m) => (
+                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} soloLineas={soloEnLineas(m)} />
                 ))}
               </div>
               <p className="meta" data-solo-patrones>
                 En el mapa de calor y la distribución, solo humedad, temperatura, CO₂ y déficit de presión de vapor.
               </p>
-              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-lineas-y-cajas>
-                <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
-                {/* Las cuatro de siempre y, detrás, las añadidas con dato de las cajas que se ven. */}
-                {[...MAGNITUDES_DE_SALIDA, ...datos.salidas.map(serieDeSalida)].map((m) => (
-                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
-                ))}
-              </div>
+              {reparto.salidas.length > 0 ? (
+                <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-lineas-y-cajas>
+                  <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
+                  {/* Las de siempre y, detrás, las añadidas. */}
+                  {reparto.salidas.map((m) => (
+                    <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
+                  ))}
+                </div>
+              ) : null}
+              <MasMagnitudes
+                sinDatos={reparto.sinDatos}
+                soloLineas={soloEnLineas}
+                grupo={(_, series) => (
+                  <div className="opciones-explorador">
+                    {series.map((m) => (
+                      <CasillaMagnitud key={m} id={m} marcada={false} corto={esActividadDeSalida(m)} soloLineas={soloEnLineas(m)} />
+                    ))}
+                  </div>
+                )}
+              />
               {datos.salidas.length > 0 ? (
                 <p className="meta" data-lineas-y-cajas>
                   Las salidas añadidas son las de las cajas que se ven ahora; una caja que no tiene esa salida deja su
@@ -721,10 +738,12 @@ function GestionGuardadas({ guardadas, consulta }: { guardadas: GraficaGuardada[
  */
 function AjustesRapidos({
   datos,
+  disponibles,
   cultivos,
   zonas,
 }: {
   datos: Pick<DatosExplorador, "estado" | "estaciones" | "origen" | "salidas">;
+  disponibles: SeriesDisponibles;
   cultivos: ReturnType<typeof listarCultivos>;
   zonas: readonly Zona[];
 }) {
@@ -755,10 +774,19 @@ function AjustesRapidos({
         ? []
         : MAGNITUDES_PATRON;
   const puestas = estado.magnitudes.filter((m) => posibles.includes(m));
+  const reparto = repartirSeries(posibles, puestas, disponibles);
   const cambiarMagnitud = (m: IdSerie): string | null => {
     if (puestas.includes(m)) return puestas.length > 1 ? ir({ magnitudes: puestas.filter((p) => p !== m) }) : null;
     return ir({ magnitudes: ordenarSeries([...puestas, m]) });
   };
+  const selectorDeSeries = (etiqueta: string, series: readonly IdSerie[]) => (
+    <SelectorSegmentado
+      etiqueta={etiqueta}
+      desplazar={false}
+      elegidas={puestas}
+      opciones={series.map((m) => ({ id: m, texto: nombreCortoSerie(m), href: cambiarMagnitud(m) }))}
+    />
+  );
   const rangoActual = estado.rango ?? (estado.cultivo !== null ? "cultivo" : "24h");
   const fila = (rotulo: string, selector: ReactNode) => (
     <div className="ajuste-rapido">
@@ -831,18 +859,63 @@ function AjustesRapidos({
             </Link>
           </p>
         ) : null}
-        {posibles.length > 0
-          ? fila(
-              "Magnitudes",
-              <SelectorSegmentado
-                etiqueta="Magnitudes"
-                desplazar={false}
-                elegidas={puestas}
-                opciones={posibles.map((m) => ({ id: m, texto: nombreCortoSerie(m), href: cambiarMagnitud(m) }))}
-              />,
-            )
-          : null}
+        {reparto.magnitudes.length > 0 ? fila("Magnitudes", selectorDeSeries("Magnitudes", reparto.magnitudes)) : null}
+        {reparto.salidas.length > 0 ? fila("Salidas", selectorDeSeries("Actividad de las salidas", reparto.salidas)) : null}
+        <MasMagnitudes className="ajuste-mas" sinDatos={reparto.sinDatos} grupo={selectorDeSeries} />
       </div>
+    </Plegable>
+  );
+}
+
+/** Lo que se ofrece para elegir: a la vista, lo que tiene datos o ya está puesto; el resto, por su motivo. */
+interface RepartoSeries {
+  magnitudes: IdSerie[];
+  salidas: IdSerie[];
+  sinDatos: { motivo: string; series: IdSerie[] }[];
+}
+
+function repartirSeries(posibles: readonly IdSerie[], puestas: readonly IdSerie[], { conDato, sinDato }: SeriesDisponibles): RepartoSeries {
+  const aLaVista = posibles.filter((m) => puestas.includes(m) || conDato.includes(m));
+  const porMotivo = new Map<string, IdSerie[]>();
+  for (const { serie, motivo } of sinDato) {
+    if (!posibles.includes(serie) || puestas.includes(serie)) continue;
+    porMotivo.set(motivo, [...(porMotivo.get(motivo) ?? []), serie]);
+  }
+  return {
+    magnitudes: aLaVista.filter((m) => !esActividadDeSalida(m)),
+    salidas: aLaVista.filter(esActividadDeSalida),
+    sinDatos: [...porMotivo].map(([motivo, series]) => ({ motivo, series })),
+  };
+}
+
+/** Solo se dibuja en líneas y en «Comparar cajas». */
+const soloEnLineas = (m: IdSerie) => !(MAGNITUDES_PATRON as readonly IdSerie[]).includes(m);
+
+/** Las que no tienen datos en lo que se ve, plegadas y agrupadas por su motivo. Sin ninguna, nada. */
+function MasMagnitudes({
+  sinDatos,
+  grupo,
+  soloLineas,
+  className,
+}: {
+  sinDatos: RepartoSeries["sinDatos"];
+  /** Cómo se eligen las de un grupo: enlaces en los ajustes rápidos, casillas en el panel. */
+  grupo: (motivo: string, series: readonly IdSerie[]) => ReactNode;
+  /** En el panel: las que se esconden con un tipo que no las dibuja. */
+  soloLineas?: (m: IdSerie) => boolean;
+  className?: string;
+}) {
+  if (sinDatos.length === 0) return null;
+  const escondible = (series: readonly IdSerie[]) => (soloLineas && series.every(soloLineas) ? "" : undefined);
+  const todas = sinDatos.flatMap((g) => g.series);
+  return (
+    <Plegable className={className} resumen={`Más magnitudes (${todas.length} sin datos)`} data-mas-magnitudes data-lineas-y-cajas={escondible(todas)}>
+      {sinDatos.map((g) => (
+        <div key={g.motivo} className="grupo-sin-datos" data-lineas-y-cajas={escondible(g.series)}>
+          <p className="meta motivo-sin-datos">{g.motivo}:</p>
+          {grupo(g.motivo, g.series)}
+        </div>
+      ))}
     </Plegable>
   );
 }

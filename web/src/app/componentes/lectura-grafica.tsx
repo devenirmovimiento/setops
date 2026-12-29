@@ -104,6 +104,7 @@ const PROPIEDADES = [
   "font-family",
   "font-size",
   "font-weight",
+  "paint-order",
 ] as const;
 
 /** Alto de la cabecera que lleva el título en el archivo descargado. */
@@ -420,6 +421,8 @@ export function LecturaGrafica({
                 className={`etiqueta-lectura${izquierda ? " a-la-izquierda" : ""}`}
                 style={{
                   left: `${(vista.x / g.ancho) * 100}%`,
+                  // Una marca que junta varias alertas trae un texto largo: que se parta antes de salirse por el lado.
+                  ...(vista.marca ? { maxWidth: `min(18rem, calc(${Math.round((izquierda ? vista.x / g.ancho : 1 - vista.x / g.ancho) * 100)}% - var(--espacio-2)))` } : {}),
                   ...(conAltura ? { top: `${(vista.y / g.alto) * 100}%` } : {}),
                 }}
               >

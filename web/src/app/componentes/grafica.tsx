@@ -28,6 +28,7 @@ import {
   etiquetaX,
   fechaHora,
   geometria,
+  juntarAlertas,
   marcasX,
   porcentajeActividad,
   posicionarMarcas,
@@ -251,7 +252,10 @@ export function Grafica(props: Props) {
     const py = escalaVertical(g, y.min, y.max);
     // Cada punto representa su cubo: se dibuja en el centro.
     const xc = (t: number) => px(Math.min(hasta_s, t + cubo_s / 2));
-    const marcasG = marcasEn(g);
+    // Las alertas pegadas, en una marca con su número; la lista de debajo las lleva todas.
+    const marcasG = juntarAlertas(posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, g.x0, g.anchoArea).map((m) => ({ ...m, texto: m.etiqueta })), zona).map(
+      (m) => (m.cuantas > 1 ? m : { ...m, texto: `${m.texto}, ${fechaHora(m.t, zona)}` }),
+    );
     const lectura: PuntoLectura[] = instantes.map((t) => {
       const v = principal.get(t);
       const s = deSegunda.get(t);

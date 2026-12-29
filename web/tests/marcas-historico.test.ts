@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Grafica } from "@/app/componentes/grafica";
 import { anotar, crearCultivo, eliminarAnotacion, moverCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
+import { juntarAlertas } from "@/lib/grafica";
 import { MARCAS_MAXIMAS } from "@/lib/explorador";
 import { marcasHistorico } from "@/lib/marcas-historico";
 
@@ -117,5 +118,16 @@ describe("marcas del Histórico", () => {
     expect(html).toContain('data-marca="alerta"');
     expect(html).toMatch(/<title>Alerta: Humedad baja, [^<]+<\/title>/);
     expect(html).toMatch(/<li[^>]*>Alerta: Humedad baja, /);
+  });
+
+  it("junta solo las alertas pegadas y las que se repiten las cuenta; lo demás queda como estaba", () => {
+    const m = (x: number, tipo: string, texto: string) => ({ t: AHORA + x * 60, x, tipo, texto });
+    const juntas = juntarAlertas(
+      [m(0, "alerta", "Alerta: CO₂ alto"), m(3, "fase", "Fase: X"), m(5, "alerta", "Alerta grave: Sin agua"), m(6, "alerta", "Alerta: CO₂ alto"), m(40, "alerta", "Alerta: CO₂ alto")],
+      "UTC",
+    );
+    expect(juntas.map((j) => [j.x, j.cuantas])).toEqual([[0, 3], [3, 1], [40, 1]]);
+    expect(juntas[0].texto).toBe("3 alertas, 3 dic, de 12:00 a 12:06: CO₂ alto, 2 veces; grave, Sin agua, 3 dic, 12:05");
+    expect(juntas[2].texto).toBe("Alerta: CO₂ alto");
   });
 });
