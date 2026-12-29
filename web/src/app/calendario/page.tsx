@@ -16,7 +16,9 @@ import {
   leerPeticionCalendario,
   parametrosCalendario,
   periodoCalendario,
+  periodoEnCurso,
   textoDia,
+  textoDiasAnteriores,
   textoHora,
   tituloPeriodo,
   type EventoCalendario,
@@ -32,6 +34,7 @@ import { leerFiltroZona, listarZonas } from "@/lib/zonas";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
+import { Plegable } from "../componentes/plegable";
 import { EnlacePanel, PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
 import { PanelEditarTarea, panelEditarTarea } from "../componentes/tareas";
 import { moverDesdePanel } from "./acciones";
@@ -80,11 +83,14 @@ function Evento({
   zona,
   conNombre,
   enlaceTarea,
+  fecha,
 }: {
   e: Punto;
   zona: string;
   conNombre: boolean;
   enlaceTarea: (id: number) => string;
+  /** Su día, junto a la marca, si sale fuera de él (lo vencido, encima de hoy). */
+  fecha?: string;
 }) {
   const marca = MARCA_ESTADO[e.estado];
   // Una tarea pendiente abre su panel (con «Mover a»); lo demás lleva a su página.
@@ -111,7 +117,7 @@ function Evento({
           <Link href={href} scroll={e.tarea_movible === null}>
             {e.titulo}
           </Link>
-          {marca ? <span className="cal-marca">{` (${marca})`}</span> : null}
+          {marca ? <span className="cal-marca">{` (${[marca, fecha].filter(Boolean).join(", ")})`}</span> : null}
           {detalle ? <span className="cal-detalle">{` ${detalle}`}</span> : null}
         </span>
       ) : (
@@ -251,8 +257,71 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
     }
   }
 
+  // La agenda del periodo en curso empieza en hoy: en estrecho, los días pasados y las fases
+  // terminadas van plegados (`plegable-estrecho`: con sitio se ven abiertos, sin el resumen).
+  const enCurso = periodoEnCurso(modo, fecha_s, ahora_s, zona);
+  const diasAgenda = (lista: number[]) => (
+    <ol className="cal-agenda">
+      {lista.map((d) => {
+        const delDia = eventosDelDia(puntuales, d);
+        return (
+          <li key={d} data-dia={fechaParaCampo(d, zona)} data-hoy={d === hoy ? "si" : undefined}>
+            <h3>
+              {textoDia(d, zona)}
+              {d === hoy ? <span className="meta"> · hoy</span> : null}
+            </h3>
+            {delDia.length > 0 ? (
+              <ul className="cal-lista lista-limpia pila hueco-1">
+                {delDia.map((e) => (
+                  <Evento key={e.uid} e={e} zona={zona} conNombre enlaceTarea={enlaceTarea} />
+                ))}
+              </ul>
+            ) : (
+              <p className="meta">{hayFiltros ? "Nada para hoy con estos filtros." : "Nada para hoy."}</p>
+            )}
+            <Link href={enlaceNueva(d)} scroll={false} className="cal-apuntar" aria-label={`Apuntar una tarea el ${textoDia(d, zona)}`} title="Apuntar una tarea este día">
+              +
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+  const fasesAgenda = (barras: ReturnType<typeof barrasDeFila<EventoCalendario>>) => (
+    <ul className="cal-lista lista-limpia pila hueco-2">
+      {barras.map(({ tramo: t, desde, hasta }) => (
+        <li
+          key={t.uid}
+          className="cal-tramo-agenda"
+          data-tramo-fase={t.uid}
+          data-estado={t.estado}
+          data-color={t.cultivo_id !== null ? colorDe.get(t.cultivo_id) : undefined}
+          style={{ "--desde": desde, "--hasta": hasta + 1, "--total": dias.length } as CSSProperties}
+        >
+          <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
+          <Link href={t.href}>
+            <span className="solo-lector">Fase: </span>
+            {t.titulo}
+          </Link>{" "}
+          <span className="cal-tramo-fechas meta">{textoTramo(t)}</span>
+          <span className="cal-pista" aria-hidden="true">
+            <span />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+
   const listaAgenda = (clase: string) => {
     const conEventos = dias.filter((d) => eventosDelDia(puntuales, d).length > 0);
+    const pasados = enCurso ? conEventos.filter((d) => d < hoy) : [];
+    // Hoy sale siempre en el periodo en curso, aunque no tenga nada.
+    const abiertos = enCurso ? dias.filter((d) => d === hoy || (d > hoy && conEventos.includes(d))) : conEventos;
+    const anteriores = puntuales.filter((e) => e.dia_s < hoy);
+    const vencidas = pasados.length > 0 ? anteriores.filter((e) => e.estado === "vencida") : [];
+    const barras = barrasDeFila(tramos, dias);
+    const terminadas = enCurso ? barras.filter((b) => b.tramo.hasta_dia_s < hoy) : [];
+    const vigentes = barras.filter((b) => !terminadas.includes(b));
     return (
       <div className={clase} data-agenda>
         {tramos.length > 0 ? (
@@ -262,28 +331,16 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               <span>{fechaCorta(dias[0])}</span>
               <span>{fechaCorta(dias[dias.length - 1])}</span>
             </div>
-            <ul className="cal-lista lista-limpia pila hueco-2">
-              {barrasDeFila(tramos, dias).map(({ tramo: t, desde, hasta }) => (
-                <li
-                  key={t.uid}
-                  className="cal-tramo-agenda"
-                  data-tramo-fase={t.uid}
-                  data-estado={t.estado}
-                  data-color={t.cultivo_id !== null ? colorDe.get(t.cultivo_id) : undefined}
-                  style={{ "--desde": desde, "--hasta": hasta + 1, "--total": dias.length } as CSSProperties}
-                >
-                  <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
-                  <Link href={t.href}>
-                    <span className="solo-lector">Fase: </span>
-                    {t.titulo}
-                  </Link>{" "}
-                  <span className="cal-tramo-fechas meta">{textoTramo(t)}</span>
-                  <span className="cal-pista" aria-hidden="true">
-                    <span />
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {terminadas.length > 0 ? (
+              <Plegable
+                resumen={terminadas.length === 1 ? "1 fase terminada" : `${terminadas.length} fases terminadas`}
+                className="plegable-estrecho"
+                data-fases-terminadas={terminadas.length}
+              >
+                {fasesAgenda(terminadas)}
+              </Plegable>
+            ) : null}
+            {vigentes.length > 0 ? fasesAgenda(vigentes) : null}
           </section>
         ) : null}
         {conEventos.length === 0 ? (
@@ -302,24 +359,35 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             </EstadoVacio>
           )
         ) : (
-          <ol className="cal-agenda">
-            {conEventos.map((d) => (
-              <li key={d} data-dia={fechaParaCampo(d, zona)} data-hoy={d === hoy ? "si" : undefined}>
-                <h3>
-                  {textoDia(d, zona)}
-                  {d === hoy ? <span className="meta"> · hoy</span> : null}
-                </h3>
-                <ul className="cal-lista lista-limpia pila hueco-1">
-                  {eventosDelDia(puntuales, d).map((e) => (
-                    <Evento key={e.uid} e={e} zona={zona} conNombre enlaceTarea={enlaceTarea} />
-                  ))}
-                </ul>
-                <Link href={enlaceNueva(d)} scroll={false} className="cal-apuntar" aria-label={`Apuntar una tarea el ${textoDia(d, zona)}`} title="Apuntar una tarea este día">
-                  +
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <>
+            {pasados.length > 0 ? (
+              <Plegable
+                resumen={textoDiasAnteriores(
+                  dias.filter((d) => d < hoy).length,
+                  anteriores,
+                  filtro.tipos.length === 0 || filtro.tipos.includes("tarea"),
+                )}
+                className="plegable-estrecho cal-pasados"
+                data-dias-anteriores={pasados.length}
+              >
+                {diasAgenda(pasados)}
+              </Plegable>
+            ) : null}
+            {/* Lo vencido, a la vista con los días pasados plegados; abiertos, ya sale en su día. */}
+            {vencidas.length > 0 ? (
+              <ul className="cal-agenda cal-vencidas" data-vencidas-agenda={vencidas.length}>
+                <li>
+                  <h3>Vencidas sin hacer</h3>
+                  <ul className="cal-lista lista-limpia pila hueco-1">
+                    {vencidas.map((e) => (
+                      <Evento key={e.uid} e={e} zona={zona} conNombre enlaceTarea={enlaceTarea} fecha={fechaCorta(e.dia_s)} />
+                    ))}
+                  </ul>
+                </li>
+              </ul>
+            ) : null}
+            {diasAgenda(abiertos)}
+          </>
         )}
       </div>
     );

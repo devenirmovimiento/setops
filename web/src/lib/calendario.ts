@@ -678,6 +678,33 @@ export function periodoCalendario(modo: ModoCalendario, fecha_s: number, zona: s
   return { desde_s: desde, hasta_s: sumarDias(inicioDeSemana(ultimo, zona), 7, zona) };
 }
 
+/**
+ * ¿Es el periodo en curso? La semana, si tiene hoy; el mes y la agenda, si son los del mes de
+ * hoy (el mes de enero enseña también los últimos días de diciembre, y no por eso está en curso).
+ */
+export function periodoEnCurso(modo: ModoCalendario, fecha_s: number, ahora_s: number, zona: string): boolean {
+  return modo === "semana"
+    ? inicioDeSemana(fecha_s, zona) === inicioDeSemana(ahora_s, zona)
+    : inicioDeMes(fecha_s, zona) === inicioDeMes(ahora_s, zona);
+}
+
+/**
+ * El resumen de los días pasados plegados: «29 días anteriores · 24 hechas, 4 vencidas».
+ * `conTareas` es falso si el filtro deja fuera las tareas: entonces solo cuenta los días.
+ */
+export function textoDiasAnteriores(dias: number, eventos: readonly Pick<EventoCalendario, "estado">[], conTareas = true): string {
+  const texto = dias === 1 ? "1 día anterior" : `${dias} días anteriores`;
+  if (!conTareas) return texto;
+  const hechas = eventos.filter((e) => e.estado === "hecha").length;
+  const vencidas = eventos.filter((e) => e.estado === "vencida").length;
+  if (hechas + vencidas === 0) return `${texto} · sin tareas`;
+  const partes = [
+    hechas > 0 ? `${hechas} ${hechas === 1 ? "hecha" : "hechas"}` : null,
+    vencidas > 0 ? `${vencidas} ${vencidas === 1 ? "vencida" : "vencidas"}` : "ninguna vencida",
+  ];
+  return `${texto} · ${partes.filter(Boolean).join(", ")}`;
+}
+
 /** La fecha de antes o de después: un mes en el mes y la agenda, una semana en la semana. */
 export function fechaVecina(modo: ModoCalendario, fecha_s: number, sentido: -1 | 1, zona: string): number {
   return modo === "semana" ? sumarDias(fecha_s, 7 * sentido, zona) : inicioDeMes(fecha_s, zona, sentido);
