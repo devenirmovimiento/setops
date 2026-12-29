@@ -19,7 +19,10 @@ import { lecturasRecientes, type PuntoReciente } from "@/lib/historico";
 import {
   COOKIE_DENSIDAD,
   DURACION_DENSIDAD_S,
+  COLA_ENTERA,
   ESTADOS_RESUMEN,
+  MAXIMO_QUE_TOCA_MOVIL,
+  PARAMETRO_COLA,
   PARAMETRO_DENSIDAD,
   PARAMETRO_ESTADO,
   contarEstados,
@@ -32,15 +35,18 @@ import {
   recortarQueToca,
   textoCuenta,
   textoResto,
+  textoRestoTira,
+  tiraCajas,
   type CuentaEstados,
   type Densidad,
   type EstadoResumen,
+  type TiraCajas,
 } from "@/lib/inicio";
-import { tendencia } from "@/lib/medida";
+import { estadoMedida, tendencia } from "@/lib/medida";
 import { NOMBRE_SIN_ZONA, listarZonas, opcionesZona } from "@/lib/zonas";
 import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
-import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
+import { MEDIDAS_TARJETA, llevaMagnitud } from "@/lib/magnitudes";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
@@ -81,7 +87,7 @@ import { ListaActividad } from "./componentes/lista-actividad";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { CabeceraSeccion } from "./componentes/cabecera-seccion";
 import { EstadoActuador } from "./componentes/estado-actuador";
-import { GrupoMedidas, Medida } from "./componentes/medida";
+import { GrupoMedidas, Medida, MedidaFila } from "./componentes/medida";
 import { BotonHecha } from "./componentes/formulario-tarea";
 import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
@@ -671,6 +677,92 @@ function ResumenGrupo({ cuenta }: { cuenta: CuentaEstados }) {
   );
 }
 
+/** Una caja en la tira del móvil. Sin conexión, `estado` es `null`: su última lectura no es de ahora. */
+interface CajaTira {
+  id: number;
+  nombre: string;
+  general: EstadoGeneralCaja;
+  resumen: EstadoResumen;
+  estado: EstadoEstacion | null;
+  /** `null` también fuera de servicio, que no se compara con sus consignas. */
+  consignas: Consignas | null;
+  /** Alguna de sus medidas está fuera de consigna. */
+  fuera: boolean;
+}
+
+function cajaTira(c: {
+  estacion: { id: number; nombre: string };
+  conexion: DatosCaja["conexion"];
+  vivo: { estado: EstadoEstacion | null; consignas: Consignas | null };
+  general: EstadoGeneralCaja;
+  resumen: EstadoResumen;
+}): CajaTira {
+  const estado = c.conexion === "conectada" ? c.vivo.estado : null;
+  const consignas = estado && !fueraDeServicio(estado) ? c.vivo.consignas : null;
+  const fuera =
+    estado !== null &&
+    medidasDeLaCaja(MEDIDAS_TARJETA, estado).some((m) => {
+      const frente = estadoMedida(m.magnitud, estado.control[m.campo], consignas);
+      return frente === "por debajo" || frente === "por encima";
+    });
+  return { id: c.estacion.id, nombre: c.estacion.nombre, general: c.general, resumen: c.resumen, estado, consignas, fuera };
+}
+
+/**
+ * «¿Va todo bien?», lo primero del panel en el móvil (en ancho no sale: paginas/inicio.css): una
+ * línea por caja con su estado y sus tres medidas en cifras, que lleva entera a su «Ahora». Lo que está
+ * fuera de consigna lleva su forma (▼ ▲) y su fondo; una caja que no responde, rayas. Qué cajas
+ * salen lo decide `tiraCajas` (src/lib/inicio.ts). No es `CajasCompactas`: su ficha del móvil son
+ * tres líneas por caja, con enlaces dentro, y aquí tienen que caber todas en la primera pantalla.
+ */
+function TiraDeCajas({ tira }: { tira: TiraCajas<CajaTira> }) {
+  const resto = textoRestoTira(tira);
+  return (
+    <div role="group" className="tira-cajas" aria-labelledby="titulo-tira-cajas" data-tira-cajas={tira.visibles.length}>
+      <h2 id="titulo-tira-cajas" className="solo-lector">
+        Cómo están las cajas
+      </h2>
+      {tira.visibles.length > 0 ? (
+        <ul className="tira-cajas-lista lista-limpia">
+          {tira.visibles.map((c) => (
+            <li key={c.id}>
+              <Link href={`/estaciones/${c.id}`} className="tira-caja" data-tira-caja={c.id} data-nivel={c.general.nivel} data-fuera-de-consigna={c.fuera || undefined}>
+                <span className="tira-caja-quien">
+                  <strong className="tira-caja-nombre">{c.nombre}</strong>
+                  <EstadoGeneral general={c.general} conMotivos={false} />
+                </span>
+                {MEDIDAS_TARJETA.map((m) =>
+                  // Sin sensor de CO₂, su hueco vacío: las columnas siguen alineadas.
+                  llevaMagnitud(c.estado, m.magnitud) ? (
+                    <MedidaFila
+                      key={m.magnitud}
+                      magnitud={m.magnitud}
+                      titulo={m.titulo}
+                      valor={c.estado ? c.estado.control[m.campo] : null}
+                      unidad={m.unidad}
+                      decimales={m.decimales}
+                      consignas={c.consignas}
+                      vivo
+                      conFranja={false}
+                    />
+                  ) : (
+                    <span key={m.magnitud} />
+                  ),
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {resto ? (
+        <a href="#cajas" className="tira-cajas-resto" data-tira-resto={tira.resto.atencion + tira.resto.enOrden}>
+          {resto}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 const TONO_GRAVEDAD = { grave: "peligro", aviso: "aviso", info: "neutro" } as const;
 const FORMA_GRAVEDAD = { grave: "▲", aviso: "●", info: "○" } as const;
 
@@ -686,14 +778,16 @@ function etiquetaDe(e: ElementoQueToca): string {
 /**
  * La cola en sus grupos (src/lib/que-toca.ts, `gruposQueToca`): «Urgente», «Las cajas», «Tareas
  * vencidas» y «Para hoy», cada uno con su rótulo (un título de nivel 3, para saltar de uno a
- * otro) y su lista. Los vacíos no salen; con un solo grupo, la lista sin rótulo.
+ * otro) y su lista. Los vacíos no salen; con un solo grupo, la lista sin rótulo. A partir de los
+ * `enMovil` más urgentes, lo demás va marcado (`que-toca-mas`) y el móvil lo esconde.
  */
-function ColaQueToca({ cola, ahora_s, zona }: { cola: ElementoQueToca[]; ahora_s: number; zona: string }) {
+function ColaQueToca({ cola, enMovil, ahora_s, zona }: { cola: ElementoQueToca[]; enMovil: number; ahora_s: number; zona: string }) {
   const grupos = gruposQueToca(cola);
+  const demas = new Set(cola.slice(enMovil));
   const lista = (elementos: ElementoQueToca[], idTitulo?: string) => (
     <ol className="cola-que-toca lista-limpia" aria-labelledby={idTitulo}>
       {elementos.map((e) => (
-        <ElementoCola key={e.clave} e={e} ahora_s={ahora_s} zona={zona} />
+        <ElementoCola key={e.clave} e={e} demas={demas.has(e)} ahora_s={ahora_s} zona={zona} />
       ))}
     </ol>
   );
@@ -701,7 +795,7 @@ function ColaQueToca({ cola, ahora_s, zona }: { cola: ElementoQueToca[]; ahora_s
   return (
     <div className="grupos-que-toca">
       {grupos.map((g) => (
-        <div key={g.grupo} className="grupo-que-toca" data-grupo-que-toca={g.grupo}>
+        <div key={g.grupo} className={g.elementos.every((e) => demas.has(e)) ? "grupo-que-toca que-toca-mas" : "grupo-que-toca"} data-grupo-que-toca={g.grupo}>
           <h3 id={`que-toca-${g.grupo}`} className="grupo-que-toca-titulo">
             {g.rotulo} <span className="grupo-que-toca-cuenta">({g.elementos.length})</span>
           </h3>
@@ -713,10 +807,10 @@ function ColaQueToca({ cola, ahora_s, zona }: { cola: ElementoQueToca[]; ahora_s
 }
 
 /** Un elemento de «Qué toca ahora», con sus acciones: formularios y enlaces, sin JavaScript. */
-function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: number; zona: string }) {
+function ElementoCola({ e, demas, ahora_s, zona }: { e: ElementoQueToca; demas: boolean; ahora_s: number; zona: string }) {
   const t = e.tarea;
   return (
-    <li className="que-toca" data-que-toca={e.tipo} data-gravedad={e.gravedad} data-clave={e.clave} data-tarea={t?.id}>
+    <li className={demas ? "que-toca que-toca-mas" : "que-toca"} data-que-toca={e.tipo} data-gravedad={e.gravedad} data-clave={e.clave} data-tarea={t?.id}>
       {t && t.mantenimiento === null ? (
         // La casilla de la tarea, delante, como en la lista de tareas.
         <form action={completar} className="que-toca-hecha">
@@ -797,7 +891,8 @@ function tendenciasDe(puntos: readonly PuntoReciente[], ahora_s: number): FilaCa
 }
 
 /**
- * Panel de inicio, como cuadro de mandos. Arriba lo urgente: con más de `UMBRAL_RESUMEN` cajas,
+ * Panel de inicio, como cuadro de mandos. En el móvil, primero la tira con el estado de las cajas
+ * (`TiraDeCajas`) y «Qué toca ahora» con tres asuntos y «Ver los N». Arriba lo urgente: con más de `UMBRAL_RESUMEN` cajas,
  * la franja con cuántas hay en cada estado (cada cifra filtra la lista), y «Qué toca ahora», una
  * sola cola con las tareas que tocan y lo que pasa en las cajas, cada cosa una vez y como mucho
  * `MAXIMO_QUE_TOCA` (el resto, tras «ver todo»). Debajo, las cajas con su estado en vivo, por
@@ -853,7 +948,9 @@ export async function PanelInicio({
   // Cuántas cosas de cada caja hay en la cola (sin tareas): la tesela solo dice cuántas.
   const enCola = (id: number) => cola.filter((e) => e.tipo !== "tarea" && e.caja?.id === id);
   // En el inicio, lo más urgente de la cola; el resto está en /tareas y en el centro de alertas.
-  const recortada = recortarQueToca(cola);
+  // Con «Ver los N» (el enlace del móvil), entera.
+  const colaEntera = parametros[PARAMETRO_COLA] === COLA_ENTERA;
+  const recortada = recortarQueToca(cola, colaEntera ? cola.length : undefined);
   const resto = textoResto(recortada.resto);
 
   // Las cajas con su estado general y su estado del resumen: por él se cuentan, se filtran y se ordenan.
@@ -863,6 +960,7 @@ export async function PanelInicio({
     return { ...c, suyas, general, resumen: estadoResumen(general, c.conexion) };
   });
   const cuenta = contarEstados(conEstado);
+  const tira = tiraCajas(conEstado.map(cajaTira));
   const zonas = listarZonas();
   const filtro = leerFiltroEstado(parametros[PARAMETRO_ESTADO]);
   const grupos = gruposInicio(conEstado, zonas, filtro);
@@ -1141,6 +1239,8 @@ export async function PanelInicio({
 
       {muchas ? <ResumenEstados cuenta={cuenta} total={cajas.length} filtro={filtro} parametros={parametros} /> : null}
 
+      {cajas.length > 0 ? <TiraDeCajas tira={tira} /> : null}
+
       {/* Sin cajas, los primeros pasos son lo primero; con ellas, van debajo de «Qué toca ahora». */}
       {conPrimerosPasos && cajas.length === 0 ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
 
@@ -1180,8 +1280,19 @@ export async function PanelInicio({
               {cola.length === 0 ? (
                 <EstadoVacio data-nada-que-toca>Nada que hacer ahora: ni tareas para hoy ni alertas activas.</EstadoVacio>
               ) : (
-                <ColaQueToca cola={recortada.visibles} ahora_s={ahora_s} zona={zona} />
+                <ColaQueToca cola={recortada.visibles} enMovil={colaEntera ? cola.length : MAXIMO_QUE_TOCA_MOVIL} ahora_s={ahora_s} zona={zona} />
               )}
+              {colaEntera || cola.length > MAXIMO_QUE_TOCA_MOVIL ? (
+                <p className={colaEntera ? "que-toca-ver" : "que-toca-ver que-toca-ver-todos"}>
+                  <Link
+                    href={hrefInicio(rutaInicio(), parametros, { [PARAMETRO_COLA]: colaEntera ? null : COLA_ENTERA }, "que-toca")}
+                    scroll={false}
+                    data-ver-cola={colaEntera ? "menos" : "entera"}
+                  >
+                    {colaEntera ? "Ver solo lo más urgente" : `Ver los ${cola.length}`}
+                  </Link>
+                </p>
+              ) : null}
               {resto ? (
                 // Lo que no cabe en el inicio: las tareas siguen en su página y lo de las cajas, en el centro de alertas.
                 <p className="que-toca-resto meta" data-que-toca-resto={cola.length - recortada.visibles.length}>

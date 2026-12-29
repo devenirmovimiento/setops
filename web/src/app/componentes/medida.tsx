@@ -238,7 +238,9 @@ export function Medida({
  * su unidad, hacia dónde va (solo la flecha; la palabra, para lectores) y debajo el mismo
  * indicador de franja que la tesela. Fuera de consigna, la forma (▼ ▲) delante de la cifra y
  * su color de aviso; el texto entero («Humedad: 85,4 %, por debajo…») lo lleva el indicador.
- * Sin tesela, sin rótulo (lo pone la columna) y sin objetivo: una línea y media por caja.
+ * Sin tesela, sin rótulo (lo pone la columna) y sin objetivo: una línea y media por caja. Con
+ * `conFranja={false}` (la tira del inicio en el móvil), solo la cifra, y el nombre de la
+ * magnitud y su estado van en texto para el lector.
  */
 export function MedidaFila({
   magnitud,
@@ -249,6 +251,7 @@ export function MedidaFila({
   consignas,
   tendencia,
   vivo = false,
+  conFranja = true,
 }: {
   magnitud: Magnitud;
   /** El nombre de la magnitud, para el texto del indicador. */
@@ -259,13 +262,15 @@ export function MedidaFila({
   consignas?: Consignas | null;
   tendencia?: Tendencia | null;
   vivo?: boolean;
+  conFranja?: boolean;
 }) {
   const leido = valor !== null && Number.isFinite(valor) ? valor : null;
   const estado = estadoMedida(magnitud, leido, consignas);
-  const indicador = indicadorFranja(magnitud, titulo, leido, unidad, decimales, consignas);
+  const indicador = conFranja ? indicadorFranja(magnitud, titulo, leido, unidad, decimales, consignas) : null;
   const fuera = estado === "por debajo" || estado === "por encima";
   return (
     <div className="medida-fila" data-medida-fila={magnitud} data-frente={estado ?? undefined}>
+      {conFranja ? null : <span className="solo-lector">{titulo}: </span>}
       <span className="medida-fila-valor">
         {fuera ? (
           <span className="forma-estado" data-forma aria-hidden="true">
@@ -277,6 +282,7 @@ export function MedidaFila({
         {tendencia && leido !== null ? <TendenciaMedida tendencia={tendencia} unidad={unidad} decimales={decimales} soloFlecha /> : null}
       </span>
       {indicador ? <IndicadorFranja indicador={indicador} estado={estado} tamano="compacta" /> : leido === null ? <span className="solo-lector">sin datos</span> : null}
+      {!conFranja && fuera ? <span className="solo-lector">, {estado}</span> : null}
     </div>
   );
 }

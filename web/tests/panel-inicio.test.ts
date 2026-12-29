@@ -13,6 +13,8 @@ const compartida = vi.hoisted(() => ({
   cacheadas: [] as Map<unknown, unknown>[],
   // Las cajas que el recolector da por desconectadas, con su último estado.
   desconectadas: new Map<number, unknown>(),
+  // Las que responden, con su estado y sus consignas.
+  conectadas: new Map<number, { estado: unknown; consignas: unknown }>(),
 }));
 // `cache()` de React solo guarda en el servidor de Next: aquí, una vez por «petición» (se
 // vacía en cada test), para que la vista que carga el panel llegue a sus secciones.
@@ -52,14 +54,14 @@ vi.mock("@/lib/recolector", () => ({
     instantanea: async (estacion: { id: number }) => ({
       vivo: {
         estacionId: estacion.id,
-        estado: compartida.desconectadas.get(estacion.id) ?? null,
-        consignas: null,
+        estado: compartida.conectadas.get(estacion.id)?.estado ?? compartida.desconectadas.get(estacion.id) ?? null,
+        consignas: compartida.conectadas.get(estacion.id)?.consignas ?? null,
         ultimaRespuesta: null,
         consignasLeidas: null,
         ultimoIntento: null,
         error: null,
       },
-      conexion: compartida.desconectadas.has(estacion.id) ? "desconectada" : "comprobando",
+      conexion: compartida.conectadas.has(estacion.id) ? "conectada" : compartida.desconectadas.has(estacion.id) ? "desconectada" : "comprobando",
       avisos: [],
       ahora: Date.now(),
     }),
@@ -67,7 +69,7 @@ vi.mock("@/lib/recolector", () => ({
 }));
 
 import { abrirBaseDeDatos } from "@/lib/db";
-import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
+import { CONSIGNAS, ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import type { DatosCaja } from "@/app/panel-inicio";
 import { createElement } from "react";
@@ -117,6 +119,7 @@ beforeEach(() => {
   compartida.db = db;
   compartida.url = "/";
   compartida.desconectadas.clear();
+  compartida.conectadas.clear();
   for (const m of compartida.cacheadas) m.clear();
   caja1 = estacion("caja1", "aa:aa:aa:aa:aa:01");
   caja2 = estacion("caja2", "aa:aa:aa:aa:aa:02");
@@ -325,6 +328,44 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(cola).toContain("Y 3 más: 3 tareas.");
     expect(cola).toMatch(/href="\/tareas"[^>]*>Ver todas las tareas/);
     expect(cola).not.toContain("Ver todas las alertas");
+  });
+
+  it("la tira del móvil: una línea por caja que lleva a su «Ahora», con lo que está fuera de consigna en forma y palabra", async () => {
+    const linea = (html: string, id: number) => new RegExp(`<a[^>]*data-tira-caja="${id}"[\\s\\S]*?</a>`).exec(html)?.[0] ?? "";
+    const caja3 = estacion("caja3", "aa:aa:aa:aa:aa:03");
+    const con = (humedad_pct: number) => ({ estado: { ...ESTADO, control: { ...ESTADO.control, humedad_pct } }, consignas: CONSIGNAS });
+    compartida.conectadas.set(caja1, con(CONSIGNAS.humedad.objetivo_pct));
+    compartida.conectadas.set(caja2, con(41.5));
+    compartida.desconectadas.set(caja3, { ...ESTADO, control: { humedad_pct: 88.8, co2_ppm: 777, temperatura_c: 19.9 } });
+    const html = await pintar();
+    expect(html).toContain('data-tira-cajas="3"');
+    expect(html.indexOf("data-tira-cajas")).toBeLessThan(html.indexOf('id="que-toca"'));
+
+    expect(linea(html, caja1)).toContain(`href="/estaciones/${caja1}"`);
+    expect(linea(html, caja1)).toContain("En orden");
+    expect(linea(html, caja2)).toContain("data-fuera-de-consigna");
+    expect(linea(html, caja2)).toMatch(/▼[\s\S]*41,5[\s\S]*por debajo/);
+    // La que no responde: lo dice, y ninguna cifra de su último estado.
+    expect(linea(html, caja3)).toContain("No responde");
+    expect(linea(html, caja3)).not.toMatch(/88,8|777|19,9/);
+    expect(linea(html, caja3).match(/—/g)).toHaveLength(3);
+    // Dentro de la línea no hay otro enlace ni un botón.
+    expect(linea(html, caja2).match(/<a |<button/g)).toHaveLength(1);
+  });
+
+  it("«Ver los N» enseña la cola entera, sin JavaScript, y se vuelve a lo urgente", async () => {
+    const { default: Panel } = await import("@/app/page");
+    const con = async (parametros: Record<string, string>) => renderToStaticMarkup(await Panel({ searchParams: Promise.resolve(parametros) }));
+    const hoy = inicioDelDia(ahora(), zonaHoraria());
+    for (let i = 0; i < 3; i++) tarea(`Tarea ${i}`, hoy, { cultivo: lote });
+    expect(await con({})).not.toContain("data-ver-cola");
+    for (let i = 3; i < 9; i++) tarea(`Tarea ${i}`, hoy, { cultivo: lote });
+    const corta = seccion(await con({}), "que-toca");
+    expect(corta).toMatch(/href="\/\?cola=entera#que-toca"[^>]*>Ver los 9</);
+    const entera = seccion(await con({ cola: "entera" }), "que-toca");
+    expect(entera.match(/data-que-toca="/g)).toHaveLength(9);
+    expect(entera).not.toContain("data-que-toca-resto");
+    expect(entera).toMatch(/href="\/#que-toca"[^>]*>Ver solo lo más urgente</);
   });
 
   it("con pocas cajas, las tarjetas de siempre: sin franja de resumen ni conmutador, y la que pide atención primero", async () => {

@@ -116,6 +116,119 @@
   }
 }
 
+/* La tira de cajas (`TiraDeCajas`), solo en el móvil: una línea por caja, entera un enlace a su
+   «Ahora», con el nombre y el estado a la izquierda y las tres cifras en columnas alineadas entre
+   cajas. Lo que está fuera de consigna, con el fondo del aviso además de su forma (▼ ▲). */
+.tira-cajas {
+  display: none;
+}
+
+@media (width <= 40rem) {
+  .tira-cajas {
+    display: grid;
+    background: var(--superficie-papel);
+    border: var(--grosor-fino) solid var(--borde-sutil);
+    border-radius: var(--radio);
+    overflow: hidden;
+  }
+
+  .tira-cajas-lista {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    column-gap: var(--espacio-2);
+  }
+
+  .tira-cajas-lista > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .tira-cajas-lista > li + li,
+  .tira-cajas-lista + .tira-cajas-resto {
+    border-top: var(--grosor-fino) solid var(--borde-sutil);
+  }
+}
+
+.tira-caja {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: var(--toque-min);
+  padding: var(--espacio-1) var(--espacio-4);
+  color: var(--texto);
+  font-size: var(--letra-pequena);
+  text-decoration: none;
+}
+
+.tira-caja[data-nivel="grave"] {
+  background: var(--peligro-fondo);
+}
+
+/* El foco, por dentro: la tira recorta lo que sale de sus esquinas. */
+.tira-caja:focus-visible,
+.tira-cajas-resto:focus-visible {
+  outline-offset: calc(-1 * var(--grosor-medio));
+}
+
+.tira-caja-quien {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  font-size: var(--letra-minima);
+  line-height: var(--interlinea-compacta);
+}
+
+.tira-caja-nombre {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--letra-base);
+  font-weight: var(--peso-medio);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tira-caja [data-medida-fila] {
+  justify-items: end;
+  padding: var(--espacio-1) var(--espacio-2);
+  border-radius: var(--radio-pequeno);
+}
+
+.tira-caja [data-medida-fila]:is([data-frente="por debajo"], [data-frente="por encima"]) {
+  background: var(--aviso-fondo);
+}
+
+.tira-cajas-resto {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque-min);
+  padding-inline: var(--espacio-4);
+  font-size: var(--letra-pequena);
+}
+
+/* «Qué toca ahora» en el móvil: los tres más urgentes y «Ver los N», que pide la cola entera
+   (`?cola=entera`) y sustituye a la cuenta de lo que no cabe. En ancho no cambia nada. */
+.que-toca-ver {
+  margin: 0;
+}
+
+.que-toca-ver a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque-min);
+}
+
+.que-toca-ver-todos {
+  display: none;
+}
+
+@media (width <= 40rem) {
+  .que-toca-ver-todos {
+    display: block;
+  }
+}
+
 /* Lo que no cabe en «Qué toca ahora» (el inicio enseña lo más urgente): cuánto queda y dónde verlo. */
 .que-toca-resto {
   display: flex;
@@ -453,6 +566,17 @@
 
 .que-toca:last-child {
   border-bottom: 0;
+}
+
+@media (width <= 40rem) {
+  .que-toca-mas,
+  .que-toca-ver-todos + .que-toca-resto {
+    display: none;
+  }
+
+  .que-toca:has(+ .que-toca-mas) {
+    border-bottom: 0;
+  }
 }
 
 /* Lo grave, con el fondo y el borde del tono de peligro (como un aviso de peligro), no solo con

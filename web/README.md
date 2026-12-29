@@ -1363,7 +1363,16 @@ recuentos y en esa cola. El resumen de la mañana de los canales de aviso tiene 
 (`componerResumenDia`, con `MAXIMO_FASES` y `MAXIMO_CAJAS_FUERA`). Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin
 alertas activas · 2 plazas libres»). En el móvil no sale ninguna de las dos.
 
-**Lo urgente va arriba**: lo primero del panel es «Qué toca ahora» (abajo), con seis cosas como
+**En el móvil, primero cómo están las cajas** (`TiraDeCajas`, `tiraCajas` en `src/lib/inicio.ts`;
+hasta 40rem de ventana): una línea por caja con su nombre, su estado general y sus tres medidas
+en cifras, que lleva entera a su «Ahora». La medida fuera de consigna va con su forma (▼ ▲) y el
+fondo del aviso; una caja que no responde lleva rayas, no su última lectura. Van por gravedad y,
+con más de seis cajas (`UMBRAL_TIRA`), solo las tres primeras (`MAXIMO_TIRA`) que piden atención o
+tienen una medida fuera de consigna, y «y 5 por mirar · 22 en orden (19 fuera de consigna)».
+Debajo, «Qué toca ahora» enseña los tres asuntos más urgentes (`MAXIMO_QUE_TOCA_MOVIL`) y «Ver los
+N», un enlace (`?cola=entera`) que pinta la cola entera. En ancho no sale ni una cosa ni la otra.
+
+**Lo urgente va arriba**: en ancho, lo primero del panel es «Qué toca ahora» (abajo), con seis cosas como
 mucho, y debajo las cajas. Con más de cuatro cajas, entre la cabecera y la cola va además la
 franja de estados («Con muchas cajas», abajo).
 
