@@ -117,6 +117,51 @@ section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not(
   font-size: var(--letra-base);
 }
 
+/* La ayuda única de un grupo o de una página (`ayuda-bloque.tsx`): la misma ventana, más
+   ancha porque lleva el texto entero; si no cabe ni encima ni debajo del «?», se desplaza. */
+.ayuda-desplegada.ayuda-bloque {
+  max-width: min(32rem, 90vw);
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: start;
+}
+
+.ayuda-bloque p {
+  margin: 0;
+}
+
+@supports (position-area: bottom) {
+  .ayuda-desplegada.ayuda-bloque {
+    position-area: bottom span-all;
+    position-try-order: most-height;
+  }
+}
+
+/* En las vistas con las explicaciones abiertas, sin «?»: el texto, en su sitio y sin caja. */
+:root:not([data-explicaciones="plegadas"]) .ayuda-bloque-interruptor {
+  display: none;
+}
+
+:root:not([data-explicaciones="plegadas"]) .ayuda-desplegada.ayuda-bloque {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  width: auto;
+  height: auto;
+  max-width: var(--ancho-lectura);
+  margin: var(--espacio-3) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto-secundario);
+  box-shadow: none;
+}
+
+:root:not([data-explicaciones="plegadas"]) .ayuda-bloque > .ayuda-desplegada-titulo {
+  display: none;
+}
+
 /* Primeros pasos de la portada: una lista con su estado en palabra y en forma. */
 .primeros-pasos {
   max-width: var(--ancho-lectura);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import Link from "@/app/componentes/enlace";
 import { NoDisponible, Seccion } from "@/app/componentes/compartidos";
 import { EnLinea } from "@/app/componentes/en-linea";
@@ -36,19 +37,27 @@ export default async function Novedades() {
   await cargarVista();
   const novedades = leerNovedades();
   marcarNovedadesVistas(novedades.huella);
+  const cabecera = ayudaDePagina({
+    titulo: "Novedades",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
+        <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         ancho="lectura"
         titulo={TITULO_REFERENCIA}
         pestanas={SUBSECCIONES_REFERENCIA}
         actual="novedades"
         etiqueta="Subsecciones de Referencia"
       />
-      <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Lo que ha cambiado en la web en las últimas versiones, de lo más nuevo a lo más antiguo. Esta es la versión{" "}
-          <strong data-version-web>{VERSION_WEB}</strong>. Lo del firmware de las estaciones va aparte, en su «Firmware».
-        </p>} />
+      <Seccion id="intro" titulo="Sobre las novedades" tituloSoloLector ayuda={cabecera.ayuda} />
       {novedades.huella === null ? (
         <NoDisponible data-sin-changelog>
           Esta instalación no trae la lista de cambios (CHANGELOG.md): la web la busca en su carpeta, en la de arriba o

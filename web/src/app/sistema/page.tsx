@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { textoEstadoAlertas } from "@/lib/navegacion";
@@ -142,9 +143,20 @@ export default async function Sistema({
   }));
   const definidas = variables.filter((v) => !v.ahora.startsWith("Sin definir")).length;
 
+  const cabecera = ayudaDePagina({
+    titulo: "Los ajustes",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Los ajustes de la web, cada uno con cómo está ahora; cada grupo se guarda por separado. Lo que solo se cambia
+        al desplegar la web está al final, en «Solo desde el despliegue».
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="sistema"
@@ -152,10 +164,8 @@ export default async function Sistema({
       />
       <RedirigirAncla destinos={ANCLAS_MOVIDAS} />
       <AbrirPlegada />
-      <Seccion id="intro" titulo="Sobre los ajustes" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Los ajustes de la web, cada uno con cómo está ahora; cada grupo se guarda por separado. Lo que solo se cambia
-          al desplegar la web está al final, en «Solo desde el despliegue».
-        </p>} />
+      {/* Sin datos: con la explicación junto al título, la sección quedaría vacía y dejaría un hueco. */}
+      {cabecera.ayuda ? <Seccion id="intro" titulo="Sobre los ajustes" tituloSoloLector ayuda={cabecera.ayuda} /> : null}
 
       <ConIndice entradas={GRUPOS_AJUSTES} etiqueta="Grupos de ajustes" rejilla data-secciones-sistema>
         {grupo(

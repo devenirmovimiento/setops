@@ -1,4 +1,5 @@
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
@@ -50,7 +51,6 @@ import { FichaEspecie } from "./ficha-especie";
 import { FormularioEspecie, ImportarEspecies } from "./formulario-especie";
 import { ImportarReceta } from "./importar-receta";
 import { TAMANO_MAXIMO_ARCHIVO_RECETA, nombreArchivoReceta, rutaDescargaReceta } from "@/lib/recetas-archivo";
-import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Plegable } from "@/app/componentes/plegable";
@@ -411,11 +411,23 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     );
   };
 
+  const cabecera = ayudaDePagina({
+    titulo: "Especies y recetas",
+    termino: { clave: "receta" },
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas, con la especie que les
+        pongas. Para adaptar una receta, «Crear una receta a partir de esta» y edita la copia; para adaptar una especie,
+        «Duplicar como propia». Las recetas que no son de ninguna van al final, en «Recetas sin especie».
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
         titulo={TITULO_CULTIVOS}
-        junto={<AyudaTermino clave="receta" />}
+        junto={cabecera.junto}
         acciones={
           <span className="botones-panel">
             <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_IMPORTAR}>
@@ -432,11 +444,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       />
       <AbrirPlegada />
 
-      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas, con la especie que les
-          pongas. Para adaptar una receta, «Crear una receta a partir de esta» y edita la copia; para adaptar una especie,
-          «Duplicar como propia». Las recetas que no son de ninguna van al final, en «Recetas sin especie».
-        </p>}>
+      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={cabecera.ayuda}>
         <nav aria-label="Índice de especies" className="indice-especies">
           <ul>
             {catalogo.map((e) => (

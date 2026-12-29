@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Una sola ayuda por bloque en consignas y perfiles.** «Humedad relativa», «Temperatura», «CO₂» y «Renovación de
+  aire» llevan un único «?» junto al título, con cómo regulan y sus términos del glosario; ya no está la línea «Cómo
+  regula». En Gráficas, Rendimiento, Especies y recetas, Sistema, el diario y Referencia, «Cómo funciona» va en un «?»
+  junto al título de la página.
 - (web) **La cabecera de una estación ya no repite las pestañas.** Se van los botones «Consignas», «Instalación» y
   «Mantenimiento»; las consignas se abren con «Cambiar consignas», bajo las medidas de «Ahora». «Editar vista» y
   «Pausar la actualización» pasan al «⋯» en todas las páginas y anchos, como en el móvil. El estado, la conexión y la
