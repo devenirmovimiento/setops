@@ -326,6 +326,17 @@ html[data-demo] main :target {
     flex: none;
   }
 
+  /* La actualización en pausa (componentes/auto-refresco.tsx) lo dice en una línea propia bajo
+     el título: ahí la fila del título sí se parte. */
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-titulo:has(> [data-en-pausa]) {
+    flex-wrap: wrap;
+  }
+
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-titulo > [data-en-pausa] {
+    flex-basis: 100%;
+    order: 1;
+  }
+
   .cabecera-seccion:not(.no-pegada) .boton-mas-cabecera {
     display: inline-flex;
     flex: none;

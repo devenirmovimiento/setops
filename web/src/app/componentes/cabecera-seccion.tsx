@@ -126,7 +126,7 @@ export function CabeceraSeccion({
       {...datos}
     >
       <div className="cabecera-seccion-fila">
-        <div className="cabecera-seccion-titulo">
+        <div className="cabecera-seccion-titulo" data-cabecera-titulo>
           <Titulo>{titulo}</Titulo>
           {junto}
         </div>

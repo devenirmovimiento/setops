@@ -338,6 +338,55 @@ describe("el «⋯» de la cabecera en el móvil", () => {
   });
 });
 
+describe("la pausa de la actualización en el móvil", () => {
+  for (const [nombre, ruta] of [
+    ["una estación", () => `/estaciones/${primerId("SELECT id FROM estaciones ORDER BY id")}`],
+    ["Estaciones", () => "/estaciones"],
+    ["Actividad", () => "/actividad"],
+    ["el inicio", () => "/inicio"],
+  ] as const) {
+    it.skipIf(!navegador)(`en ${nombre} se pausa desde el «⋯» y se reanuda junto al título, con texto`, async () => {
+      // Un contexto propio: la pausa se guarda en localStorage y no debe quedar para las demás.
+      const propio = await navegador!.newContext({ viewport: { width: ANCHO, height: ALTO }, hasTouch: true, isMobile: true });
+      const p = await propio.newPage();
+      try {
+        await p.goto(`${e.url}${ruta()}`, { waitUntil: "load" });
+        const titulo = p.locator("[data-cabecera-titulo]");
+        const acciones = p.locator("[data-cabecera-acciones]");
+        const pausar = acciones.getByRole("button", { name: "Pausar la actualización" });
+        const reanudar = titulo.getByRole("button", { name: "Actualización en pausa · Reanudar" });
+        // Junto al título, ningún botón de pausa: en las páginas con el refresco ahí, solo el punto.
+        expect(await titulo.getByRole("button", { name: /pausa|actualizaci/i }).count()).toBe(0);
+        // Un solo punto: en una estación, el de su insignia de conexión; donde no la hay, el del refresco.
+        if (nombre === "una estación") {
+          expect(await titulo.locator("[data-conexion]").isVisible()).toBe(true);
+          expect(await titulo.locator("[data-punto]").isVisible()).toBe(false);
+        } else if (nombre !== "el inicio") expect(await titulo.locator("[data-punto]").isVisible()).toBe(true);
+
+        // Se reintenta: hasta que la página se hidrata, el botón no está o no hace nada.
+        await expect
+          .poll(async () => {
+            if (!(await acciones.isVisible())) await p.locator("[data-mas-cabecera]").click();
+            return pausar.isVisible();
+          })
+          .toBe(true);
+        await pausar.click();
+        // El «⋯» se cierra y la pausa se ve sin abrir nada.
+        await expect.poll(() => acciones.isVisible()).toBe(false);
+        expect(await reanudar.isVisible()).toBe(true);
+        expect((await medir(p, TOQUE)).pequenos).toEqual([]);
+        expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ANCHO);
+
+        await reanudar.click();
+        await expect.poll(() => reanudar.count()).toBe(0);
+        expect(await p.evaluate(() => localStorage.getItem("setops:refresco-pausado"))).toBeNull();
+      } finally {
+        await propio.close();
+      }
+    });
+  }
+});
+
 describe("deslizar el dedo para pasar de subsección", () => {
   /** Un gesto de un dedo de `desde` a `hasta` (x), a la altura `y`, en unos pasos rápidos. */
   async function deslizar(p: Page, desde: number, hasta: number, y: number, dy = 0) {
