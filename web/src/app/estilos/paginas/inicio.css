@@ -18,18 +18,59 @@
 }
 
 /* El resumen del día, encima de la línea de recuentos: con el color y el tamaño del texto, que
-   es lo primero que se lee del panel. */
+   es lo primero que se lee del panel. Una línea por asunto, con su icono, en dos grupos: uno al
+   lado del otro si caben, para que «Qué toca ahora» no baje. */
 .resumen-dia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-3) var(--espacio-7);
+  margin-bottom: var(--espacio-3);
   color: var(--texto);
   font-size: var(--letra-base);
-  margin-bottom: var(--espacio-1);
 }
 
-/* Es una lista de enlaces separados por punto y coma, no texto corrido: en un monitor ancho
-   usa el ancho de la página en vez de partirse en el de lectura con media cabecera vacía. */
-@container contenido (width >= 80rem) {
-  .cabecera-seccion-debajo .resumen-dia {
-    max-width: none;
+.resumen-dia-nada {
+  margin-bottom: var(--espacio-1);
+  color: var(--texto);
+  font-size: var(--letra-base);
+}
+
+.resumen-dia-rotulo {
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-medio);
+  color: var(--texto-secundario);
+}
+
+.resumen-dia-asunto {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--espacio-3);
+}
+
+.resumen-dia-icono {
+  display: grid;
+  margin-top: var(--espacio-1);
+  color: var(--texto-secundario);
+}
+
+@container contenido (width >= 56rem) {
+  .resumen-dia:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, max-content));
+  }
+}
+
+/* En una tablet, cada enlace con su zona táctil entera (--toque-min); en el móvil el resumen no
+   sale (estructura/cabecera-seccion.css). */
+@media (pointer: coarse) {
+  .resumen-dia-asunto {
+    align-items: center;
+  }
+
+  .resumen-dia-asunto a {
+    display: inline-block;
+    min-height: var(--toque-min);
+    align-content: center;
   }
 }
 
