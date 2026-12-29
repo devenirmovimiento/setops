@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.39.0 — 2026-12-29
+
+- Sin cambios propios de la app: en el móvil, el Panel empieza por las cajas y el calendario por hoy; y las
+  estaciones se ven en la barra lateral sin desplazarla.
+
 ## 0.38.0 — 2026-12-29
 
 - Opción nueva, **Acceso de los usuarios que no son administradores**: ninguno (de fábrica), ver o todo. El
