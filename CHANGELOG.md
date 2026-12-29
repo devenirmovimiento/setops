@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En Home Assistant, setops se puede compartir sin hacer administrador a nadie.** La app tiene una
+  opción nueva, «Acceso de los usuarios que no son administradores»: ninguno (de fábrica, como hasta ahora),
+  ver, para mirarlo todo sin cambiar nada y sin entrar en Sistema, o todo. Hace falta el Supervisor 2026.11 o
+  posterior.
 - (web) **Lo que se repite en la actividad ya no llena la pantalla.** En Actividad y en «Lo último» del Panel, los
   avisos seguidos de la misma causa y la misma caja salen en una fila («Calentador en tiempo máximo · caja3 ·
   6 veces, la última hace 23 min») que se despliega para ver cada uno con su hora, y «Marcar como visto» los marca

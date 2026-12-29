@@ -1,8 +1,8 @@
 "use client";
 
-// Guarda de la demo (src/lib/demo.ts), solo en modo demo: cancela antes de que salga cualquier
+// Guarda de la demo (src/lib/demo.ts) y de quien solo puede ver (src/lib/acceso.ts): cancela antes de que salga cualquier
 // envío de un formulario que escribiría (las acciones de servidor, que van por POST) y enseña
-// «En la demo no se puede modificar nada». Los formularios GET (buscar, filtros) siguen
+// «En la demo no se puede modificar nada», o que su usuario solo puede ver. Los formularios GET (buscar, filtros) siguen
 // funcionando. Las acciones que no van en un formulario (los arrastres) llaman a
 // `avisarSiDemo()` antes de llamar a la acción. Si algo se escapara, el proxy responde 403.
 //
@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { TEXTO_PEDIR_PERMISO, TEXTO_SOLO_VER, soloVerEnEstaPagina } from "@/lib/acceso";
 import { TEXTO_SOLO_LECTURA, demoEnEstaPagina } from "@/lib/demo";
 
 /** Evento con el que el resto de la web pide enseñar el aviso. */
@@ -32,9 +33,9 @@ export function envioQueEscribe(formulario: HTMLFormElement, boton: HTMLElement 
   return metodo !== "get" || accion.trim().toLowerCase().startsWith("javascript:");
 }
 
-/** En demo, enseña el aviso y devuelve `true` (quien llama no debe seguir); fuera, `false`. */
+/** En demo o si solo se puede ver, enseña el aviso y devuelve `true` (quien llama no debe seguir); fuera, `false`. */
 export function avisarSiDemo(): boolean {
-  if (!demoEnEstaPagina()) return false;
+  if (!demoEnEstaPagina() && !soloVerEnEstaPagina()) return false;
   window.dispatchEvent(new Event(EVENTO_AVISO));
   return true;
 }
@@ -45,7 +46,8 @@ function modalAbierto(): HTMLDialogElement | null {
   return modales.at(-1) ?? null;
 }
 
-export function GuardaDemo() {
+/** `soloVer`: no es la demo, sino un usuario de Home Assistant que solo puede ver. */
+export function GuardaDemo({ soloVer = false }: { soloVer?: boolean }) {
   const [visto, setVisto] = useState(0);
   // El modal en el que se pinta el aviso mientras siga abierto.
   const [modal, setModal] = useState<HTMLDialogElement | null>(null);
@@ -88,7 +90,7 @@ export function GuardaDemo() {
   const aviso =
     visto > 0 ? (
       <p className="aviso-demo" data-aviso-demo key={visto}>
-        {TEXTO_SOLO_LECTURA} Es una instancia de demostración.
+        {soloVer ? `${TEXTO_SOLO_VER} ${TEXTO_PEDIR_PERMISO}` : `${TEXTO_SOLO_LECTURA} Es una instancia de demostración.`}
       </p>
     ) : null;
   const enModal = modal !== null && modal.isConnected && modal.open && visto > 0;

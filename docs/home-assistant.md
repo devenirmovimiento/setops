@@ -126,8 +126,7 @@ la imagen `setops-web` sigue igual de estricta (`web/tests/cabeceras-seguridad.t
 
 ## Acceso
 
-Home Assistant solo pasa peticiones al panel con una sesión suya (por defecto, de un
-administrador: `panel_admin`), y el proxy solo acepta las del Supervisor: con `host_network`
+Home Assistant solo pasa peticiones al panel con una sesión suya, y el proxy solo acepta las del Supervisor: con `host_network`
 el puerto se comparte con el sistema, y sin ese filtro se podría entrar desde la LAN sin sesión.
 Con el puerto directo (`puerto_web`, arriba) hay además una entrada sin Home Assistant, que solo
 protege la contraseña propia. La contraseña propia de setops (`SETOPS_CLAVE`, opción `clave`) es
@@ -137,7 +136,27 @@ mismo formato que `crearValorSesion` de `src/lib/sesion.ts`, comprobado en los t
 por ahí solo llega quien ya tiene sesión de Home Assistant. Así la web (proxy, acciones de
 servidor y rutas) ve una sesión válida sin cambiar nada en ella. El puerto directo no la
 pone: allí se entra con la contraseña. Las cookies van con `path=/`, como la del tema y la
-vista. Las cabeceras `X-Remote-User-*` que manda el Supervisor no se usan.
+vista.
+
+### Usuarios que no son administradores
+
+La app lleva `panel_admin: false`: con `true` (lo de fábrica en Home Assistant) el Supervisor
+responde 403 a quien no administra, y una app no puede cambiarlo con una opción. Quién entra lo
+decide el proxy de ingress (`accesoDe` en `arrancar.mjs`) con `X-Remote-User-Groups`, que el
+Supervisor pone desde 2026.11 tras quitar la que mande el navegador: con `system-admin`, todo; sin
+él, lo que diga `acceso_usuarios`:
+
+- `ninguno` (de fábrica): 403 con una página que dice a quién pedírselo. Nada llega a Next. El
+  icono sale igual en su barra lateral: es lo que cuesta poder elegirlo.
+- `ver`: el proxy añade `X-Setops-Acceso: ver` (y quita la que venga del navegador). La web
+  (`src/lib/acceso.ts`) rechaza en `src/proxy.ts` todo lo que no sea GET o HEAD y, además, Sistema y
+  `/api/copia`, que enseñan el token de la API y la base entera; `exigirSesion()` lo repite en cada
+  acción. Tampoco cambia preferencias del dispositivo (el tema, la barra): van por POST.
+- `todo`: como un administrador.
+
+Sin la cabecera de grupos (Supervisor anterior, o Home Assistant arrancando) no se sabe quién es y
+se aplica la opción: con `ninguno`, la página lo explica. La cabecera interna solo quita permisos,
+así que falsearla fuera de Home Assistant no da nada.
 
 ### Puerto directo (`puerto_web`)
 
@@ -159,10 +178,8 @@ en otro equipo (Traefik, Coolify…) que publica la web con su dominio apuntando
   Docker también va sin contraseña por defecto, y porque negarse dejaría la opción a medias sin
   que se vea por qué en el panel (que sí funciona). La descripción de la opción lo pide.
 - **Cabeceras.** No pasan a Next las que solo pone Home Assistant (`X-Ingress-Path`,
-  `X-Forwarded-Prefix`, `X-Hass-Source`, `X-Remote-User-*`): por aquí cualquiera puede
-  mandarlas. La web no las usa para nada hoy (`src/proxy.ts` decide solo por la cookie de
-  sesión, el token de la API y la ruta), pero así no puede empezar a fiarse de ellas sin
-  querer. La IP de quien conecta va al final de `X-Forwarded-For`, como en cualquier proxy:
+  `X-Forwarded-Prefix`, `X-Hass-Source`, `X-Remote-User-*`) ni `X-Setops-Acceso`: por aquí cualquiera puede
+  mandarlas. La IP de quien conecta va al final de `X-Forwarded-For`, como en cualquier proxy:
   detrás de Traefik, el límite de intentos de contraseña cuenta por la IP del cliente que manda
   Traefik, igual que la imagen de Docker detrás de un proxy (con el tope global de 50 fallos
   por si alguien falsea la cabecera). `X-Forwarded-Proto` y `X-Forwarded-Host` pasan: con
@@ -222,6 +239,7 @@ pasa a las variables de la web (`entornoDeOpciones`):
 | `zona_horaria` | `SETOPS_TZ` (vacía: `TZ`, la del sistema, que pone el Supervisor) |
 | `retencion_dias` | `SETOPS_RETENCION_DIAS` (0: sin definir) |
 | `descubrir_estaciones` | `SETOPS_MDNS` |
+| `acceso_usuarios` | La usa el arranque, no pasa a variable (arriba, «Usuarios que no son administradores») |
 | `clave` | `SETOPS_CLAVE` |
 | `carpeta_copias` | `SETOPS_COPIAS_DIR`, solo dentro de `/share` o `/data` |
 | `mqtt` | Pedir el broker al Supervisor (`SETOPS_MQTT_*`); apagada, sin MQTT |

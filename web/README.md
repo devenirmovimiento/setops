@@ -5768,6 +5768,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/instrumentation.ts` | Arranque: migraciones, recolector, planificador, mantenimiento del histórico y descubrimiento |
 | `src/app/api/salud/` | `GET /api/salud` para el `HEALTHCHECK` |
 | `src/lib/api-v1.ts`, `src/lib/api-v1-acceso.ts`, `src/lib/metricas.ts`, `src/app/api/v1/` | API de lectura para integraciones y métricas de Prometheus ([`docs/api-web.md`](../docs/api-web.md)): respuestas sacadas del recolector y de SQLite, y su acceso con `SETOPS_API_TOKEN` o la sesión |
+| `src/lib/acceso.ts`, `acceso-servidor.ts` | Quien solo puede ver (usuarios de Home Assistant que no son administradores, [docs/home-assistant.md](../docs/home-assistant.md)): sin escribir, sin Sistema y sin la copia de la base |
 | `src/lib/sesion.ts`, `src/proxy.ts`, `src/app/entrar/` | Contraseña de acceso opcional (`SETOPS_CLAVE`): cookie de sesión, límite de intentos, comprobación de cada petición y página de entrada |
 | `Dockerfile`, `docker/`, `docker-compose.yml` | Imagen para un servidor y ejemplo de compose |
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |

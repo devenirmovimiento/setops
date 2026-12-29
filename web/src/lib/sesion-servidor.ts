@@ -3,6 +3,8 @@
 // acción cambia de ruta o el proxy no la cubre, sigue sin poder llamarse sin sesión.
 
 import { cookies } from "next/headers";
+import { TEXTO_SOLO_VER } from "./acceso";
+import { peticionSoloVer } from "./acceso-servidor";
 import { TEXTO_SOLO_LECTURA, modoDemo } from "./demo";
 import { COOKIE_SESION, claveConfigurada, sesionValida } from "./sesion";
 
@@ -18,8 +20,8 @@ export class SinSesion extends Error {
  * sea GET o HEAD; esto es la segunda capa, por si una acción llega por otro camino.
  */
 export class SoloLectura extends Error {
-  constructor() {
-    super(TEXTO_SOLO_LECTURA);
+  constructor(mensaje = TEXTO_SOLO_LECTURA) {
+    super(mensaje);
     this.name = "SoloLectura";
   }
 }
@@ -41,11 +43,12 @@ export async function haySesion(): Promise<boolean> {
 
 /**
  * Lanza `SinSesion` si hay contraseña configurada y la petición no trae una sesión válida, y
- * `SoloLectura` en modo demo. Toda acción de servidor que escribe empieza por aquí
+ * `SoloLectura` en modo demo o si quien la manda solo puede ver (src/lib/acceso.ts). Toda acción de servidor que escribe empieza por aquí
  * (tests/acciones-protegidas.test.ts lo comprueba).
  */
 export async function exigirSesion(): Promise<void> {
   rechazarEnDemo();
+  if (await peticionSoloVer()) throw new SoloLectura(TEXTO_SOLO_VER);
   if (!(await haySesion())) throw new SinSesion();
 }
 

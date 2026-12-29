@@ -76,7 +76,9 @@ export const TOPE_PARADA_MS = 10_000;
 /** La base que se importa al arrancar si existe (`importarBase`). */
 export const ARCHIVO_IMPORTAR = "/share/setops/importar.db";
 /** Opciones que usa el propio arranque, no la web: no pasan a variables. */
-export const OPCIONES_DEL_ARRANQUE = ["puerto_web", "mqtt"];
+export const OPCIONES_DEL_ARRANQUE = ["puerto_web", "mqtt", "acceso_usuarios"];
+/** Lo que puede hacer en setops quien no administra Home Assistant (opción `acceso_usuarios`). */
+export const ACCESOS = ["ninguno", "ver", "todo"];
 
 /** Variables que pone el arranque y que la opción `variables` no puede cambiar. */
 const RESERVADAS = new Set(["SETOPS_RUTA_BASE", "SETOPS_HOME_ASSISTANT", "SETOPS_DB", "SETOPS_DEMO_DB"]);
@@ -137,7 +139,14 @@ export function entornoDeOpciones(opciones, entorno = {}) {
     else avisos.push(`puerto_web ignorado: tiene que ser un puerto entre 1 y 65535 («${opciones.puerto_web}»).`);
   }
 
-  return { variables, avisos, mqtt, puertoWeb };
+  // Ante la duda, cerrado: setops maneja aparatos de verdad.
+  let accesoUsuarios = "ninguno";
+  if (ACCESOS.includes(opciones.acceso_usuarios)) accesoUsuarios = opciones.acceso_usuarios;
+  else if (opciones.acceso_usuarios !== undefined) {
+    avisos.push(`acceso_usuarios ignorado: tiene que ser ${ACCESOS.join(", ")} («${opciones.acceso_usuarios}»). Solo entran los administradores.`);
+  }
+
+  return { variables, avisos, mqtt, puertoWeb, accesoUsuarios };
 }
 
 /**
@@ -291,7 +300,9 @@ export const CABECERAS_DE_HOME_ASSISTANT = [
   "x-remote-user-id",
   "x-remote-user-name",
   "x-remote-user-display-name",
+  "x-remote-user-groups",
   "x-supervisor-token",
+  "x-setops-acceso",
 ];
 
 /**
@@ -309,15 +320,22 @@ export function cabecerasDirecto(cabeceras, ip) {
 
 /**
  * Un proxy hacia Next: `destino(url)` dice a dónde pasa cada petición (o a dónde redirigir),
- * `admitir(peticion)` si se atiende (si no, 403) y `cabeceras(peticion)` con qué cabeceras.
+ * `admitir(peticion)` si se atiende (si no, 403), `rechazo(peticion)` la página del 403 de quien
+ * no tiene acceso (o `null`) y `cabeceras(peticion)` con qué cabeceras.
  */
-function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = (p) => p.headers }) {
+function servidorProxy({ puertoNext, destino, admitir = () => true, rechazo = () => null, cabeceras = (p) => p.headers }) {
   /** Las respuestas abiertas del flujo de avisos: no acaban solas, `parar` las corta. */
   const flujos = new Set();
   const servidor = http.createServer((peticion, respuesta) => {
     if (!admitir(peticion)) {
       respuesta.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       respuesta.end("setops solo se abre desde Home Assistant.\n");
+      return;
+    }
+    const sinAcceso = rechazo(peticion);
+    if (sinAcceso) {
+      respuesta.writeHead(403, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      respuesta.end(sinAcceso);
       return;
     }
     const d = destino(peticion.url ?? "/");
@@ -393,13 +411,53 @@ export function cabecerasIngress(cabeceras, clave, ahora) {
   return { ...cabeceras, cookie: [...otras, `${COOKIE_SESION}=${valorSesion(clave, ahora)}`].join("; ") };
 }
 
+/** La cabecera con la que la web sabe que quien entra solo puede ver (src/lib/acceso.ts, `CABECERA_ACCESO`). */
+export const CABECERA_ACCESO = "x-setops-acceso";
+/** El grupo de los administradores de Home Assistant (el dueño también lo lleva). */
+const GRUPO_ADMINISTRADORES = "system-admin";
+
+/**
+ * Qué puede hacer quien manda esta petición de ingress: `todo`, `ver` o `ninguno`. Los grupos los
+ * pone el Supervisor (`X-Remote-User-Groups`, desde 2026.11) después de quitar los que mande el
+ * navegador. Sin ellos (un Supervisor anterior, o Home Assistant arrancando) no se sabe quién es, y
+ * vale lo que se haya dado a los que no administran.
+ */
+export function accesoDe(cabeceras, accesoUsuarios = "ninguno") {
+  const grupos = String(cabeceras["x-remote-user-groups"] ?? "").split(",").map((g) => g.trim());
+  return grupos.includes(GRUPO_ADMINISTRADORES) ? "todo" : accesoUsuarios;
+}
+
+/** Las cabeceras para Next con el acceso que decide este proxy, nunca el que mande el navegador. */
+export function conAcceso(cabeceras, acceso) {
+  const limpias = { ...cabeceras };
+  delete limpias[CABECERA_ACCESO];
+  if (acceso === "ver") limpias[CABECERA_ACCESO] = "ver";
+  return limpias;
+}
+
+/** Lo que ve quien no puede entrar. `sinGrupos`: el Supervisor no ha dicho quién es. */
+export function paginaSinAcceso(sinGrupos) {
+  const detalle = sinGrupos
+    ? "<p>Home Assistant no ha dicho a setops qué permisos tienes. Recarga la página en un minuto. Si administras Home Assistant y sigue igual, actualiza el Supervisor (2026.11 o posterior) en Ajustes › Sistema › Actualizaciones.</p>"
+    : "<p>Pide a quien administra Home Assistant que te dé acceso: en Ajustes › Apps › setops › Configuración, «Acceso de los usuarios que no son administradores».</p>";
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>Sin acceso · setops</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5">
+<main><h1>Tu usuario no tiene acceso a setops</h1>
+${detalle}</main>
+</body></html>
+`;
+}
+
 /** El proxy del puerto de ingress (punto 7 de arriba): solo el Supervisor. */
-export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR], clave = null }) {
+export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR], clave = null, accesoUsuarios = "ninguno" }) {
   return servidorProxy({
     puertoNext,
     destino: (url) => destinoIngress(url, entrada),
     admitir: (peticion) => clientes.includes(normalizarIp(peticion.socket.remoteAddress)),
-    cabeceras: (peticion) => cabecerasIngress(peticion.headers, clave),
+    rechazo: (peticion) => (accesoDe(peticion.headers, accesoUsuarios) === "ninguno" ? paginaSinAcceso(!peticion.headers["x-remote-user-groups"]) : null),
+    cabeceras: (peticion) => cabecerasIngress(conAcceso(peticion.headers, accesoDe(peticion.headers, accesoUsuarios)), clave),
   });
 }
 
@@ -609,7 +667,7 @@ async function principal() {
   process.on("SIGINT", () => alParar("SIGINT"));
 
   const opciones = existsSync(archivoOpciones) ? JSON.parse(readFileSync(archivoOpciones, "utf8")) : {};
-  const { variables, avisos, mqtt, puertoWeb } = entornoDeOpciones(opciones, entorno);
+  const { variables, avisos, mqtt, puertoWeb, accesoUsuarios } = entornoDeOpciones(opciones, entorno);
   for (const a of avisos) aviso(a);
   // Con la opción mqtt apagada no vale ni un broker que viniera en el entorno del contenedor.
   if (!mqtt) for (const nombre of Object.keys(entorno)) if (nombre.startsWith("SETOPS_MQTT_")) delete entorno[nombre];
@@ -646,7 +704,8 @@ async function principal() {
 
   const puertoNext = await puertoLibre();
   const clientes = (entorno.SETOPS_HA_CLIENTES ?? IP_SUPERVISOR).split(",").map((s) => s.trim()).filter(Boolean);
-  const servidor = servidorIngress({ entrada, puertoNext, clientes, clave: entorno.SETOPS_CLAVE || null });
+  const servidor = servidorIngress({ entrada, puertoNext, clientes, clave: entorno.SETOPS_CLAVE || null, accesoUsuarios });
+  log(`Usuarios de Home Assistant que no son administradores: ${{ ninguno: "sin acceso", ver: "solo ver", todo: "acceso completo" }[accesoUsuarios]}.`);
   await new Promise((resolver, rechazar) => {
     servidor.once("error", rechazar);
     servidor.listen(puerto, "0.0.0.0", resolver);

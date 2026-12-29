@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { afterAll } from "vitest";
+import { afterAll, vi } from "vitest";
 
 const global_ = globalThis as unknown as { __setopsDb?: DatabaseSync };
 
@@ -27,3 +27,7 @@ afterAll(() => {
   global_.__setopsDb = undefined;
   rmSync(carpeta, { recursive: true, force: true });
 });
+
+// Las acciones se llaman aquí fuera de una petición, donde no hay cabeceras que leer: nadie va en
+// «solo ver» (src/lib/acceso.ts). Lo prueba de verdad tests/solo-ver.test.ts.
+vi.mock("@/lib/acceso-servidor", () => ({ peticionSoloVer: async () => false }));
