@@ -67,10 +67,11 @@ const pintar = (nodo: ReactNode) => renderToStaticMarkup(createElement("div", nu
 const pagina = async (p: Record<string, string> = {}) => pintar(await Rapido({ searchParams: Promise.resolve(p) }));
 
 describe("acciones rápidas: lógica", () => {
-  it("hay seis acciones; «Rellené el depósito» solo si alguna caja tiene apuntado su depósito", () => {
-    expect(ACCIONES_RAPIDAS.map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "tarea", "compra", "pausa", "deposito"]);
-    expect(accionesDisponibles(false).map((a) => a.id)).not.toContain("deposito");
-    expect(accionesDisponibles(true).map((a) => a.id)).toContain("deposito");
+  it("hay ocho acciones; «Rellené el depósito» y «Encender la luz», solo si alguna caja tiene con qué", () => {
+    expect(ACCIONES_RAPIDAS.map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "tarea", "compra", "luz", "pausa", "deposito"]);
+    expect(accionesDisponibles(false, false).map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "tarea", "compra", "pausa"]);
+    expect(accionesDisponibles(false, true).map((a) => a.id)).toContain("luz");
+    expect(accionesDisponibles(true, false).map((a) => a.id)).toContain("deposito");
     expect(mantenimientosRapidos(true)[0]).toEqual({ tipo: "deposito", texto: "Rellené el depósito" });
     expect(mantenimientosRapidos(false).map((m) => m.tipo)).toEqual(["filtro", "discos", "limpieza"]);
   });
@@ -127,24 +128,27 @@ describe("acciones rápidas: lógica", () => {
 describe("botón de acción y navegación de abajo", () => {
   it("el botón es un enlace a /rapido (sin JavaScript) con el cultivo de la página, y la hoja lleva las acciones", () => {
     estado.ruta = "/cultivos/5";
-    const html = pintar(createElement(BotonAccionRapida, { hayDeposito: false }));
+    const html = pintar(createElement(BotonAccionRapida, { hayDeposito: false, hayLuces: false }));
     expect(html).toMatch(/<a href="\/rapido\?cultivo=5"[^>]*data-boton-accion/);
     expect(html).toMatch(/<dialog [^>]*aria-labelledby="titulo-hoja-acciones"/);
     for (const a of ["anotar", "foto", "cosecha", "tarea", "compra", "pausa"]) {
       expect(html).toContain(`href="/rapido?accion=${a}&amp;cultivo=5"`);
     }
     expect(html).not.toContain('data-accion="deposito"');
-    expect(pintar(createElement(BotonAccionRapida, { hayDeposito: true }))).toContain('data-accion="deposito"');
+    expect(html).not.toContain('data-accion="luz"');
+    const completa = pintar(createElement(BotonAccionRapida, { hayDeposito: true, hayLuces: true }));
+    expect(completa).toContain('data-accion="deposito"');
+    expect(completa).toContain('href="/rapido?accion=luz&amp;cultivo=5"');
     estado.ruta = "/rapido";
     // Ahí la lista ya es la página: el botón es el enlace a ella, marcado, y no abre la hoja.
-    const enRapido = pintar(createElement(BotonAccionRapida, { hayDeposito: true }));
+    const enRapido = pintar(createElement(BotonAccionRapida, { hayDeposito: true, hayLuces: true }));
     expect(enRapido).toMatch(/<a href="\/rapido"[^>]*aria-current="page"[^>]*data-boton-accion/);
     expect(enRapido).not.toContain("aria-haspopup");
   });
 
   it("cuatro destinos, el «+» en medio y «Más», que es la etiqueta de la casilla de la barra", () => {
     estado.ruta = "/tareas";
-    const html = pintar(createElement(NavegacionInferior, { hayDeposito: false, insigniaTareas: { texto: "2", etiqueta: "2 tareas: 2 para hoy", urgente: false } }));
+    const html = pintar(createElement(NavegacionInferior, { hayDeposito: false, hayLuces: false, insigniaTareas: { texto: "2", etiqueta: "2 tareas: 2 para hoy", urgente: false } }));
     expect([...html.matchAll(/data-destino="([^"]+)"/g)].map((m) => m[1])).toEqual(["panel", "tareas", "cultivos", "estaciones", "mas"]);
     // El «+» va dentro de la barra, entre Tareas y Cultivos.
     expect(html.indexOf("data-boton-accion")).toBeGreaterThan(html.indexOf('data-destino="tareas"'));

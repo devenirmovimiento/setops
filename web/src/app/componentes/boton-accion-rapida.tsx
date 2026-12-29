@@ -14,7 +14,7 @@ import Link from "./enlace";
 import { Boton } from "./boton";
 import { conRutaBase } from "@/lib/ruta-base";
 
-export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
+export function BotonAccionRapida({ hayDeposito, hayLuces }: { hayDeposito: boolean; hayLuces: boolean }) {
   const ruta = usePathname();
   const hoja = useRef<HTMLDialogElement>(null);
   const contexto = contextoDeRuta(ruta);
@@ -65,7 +65,7 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
             </form>
           </div>
           <ul className="lista-limpia pila">
-            {accionesDisponibles(hayDeposito).map((a) => (
+            {accionesDisponibles(hayDeposito, hayLuces).map((a) => (
               <li key={a.id}>
                 <Link
                   href={enlaceRapido(a.id, contexto)}

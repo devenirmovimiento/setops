@@ -43,6 +43,19 @@ export function luzDeEstacion(estacionId: number, db: DatabaseSync = dbCompartid
   }
 }
 
+/** De esas estaciones, las que se sabe que llevan luz: lee la base solo por las que no tienen estado en memoria. */
+export function estacionesConLuz(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Set<number> {
+  const r = recolector();
+  const sinEstado = estacionIds.filter((id) => !r.vivo(id)?.estado);
+  let fotos: ReturnType<typeof fotosVistas> = new Map();
+  try {
+    fotos = fotosVistas(sinEstado, db);
+  } catch {
+    // Sin poder leerlas, como si no se hubieran visto.
+  }
+  return new Set(estacionIds.filter((id) => llevaLuz(r.vivo(id)?.estado, fotos.get(id)) === true));
+}
+
 /** `piezasDeEstacion` de varias estaciones: lee la base solo por las que no tienen estado en memoria. */
 export function piezasDeEstaciones(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, PiezasCaja> {
   const r = recolector();
