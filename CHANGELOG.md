@@ -20,6 +20,7 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   índice que «Configuración», con la sección a la vista marcada. El esquema, los cambios, la corrección y el consumo van
   plegados con su resumen, y un enlace o el buscador los abre. En la tabla de salidas, el motivo va junto al estado
   («humedad baja»), como en «Ahora», y al tocarlo sale la explicación entera.
+- (web) **La contraseña que piden las luces a mano se ve al aparecer.** El campo ya no queda bajo la cabecera fija.
 
 ## Web 0.38.0 — 2026-12-29
 
