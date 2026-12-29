@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, el calendario empieza en hoy.** Los días pasados del mes en curso van plegados arriba («29 días
+  anteriores · 24 hechas, 4 vencidas»), igual que las fases terminadas, y lo vencido sin hacer se ve sin desplegar.
+  Los títulos de las fases salen siempre a la izquierda.
+
 ## Web 0.38.0 — 2026-12-29
 
 - (web) **En Home Assistant, setops se puede compartir sin hacer administrador a nadie.** La app tiene una

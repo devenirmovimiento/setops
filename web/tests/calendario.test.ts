@@ -22,7 +22,9 @@ import {
   leerDia,
   leerPeticionCalendario,
   periodoCalendario,
+  periodoEnCurso,
   repeticionesPrevistas,
+  textoDiasAnteriores,
   tituloPeriodo,
   type EventoCalendario,
 } from "@/lib/calendario";
@@ -549,6 +551,60 @@ describe("página /calendario", () => {
     expect(agenda).toMatch(/<span[^>]*>Cultivo: <\/span>/);
     const vacia = await pagina({ ver: "agenda", fecha: "2030-01-01" });
     expect(vacia).toContain("Nada con fecha en este periodo.");
+  });
+
+  it("la agenda del mes en curso empieza en hoy, con lo pasado plegado y lo vencido a la vista", async () => {
+    crearTarea({ tipo: "general", titulo: "Sin hacer", vence: dia("2026-10-19") }, ZONA, AHORA, db);
+    const hecha = crearTarea({ tipo: "general", titulo: "Ya hecha", vence: dia("2026-10-18") }, ZONA, AHORA, db);
+    completarTarea(hecha.id, ZONA, AHORA, db);
+    crearTarea({ tipo: "general", titulo: "Más adelante", vence: dia("2026-10-28") }, ZONA, AHORA, db);
+    programar(cultivo, dia("2026-10-05"), "Incubación", 7, "aplicada");
+    programar(cultivo, dia("2026-10-20"), "Fructificación", 7, "aplicada");
+    const agendaDe = (html: string) => html.slice(html.indexOf("data-agenda"));
+    const diasDe = (html: string) => [...html.matchAll(/<li data-dia="([^"]+)"/g)].map((m) => m[1]);
+    const html = agendaDe(await pagina());
+    const plegado = /<details[^>]*data-dias-anteriores[^>]*>.*?<\/details>/.exec(html)![0];
+    expect(plegado).not.toMatch(/<details[^>]* open/);
+    expect(plegado).toContain("23 días anteriores · 1 hecha, 1 vencida</summary>");
+    expect(diasDe(plegado).every((d) => d < "2026-10-21")).toBe(true);
+    expect(diasDe(plegado)).toContain("2026-10-18");
+    // Fuera de lo plegado: lo vencido con su fecha, y los días desde hoy (que sale aunque no tenga nada).
+    const fuera = html.replace(plegado, "");
+    expect(diasDe(fuera)[0]).toBe("2026-10-21");
+    expect(diasDe(fuera)).toContain("2026-10-28");
+    expect(fuera).toContain("Nada para hoy.");
+    expect(fuera).toMatch(/Vencidas sin hacer<\/h3>.*Sin hacer.*\(vencida, 19 oct\)/);
+    expect(fuera).not.toContain("Ya hecha");
+    // La fase terminada, plegada; la que sigue, a la vista.
+    const fases = /<details[^>]*data-fases-terminadas="1"[^>]*>.*?<\/details>/.exec(html)![0];
+    expect(fases).toContain("1 fase terminada</summary>");
+    expect(fases).toContain("Incubación");
+    expect(fases).not.toContain("Fructificación");
+    // Un mes pasado o futuro no pliega nada, aunque enseñe días de este.
+    for (const fecha of ["2026-09-01", "2026-11-01"]) {
+      const otro = agendaDe(await pagina({ fecha }));
+      expect(otro).not.toContain("data-dias-anteriores");
+      expect(otro).not.toContain("data-fases-terminadas");
+      expect(otro).not.toContain("data-vencidas-agenda");
+    }
+  });
+
+  it("el periodo en curso y el resumen de los días anteriores", () => {
+    expect(periodoEnCurso("mes", dia("2026-10-01"), AHORA, ZONA)).toBe(true);
+    expect(periodoEnCurso("mes", dia("2026-11-01"), AHORA, ZONA)).toBe(false);
+    expect(periodoEnCurso("agenda", dia("2026-09-30"), AHORA, ZONA)).toBe(false);
+    expect(periodoEnCurso("semana", dia("2026-10-25"), AHORA, ZONA)).toBe(true);
+    expect(periodoEnCurso("semana", dia("2026-10-26"), AHORA, ZONA)).toBe(false);
+    const de = (hechas: number, vencidas: number) => [
+      ...Array.from({ length: hechas }, () => ({ estado: "hecha" as const })),
+      ...Array.from({ length: vencidas }, () => ({ estado: "vencida" as const })),
+      { estado: "normal" as const },
+    ];
+    expect(textoDiasAnteriores(29, de(24, 4))).toBe("29 días anteriores · 24 hechas, 4 vencidas");
+    expect(textoDiasAnteriores(1, de(1, 0))).toBe("1 día anterior · 1 hecha, ninguna vencida");
+    expect(textoDiasAnteriores(3, de(0, 1))).toBe("3 días anteriores · 1 vencida");
+    expect(textoDiasAnteriores(3, de(0, 0))).toBe("3 días anteriores · sin tareas");
+    expect(textoDiasAnteriores(3, de(0, 0), false)).toBe("3 días anteriores");
   });
 
   it("los paneles: apuntar una tarea en el día pulsado y «Mover a» de una tarea", async () => {
