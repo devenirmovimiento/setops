@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.40.0 — 2026-12-30
+
+- Sin cambios propios de la app: Estaciones más corta en el móvil, gráficas que dicen de qué caja es cada límite,
+  Especies y recetas con buscador y las tareas vencidas en ámbar en toda la web.
+
 ## 0.39.0 — 2026-12-29
 
 - Sin cambios propios de la app: en el móvil, el Panel empieza por las cajas y el calendario por hoy; y las
