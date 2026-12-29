@@ -122,7 +122,6 @@ describe.skipIf(!navegador)("luces a mano", () => {
     await f.locator("summary").first().click();
     await f.getByLabel("Durante").selectOption({ label: "2 horas" });
     await f.getByLabel("Brillo").fill("35");
-    await f.getByLabel("Brillo").blur(); // con el foco en un campo no está la barra de abajo, y al volver taparía el botón
     expect(await f.locator('input[name="clave"]').count()).toBe(0);
     await f.locator('[data-luz-a-mano="luz_roja"] [data-opcion-luz="encendido"]').click();
     await f.locator('input[name="clave"]').waitFor();

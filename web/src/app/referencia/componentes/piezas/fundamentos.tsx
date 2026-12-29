@@ -253,6 +253,7 @@ export const OTROS_TOKENS: readonly (readonly [string, string])[] = [
   ["mov", "duración normal (algo que entra o sale: el panel, una pestaña, una tarjeta que se pliega)"],
   ["mov-destello", "lo que tarda en apagarse el destello de una lectura en vivo que cambia"],
   ["mov-pulso", "un latido del punto de «conectada»"],
+  ["mov-retenido", "la espera de un cambio que no debe ocurrir mientras se pulsa; se cancela al soltar"],
   ["curva", "curva de entrada de todas las transiciones (frena al llegar)"],
   ["curva-salida", "curva de lo que se va (acelera al irse)"],
 ];

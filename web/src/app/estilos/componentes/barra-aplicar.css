@@ -17,15 +17,26 @@
 }
 
 /* En pantallas sin barra lateral, encima de la navegación de abajo, que no tapa; con el teclado
-   en pantalla la navegación se oculta (acciones-rapidas.css) y la barra baja al borde. Dentro del
-   panel derecho, que tapa la navegación, al borde de su cuerpo. */
+   en pantalla la navegación se oculta (acciones-rapidas.css) y la barra baja al borde. Sube con el
+   mismo retraso con el que vuelve la navegación, y nunca mientras se pulsa: si no, «Aplicar» se
+   iría de debajo del dedo. Dentro del panel derecho, que tapa la navegación, al borde de su
+   cuerpo. */
 @media (width < 56rem) {
   body.con-barra .barra-aplicar[data-pendiente] {
     bottom: var(--alto-nav-inferior);
+    transition: bottom;
+    transition-delay: var(--mov);
+  }
+
+  body.con-barra:active .barra-aplicar[data-pendiente] {
+    bottom: 0;
+    transition: bottom;
+    transition-delay: var(--mov-retenido);
   }
 
   body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .barra-aplicar[data-pendiente] {
     bottom: 0;
+    transition: none;
   }
 }
 

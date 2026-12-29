@@ -52,7 +52,7 @@ function bloqueReducir(): string {
 describe("tokens de movimiento", () => {
   it("variables.css declara las duraciones y las curvas", () => {
     const variables = hoja("variables.css");
-    for (const token of ["--mov-rapido", "--mov", "--mov-destello", "--mov-pulso", "--curva", "--curva-salida"]) {
+    for (const token of ["--mov-rapido", "--mov", "--mov-destello", "--mov-pulso", "--mov-retenido", "--curva", "--curva-salida"]) {
       expect(variables, token).toMatch(new RegExp(`${token}:\\s*[^;]+;`));
     }
   });
