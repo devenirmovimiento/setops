@@ -176,7 +176,7 @@ export function Navegacion({
   // Con la barra recortada, la lista de cajas tiene su propio desplazamiento y ocupa justo lo
   // que deja libre lo demás: así lo que no son cajas (Gráficas, Reglas, Gestión) se ve sin
   // desplazar la barra, haya las alertas que haya. Se mide aquí porque depende de la ventana
-  // y de lo que lleve la barra (el selector de vista, el contador); con un mínimo de unas
+  // y de lo que lleve la barra (los cultivos, el contador); con un mínimo de unas
   // filas. Sin barra lateral (móvil) la lista va entera: la barra ya es una pantalla que se desplaza.
   useLayoutEffect(() => {
     const raiz = nav.current;
@@ -335,7 +335,8 @@ export function Navegacion({
         onDragOver={(ev) => seSuelta && encima(ev, e.id)}
         onDrop={(ev) => seSuelta && soltarEnEntrada(ev, grupo, e.id)}
       >
-        {/* `title`: con la barra plegada solo se ve el icono (o el distintivo de la estación o el cultivo). */}
+        {/* `title`: con la barra plegada solo se ve el icono (o el distintivo de la estación o el
+            cultivo), y desplegada el nombre de un cultivo se corta a una línea. */}
         <Link
           href={e.distintivo?.tipo === "caja" ? hrefEstacionEn(ruta, e.href) : e.href}
           aria-current={e.id === actual ? "page" : undefined}
@@ -354,7 +355,7 @@ export function Navegacion({
           ) : (
             <IconoNav entrada={e.id} />
           )}
-          <span className="texto-nav" data-texto-nav>
+          <span className={e.distintivo?.tipo === "especie" ? "texto-nav texto-nav-cultivo" : "texto-nav"} data-texto-nav>
             {e.texto}
           </span>
           {e.insignia ? (

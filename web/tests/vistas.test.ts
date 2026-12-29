@@ -192,6 +192,17 @@ describe("datos", () => {
 });
 
 describe("claves", () => {
+  it("la barra enseña el desplegable solo si hay vistas que elegir", () => {
+    const defecto = { tipo: "defecto" } as const;
+    const todo = { tipo: "todo" } as const;
+    const propia = { tipo: "propia" } as const;
+    expect(claves.hayVistasQueElegir([todo, defecto], defecto, 0)).toBe(false);
+    // Con algo oculto, «Todo» lo enseña; y desde «Todo» hay que poder volver.
+    expect(claves.hayVistasQueElegir([todo, defecto], defecto, 1)).toBe(true);
+    expect(claves.hayVistasQueElegir([todo, defecto], todo, 0)).toBe(true);
+    expect(claves.hayVistasQueElegir([todo, defecto, propia], defecto, 0)).toBe(true);
+  });
+
   it("el ámbito de una página es su patrón, sin lo concreto", () => {
     const casos: Record<string, string> = {
       "/": "inicio",

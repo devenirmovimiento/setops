@@ -1,10 +1,11 @@
 "use client";
 
-// El desplegable de la vista en la barra lateral (web/README.md, «Vistas»): qué vista usa
+// El desplegable de la vista, al pie de la barra lateral (web/README.md, «Vistas»): qué vista usa
 // este navegador y el enlace a «Gestionar vistas». Es un formulario GET a /vistas/usar, que
 // deja la cookie y vuelve a la página: funciona sin JavaScript (con el botón «Usar») y en la
 // demo. Con JavaScript cambia al elegir y el botón no hace falta. La página de vuelta se lee
-// aquí y no en el layout, que no se vuelve a pintar al cambiar de página.
+// aquí y no en el layout, que no se vuelve a pintar al cambiar de página. Sin nada que elegir
+// (`soloEnlace`, `hayVistasQueElegir` en src/lib/vistas-claves.ts) queda solo el enlace.
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useSyncExternalStore } from "react";
@@ -15,7 +16,17 @@ import { conRutaBase } from "@/lib/ruta-base";
 
 const nada = () => () => {};
 
-export function SelectorVista({ vistas, actual, volverInicial }: { vistas: readonly Pick<VistaGuardada, "id" | "nombre">[]; actual: number; volverInicial: string }) {
+export function SelectorVista({
+  vistas,
+  actual,
+  volverInicial,
+  soloEnlace = false,
+}: {
+  vistas: readonly Pick<VistaGuardada, "id" | "nombre">[];
+  actual: number;
+  volverInicial: string;
+  soloEnlace?: boolean;
+}) {
   const ruta = usePathname();
   const busqueda = useSearchParams();
   const id = useId();
@@ -27,6 +38,12 @@ export function SelectorVista({ vistas, actual, volverInicial }: { vistas: reado
   );
   const q = busqueda?.toString() ?? "";
   const volver = ruta ? `${ruta}${q ? `?${q}` : ""}` : volverInicial;
+  const gestionar = (
+    <Link href="/sistema/vistas" className="selector-vista-gestionar" data-gestionar-vistas>
+      Gestionar vistas
+    </Link>
+  );
+  if (soloEnlace) return <div className="selector-vista">{gestionar}</div>;
   return (
     <form method="get" action={conRutaBase("/vistas/usar")} className="selector-vista" data-selector-vista>
       <label htmlFor={id} className="selector-vista-etiqueta">
@@ -53,9 +70,7 @@ export function SelectorVista({ vistas, actual, volverInicial }: { vistas: reado
           </Boton>
         )}
       </div>
-      <Link href="/sistema/vistas" className="selector-vista-gestionar" data-gestionar-vistas>
-        Gestionar vistas
-      </Link>
+      {gestionar}
     </form>
   );
 }

@@ -2,8 +2,9 @@
    con su franja y las casillas de cada sección, pestaña y entrada de la barra, y lo oculto
    marcado mientras se edita. */
 
-/* El desplegable de la vista en la barra lateral. */
+/* El desplegable de la vista, al pie de la barra lateral: una fila entera para él. */
 .selector-vista {
+  width: 100%;
   display: grid;
   gap: var(--espacio-2);
 }
@@ -24,15 +25,8 @@
 }
 
 .selector-vista-gestionar {
+  justify-self: start;
   font-size: var(--letra-pequena);
-}
-
-/* Plegada, la barra solo lleva iconos: el desplegable se guarda, como los conmutadores del
-   pie. */
-@media (width >= 56rem) {
-  body.barra-plegada .selector-vista {
-    display: none;
-  }
 }
 
 /* La franja de «Editar vista», bajo el título de la página. */
@@ -186,18 +180,5 @@ li.vista-oculto > a {
   .franja-vista,
   .controles-vista {
     display: none;
-  }
-}
-
-/* Hasta 56rem (sin barra lateral): el desplegable de la vista va delante de la casilla del
-   menú y sale con «Más». */
-@media (width < 56rem) {
-  body.con-barra .selector-vista {
-    display: none;
-    flex-basis: 100%;
-  }
-
-  body.con-barra:has(.menu-casilla:checked) .selector-vista {
-    display: grid;
   }
 }
