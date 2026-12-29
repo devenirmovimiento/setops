@@ -66,13 +66,14 @@ umbrales y siguen con lo suyo.
   `/estaciones`). Filtrar por zona no cambia de forma: cuentan las cajas dadas de alta.
 - **Lo grave nunca se esconde**: las cajas con alertas salen en la barra, arriba en la cola del
   inicio y primero en el mosaico, y las tareas vencidas y de hoy no se paginan.
+- **Un mantenimiento vencido es un aviso** (decidido el 2026-12-29), no «bien», en el inicio,
+  `/estaciones` y la pared: las tres toman el estado de cada caja del mismo sitio (`estadoDeCaja`,
+  `web/src/lib/estado-general.ts`) y dan el mismo número de cajas sin nada pendiente. En el
+  escenario, 19 (6 con algo grave o sin conexión, 3 con aviso y 2 paradas). En pausa o fuera de servicio, manda eso.
 - **Con ocho cajas o menos casi nada cambia**: las instalaciones pequeñas conservan las tarjetas.
 
 ### Pendiente
 
-- El inicio y `/estaciones` cuentan como «bien» u «en orden» la caja a la que le toca un
-  mantenimiento (con su «1 mant.»), y la pared la cuenta entre las de aviso: en el escenario, «22
-  bien» frente a «19 cajas sin nada pendiente».
 - `/graficas` sigue siendo la página más lenta y pesada.
 - `/tareas` aún son 7 pantallas a 1440 px: las vencidas y las de hoy salen todas.
 - En `/cultivos` a 1440 px los nombres de caja largos parten de línea por el guion.

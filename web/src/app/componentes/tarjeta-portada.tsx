@@ -28,8 +28,7 @@ import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { InsigniaManual } from "./insignia-manual";
 import { TarjetaEstado } from "./tarjeta-estado";
 import { EstadoGeneral } from "./estado-general";
-import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
-import { colaQueToca } from "@/lib/que-toca";
+import { estadoDeCaja } from "@/lib/estado-general";
 import { Tarjeta } from "./tarjeta";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -56,17 +55,8 @@ export function TarjetaPortada(props: {
   const ahora_s = Math.floor(ahora / 1000);
   // Lo último que dijo: fuera de servicio no cambia sola, así que vale aunque ya no responda.
   const fuera = fueraDeServicio(vivo.estado);
-  // El estado general, con la misma cola que el inicio (src/lib/estado-general.ts).
-  const general = estadoGeneral({
-    id: estacion.id,
-    conexion,
-    estado: vivo.estado,
-    cola: colaQueToca({
-      cajas: [cajaQueToca({ id: estacion.id, nombre: estacion.nombre, conexion, estado: vivo.estado, alertas, avisos })],
-      tareas: [],
-      inicioHoy_s: 0,
-    }),
-  });
+  // El estado general, el mismo que en el inicio (src/lib/estado-general.ts).
+  const general = estadoDeCaja({ id: estacion.id, nombre: estacion.nombre, conexion, estado: vivo.estado, alertas, avisos });
   return (
     <Tarjeta
       como="li"

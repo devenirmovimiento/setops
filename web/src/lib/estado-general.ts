@@ -1,40 +1,44 @@
-// El estado general de una caja en una palabra: «En orden», «En orden · 1 mantenimiento», «2 avisos», «1 grave»,
+// El estado general de una caja en una palabra: «En orden», «1 mantenimiento», «2 avisos», «1 grave»,
 // «En pausa», «Fuera de servicio», «No responde» o «Sin datos». Lo pinta `EstadoGeneral`
 // (src/app/componentes/estado-general.tsx) en la cabecera de la estación, en la tesela de cada
-// caja del inicio y en «Estaciones».
+// caja del inicio y en «Estaciones», y de él salen los estados del resumen (`estadoResumen`,
+// src/lib/inicio.ts) y las teselas y la cuenta de la pared en mosaico (src/app/pared/page.tsx).
 //
 // No es otra regla: sale de la misma cola que «Qué toca ahora» (`colaQueToca`,
 // src/lib/que-toca.ts) —lo que no responde, el depósito sin agua, las alertas, los avisos del
-// recolector, la pausa y el fuera de servicio—, así la estación y el inicio dicen lo mismo. Le
+// recolector, los mantenimientos vencidos, la pausa y el fuera de servicio—, así la estación y el inicio dicen lo mismo. Le
 // suma las salidas paradas por una salvaguarda (tiempo máximo o sin efecto), que se ven en la
 // lista de salidas antes de que salte su alerta. Una medida suelta fuera de su banda **no**
 // cuenta: con la niebla a ráfagas entra y sale cada minuto, y el chip parpadearía; para eso
 // está la alerta de humedad o temperatura, que espera a que dure, y la tesela de la medida.
 //
+// Un mantenimiento vencido (sin posponer) cuenta como un aviso en todas las pantallas: «En orden»
+// es sin nada pendiente. Solo la pausa y el fuera de servicio van delante de él.
+//
 // Sin React ni base de datos: lo prueban tests/estado-general.test.ts.
 
 import { NOMBRES_ACTUADOR, depositoSinAgua, fueraDeServicio, type EstadoEstacion } from "./api-estacion/tipos";
 import { clase } from "./explicacion";
-import type { AlertaQueToca, AvisoQueToca, CajaQueToca, ElementoQueToca, EnlaceQueToca, GravedadQueToca } from "./que-toca";
+import { colaQueToca, type AlertaQueToca, type AvisoQueToca, type CajaQueToca, type ElementoQueToca, type EnlaceQueToca, type GravedadQueToca } from "./que-toca";
 import { rutaPlaca, rutaSeccion } from "./secciones-estacion";
 
 export type NivelEstado = "bien" | "aviso" | "grave" | "parada" | "sin-datos";
 
 export interface EstadoGeneralCaja {
   nivel: NivelEstado;
-  /** Lo que dice el chip: «En orden», «En orden · 1 mantenimiento», «2 avisos», «1 grave», «No responde»… */
+  /** Lo que dice el chip: «En orden», «1 mantenimiento», «2 avisos», «1 grave», «No responde»… */
   texto: string;
   /**
-   * Con nivel `bien`, cuántos mantenimientos tocan (vencidos y sin posponer). No cambian el
-   * nivel, pero el chip los nombra y se abre con ellos; en estrecho, el chip dice solo «1 mant.».
+   * Cuántos mantenimientos tocan (vencidos y sin posponer) cuando son lo único pendiente: el
+   * nivel es `aviso` y el chip los nombra; en estrecho, dice solo «1 mant.». Con otros avisos,
+   * van contados entre ellos y esto no sale.
    */
   mantenimientos?: number;
   /** Por qué, una frase por cosa (para el `title` y el lector de pantalla). */
   motivos: string[];
   /**
    * Los mismos motivos, con su frase y a dónde ir: la lista que abre el chip. Vacía con «En
-   * orden» a secas y «Sin datos» (no hay nada que mirar ni dónde arreglarlo); con «En orden ·
-   * 1 mantenimiento», el mantenimiento con su enlace para apuntarlo.
+   * orden» y «Sin datos» (no hay nada que mirar ni dónde arreglarlo).
    */
   detalles: DetalleEstado[];
 }
@@ -130,11 +134,9 @@ export function estadoGeneral({
   estado: EstadoEstacion | null | undefined;
   cola: ElementoQueToca[];
 }): EstadoGeneralCaja {
-  // Las tareas y los mantenimientos que tocan no dicen que la caja vaya mal: tienen su sitio
-  // (la cola del inicio y la marca de la pestaña «Mantenimiento»). Los mantenimientos sí se
-  // nombran cuando no hay nada más (abajo): «En orden» a secas solo sin nada pendiente. Los
-  // pospuestos no llegan aquí: las páginas pasan a `cajaQueToca` las alertas sin posponer.
-  const propios = cola.filter((e) => e.tipo !== "tarea" && e.tipo !== "mantenimiento");
+  // Las tareas no dicen que la caja vaya mal: tienen su sitio en la cola del inicio. Los
+  // mantenimientos pospuestos no llegan aquí: las páginas pasan las alertas sin posponer.
+  const propios = cola.filter((e) => e.tipo !== "tarea");
   if (propios.some((e) => e.tipo === "sin_respuesta")) {
     const detalles = propios.map(detalleDe);
     return { nivel: "grave", texto: "No responde", motivos: titulos(detalles), detalles };
@@ -178,20 +180,33 @@ export function estadoGeneral({
     const detalles = [...graves, ...avisos];
     return { nivel: "grave", texto, motivos: titulos(detalles), detalles };
   }
-  if (avisos.length > 0) return { nivel: "aviso", texto: cuantos(avisos.length, "aviso", "avisos"), motivos: titulos(avisos), detalles: avisos };
+  // Con la caja parada, un mantenimiento no la saca de «En pausa»: se está con ella, quizá haciéndolo.
+  const mantenimientos = propios.filter((e) => e.tipo === "mantenimiento").length;
+  const soloMantenimientos = mantenimientos > 0 && avisos.length === mantenimientos;
+  if (avisos.length > 0 && !soloMantenimientos) return { nivel: "aviso", texto: cuantos(avisos.length, "aviso", "avisos"), motivos: titulos(avisos), detalles: avisos };
   const fuera = propios.find((e) => e.tipo === "fuera_de_servicio");
   if (fuera) return { nivel: "parada", texto: "Fuera de servicio", motivos: ["No regula nada"], detalles: [detalleDe(fuera)] };
   const pausa = propios.find((e) => e.tipo === "pausa");
   if (pausa) return { nivel: "parada", texto: "En pausa", motivos: [pausa.detalle ?? "Pausa de mantenimiento"], detalles: [detalleDe(pausa)] };
-  const mantenimientos = cola.filter((e) => e.tipo === "mantenimiento").map(detalleDe);
-  if (mantenimientos.length > 0) {
+  if (soloMantenimientos) {
     return {
-      nivel: "bien",
-      texto: `En orden · ${cuantos(mantenimientos.length, "mantenimiento", "mantenimientos")}`,
-      mantenimientos: mantenimientos.length,
-      motivos: titulos(mantenimientos),
-      detalles: mantenimientos,
+      nivel: "aviso",
+      texto: cuantos(mantenimientos, "mantenimiento", "mantenimientos"),
+      mantenimientos,
+      motivos: titulos(avisos),
+      detalles: avisos,
     };
   }
   return { nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] };
+}
+
+/**
+ * El estado general de una caja con lo que ya ha leído la página: el que usan todas (inicio,
+ * estaciones, la estación y la pared), para que cuenten lo mismo. `alertas`, las que no están
+ * pospuestas. Sin las tareas: un mantenimiento vencido con su tarea en la cola del inicio sale
+ * allí como la tarea, pero la caja lo sigue teniendo pendiente.
+ */
+export function estadoDeCaja(datos: Parameters<typeof cajaQueToca>[0]): EstadoGeneralCaja {
+  const { id, conexion, estado } = datos;
+  return estadoGeneral({ id, conexion, estado, cola: colaQueToca({ cajas: [cajaQueToca(datos)], tareas: [], inicioHoy_s: 0 }) });
 }

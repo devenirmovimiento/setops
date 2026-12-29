@@ -118,6 +118,30 @@ describe("la web con 30 cajas", () => {
     expect(suya).toMatch(new RegExp(`aria-current="page"[^>]*data-entrada="estacion-${tranquila.id}"`));
   });
 
+  it("inicio, estaciones y pared dan el mismo número de cajas sin nada pendiente, y las que solo tienen un mantenimiento vencido son avisos en las tres", { timeout: 120_000 }, async () => {
+    const soloMantenimiento = CAJAS_MUCHAS_CAJAS.filter((c) => c.depositoPorRellenar).map((c) => c.nombre);
+    expect(soloMantenimiento.length).toBeGreaterThan(0);
+    // Las tres se leen seguidas; se repite por si una caja cambia entre una y otra.
+    await expect
+      .poll(
+        async () => {
+          const [inicio, estaciones, pared] = await Promise.all(["/", "/estaciones", "/pared?densidad=mosaico"].map(async (ruta) => (await e.pedir(ruta)).text()));
+          const enTabla = (html: string) => new Map([...html.matchAll(/<tr[^>]*data-fila-caja[^>]*>/g)].map(([t]) => [/data-caja="([^"]+)"/.exec(t)![1], /data-estado-resumen="([^"]+)"/.exec(t)![1]]));
+          const [a, b] = [enTabla(inicio), enTabla(estaciones)];
+          const c = new Map([...pared.matchAll(/<section[^>]*data-nivel[^>]*>/g)].map(([t]) => [/data-caja="([^"]+)"/.exec(t)![1], /data-nivel="([^"]+)"/.exec(t)![1]]));
+          const bien = (m: Map<string, string>) => [...m].filter(([, v]) => v === "bien").map(([k]) => k).sort();
+          return {
+            totales: [a.size, b.size, c.size],
+            iguales: JSON.stringify(bien(a)) === JSON.stringify(bien(b)) && JSON.stringify(bien(a)) === JSON.stringify(bien(c)),
+            dicho: Number(/data-sin-pendiente="(\d+)"/.exec(pared)?.[1]) === bien(a).length && Number(/data-opcion="bien"[^>]*data-cuenta-estado="(\d+)"|data-cuenta-estado="(\d+)"[^>]*data-opcion="bien"/.exec(inicio)?.slice(1).find(Boolean)) === bien(a).length,
+            mantenimiento: soloMantenimiento.map((n) => [a.get(n), b.get(n), c.get(n)]),
+          };
+        },
+        { timeout: 60_000, interval: 2000 },
+      )
+      .toEqual({ totales: [30, 30, 30], iguales: true, dicho: true, mantenimiento: soloMantenimiento.map(() => ["aviso", "aviso", "aviso"]) });
+  });
+
   it("/estaciones?zona= deja solo las cajas de esa zona y el selector dice cuántas tiene cada una", { timeout: 120_000 }, async () => {
     const db = new DatabaseSync(e.base, { readOnly: true });
     let zonas: { id: number; nombre: string }[];

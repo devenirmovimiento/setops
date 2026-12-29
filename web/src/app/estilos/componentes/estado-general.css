@@ -76,7 +76,7 @@
   justify-self: start;
 }
 
-/* «En orden · 1 mantenimiento» (`data-mantenimientos`): el texto largo en ancho; en estrecho,
+/* «1 mantenimiento» (`data-mantenimientos`): el texto largo en ancho; en estrecho,
    a la vista el corto («1 mant.», oculto al lector) y el largo solo para el lector. */
 .estado-general-corto {
   display: none;
@@ -97,10 +97,10 @@
   display: inline;
 }
 
-/* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» a secas
-   no se pinta (lo dice que no haya nada); con un mantenimiento pendiente, sí, en corto. */
+/* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden»
+   no se pinta (lo dice que no haya nada). */
 @media (width <= 40rem) {
-  .estado-general[data-estado-general="bien"]:not([data-mantenimientos]) {
+  .estado-general[data-estado-general="bien"] {
     display: none;
   }
 
@@ -121,7 +121,7 @@
 /* En la tira de cajas del panel en el móvil (paginas/inicio.css) el estado sale siempre, también «En
    orden»: es lo que la tira responde. */
 @media (width <= 40rem) {
-  .tira-caja .estado-general[data-estado-general="bien"]:not([data-mantenimientos]) {
+  .tira-caja .estado-general[data-estado-general="bien"] {
     display: inline-flex;
   }
 }

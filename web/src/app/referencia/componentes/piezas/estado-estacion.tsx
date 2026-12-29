@@ -98,10 +98,10 @@ const GENERAL_PAUSA: EstadoGeneralCaja = {
   detalles: [{ clave: "pausa", gravedad: "info", titulo: "En pausa de mantenimiento", detalle: "Vuelve a regular en unos 10 min.", ir: IR_CAJA }],
 };
 
-/** Sin alertas ni avisos, con un mantenimiento vencido: sigue «En orden», pero lo nombra y se abre. */
+/** Sin alertas ni avisos, con un mantenimiento vencido: un aviso que se nombra. */
 const GENERAL_MANTENIMIENTO: EstadoGeneralCaja = {
-  nivel: "bien",
-  texto: "En orden · 1 mantenimiento",
+  nivel: "aviso",
+  texto: "1 mantenimiento",
   mantenimientos: 1,
   motivos: ["Toca rellenar el depósito"],
   detalles: [
@@ -160,7 +160,7 @@ export function CatalogoEstadoEstacion() {
           nombre={
             <>
               <code>EstadoGeneral</code>: los cinco niveles (forma y texto). Con algo que mirar, se toca y abre los motivos con su
-              frase y a dónde ir; un mantenimiento que toca no cambia el nivel, pero se nombra («En orden · 1 mantenimiento»)
+              frase y a dónde ir; un mantenimiento vencido es un aviso y, si es lo único, se nombra («1 mantenimiento»)
             </>
           }
         >

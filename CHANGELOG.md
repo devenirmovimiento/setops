@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Una caja con un mantenimiento vencido cuenta como aviso en todas partes.** El inicio y Estaciones la daban por
+  buena («En orden · 1 mantenimiento») y la pared en mosaico no; ahora las tres dicen «▲ 1 mantenimiento» y dan el mismo
+  número de cajas sin nada pendiente. El mosaico cuenta además los avisos que ya salían en el inicio, y aparte las
+  cajas que aún no han dado datos.
 - (web) **Especies y recetas es una lista para elegir.** Las especies van en tarjetas agrupadas por tipo (setas, plantas,
   brotes y propagación), con su dibujo, su dificultad y cuántas recetas tienen, todas cerradas de entrada. Se buscan por
   nombre común o científico y se filtran por tipo, también sin JavaScript. Tus recetas llevan la insignia «Propia», van las

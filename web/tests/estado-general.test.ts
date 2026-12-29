@@ -131,9 +131,9 @@ describe("estadoGeneral: un mantenimiento que toca", () => {
   };
   const ahora_s = 1_000_000;
 
-  it("solo un mantenimiento vencido: sigue «bien», pero lo nombra y lo lista con su enlace para apuntarlo", () => {
+  it("solo un mantenimiento vencido: es un aviso, que lo nombra y lo lista con su enlace para apuntarlo", () => {
     const g = estadoGeneral(cola(ESTADO, { alertas: [deposito] }));
-    expect(g).toMatchObject({ nivel: "bien", texto: "En orden · 1 mantenimiento", mantenimientos: 1, motivos: ["Toca rellenar el depósito"] });
+    expect(g).toMatchObject({ nivel: "aviso", texto: "1 mantenimiento", mantenimientos: 1, motivos: ["Toca rellenar el depósito"] });
     expect(g.detalles).toEqual([
       {
         clave: "1:alerta:7",
@@ -145,13 +145,13 @@ describe("estadoGeneral: un mantenimiento que toca", () => {
     ]);
   });
 
-  it("varios: «· N mantenimientos»", () => {
+  it("varios: «N mantenimientos»", () => {
     const g = estadoGeneral(cola(ESTADO, { alertas: [deposito, { ...deposito, id: 8, clave: "filtro", titulo: "toca limpiar el filtro" }] }));
-    expect(g).toMatchObject({ nivel: "bien", texto: "En orden · 2 mantenimientos", mantenimientos: 2 });
+    expect(g).toMatchObject({ nivel: "aviso", texto: "2 mantenimientos", mantenimientos: 2 });
     expect(g.detalles).toHaveLength(2);
   });
 
-  it("pospuesto: «En orden» a secas (las páginas no pasan las alertas pospuestas)", () => {
+  it("pospuesto: «En orden» (las páginas no pasan las alertas pospuestas)", () => {
     const pospuesta = { ...deposito, estado: "activa" as const, pospuesta_hasta: ahora_s + 3600 };
     const alertas = [pospuesta].filter((a) => !estaPospuesta(a, ahora_s));
     const g = estadoGeneral(cola(ESTADO, { alertas }));
@@ -159,9 +159,10 @@ describe("estadoGeneral: un mantenimiento que toca", () => {
     expect(g.mantenimientos).toBeUndefined();
   });
 
-  it("con un aviso además: como siempre («1 aviso»), sin contar el mantenimiento", () => {
+  it("con un aviso además: cuenta como uno más («2 avisos»)", () => {
     const g = estadoGeneral(cola(ESTADO, { alertas: [deposito, alerta("aviso", "humedad fuera de consigna")] }));
-    expect(g).toMatchObject({ nivel: "aviso", texto: "1 aviso", motivos: ["Humedad fuera de consigna"] });
+    expect(g).toMatchObject({ nivel: "aviso", texto: "2 avisos" });
+    expect([...g.motivos].sort()).toEqual(["Humedad fuera de consigna", "Toca rellenar el depósito"]);
     expect(g.mantenimientos).toBeUndefined();
   });
 
@@ -177,6 +178,12 @@ describe("marcas de las pestañas de la estación (pestanasConMarcas)", () => {
 
   it("sin nada pendiente, ninguna", () => {
     expect(pestanasConMarcas(base, bien, 0, null).every((p) => !p.marca)).toBe(true);
+  });
+
+  it("solo un mantenimiento vencido: la marca va en «Mantenimiento», no también en «Ahora»", () => {
+    const p = pestanasConMarcas(base, { nivel: "aviso", texto: "1 mantenimiento", mantenimientos: 1, motivos: [], detalles: [] }, 1, null);
+    expect(marca(p, "ahora")).toBeUndefined();
+    expect(marca(p, "mantenimiento")).toEqual({ tono: "aviso", etiqueta: "1 mantenimiento vencido" });
   });
 
   it("«Ahora» con los avisos; «Mantenimiento» con lo vencido o, si no, el firmware nuevo", () => {

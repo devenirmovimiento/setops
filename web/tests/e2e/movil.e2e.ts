@@ -242,7 +242,7 @@ describe("ordenar la barra con el dedo", () => {
   });
 });
 
-describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito por rellenar", () => {
+describe("«1 mantenimiento»: la caja de la demo con el depósito por rellenar", () => {
   /** La caja de la demo con un mantenimiento vencido y nada más pendiente (caja1, el depósito). */
   const conMantenimiento = () =>
     primerId(
@@ -259,12 +259,12 @@ describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito p
       await p.goto(`${e.url}/estaciones/${estacion}`, { waitUntil: "load" });
       const chip = p.locator("[data-cabecera-seccion] [data-estado-general][data-mantenimientos]");
       expect(await chip.isVisible()).toBe(true);
-      expect(await chip.getAttribute("data-estado-general")).toBe("bien");
+      expect(await chip.getAttribute("data-estado-general")).toBe("aviso");
       // Lo que se ve, en corto; el lector sigue leyendo el largo y el motivo.
       expect(await chip.locator("[data-texto-estado=corto]").isVisible()).toBe(true);
       expect((await chip.locator("[data-texto-estado=corto]").innerText()).trim()).toBe("1 mant.");
       expect((await chip.locator("[data-texto-estado=largo]").boundingBox())!.width).toBeLessThanOrEqual(1);
-      expect(await p.getByRole("button", { name: /En orden · 1 mantenimiento ?: Toca rellenar el depósito/ }).count()).toBe(1);
+      expect(await p.getByRole("button", { name: /1 mantenimiento ?: Toca rellenar el depósito/ }).count()).toBe(1);
       // El nombre de la caja se lee entero: el chip no lo recorta.
       const h1 = p.locator("[data-cabecera-seccion] h1");
       expect(await h1.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -285,7 +285,7 @@ describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito p
     }
   });
 
-  it.skipIf(!navegador)("en ancho, «En orden · 1 mantenimiento» en la cabecera y en «Estaciones»; la tesela del inicio, sin tinte de aviso", { timeout: 120_000 }, async () => {
+  it.skipIf(!navegador)("en ancho, «1 mantenimiento» en la cabecera y en «Estaciones»; la tesela del inicio, con el borde de aviso", { timeout: 120_000 }, async () => {
     const estacion = conMantenimiento();
     const ancho = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
     try {
@@ -297,7 +297,7 @@ describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito p
         await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
         const zona = p.locator(donde).first();
         const chip = zona.locator("[data-estado-general][data-mantenimientos]");
-        expect((await chip.innerText()).replace(/\s+/g, " ").trim(), ruta).toMatch(/^✓? ?En orden · 1 mantenimiento : Toca rellenar el depósito$/);
+        expect((await chip.innerText()).replace(/\s+/g, " ").trim(), ruta).toMatch(/^▲? ?1 mantenimiento : Toca rellenar el depósito$/);
         await zona.locator("[data-abrir-estado-general]").click();
         const lista = zona.locator("[data-lista-estado-general]");
         await expect.poll(() => lista.isVisible(), { message: ruta }).toBe(true);
@@ -308,9 +308,8 @@ describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito p
       // En la demo, «/» es la promoción y el panel de inicio está en «/inicio».
       await p.goto(`${e.url}/inicio`, { waitUntil: "load" });
       const tesela = p.locator(`[data-tesela="${estacion}"]`);
-      expect(await tesela.getAttribute("data-nivel")).toBe("bien");
-      // Sin variante de aviso ni de peligro (`varianteTesela` mira el nivel, que sigue «bien»).
-      expect(await tesela.getAttribute("class")).not.toMatch(/aviso|peligro/);
+      expect(await tesela.getAttribute("data-nivel")).toBe("aviso");
+      expect(await tesela.getAttribute("class")).toMatch(/tarjeta-aviso/);
       expect(await tesela.locator("[data-estado-general]").innerText()).toContain("1 mantenimiento");
     } finally {
       await ancho.close();

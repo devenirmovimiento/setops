@@ -6,10 +6,11 @@
 // Los cinco estados del resumen salen del estado general de cada caja
 // (src/lib/estado-general.ts) y de su conexión, con las mismas formas (✓ ▲ ✕ ‖ ○):
 // - `incidencia` (✕): algo grave en una caja que responde;
-// - `aviso` (▲): avisos, nada grave;
+// - `aviso` (▲): avisos o un mantenimiento vencido, nada grave;
 // - `sin-conexion` (○): no responde, o aún no ha llegado su primer estado;
 // - `parada` (‖): en pausa de mantenimiento o fuera de servicio;
-// - `bien` (✓): en orden (aunque le toque un mantenimiento).
+// - `bien` (✓): en orden, sin nada pendiente. Es la misma cuenta que «sin nada pendiente» en la
+//   pared en mosaico: el criterio está en un solo sitio, `estadoDeCaja`.
 // Una caja que no responde es «grave» en su chip («No responde») y aquí cuenta como «sin
 // conexión»: no se sabe qué le pasa por dentro, y lo que hay que hacer es otra cosa (mirar la
 // red o la corriente, no la caja).
