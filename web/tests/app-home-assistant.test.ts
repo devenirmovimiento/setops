@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { CABECERA_ACCESO, soloVer } from "../src/lib/acceso";
 import { COOKIE_SESION, crearValorSesion, sesionValida } from "../src/lib/sesion";
 // @ts-expect-error: script de Node en JavaScript, sin tipos.
 import { RUTA_MARCADORA, aplicar, marcadoraEnFilaDeTexto, preparar, sustituir } from "../docker/ha/ruta-base.mjs";
@@ -23,13 +24,16 @@ import {
   destinoIngress,
   entornoDeOpciones,
   esSqlite,
+  ACCESOS,
   importarBase,
   limpiarLocation,
   parar,
   puertoLibre,
   servidorDirecto,
   servidorIngress,
+  accesoDe,
   cabecerasIngress,
+  conAcceso,
   valorSesion,
   variablesMqtt,
   // @ts-expect-error: script de Node en JavaScript, sin tipos.
@@ -231,7 +235,7 @@ describe("proxy de ingress", () => {
       }
     });
     const puertoNext = await escuchar(next);
-    const puerto = await escuchar(servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"] }));
+    const puerto = await escuchar(servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], accesoUsuarios: "todo" }));
     const url = `http://127.0.0.1:${puerto}`;
 
     const r = await fetch(`${url}/setops/tareas?x=1`);
@@ -284,7 +288,7 @@ describe("sesión de setops por ingress", () => {
     });
     await new Promise<void>((r) => next.listen(0, "127.0.0.1", () => r()));
     const puertoNext = (next.address() as AddressInfo).port;
-    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], clave: "secreta" });
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], clave: "secreta", accesoUsuarios: "todo" });
     await new Promise<void>((r) => ingress.listen(0, "127.0.0.1", () => r()));
     try {
       await fetch(`http://127.0.0.1:${(ingress.address() as AddressInfo).port}/setops/tareas`, { headers: { cookie: "setops_tema=claro" } });
@@ -293,6 +297,74 @@ describe("sesión de setops por ingress", () => {
       expect(sesionValida(valor, "secreta")).toBe(true);
     } finally {
       for (const s of [ingress, next]) {
+        s.closeAllConnections();
+        await new Promise((r) => s.close(r));
+      }
+    }
+  });
+});
+
+describe("quién entra por ingress", () => {
+  const ADMIN = { "x-remote-user-groups": "system-users, system-admin" };
+  const NORMAL = { "x-remote-user-groups": "system-users" };
+
+  it("los administradores, siempre; los demás, lo que diga la opción; sin grupos no se sabe quién es", () => {
+    for (const opcion of ["ninguno", "ver", "todo"]) {
+      expect(accesoDe(ADMIN, opcion)).toBe("todo");
+      expect(accesoDe(NORMAL, opcion)).toBe(opcion);
+      expect(accesoDe({}, opcion)).toBe(opcion);
+    }
+    expect(accesoDe(NORMAL)).toBe("ninguno");
+    // Un grupo que se parece no vale.
+    expect(accesoDe({ "x-remote-user-groups": "system-admin-no,xsystem-admin" }, "ver")).toBe("ver");
+  });
+
+  it("la cabecera de acceso la pone el proxy, no el navegador, y la web la entiende", () => {
+    expect(conAcceso({ [CABECERA_ACCESO]: "todo", a: "1" }, "ver")).toEqual({ [CABECERA_ACCESO]: "ver", a: "1" });
+    expect(conAcceso({ [CABECERA_ACCESO]: "ver", a: "1" }, "todo")).toEqual({ a: "1" });
+    expect(soloVer(new Headers(conAcceso({}, "ver")))).toBe(true);
+    // Por el puerto directo tampoco pasan.
+    expect(cabecerasDirecto({ ...ADMIN, [CABECERA_ACCESO]: "ver", a: "1" }, null)).toEqual({ a: "1" });
+  });
+
+  it("la opción: de fábrica nadie más, y lo que no vale también cierra", () => {
+    expect(entornoDeOpciones({}).accesoUsuarios).toBe("ninguno");
+    expect(entornoDeOpciones({ acceso_usuarios: "ver" }).accesoUsuarios).toBe("ver");
+    const mala = entornoDeOpciones({ acceso_usuarios: "todos" });
+    expect(mala.accesoUsuarios).toBe("ninguno");
+    expect(mala.avisos.join()).toContain("acceso_usuarios");
+  });
+
+  it("de verdad: quien no tiene acceso no llega a la web; quien solo ve llega marcado", async () => {
+    const vistas: (string | undefined)[] = [];
+    const next = http.createServer((pet, res) => {
+      vistas.push(pet.headers[CABECERA_ACCESO] as string | undefined);
+      res.end("ok");
+    });
+    const abiertos: http.Server[] = [];
+    const escuchar = async (s: http.Server) => {
+      abiertos.push(s);
+      await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+      return (s.address() as AddressInfo).port;
+    };
+    try {
+      const puertoNext = await escuchar(next);
+      const con = async (accesoUsuarios: string | undefined) =>
+        `http://127.0.0.1:${await escuchar(servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], accesoUsuarios }))}/setops/`;
+      const deFabrica = await con(undefined);
+      const cerrada = await fetch(deFabrica, { headers: NORMAL });
+      expect(cerrada.status).toBe(403);
+      expect(await cerrada.text()).toContain("Acceso de los usuarios que no son administradores");
+      const anonima = await fetch(`${deFabrica}api/copia`, { method: "POST" });
+      expect(anonima.status).toBe(403);
+      expect(await anonima.text()).toContain("Supervisor");
+      expect(vistas).toEqual([]);
+      expect((await fetch(deFabrica, { headers: ADMIN })).status).toBe(200);
+      const ver = await con("ver");
+      expect((await fetch(ver, { headers: { ...NORMAL, [CABECERA_ACCESO]: "todo" } })).status).toBe(200);
+      expect(vistas).toEqual([undefined, "ver"]);
+    } finally {
+      for (const s of abiertos) {
         s.closeAllConnections();
         await new Promise((r) => s.close(r));
       }
@@ -485,7 +557,7 @@ describe("parada (SIGTERM del Supervisor)", () => {
 
   it("corta el flujo de avisos, deja acabar lo que está en curso, cierra la base y sale con 0", async () => {
     const puertoNext = await escuchar(nextFalso());
-    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"] });
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], accesoUsuarios: "todo" });
     const url = `http://127.0.0.1:${await escuchar(ingress)}`;
     // Una conexión keep-alive ya libre tampoco retiene la parada.
     expect(await (await fetch(`${url}/setops/tareas`)).text()).toBe("ok");
@@ -516,7 +588,7 @@ describe("parada (SIGTERM del Supervisor)", () => {
 
   it("si algo no acaba en el tope, lo corta, lo dice y sale con 0 igualmente", async () => {
     const puertoNext = await escuchar(nextFalso());
-    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"] });
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], accesoUsuarios: "todo" });
     const url = `http://127.0.0.1:${await escuchar(ingress)}`;
     const colgada = fetch(`${url}/setops/nunca`).catch(() => "cortada");
     await new Promise((r) => setTimeout(r, 50));
@@ -571,6 +643,8 @@ http.createServer((pet, res) => {
 `,
     );
     preparar(dir);
+    // Sin el Supervisor delante nadie dice quién entra: que valga cualquiera.
+    writeFileSync(path.join(dir, "opciones.json"), JSON.stringify({ acceso_usuarios: "todo" }));
     const puerto = await puertoLibre();
     const entorno: NodeJS.ProcessEnv = {
       ...process.env,
@@ -630,6 +704,10 @@ describe("config.yaml de la app", () => {
     expect(config.ingress).toBe(true);
     expect(`/${config.ingress_entry}`).toBe(SEGMENTO);
     expect(config.host_network).toBe(true);
+    // Entran también los que no administran, si la opción lo dice: de fábrica, no.
+    expect(config.panel_admin).toBe(false);
+    expect(config.options.acceso_usuarios).toBe("ninguno");
+    expect(config.schema.acceso_usuarios).toBe(`list(${ACCESOS.join("|")})`);
     expect(config.hassio_api).toBe(true);
     expect(config.panel_icon).toBe("mdi:sprout");
     expect(config.version).toBe(JSON.parse(readFileSync(path.join(RAIZ, "web/package.json"), "utf8")).version);

@@ -15,6 +15,12 @@ configuration:
     description: >-
       Busca las cajas por mDNS (setops-<nombre>.local) en la red local. Apagado, se dan de alta
       a mano con su IP.
+  acceso_usuarios:
+    name: Acceso de los usuarios que no son administradores
+    description: >-
+      Lo que pueden hacer en setops los demás usuarios de Home Assistant. ninguno: no entran.
+      ver: lo ven todo menos Sistema, sin cambiar nada. todo: lo mismo que un administrador,
+      incluido encender aparatos, actualizar las cajas y borrar datos.
   clave:
     name: Contraseña propia de setops
     description: >-

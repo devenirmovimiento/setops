@@ -32,6 +32,7 @@ import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_CAJAS_NAV, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerCajasNav, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
 import { listarZonas } from "@/lib/zonas";
 import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
+import { TEXTO_SOLO_VER, rutaDeAdministrador, soloVer } from "@/lib/acceso";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { resumenTareas } from "@/lib/tareas";
@@ -86,14 +87,17 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // Modo demo (src/lib/demo.ts): `data-demo` en <html>, la leyenda fija arriba en las dos
   // ramas, la guarda de los botones que escriben y la portada (la promoción) sin barra.
   const demo = modoDemo();
-  const atributosDemo = demo ? { "data-demo": "" } : {};
+  // Un usuario de Home Assistant que solo puede ver (src/lib/acceso.ts): la misma guarda, un aviso
+  // en la barra, y sin «Sistema» ni los avisos de actualizar, que no puede atender.
+  const mirando = !demo && soloVer(await headers());
+  const atributosDemo = demo ? { "data-demo": "" } : mirando ? { "data-solo-ver": "" } : {};
   if (rutaSinBarra(ruta) || (demo && ruta === "/")) {
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
       <html lang="es" data-tema={atributoTema(temaPared)} {...atributosDemo}>
         <body>
           {demo ? <LeyendaDemo /> : null}
-          {demo ? <GuardaDemo /> : null}
+          {demo || mirando ? <GuardaDemo soloVer={mirando} /> : null}
           <main id="contenido" tabIndex={-1}>
             {children}
           </main>
@@ -115,7 +119,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
         cultivosEnCursoBarra(),
         zonas,
-      )
+      ).filter((e) => !mirando || !rutaDeAdministrador(e.href))
     : [];
   // Junto a «Tareas», cuántas hay vencidas o para hoy (como el contador de alertas).
   const insignia = dentro ? insigniaTareas(resumenTareas(ahoraSegundos(), zonaHoraria())) : undefined;
@@ -204,6 +208,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
               cajas={cajasNav}
             />
           ) : null}
+          {mirando ? (
+            <p className="meta" data-solo-ver-aviso>
+              {TEXTO_SOLO_VER}
+            </p>
+          ) : null}
           <div className="cabecera-pie fila hueco-4">
             {vista?.vista ? (
               <SelectorVista
@@ -223,12 +232,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <main id="contenido" tabIndex={-1}>
           <EsperaNavegacion />
           {/* Tras una actualización de la web, una línea con sus novedades (src/lib/novedades.ts). */}
-          {dentro && !demo && ruta !== "/referencia/novedades" ? <AvisoNovedades /> : null}
+          {dentro && !demo && !mirando && ruta !== "/referencia/novedades" ? <AvisoNovedades /> : null}
           {/* Una versión nueva publicada (src/lib/version-disponible.ts); nunca con la comprobación apagada. */}
-          {dentro && !demo && ruta !== "/sistema" ? <AvisoVersion /> : null}
+          {dentro && !demo && !mirando && ruta !== "/sistema" ? <AvisoVersion /> : null}
           {/* Un firmware nuevo para las cajas y el botón que las actualiza todas (src/lib/actualizar-todas.ts);
               no en las páginas que ya lo llevan. */}
-          {dentro && !demo && !ruta?.startsWith("/sistema") && !ruta?.startsWith(RUTA_LOTE) ? <AvisoFirmware /> : null}
+          {dentro && !demo && !mirando && !ruta?.startsWith("/sistema") && !ruta?.startsWith(RUTA_LOTE) ? <AvisoFirmware /> : null}
           {/* Al pasar de una pestaña a otra (enlaces con `transitionTypes={["pestana"]}`), la
               página se funde con la siguiente; cualquier otro cambio (otra sección, el refresco
               en vivo, abrir el panel) es de golpe. Ver «Movimiento» en web/README.md. */}
@@ -248,7 +257,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null}
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
-        {demo ? <GuardaDemo /> : null}
+        {demo || mirando ? <GuardaDemo soloVer={mirando} /> : null}
         {/* Tocar fuera cierra la explicación abierta tras un «?». */}
         <CerrarAyudas />
         {/* Con HTTPS o en localhost, la página propia cuando no se llega a la web (src/lib/aplicacion.ts). */}

@@ -13,6 +13,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **Las estaciones se ven en la barra lateral sin desplazarla.** El nombre de cada cultivo ocupa una línea (entero,
   al pasar el ratón y para el lector de pantalla) y «Vista» con «Gestionar vistas» baja al pie, junto al tema. Si
   no hay otra vista que elegir, queda solo el enlace.
+
+## Web 0.38.0 — 2026-12-29
+
+- (web) **En Home Assistant, setops se puede compartir sin hacer administrador a nadie.** La app tiene una
+  opción nueva, «Acceso de los usuarios que no son administradores»: ninguno (de fábrica, como hasta ahora),
+  ver, para mirarlo todo sin cambiar nada y sin entrar en Sistema, o todo. Hace falta el Supervisor 2026.11 o
+  posterior.
 - (web) **El resumen de arriba del Panel se lee de un vistazo.** En vez de un párrafo de enlaces, una lista corta en
   dos grupos, «Qué hacer» (tareas y cambios de fase) y «Cómo han ido las cajas» (las que estuvieron fuera de
   consigna), con un icono, un enlace por línea y la cifra en negrita. Son cinco líneas como mucho, también con
