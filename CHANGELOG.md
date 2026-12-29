@@ -33,6 +33,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   hacerle una foto: todas las luces 15 minutos con dos toques, o solo una, y «Volver a su horario» en la misma
   pantalla. Dice cuánto le queda a la que ya está encendida a mano y lleva a hacer la foto. Hace falta el
   firmware 0.46.1.
+- (web) **La cámara puede encender una luz para la foto.** En Configuración › Cámara, «Encender una luz para la
+  foto»: ninguna, como hasta ahora, o una de la caja con su brillo. Se enciende unos segundos en cada foto,
+  automática o a mano, y vuelve a su horario, también si la web se corta a mitad. Si ya estaba a mano no se
+  toca. Hace falta que la web recuerde la contraseña de actualización; si no puede encenderla, hace la foto
+  igual y lo avisa una sola vez. De noche puede alterar el fotoperiodo: conviene limitar las horas.
 
 ## Firmware 0.46.1 — 2026-12-29
 

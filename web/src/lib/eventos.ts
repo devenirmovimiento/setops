@@ -44,6 +44,7 @@ export type TipoEvento =
   | "riego_desbloqueo"
   | "co2_desbloqueo"
   | "manual"
+  | "foto_sin_luz"
   | (string & {});
 
 export interface NuevoEvento {

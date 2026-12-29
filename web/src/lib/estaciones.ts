@@ -76,6 +76,9 @@ type FilaEstacion = Omit<
   camara_periodo_min: number | null;
   camara_desde_min: number;
   camara_hasta_min: number | null;
+  camara_luz: string | null;
+  camara_luz_brillo_pct: number;
+  camara_luz_fallo: string | null;
 };
 
 function leerCapacidades(json: string | null): string[] | null {
@@ -90,8 +93,19 @@ function leerCapacidades(json: string | null): string[] | null {
 
 function deFila(fila: unknown): Estacion | null {
   if (!fila) return null;
-  const { token, clave_ota, camara_url, camara_periodo_min, camara_desde_min, camara_hasta_min, ...f } = fila as FilaEstacion;
-  void [camara_periodo_min, camara_desde_min, camara_hasta_min];
+  const {
+    token,
+    clave_ota,
+    camara_url,
+    camara_periodo_min,
+    camara_desde_min,
+    camara_hasta_min,
+    camara_luz,
+    camara_luz_brillo_pct,
+    camara_luz_fallo,
+    ...f
+  } = fila as FilaEstacion;
+  void [camara_periodo_min, camara_desde_min, camara_hasta_min, camara_luz, camara_luz_brillo_pct, camara_luz_fallo];
   return {
     ...f,
     tiene_camara: Boolean(camara_url),
