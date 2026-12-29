@@ -1,6 +1,7 @@
 import { Ayuda, DetallesTecnicos, Explicacion, NoDisponible, EstadoVacio } from "@/app/componentes/compartidos";
 import { GrupoMedidas, Medida } from "@/app/componentes/medida";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { BotonAyudaBloque, TextoAyudaBloque } from "@/app/componentes/ayuda-bloque";
 import { Ejemplo, Pieza } from "../pieza";
 import { BotonEnlace } from "@/app/componentes/boton";
 
@@ -19,7 +20,9 @@ export function CatalogoAyudaYEstados() {
           (<code>src/lib/glosario.ts</code>) con el teclado o el dedo, sin pasar el ratón. <code>Explicacion</code>{" "}
           es el cómo se lee de un bloque: en las vistas que pliegan las explicaciones («Por defecto») queda tras su
           «?», que la abre en su sitio, y en «Todo» va abierta; la <code>Ayuda</code> de una <code>Seccion</code> hace
-          lo mismo tras el «?» del título. <code>DetallesTecnicos</code> guarda, plegado en cualquier vista, lo que
+          lo mismo tras el «?» del título. <code>BotonAyudaBloque</code> y{" "}
+          <code>TextoAyudaBloque</code> (<code>ayuda-bloque.tsx</code>) son la ayuda única de un grupo de un formulario o de
+          una página: un «?» junto al título con el texto y los términos del glosario en una sola ventana. <code>DetallesTecnicos</code> guarda, plegado en cualquier vista, lo que
           solo necesita quien instala la web (variables de entorno, rutas).
         </>
       }
@@ -87,6 +90,15 @@ export function CatalogoAyudaYEstados() {
           <Explicacion resumen="Cómo leerla">
             <p className="meta">Cada barra es una oleada; la raya, la media de los cultivos cerrados de la especie.</p>
           </Explicacion>
+        </Ejemplo>
+        <Ejemplo nombre={<code>BotonAyudaBloque y TextoAyudaBloque</code>}>
+          <p>
+            Humedad relativa
+            <BotonAyudaBloque id="catalogo-ayuda-bloque" nombre="Cómo regula: Humedad relativa" />
+          </p>
+          <TextoAyudaBloque id="catalogo-ayuda-bloque" titulo="Humedad relativa" terminos={[{ clave: "banda" }]}>
+            <p>Los atomizadores encienden por debajo de la banda y apagan por encima.</p>
+          </TextoAyudaBloque>
         </Ejemplo>
         <Ejemplo nombre={<code>DetallesTecnicos</code>}>
           <p>La web busca versiones nuevas una vez al día.</p>

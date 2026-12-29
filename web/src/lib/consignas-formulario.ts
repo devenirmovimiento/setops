@@ -160,7 +160,7 @@ export const GRUPOS: {
   {
     grupo: "renovacion",
     titulo: "Renovación de aire",
-    ayuda: "Cada cierto tiempo el ventilador mete aire fresco aunque el CO₂ esté bien.",
+    ayuda: "Cada cierto tiempo, y durante el rato que digas, el ventilador mete aire fresco aunque el CO₂ esté bien.",
   },
   {
     grupo: "tiempos_maximos",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -422,9 +423,20 @@ function Cabecera({
   // Lo que se guardaría ahora: lo pedido en la dirección (sin cajas marcadas siguen siendo las de
   // partida, no las que tocaron hoy), sin el acercamiento.
   const consultaGuardable = consultaExplorador(estadoParaGuardar(leerEstado(parametros)));
+  const cabecera = ayudaDePagina({
+    titulo: "Gráficas",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
+        con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         titulo="Gráficas"
         debajo={
           datos.estaciones.length > 0 ? (
@@ -458,10 +470,7 @@ function Cabecera({
 
       {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} disponibles={disponibles} cultivos={cultivos} zonas={zonas} /> : null}
 
-      <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
-          con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
-        </p>}>
+      <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={cabecera.ayuda}>
         {datos.avisos.map((a) => (
           <p key={a} className="error" role="alert">
             {a}

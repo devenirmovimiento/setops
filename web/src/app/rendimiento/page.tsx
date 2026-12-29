@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import { textoCostePorKilo } from "@/lib/coste-cultivo";
 import { motivoCorto } from "@/lib/cierre-cultivo";
@@ -86,17 +87,26 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
     enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...t.peticion, ...cambio }) }, ancla);
 
+  const cabecera = ayudaDePagina({
+    titulo: "Rendimiento",
+    ayuda: (
+      <Ayuda>
+        Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
+        de cosecha, el clima de la fructificación y cuándo vendrá {conArticulo(tanda)} siguiente. Para ver un cultivo a fondo, su
+        página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
+        <Link href="/cultivos/todos#comparar">Comparar</Link> (en Todos).
+      </Ayuda>
+    ),
+  });
+
   return (
     <>
-      <CabeceraSeccion titulo="Rendimiento" />
+      <CabeceraSeccion
+        junto={cabecera.junto}
+        titulo="Rendimiento" />
       {/* En el móvil, lo que va tras «Por grupos» sale plegado; un ancla a una sección la abre. */}
       <AbrirPlegada />
-      <Seccion id="intro" titulo="Sobre el rendimiento" tituloSoloLector ayuda={<Ayuda>
-          Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
-          de cosecha, el clima de la fructificación y cuándo vendrá {conArticulo(tanda)} siguiente. Para ver un cultivo a fondo, su
-          página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
-          <Link href="/cultivos/todos#comparar">Comparar</Link> (en Todos).
-        </Ayuda>}>
+      <Seccion id="intro" titulo="Sobre el rendimiento" tituloSoloLector ayuda={cabecera.ayuda}>
         {t.total > 0 ? <FiltrosRendimiento t={t} /> : null}
         {peticion.avisos.map((a) => (
           <p key={a} className="error" role="alert">

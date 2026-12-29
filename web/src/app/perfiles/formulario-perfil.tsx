@@ -26,10 +26,11 @@ import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "@/lib/tipos-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import { AyudaTermino } from "../componentes/ayuda-termino";
+import { BotonAyudaBloque, TextoAyudaBloque } from "../componentes/ayuda-bloque";
 import { Aviso } from "../componentes/aviso";
 import { Boton } from "../componentes/boton";
 import { Campo, CampoCasilla } from "../componentes/campo";
-import { Explicacion, MensajeResultado } from "../componentes/compartidos";
+import { MensajeResultado } from "../componentes/compartidos";
 import { Plegable } from "../componentes/plegable";
 import { guardarPerfilDePagina, type EstadoPerfil, type ValoresPerfil } from "./acciones";
 
@@ -160,12 +161,21 @@ export function FormularioPerfil({
           <fieldset key={g.grupo} data-grupo={g.grupo}>
             <legend>
               {g.titulo}
-              {g.grupo === "humedad" || g.grupo === "temperatura" ? <AyudaTermino clave="banda" /> : null}
-              {g.grupo === "renovacion" ? <AyudaTermino clave="renovacion" /> : null}
+              <BotonAyudaBloque id={`${sufijo}-ayuda-${g.grupo}`} nombre={`Cómo regula: ${g.titulo}`} />
             </legend>
-            <Explicacion resumen="Cómo regula">
-              <p className="ayuda">{g.ayuda}</p>
-            </Explicacion>
+            <TextoAyudaBloque
+              id={`${sufijo}-ayuda-${g.grupo}`}
+              titulo={g.titulo}
+              terminos={
+                g.grupo === "renovacion"
+                  ? [{ clave: "renovacion", sinBreve: true }]
+                  : g.grupo === "co2"
+                    ? []
+                    : [{ clave: "banda" }]
+              }
+            >
+              <p>{g.ayuda}</p>
+            </TextoAyudaBloque>
             {casillaDe(g.grupo as Lazo, "")}
             <div className="campos">{camposDe(g.grupo, "")}</div>
             {error(g.grupo) ? (

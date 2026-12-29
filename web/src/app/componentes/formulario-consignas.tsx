@@ -40,6 +40,7 @@ import { Explicacion, MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { useErroresEstacion } from "./usar-errores-estacion";
 import { AyudaTermino } from "./ayuda-termino";
+import { BotonAyudaBloque, TextoAyudaBloque, type TerminoBloque } from "./ayuda-bloque";
 import { Boton } from "./boton";
 import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
@@ -257,28 +258,36 @@ export function FormularioConsignas({
 
   function grupo(g: (typeof GRUPOS)[number]) {
     const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
+    // Una sola ayuda por grupo: cómo regula y los términos que le tocan. Las salvaguardas ya van
+    // dentro de su plegable y enseñan su texto a la vista al abrirlo: su «?» es el del término.
+    const idAyuda = `ayuda-grupo-${g.grupo}`;
+    const salvaguardas = g.grupo === GRUPO_SALVAGUARDAS;
+    const deLaCaja = campos.some((c) => c.grupo === g.grupo && c.deLaCaja);
+    const terminos: TerminoBloque[] = [];
+    if (g.grupo === "humedad" || g.grupo === "temperatura") terminos.push({ clave: "banda" });
+    // Lo que son las ráfagas y la renovación ya lo dice el texto del grupo: solo su enlace.
+    if (g.grupo === "humedad" && deLaCaja) terminos.push({ clave: "rafagas", sinBreve: true });
+    if (g.grupo === "renovacion") terminos.push({ clave: "renovacion", sinBreve: true });
     return (
       <fieldset key={g.grupo} data-grupo={g.grupo}>
         <legend>
           {g.titulo}
-          {g.grupo === "humedad" || g.grupo === "temperatura" ? <AyudaTermino clave="banda" /> : null}
-          {g.grupo === "humedad" && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? <AyudaTermino clave="rafagas" /> : null}
-          {g.grupo === "renovacion" ? <AyudaTermino clave="renovacion" /> : null}
-          {g.grupo === GRUPO_SALVAGUARDAS ? <AyudaTermino clave="tiempo-maximo" /> : null}
+          {salvaguardas ? (
+            <AyudaTermino clave="tiempo-maximo" />
+          ) : (
+            <BotonAyudaBloque id={idAyuda} nombre={`Cómo regula: ${g.titulo}`} />
+          )}
           {(GRUPOS_PERFIL as readonly string[]).includes(g.grupo) ? null : (
             <span className="ayuda"> · no lo cambian los perfiles</span>
           )}
         </legend>
-        {g.grupo === "tiempos_maximos" ? (
-          // Ya va dentro del plegable de las salvaguardas: su explicación, a la vista al abrirlo.
+        {salvaguardas ? (
           <p className="ayuda">{g.ayuda}</p>
         ) : (
-          <Explicacion resumen="Cómo regula">
-            <p className="ayuda">
-              {g.ayuda}
-              {g.ayudaDeLaCaja && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaDeLaCaja}` : null}
-            </p>
-          </Explicacion>
+          <TextoAyudaBloque id={idAyuda} titulo={g.titulo} terminos={terminos}>
+            <p>{g.ayuda}</p>
+            {g.ayudaDeLaCaja && deLaCaja ? <p>{g.ayudaDeLaCaja}</p> : null}
+          </TextoAyudaBloque>
         )}
         {casillaLazo(g.grupo)}
         <div className="campos">

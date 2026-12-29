@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
@@ -30,9 +31,20 @@ export default async function Ayuda() {
   await cargarVista();
   const descartados = primerosPasosDescartados();
   const terminos = [...TERMINOS].sort((a, b) => a.termino.localeCompare(b.termino, "es"));
+  const cabecera = ayudaDePagina({
+    titulo: "Ayuda",
+    ayuda: (
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Qué significa cada término de la web y cómo se hacen las tareas de siempre. Junto a muchos términos hay un botón
+        «?» que despliega aquí mismo su explicación breve.
+      </p>
+    ),
+  });
+
   return (
     <>
       <CabeceraSeccion
+        junto={cabecera.junto}
         ancho="lectura"
         titulo={TITULO_REFERENCIA}
         pestanas={SUBSECCIONES_REFERENCIA}
@@ -41,10 +53,7 @@ export default async function Ayuda() {
       />
       <AbrirPlegada />
 
-      <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Qué significa cada término de la web y cómo se hacen las tareas de siempre. Junto a muchos términos hay un botón
-          «?» que despliega aquí mismo su explicación breve.
-        </p>}>
+      <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={cabecera.ayuda}>
         <nav aria-label="En esta página">
           <p className="meta enlaces-tarjeta">
             <a href="#glosario">Glosario</a> <a href="#como-se-hace">Cómo se hace</a> <a href="#problemas">Si algo falla</a>{" "}
