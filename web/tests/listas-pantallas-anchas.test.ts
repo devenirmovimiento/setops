@@ -72,7 +72,8 @@ describe("listas y tarjetas en pantallas anchas", () => {
     expect(fuera("paginas/perfiles.css")).toMatch(/\.reparto-perfiles\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
     const inicio = dentroDe("paginas/inicio.css", "width >= 80rem");
     expect(inicio).toMatch(/\.grupos-que-toca\s*\{[^}]*columns:\s*2 /);
-    expect(inicio).toMatch(/\.resumen-dia\s*\{[^}]*max-width:\s*none/);
+    // El resumen del día pone sus dos grupos uno al lado del otro bastante antes, desde el corte de la barra.
+    expect(dentroDe("paginas/inicio.css", "width >= 56rem")).toMatch(/\.resumen-dia:has\(> :nth-child\(2\)\)\s*\{[^}]*grid-template-columns:\s*repeat\(2,/);
     expect(fuera("paginas/inicio.css")).not.toMatch(/(?<![-\w])columns:/);
     expect(dentroDe("paginas/placas.css", "width >= 80rem")).toMatch(/\.salidas-placa:has\(> \.esquema-caja\)\s*\{[^}]*display:\s*flex/);
     expect(fuera("paginas/placas.css")).toMatch(/\.salidas-placa,\s*\.salidas-placa-tabla\s*\{[^}]*display:\s*contents/);

@@ -379,6 +379,15 @@ describe("modo demo", () => {
       // Lo primero de la cola, entero, sin desplazarse; y no más de seis cosas.
       expect(primera!.y + primera!.height, `${viewport.width} px: lo primero de la cola`).toBeLessThanOrEqual(alto);
       expect(await p.locator("#que-toca [data-que-toca]").count()).toBeLessThanOrEqual(6);
+      if (viewport.width === 1440) {
+        // El resumen del día: un enlace por línea y cinco renglones como mucho, con los rótulos.
+        const resumen = p.locator("[data-resumen-dia]");
+        const enlaces = await resumen.locator("[data-asunto]").evaluateAll((ls) => ls.map((l) => l.querySelectorAll("a").length));
+        expect(enlaces.length).toBeGreaterThan(0);
+        expect(enlaces.every((n) => n === 1), `enlaces por línea: ${enlaces.join()}`).toBe(true);
+        const renglones = await resumen.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+        expect(renglones, "renglones del resumen").toBeLessThanOrEqual(5.1);
+      }
       const cajas = await p.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>("[data-tesela]")].map((t) => ({
           caja: t.dataset.caja,

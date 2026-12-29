@@ -20,8 +20,7 @@ Una página pide el de lectura con `ancho="lectura"` en su `CabeceraSeccion` o c
 página.
 
 Dentro de una página de datos, `--ancho-lectura` es además el tope del texto corrido (`main p`),
-de los avisos y de un formulario de una sola columna. Única excepción: el resumen «Hoy:» del
-panel, que es una fila de enlaces.
+de los avisos y de un formulario de una sola columna.
 
 ## Qué rejilla usar
 
