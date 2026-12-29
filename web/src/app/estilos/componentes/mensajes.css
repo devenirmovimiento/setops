@@ -22,19 +22,27 @@
   }
 }
 
-/* Lo que solo es del móvil: el punto de en vivo, el texto de la pausa y los botones que van
-   al «⋯» o junto al título (componentes/auto-refresco.tsx). Con `.boton` o `.refresco` para
-   ganar a su `display`. */
+/* La pausa va en el «⋯» de la cabecera (componentes/auto-refresco.tsx), que al lado del nombre de
+   una caja se leería como «pausar la caja»; en pausa, el botón de reanudar sí se ve. Con `.boton`
+   para ganar a su `display`. */
+.cabecera-seccion:has([data-menu-cabecera]) .boton.boton-refresco:not([data-pausado]) {
+  display: none;
+}
+
+.boton.boton-refresco-menu {
+  justify-content: center;
+}
+
+/* Lo que solo es del móvil: el punto de en vivo, el texto de la pausa y el botón que va junto al
+   título. Con `.refresco` para ganar a su `display`. */
 .refresco-punto,
 .refresco-texto-movil,
-.boton.boton-refresco-menu,
 .refresco.refresco-junto-titulo {
   display: none;
 }
 
 /* En la fila del título de una cabecera, en el móvil, el refresco es un punto: el texto («En
-   vivo · datos de las…») se queda para el lector de pantalla y el botón de pausa pasa al «⋯»,
-   que al lado del nombre de una caja se leería como «pausar la caja». Con la actualización en
+   vivo · datos de las…») se queda para el lector de pantalla. Con la actualización en
    pausa se ve, con su texto. Si la web deja de responder, el aviso también. */
 @media (width <= 40rem) {
   .cabecera-seccion-titulo .refresco > [data-refresco]:not(.refresco-aviso) {
@@ -67,7 +75,8 @@
     display: none;
   }
 
-  .cabecera-seccion:has([data-mas-cabecera]) .cabecera-seccion-titulo .boton.boton-refresco:not([data-pausado]) {
+  /* En las acciones del inicio ya lo lleva el menú, en la misma hoja. */
+  .cabecera-seccion-acciones .boton.boton-refresco {
     display: none;
   }
 
@@ -77,11 +86,6 @@
 
   .cabecera-seccion-titulo .refresco-texto-movil {
     display: inline;
-  }
-
-  .boton.boton-refresco-menu {
-    display: inline-flex;
-    justify-content: center;
   }
 
   .refresco.refresco-junto-titulo {

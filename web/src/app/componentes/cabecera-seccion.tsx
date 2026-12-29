@@ -12,24 +12,30 @@
 // `nivel` 2 o 3 el título es un `<h2>`/`<h3>` y las flechas no hacen nada (son de la cabecera de
 // la página, la del `<h1>`); con `pegada={false}` no se queda arriba.
 //
-// En el móvil (hasta 40rem) ocupa como mucho dos filas: la del título, con lo que va junto a
-// él y un botón «⋯» que abre las acciones (y «Editar vista») en un `popover`, y la de las
-// pestañas, que se desplazan si no caben. El `popover` es HTML (`popovertarget`): se abre y se
-// cierra sin JavaScript. En pantallas más anchas el «⋯» no sale y las acciones se ven en la
-// fila del título, como siempre. La línea de `debajo` va justo después de la cabecera, fuera de
-// ella: no se queda pegada arriba ni le suma filas.
+// «Editar vista» y «Pausar la actualización» (auto-refresco.tsx) van tras un botón «⋯», en un
+// `popover` de HTML (`popovertarget`): se abre y se cierra sin JavaScript. Las `acciones` de la
+// página se ven en la fila del título, delante del «⋯»; nunca repiten una pestaña.
+//
+// En el móvil (hasta 40rem) la cabecera ocupa como mucho dos filas: la del título, con lo que va
+// junto a él y el «⋯», que ahí abre también las acciones, y la de las pestañas, que se desplazan
+// si no caben. Son dos `popover`, uno dentro del otro, cada uno con su «⋯», y solo sale uno de los
+// dos botones: en el móvil el de fuera (las acciones, con el menú extendido dentro) y en lo demás
+// el de dentro (el menú solo, con las acciones extendidas en la fila). Así nada va dos veces en la
+// página. La línea de `debajo` va justo después de la cabecera, fuera de ella: no se queda pegada
+// arriba ni le suma filas.
 //
 // `ancho="lectura"` pide para la página el ancho de lectura en vez del de datos (estructura/
 // pagina.css, «los dos anchos de página»): se dice en la cabecera y no con un `max-width` en
 // la hoja de la página.
 //
-// Vistas (web/README.md, «Vistas»): la de la página (`nivel` 1) lleva el botón «Editar vista»
-// y, en ese modo, la franja que dice qué vista se edita; las pestañas que la vista oculta no
+// Vistas (web/README.md, «Vistas»): la de la página (`nivel` 1) lleva «Editar vista» en su
+// «⋯» y, en ese modo, la franja que dice qué vista se edita; las pestañas que la vista oculta no
 // salen (salvo la de la página en la que se está) y, al editar, cada una lleva su casilla.
 
 import type { ReactNode } from "react";
 import { clavePestana, enlaceEditarVista } from "@/lib/vistas-claves";
 import { editandoVista, estadoVista, type EstadoVista } from "@/lib/vistas-estado";
+import { CerrarAlNavegar } from "./cerrar-al-navegar";
 import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
 import { IndicioPestanas } from "./indicio-pestanas";
@@ -39,6 +45,8 @@ import { Boton, BotonEnlace } from "./boton";
 
 /** El id del `popover` con las acciones de la cabecera de la página (solo hay una con `nivel` 1). */
 const ID_ACCIONES = "acciones-cabecera";
+/** El del menú de la página, con «Editar vista» y la pausa de la actualización. */
+const ID_MENU = "menu-cabecera";
 
 export interface Pestana {
   id: string;
@@ -71,7 +79,7 @@ export function CabeceraSeccion({
   titulo: ReactNode;
   /** Junto al título: insignias, el estado de la conexión, el refresco automático. */
   junto?: ReactNode;
-  /** A la derecha: botones (p. ej. los que abren el panel derecho). */
+  /** A la derecha: botones (p. ej. los que abren el panel derecho). Ninguno lleva a una de las pestañas. */
   acciones?: ReactNode;
   /** Las subsecciones, en orden; la primera es la del día a día. Con menos de dos no hay pestañas. */
   pestanas?: readonly Pestana[];
@@ -115,7 +123,7 @@ export function CabeceraSeccion({
     </BotonEnlace>
   ) : null;
   const conAcciones = Boolean(acciones || botonVista);
-  // El «⋯» del móvil, solo en la cabecera de la página (en un ejemplo, las acciones se ven siempre).
+  // Los «⋯», solo en la cabecera de la página (en un ejemplo, las acciones se ven siempre).
   const conMenu = conAcciones && nivel === 1;
   const cabecera = (
     <header
@@ -125,28 +133,13 @@ export function CabeceraSeccion({
       data-ancho-pagina={nivel === 1 && ancho === "lectura" ? "lectura" : undefined}
       {...datos}
     >
-      <div className="cabecera-seccion-fila">
+      <div className="cabecera-seccion-fila" data-solo-menu={botonVista && !acciones ? "" : undefined}>
         <div className="cabecera-seccion-titulo" data-cabecera-titulo>
           <Titulo>{titulo}</Titulo>
           {junto}
         </div>
         {conMenu ? (
-          <Boton
-            type="button"
-            variante="secundario"
-            tamano="pequeno"
-            className="boton-mas-cabecera"
-            popoverTarget={ID_ACCIONES}
-            aria-label="Más acciones"
-            title="Más acciones"
-            data-mas-cabecera
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-              <circle cx="3" cy="8" r="1.6" fill="currentColor" />
-              <circle cx="8" cy="8" r="1.6" fill="currentColor" />
-              <circle cx="13" cy="8" r="1.6" fill="currentColor" />
-            </svg>
-          </Boton>
+          <BotonMas abre={ID_ACCIONES} className="boton-mas-cabecera" data-mas-cabecera />
         ) : null}
         {conAcciones ? (
           <div
@@ -156,7 +149,15 @@ export function CabeceraSeccion({
             data-cabecera-acciones
           >
             {acciones}
-            {botonVista}
+            {botonVista ? (
+              <>
+                <BotonMas abre={ID_MENU} className="boton-menu-cabecera" data-abre-menu-cabecera />
+                <div className="cabecera-seccion-menu" id={ID_MENU} popover="auto" data-menu-cabecera>
+                  {botonVista}
+                  <CerrarAlNavegar url={estado.url} />
+                </div>
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -204,6 +205,28 @@ export function CabeceraSeccion({
         {debajo}
       </div>
     </>
+  );
+}
+
+/** Un «⋯» de la cabecera: abre el `popover` con ese id. */
+function BotonMas({ abre, className, ...datos }: { abre: string; className: string } & { [dato: `data-${string}`]: boolean }) {
+  return (
+    <Boton
+      type="button"
+      variante="secundario"
+      tamano="pequeno"
+      className={className}
+      popoverTarget={abre}
+      aria-label="Más acciones"
+      title="Más acciones"
+      {...datos}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <circle cx="3" cy="8" r="1.6" fill="currentColor" />
+        <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+        <circle cx="13" cy="8" r="1.6" fill="currentColor" />
+      </svg>
+    </Boton>
   );
 }
 

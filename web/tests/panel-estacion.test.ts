@@ -356,7 +356,7 @@ describe("panel contra el simulador", () => {
     expect(diagnostico).toContain(`href="/estaciones/${estacion.id}/composicion"`);
     // Ni gráficas ni el panel derecho; a la placa, solo la ráfaga de sus ajustes, una vez (con caché).
     expect(graficas(html)).toHaveLength(0);
-    expect(html).not.toContain("data-botones-panel");
+    expect(html).not.toContain("data-abre-panel");
     expect(await panel({ panel: "consignas" }, "diagnostico")).not.toMatch(/<aside[^>]*data-panel=/);
     expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual(["GET /api/ajustes"]);
     const { generateMetadata } = await import("@/app/estaciones/[id]/diagnostico/page");
@@ -386,14 +386,12 @@ describe("panel contra el simulador", () => {
   it("desde Ahora e Histórico, el panel derecho abre una sección de configuración o de mantenimiento sin salir", async () => {
     const base = `/estaciones/${estacion.id}`;
     const ahora = await panel();
-    // Los botones van en las acciones de la cabecera.
-    const acciones = /<div[^>]*data-cabecera-acciones="true">([\s\S]*?)<\/div>/.exec(ahora)?.[1] ?? "";
-    const botones = /<span[^>]*data-botones-panel[^>]*>([\s\S]*?)<\/span>/.exec(acciones)?.[1] ?? "";
-    expect([...botones.matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]])).toEqual([
-      // En el orden de BOTONES_DE_PANEL: primero lo que más se cambia.
-      ["Consignas", `${base}?panel=consignas`],
-      ["Instalación", `${base}?panel=instalacion`],
-      ["Mantenimiento", `${base}?panel=mantenimiento`],
+    // En la cabecera, ningún botón que repita una pestaña; las consignas, junto a las medidas.
+    const cabecera = /<header[^>]*data-cabecera-seccion[\s\S]*?<\/header>/.exec(ahora)?.[0] ?? "";
+    expect(cabecera).toContain('data-pestana="configuracion"');
+    expect(cabecera).not.toContain("data-abre-panel");
+    expect([...ahora.matchAll(/<a([^>]*data-abre-panel[^>]*)>([^<]+)</g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])?.[1]])).toEqual([
+      ["Cambiar consignas", `${base}?panel=consignas`],
     ]);
     expect(ahora).not.toMatch(/<aside[^>]*data-panel=/);
 
@@ -408,7 +406,6 @@ describe("panel contra el simulador", () => {
     // También desde el histórico, conservando su rango.
     const enHistorico = await panel({ panel: "mantenimiento", rango: "7d" }, "historico");
     expect(enHistorico).toMatch(/<aside[^>]*data-panel="mantenimiento"/);
-    expect(enHistorico).toContain("data-botones-panel");
     const cerrar = (/<a[^>]*data-cierra-panel[^>]*>/.exec(enHistorico)?.[0] ?? "").replace(/&amp;/g, "&");
     expect(cerrar).toContain(`href="${base}/historico?rango=7d"`);
     // Los demás que se pueden abrir, por su enlace.
@@ -420,11 +417,10 @@ describe("panel contra el simulador", () => {
     for (const p of ["quitar", "eventos", "ahora", "plazas", "no-existe", "token"]) {
       expect(await panel({ panel: p }), p).not.toMatch(/<aside[^>]*data-panel=/);
     }
-    // Y en las demás subsecciones no hay panel ni botones.
+    // Y en las demás subsecciones no hay panel.
     for (const p of ["diagnostico", "mantenimiento", "configuracion", "registro"] as const) {
       const html = await panel({ panel: "consignas" }, p);
       expect(html, p).not.toMatch(/<aside[^>]*data-panel=/);
-      expect(html, p).not.toContain("data-botones-panel");
     }
   });
 

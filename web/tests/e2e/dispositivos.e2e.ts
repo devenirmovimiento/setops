@@ -6,7 +6,7 @@
 // - en el iPhone, el «⋯» de la cabecera (un `popover` de HTML) abre la hoja de acciones al
 //   tocarlo, dentro de la pantalla y sin que la tape la leyenda de la demo ni la cabecera
 //   pegada arriba; se cierra al tocar fuera y con Escape;
-// - en el iPad, el «⋯» no sale: las acciones van en la fila del título, y las pestañas y las
+// - en el iPad, el «⋯» del móvil no sale (sí el del menú de la página): las acciones van en la fila del título, y las pestañas y las
 //   acciones de la cabecera se tocan en 44 × 44 px (`pointer: coarse`);
 // - en los dos, las secciones plegadas (Rendimiento, Ayuda, «Equipo de las cajas» de Inventario
 //   y «Filtros» del Calendario) se abren y se cierran al tocar su resumen, y un enlace con ancla
@@ -272,7 +272,7 @@ describe(`un iPhone (${TELEFONO}, con ${MOTOR})`, () => {
 });
 
 describe(`un iPad (${TABLETA}, con ${MOTOR})`, () => {
-  it.skipIf(!navegador)("el «⋯» no sale y las pestañas y las acciones de la cabecera se tocan en 44 px", { timeout: 120_000 }, async () => {
+  it.skipIf(!navegador)("el «⋯» del móvil no sale y las pestañas y las acciones de la cabecera se tocan en 44 px", { timeout: 120_000 }, async () => {
     const informe: string[] = [];
     await enDispositivo(TABLETA, async (p) => {
       for (const ruta of ["/inicio", `/estaciones/${estacion}`, "/inventario", "/referencia/ayuda"]) {

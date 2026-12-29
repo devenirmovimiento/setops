@@ -370,7 +370,10 @@ describe("lo oculto no se pinta", () => {
     expect(html).toContain('data-pestana="ahora"');
     expect(html).toContain('data-pestana="historico"');
     expect(html).not.toContain('data-pestana="diagnostico"');
-    expect(html).toContain('href="/estaciones/3?editar-vista=1"');
+    // Va en el menú del «⋯», un `popover` que se abre sin JavaScript.
+    const menu = /<div[^>]*id="menu-cabecera"[^>]*popover="auto"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect(menu).toContain('href="/estaciones/3?editar-vista=1"');
+    expect(html).toMatch(/<button[^>]*popovertarget="menu-cabecera"/i);
     // Un ejemplo del catálogo (nivel 2) no obedece a la vista.
     expect(pintar(createElement(CabeceraSeccion, { titulo: "x", pestanas, actual: "ahora", nivel: 2 }))).toContain('data-pestana="diagnostico"');
   });
