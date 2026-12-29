@@ -1524,7 +1524,8 @@ bajado. «Más» es la etiqueta de la casilla que despliega la barra (se abre si
 sustituye al antiguo «Menú» de arriba: en el móvil hay un solo sitio para lo demás. Con
 JavaScript se vuelve a plegar al cambiar de página. Con un campo con el foco (el teclado en
 pantalla abierto) la navegación de abajo se aparta, para no tapar el
-botón de enviar, y el viewport lleva `interactive-widget=resizes-content`.
+botón de enviar (al perder el foco vuelve con un pequeño retraso y nunca mientras se pulsa, para que
+el toque a un botón del borde de abajo no acabe en ella; `BarraAplicar` se mueve a la par), y el viewport lleva `interactive-widget=resizes-content`.
 
 **Acciones rápidas** (`/rapido`, `src/lib/acciones-rapidas.ts`). Delante de las cajas se usa
 el móvil con una mano y se hace poco y siempre lo mismo. En pantallas de menos de 56rem hay un
@@ -3203,7 +3204,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   su ejemplo y su ayuda; en una cosecha, el peso y la oleada van delante del comentario. Tras
   anotar, vuelve entero a «Nota».
 - **Animaciones y movimiento** (`src/app/estilos/base.css`; tokens `--mov-rapido`, `--mov`,
-  `--mov-destello`, `--mov-pulso`, `--curva` y `--curva-salida` en `variables.css`: ninguna
+  `--mov-destello`, `--mov-pulso`, `--mov-retenido`, `--curva` y `--curva-salida` en `variables.css`: ninguna
   hoja escribe una duración ni una curva a mano). Cortas y con un motivo: el panel derecho
   entra desde su borde y su fondo se aclara; lo que llega por una acción (el resultado, una
   tarea nueva, los campos del tipo de anotación, lo que despliega un `<details>`) entra con un
