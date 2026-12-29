@@ -13,6 +13,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **Las estaciones se ven en la barra lateral sin desplazarla.** El nombre de cada cultivo ocupa una línea (entero,
   al pasar el ratón y para el lector de pantalla) y «Vista» con «Gestionar vistas» baja al pie, junto al tema. Si
   no hay otra vista que elegir, queda solo el enlace.
+- (web) **En el móvil, el calendario empieza en hoy.** Los días pasados del mes en curso van plegados arriba («29 días
+  anteriores · 24 hechas, 4 vencidas»), igual que las fases terminadas, y lo vencido sin hacer se ve sin desplegar.
+  Los títulos de las fases salen siempre a la izquierda.
 
 ## Web 0.38.0 — 2026-12-29
 

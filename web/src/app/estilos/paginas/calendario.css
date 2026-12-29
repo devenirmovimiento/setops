@@ -498,6 +498,17 @@
   margin: 0;
 }
 
+/* La agenda del periodo en curso: los días pasados plegados y, debajo, lo vencido sin hacer.
+   Con ellos abiertos lo vencido ya se ve en su día y no se repite. */
+.cal-pasados,
+.cal-vencidas {
+  margin-bottom: var(--espacio-5);
+}
+
+.cal-pasados[open] + .cal-vencidas {
+  display: none;
+}
+
 .cal-fases-agenda {
   display: grid;
   gap: var(--espacio-3);
@@ -574,5 +585,18 @@
 
   .cal-agenda-movil {
     display: block;
+  }
+}
+
+/* Con sitio, los días pasados salen abiertos (`.plegable-estrecho`, plegables.css). */
+@container contenido (width > 56rem) {
+  .cal-vencidas {
+    display: none;
+  }
+}
+
+@media print {
+  .cal-vencidas {
+    display: none;
   }
 }

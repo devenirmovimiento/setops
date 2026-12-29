@@ -3063,7 +3063,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`barrasDeFila`), y lo demás son puntos de una línea cuyo detalle sale al pasar por encima o
   al enfocar su enlace; en la agenda, las fases son tramos sobre una pista que es el periodo
   entero (sin anchos fijos: no hay desplazamiento horizontal en el móvil), y el detalle de
-  cada cosa también sale al enfocarla. La vista (`ver=mes|semana|agenda`), la
+  cada cosa también sale al enfocarla. En el periodo en curso, la agenda en estrecho empieza en
+  hoy: los días pasados van plegados con su resumen («29 días anteriores · 24 hechas, 4
+  vencidas»), igual que las fases terminadas, y lo vencido sin hacer se ve sin desplegar; con
+  sitio, y en un periodo pasado o futuro, no se pliega nada. La vista (`ver=mes|semana|agenda`), la
   fecha (`fecha=AAAA-MM-DD`) y los filtros por tipo (`tipo`, repetible), caja (`caja`),
   zona (`zona`, si hay zonas creadas) y cultivo (`cultivo`) van en la URL. Los días son los de `SETOPS_TZ`, también en los cambios
   de hora. Desde el calendario: «+» en un día abre el panel derecho para **apuntar una
@@ -5468,6 +5471,9 @@ toca y su pista remite a la lista, y que las ocho salidas, una línea cada una, 
 entero; en una tablet táctil de 1024 × 768, que el dibujo tampoco se toca y la lista abre los menús;
 a 1440 px, que el dibujo es el de siempre (letra del atributo y piezas tocables). Con
 `SETOPS_E2E_CAPTURAS=<carpeta>` deja las capturas del dibujo y de la lista en cada ancho.
+`tests/e2e/calendario-movil.e2e.ts` mira el calendario de la demo sin JavaScript: a 390 px, que el
+mes en curso empieza en hoy, que los días pasados se despliegan y su resumen dice cuántas tareas
+quedan vencidas, y que los títulos de las fases van a la izquierda; a 1440 px, que sigue la rejilla.
 `tests/e2e/explicaciones-movil.e2e.ts` repite la medida de 44 px y la de desbordes en las mismas
 páginas (el relleno apretado no baja la zona táctil), y toca cada «?» a la
 vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las

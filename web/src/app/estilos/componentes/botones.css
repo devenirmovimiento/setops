@@ -461,10 +461,11 @@
     min-width: var(--toque-min);
   }
 
-  /* Los que ocupan todo el ancho de su fila (un resultado, un título, una línea de un índice):
+  /* Los que ocupan todo el ancho de su fila (un resultado, un título, una fase, una línea de un índice):
      el texto, a la izquierda, como fuera del móvil. */
   .buscar-resultados a,
   .tarjeta-tablero-titulo > a,
+  .cal-fases-agenda a,
   .guia-construir nav a,
   .indice-catalogo a {
     justify-content: flex-start;
