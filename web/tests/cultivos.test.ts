@@ -591,7 +591,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(comoVa).toContain("<h2>Cómo va</h2>");
     // Su fase, con el avance (día 4 de 14).
     expect(comoVa).toMatch(/data-fase="Incubación"[\s\S]*<strong>Incubación<\/strong>, día 4 de 14/);
-    expect(comoVa).toMatch(/<progress[^>]*value="29"/);
+    expect(comoVa).toMatch(/role="progressbar" aria-label="Avance de la fase"[^>]*aria-valuenow="29"/);
     expect(comoVa).toContain("Siguiente: <strong>Fructificación</strong>");
     // Lo último anotado, lo más nuevo primero, con el peso de la cosecha.
     const ultimas = /<ul[^>]*data-ultimas-anotaciones[^>]*>([\s\S]*?)<\/ul>/.exec(comoVa)?.[1] ?? "";

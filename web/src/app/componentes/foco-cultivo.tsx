@@ -3,6 +3,7 @@
 // (`ProgresoFase`), que también llevan las listas de cultivos.
 
 import type { ReactNode } from "react";
+import { BarraProgreso } from "./barra-progreso";
 import Link from "./enlace";
 import { IlustracionEspecie } from "./ilustracion";
 import { progresoFase } from "@/lib/panel-cultivos";
@@ -14,8 +15,8 @@ export function textoDiaFase(dia: number, de: number | null, aproximado = false)
 }
 
 /**
- * El avance de una fase con duración, en una barra (`<progress>`, que lee el lector de
- * pantalla) o en un anillo. Sin duración no pinta nada.
+ * El avance de una fase con duración, en una barra (`BarraProgreso`, sin cifra al
+ * lado) o en un anillo. Sin duración no pinta nada.
  */
 export function ProgresoFase({
   dia,
@@ -33,7 +34,11 @@ export function ProgresoFase({
   if (avance === null) return null;
   const etiqueta = `Avance de ${fase}: ${avance} %`;
   if (forma === "barra") {
-    return <progress className="progreso-fase" max={100} value={avance} aria-label={etiqueta} data-progreso-fase={avance} />;
+    return (
+      <div className="progreso-fase" data-progreso-fase={avance}>
+        <BarraProgreso porcentaje={avance} etiqueta={`Avance de ${fase}`} sinTexto />
+      </div>
+    );
   }
   // Un anillo de radio 16 (perímetro ≈ 100,5): el trazo lleno es la parte hecha.
   const perimetro = 2 * Math.PI * 16;
