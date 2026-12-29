@@ -1720,6 +1720,18 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN luces TEXT;
     `,
   },
+  {
+    id: 69,
+    nombre: "luz que se enciende para la foto de la cámara",
+    sql: `
+      -- La luz que la web enciende mientras la cámara hace una foto (src/lib/foto-con-luz.ts): su id
+      -- (NULL, ninguna) y su brillo. \`camara_luz_fallo\`, por qué no se pudo encender la última vez:
+      -- mientras no sea NULL, ya se ha avisado y no se repite.
+      ALTER TABLE estaciones ADD COLUMN camara_luz TEXT;
+      ALTER TABLE estaciones ADD COLUMN camara_luz_brillo_pct INTEGER NOT NULL DEFAULT 100;
+      ALTER TABLE estaciones ADD COLUMN camara_luz_fallo TEXT;
+    `,
+  },
 ];
 
 /**

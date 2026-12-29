@@ -12,6 +12,7 @@ import { encolarTimelapse, resumenDeCultivo } from "@/lib/capturas-cultivo";
 import { buscarCultivo, CultivoInvalido } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { fotografiarCultivo } from "@/lib/foto-camara";
+import { recolector } from "@/lib/recolector";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { eliminarTimelapse } from "@/lib/timelapse";
 import { ALTOS_TIMELAPSE, FPS_TIMELAPSE, MIN_FOTOS_TIMELAPSE } from "@/lib/timelapse-opciones";
@@ -52,7 +53,13 @@ export async function guardarCamaraDeEstacion(_previo: EstadoAccionCamara | null
     url = leerUrlCamara(texto("url"));
     if (desde === null) throw new CamaraInvalida("Pon una hora, como 08:00.", "desde");
     if (texto("hasta") && hasta === null) throw new CamaraInvalida("Pon una hora, como 20:00, o déjala vacía.", "hasta");
-    if (!guardarCamara(estacion.id, { url, periodo_min, desde_min: desde, hasta_min: hasta })) {
+    // Sin el campo (la caja no enseña luces ahora), la que hubiera se queda.
+    const antes = configCamara(estacion.id)?.luz ?? null;
+    const suyas = [...Object.keys(recolector().vivo(estacion.id)?.estado?.luces_a_mano ?? {}), ...(antes ? [antes.id] : [])];
+    const elegida = texto("luz");
+    if (elegida && !suyas.includes(elegida)) throw new CamaraInvalida("Esa luz no está en la caja.", "luz");
+    const luz = !datos.has("luz") ? antes : elegida ? { id: elegida, brillo_pct: Number(texto("luz_brillo_pct") || 100) } : null;
+    if (!guardarCamara(estacion.id, { url, periodo_min, desde_min: desde, hasta_min: hasta, luz })) {
       return respuesta(false, "Esa estación ya no está dada de alta.");
     }
   } catch (e) {

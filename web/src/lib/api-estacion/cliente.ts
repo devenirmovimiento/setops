@@ -1942,6 +1942,11 @@ export class ClienteEstacion {
     return comprobarManual(await this.peticion("PUT", "/api/manual", cambio, clave));
   }
 
+  /** `GET /api/luces` (capacidad `luces_a_mano`): cada luz instalada, en su horario o a mano. */
+  async luces(): Promise<LucesAMano> {
+    return comprobarLuces(await this.peticion("GET", "/api/luces"));
+  }
+
   /**
    * `PUT /api/luces` (capacidad `luces_a_mano`): enciende o apaga un tiempo las luces que se nombran,
    * o las devuelve a su horario (`auto`), y deja las demás. Pide siempre la contraseña de

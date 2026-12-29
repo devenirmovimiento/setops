@@ -264,7 +264,7 @@ async function rafagaDeLaCaja(ctx: ContextoPanel): Promise<RafagaNiebla | null> 
  * Qué salidas se regulan, para no ofrecer el brillo en una luz que va todo o nada. De la caché de los
  * ajustes, y solo si la caja tiene luces que poner a mano.
  */
-async function regulablesDeLaCaja(ctx: ContextoPanel): Promise<Regulables> {
+export async function regulablesDeLaCaja(ctx: ContextoPanel): Promise<Regulables> {
   if (Object.keys(ctx.vivo.estado?.luces_a_mano ?? {}).length === 0) return {};
   const { composicion } = await ajustesDelPanel(ctx.estacion, ctx.conexion);
   return Object.fromEntries(Object.entries(composicion?.salidas ?? {}).map(([id, s]) => [id, s.pwm]));

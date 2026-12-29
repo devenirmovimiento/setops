@@ -38,7 +38,8 @@ beforeAll(async () => {
   camara = createServer((p, r) => (p.url === "/snapshot" ? r.end(actual) : r.writeHead(404).end()));
   await new Promise<void>((listo) => camara.listen(0, "127.0.0.1", listo));
   urlCamara = `http://127.0.0.1:${(camara.address() as AddressInfo).port}/snapshot`;
-  e = await arrancarEntorno([], (db) => {
+  const luces = [{ id: "luz_fria", funcion: "luz", pin: 13, conmutador: "mosfet", pidePwm: true }] as const;
+  e = await arrancarEntorno([{ nombre: "caja2", salidasExtra: [...luces], claveOta: "clave-de-la-caja" }], (db) => {
     const ahora = Math.floor(Date.now() / 1000);
     const inicio = ahora - 86_400;
     caja = Number(
@@ -124,6 +125,33 @@ describe("cámara de una caja", () => {
     expect(entera.headers.get("content-type")).toBe("image/jpeg");
     expect((await sharp(Buffer.from(await entera.arrayBuffer())).metadata()).width).toBe(3840);
   });
+
+  it.skipIf(!navegador)("se elige la luz de la foto, también sin JavaScript, y avisa si falta la contraseña", async () => {
+    for (const javaScriptEnabled of [true, false]) {
+      const contexto = await navegador!.newContext({ viewport: { width: javaScriptEnabled ? 1280 : 390, height: 900 }, locale: "es-ES", javaScriptEnabled });
+      const p = await contexto.newPage();
+      p.setDefaultTimeout(8000);
+      await p.goto(`${e.url}/estaciones/${e.estaciones.caja2.id}/configuracion#conectar-camara`);
+      const seccion = p.locator("#conectar-camara");
+      const luz = seccion.getByLabel("Encender una luz para la foto");
+      expect(await luz.inputValue()).toBe("");
+      await seccion.getByText(/fotoperiodo/).waitFor();
+      await seccion.getByLabel("Dirección de la foto").fill(urlCamara);
+      await luz.selectOption("luz_fria");
+      await seccion.getByLabel("Brillo para la foto").fill("60");
+      await seccion.getByRole("button", { name: "Guardar la cámara" }).click();
+      await seccion.locator("[data-foto-sin-luz]").waitFor();
+      expect(await luz.inputValue()).toBe("luz_fria");
+      expect(await seccion.getByLabel("Brillo para la foto").inputValue()).toBe("60");
+      expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      if (process.env.SETOPS_E2E_CAPTURAS) await seccion.screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, `luz-${javaScriptEnabled ? 1280 : 390}.png`) });
+      await luz.selectOption("");
+      await seccion.getByRole("button", { name: "Guardar la cámara" }).click();
+      await seccion.locator("[data-foto-sin-luz]").waitFor({ state: "detached" });
+      expect(await luz.inputValue()).toBe("");
+      await contexto.close();
+    }
+  }, 60_000);
 
   it.skipIf(!navegador || !conFfmpeg)("crea el timelapse con las fotos del cultivo, se ve y se descarga", async () => {
     const p = await navegador!.newPage({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
