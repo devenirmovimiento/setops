@@ -68,7 +68,7 @@ async function abrir(ruta: string, ancho: number, captura: string): Promise<{ p:
 }
 
 /** Los días de la agenda que se ven, en orden. */
-const diasVisibles = (p: Page) => p.locator(".cal-agenda > li[data-dia]:visible").evaluateAll((l) => l.map((d) => (d as HTMLElement).dataset.dia!));
+const diasVisibles = (p: Page) => p.locator("[data-agenda] li[data-dia]:visible").evaluateAll((l) => l.map((d) => (d as HTMLElement).dataset.dia!));
 
 describe.skipIf(!navegador)("calendario en el móvil", () => {
   for (const [ruta, nombre] of [
@@ -81,7 +81,7 @@ describe.skipIf(!navegador)("calendario en el móvil", () => {
       const plegado = p.locator("details[data-dias-anteriores]");
       const resumen = plegado.locator(":scope > summary");
       expect(await resumen.innerText()).toMatch(/^\d+ días? anterior(es)? · .*\d+ vencidas?$/);
-      const vencida = p.locator(".cal-agenda-movil, .cal-agenda-sola").getByRole("link", { name: "Vencida de ayer" });
+      const vencida = p.locator("[data-agenda]").getByRole("link", { name: "Vencida de ayer" });
       expect(await vencida.count()).toBe(1);
       await resumen.click();
       expect((await diasVisibles(p))[0] < hoy).toBe(true);
@@ -94,7 +94,7 @@ describe.skipIf(!navegador)("calendario en el móvil", () => {
     const { p, cerrar } = await abrir("/calendario", 390, "fases-390");
     const terminadas = p.locator("details[data-fases-terminadas] > summary");
     if (await terminadas.count()) await terminadas.click();
-    const titulos = await p.locator(".cal-tramo-agenda > a:visible").evaluateAll((enlaces) =>
+    const titulos = await p.locator("[data-tramo-fase] > a:visible").evaluateAll((enlaces) =>
       enlaces.map((a) => {
         const texto = [...a.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
         const rango = document.createRange();
@@ -110,12 +110,12 @@ describe.skipIf(!navegador)("calendario en el móvil", () => {
 
   it("en escritorio, el mes es la rejilla y la agenda enseña los días pasados", async () => {
     const mes = await abrir("/calendario", 1440, "mes-1440");
-    expect(await mes.p.locator(".cal-rejilla").isVisible()).toBe(true);
-    expect(await mes.p.locator(".cal-agenda-movil").isVisible()).toBe(false);
+    expect(await mes.p.locator("section[data-modo]").isVisible()).toBe(true);
+    expect(await mes.p.locator("[data-agenda]").isVisible()).toBe(false);
     await mes.cerrar();
     const agenda = await abrir("/calendario?ver=agenda", 1440, "agenda-1440");
     expect(await agenda.p.locator("details[data-dias-anteriores] > summary").filter({ visible: true }).count()).toBe(0);
-    expect(await agenda.p.locator(".cal-vencidas").filter({ visible: true }).count()).toBe(0);
+    expect(await agenda.p.locator("[data-vencidas-agenda]").filter({ visible: true }).count()).toBe(0);
     if (!hoy.endsWith("-01")) expect((await diasVisibles(agenda.p))[0] < hoy).toBe(true);
     await agenda.cerrar();
   });
