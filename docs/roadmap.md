@@ -226,14 +226,14 @@ cada casilla es una tarea en Incubar (objetivo «Setops»).
 - [x] Vegetal 6 — El asistente para empezar un cultivo se adapta al tipo
 - [x] Vegetal 7 — Especies, perfiles y recetas de serie para brotes, plantas y propagación
 - [x] Vegetal 8 — Simulador de cajas de plantas que transpiran, gastan CO₂ con luz y crecen
-- [ ] Vegetal 9 — Textos, portada, guía de construcción y demo: setops para setas y plantas
+- [x] Vegetal 9 — Textos, portada, guía de construcción y demo: setops para setas y plantas
 
 ## Clima
 
 - [x] Clima 1 — Atomizadores, ventilador, calentador y SCD40 que se pueden declarar no instalados
 - [x] Clima 2 — Rangos de consignas para plantas y lazos que se pueden apagar
 - [x] Clima 3 — Máximos de humedad y de temperatura que ventilan
-- [ ] Clima 4 — Firmware y web: deshumidificador para cuando ventilar no basta
+- [x] Clima 4 — Firmware y web: deshumidificador para cuando ventilar no basta
 - [x] Clima 5 — Firmware y web: salida de frío con protección de compresor
 - [x] Clima 6 — Firmware y web: enriquecer CO₂ para plantas, con techo fijo y cortes de seguridad
 
@@ -257,22 +257,6 @@ mucho. Se bloquea tras 2 riegos seguidos sin efecto, y el flotador de bandeja es
 
 - [x] Riego 2 — Riego por bomba, por la humedad del suelo o por horario
 - [ ] Riego 3 — Probar el riego en banco con agua: máximos, tope diario y bloqueo
-
-## Más allá de las setas
-
-Añadida el 2026-12-27: setops cuida también brotes, esquejes y plantas, con el mismo firmware y la
-misma web. Las cajas de setas siguen igual.
-
-- [x] Tipo de cultivo (seta, planta, brotes, propagación) que decide las palabras y los módulos
-- [x] Consignas para plantas, lazos que se pueden apagar y piezas que la caja no lleva
-- [x] Máximos de humedad y de temperatura que encienden la extracción
-- [x] Deshumidificador para cuando ventilar no basta
-- [x] Luz con brillo por PWM, corte por temperatura y horario por fase
-- [x] Especies, perfiles y recetas de brotes, plantas y propagación, y cosechas por unidades
-- [x] Sensor de luz y sondas de humedad del suelo, informativos
-- [x] Riego con una bomba, por la humedad del suelo o por horario
-- [x] Cajas de plantas en el simulador
-- [x] Textos, portada, guía de construcción con cuatro cajas y demo con plantas y brotes
 
 ## Secciones y subsecciones
 
@@ -317,7 +301,8 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 ## Depende de pruebas físicas
 
 Necesita material, una placa o una caja montada; no se puede dar por hecho solo con tests
-o con el simulador.
+o con el simulador. La lista completa de comprobaciones está en la tarea
+cmy82uv655p091qoxq97pfdr3 de Incubar.
 
 - [ ] Inventariar el hardware y comprar lo que falta (ver [hardware.md](hardware.md))
 - [ ] Probar en una placa real el portal, mDNS, la API y el fallo de sensor
