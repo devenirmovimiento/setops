@@ -71,7 +71,7 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
 /**
  * Acciones rápidas para el móvil, delante de las cajas: anotar, hacer una foto, apuntar una
  * cosecha, marcar una tarea, la lista de la compra, pausar la caja y apuntar el depósito. Sin
- * `?accion=` es la lista (lo mismo que la hoja del botón fijo, y lo que abre ese botón sin
+ * `?accion=` es la lista (lo mismo que la hoja del «+» de abajo, y lo que abre ese botón sin
  * JavaScript); con ella, esa acción en una sola pantalla, preguntando antes sobre qué cultivo
  * o caja si hay más de uno.
  */

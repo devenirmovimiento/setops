@@ -1,14 +1,15 @@
 "use client";
 
-// Botón de acción del móvil: fijo abajo a la derecha, al alcance del pulgar, abre una hoja con
-// las acciones rápidas (src/lib/acciones-rapidas.ts). Si la página es la de un cultivo o una
+// Botón de acción del móvil: el «+» de la navegación de abajo (componentes/navegacion-inferior.tsx),
+// al alcance del pulgar, abre una hoja con las acciones rápidas (src/lib/acciones-rapidas.ts). Va
+// en la barra y no flotando: así no tapa campos, textos ni botones de la página. Si la página es la de un cultivo o una
 // caja (también al llegar desde el QR de su etiqueta), las acciones ya la llevan elegida. Sin
-// JavaScript es un enlace a /rapido, que tiene las mismas acciones. Solo se ve en pantallas
-// estrechas (componentes/acciones-rapidas.css).
+// JavaScript es un enlace a /rapido, que tiene las mismas acciones; en /rapido, también con
+// JavaScript: la lista ya es la página.
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type MouseEvent } from "react";
-import { accionesDisponibles, contextoDeRuta, enlaceRapido, sinBotonDeAccion } from "@/lib/acciones-rapidas";
+import { accionesDisponibles, contextoDeRuta, enAccionesRapidas, enlaceRapido } from "@/lib/acciones-rapidas";
 import Link from "./enlace";
 import { Boton } from "./boton";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -21,7 +22,7 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
   useEffect(() => {
     hoja.current?.close();
   }, [ruta]);
-  if (sinBotonDeAccion(ruta)) return null;
+  const enRapido = enAccionesRapidas(ruta);
 
   function abrir(e: MouseEvent<HTMLAnchorElement>) {
     const d = hoja.current;
@@ -31,10 +32,15 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
   }
 
   return (
-    // En su propia región (fija y sin tamaño, acciones-rapidas.css): todo el contenido de la
-    // página va en una, lo pide la auditoría de accesibilidad.
-    <nav className="region-accion" aria-label="Acciones rápidas">
-      <a href={conRutaBase(enlaceRapido(undefined, contexto))} className="boton-accion" onClick={abrir} aria-haspopup="dialog" data-boton-accion>
+    <>
+      <a
+        href={conRutaBase(enlaceRapido(undefined, contexto))}
+        className="boton-accion"
+        onClick={enRapido ? undefined : abrir}
+        aria-haspopup={enRapido ? undefined : "dialog"}
+        aria-current={enRapido ? "page" : undefined}
+        data-boton-accion
+      >
         <span aria-hidden="true" className="mas-accion">
           +
         </span>
@@ -75,6 +81,6 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
           </ul>
         </div>
       </dialog>
-    </nav>
+    </>
   );
 }

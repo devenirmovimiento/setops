@@ -85,8 +85,8 @@ main p {
 }
 
 /* Hasta 56rem no hay sitio para la barra lateral (estructura/barra-lateral.css): la página es
-   una columna, `main` con menos relleno y, al final, el hueco de la barra de abajo y del botón
-   de las acciones rápidas, para que no tapen lo último. */
+   una columna, `main` con menos relleno y, al final, el hueco de la barra de abajo,
+   para que no tape lo último. */
 @media (width < 56rem) {
   body.con-barra {
     display: block;
@@ -99,6 +99,6 @@ main p {
   body.con-barra main::after {
     content: "";
     display: block;
-    height: calc(var(--alto-nav-inferior) + 5rem);
+    height: var(--alto-nav-inferior);
   }
 }

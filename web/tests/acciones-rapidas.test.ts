@@ -51,7 +51,7 @@ const {
   mantenimientosRapidos,
   mensajeHecho,
   ordenarPreferidos,
-  sinBotonDeAccion,
+  enAccionesRapidas,
 } = await import("@/lib/acciones-rapidas");
 const { BotonAccionRapida } = await import("@/app/componentes/boton-accion-rapida");
 const { NavegacionInferior } = await import("@/app/componentes/navegacion-inferior");
@@ -119,8 +119,8 @@ describe("acciones rápidas: lógica", () => {
     expect(destinoInferior("/estaciones/1/historico")).toBe("estaciones");
     expect(destinoInferior("/graficas")).toBe("estaciones");
     expect(destinoInferior("/recetas")).toBeNull();
-    expect(sinBotonDeAccion("/rapido")).toBe(true);
-    expect(sinBotonDeAccion("/rapidos")).toBe(false);
+    expect(enAccionesRapidas("/rapido")).toBe(true);
+    expect(enAccionesRapidas("/rapidos")).toBe(false);
   });
 });
 
@@ -136,13 +136,19 @@ describe("botón de acción y navegación de abajo", () => {
     expect(html).not.toContain('data-accion="deposito"');
     expect(pintar(createElement(BotonAccionRapida, { hayDeposito: true }))).toContain('data-accion="deposito"');
     estado.ruta = "/rapido";
-    expect(pintar(createElement(BotonAccionRapida, { hayDeposito: true }))).toBe("<div></div>");
+    // Ahí la lista ya es la página: el botón es el enlace a ella, marcado, y no abre la hoja.
+    const enRapido = pintar(createElement(BotonAccionRapida, { hayDeposito: true }));
+    expect(enRapido).toMatch(/<a href="\/rapido"[^>]*aria-current="page"[^>]*data-boton-accion/);
+    expect(enRapido).not.toContain("aria-haspopup");
   });
 
-  it("cuatro destinos y «Más», que es la etiqueta de la casilla de la barra", () => {
+  it("cuatro destinos, el «+» en medio y «Más», que es la etiqueta de la casilla de la barra", () => {
     estado.ruta = "/tareas";
-    const html = pintar(createElement(NavegacionInferior, { insigniaTareas: { texto: "2", etiqueta: "2 tareas: 2 para hoy", urgente: false } }));
+    const html = pintar(createElement(NavegacionInferior, { hayDeposito: false, insigniaTareas: { texto: "2", etiqueta: "2 tareas: 2 para hoy", urgente: false } }));
     expect([...html.matchAll(/data-destino="([^"]+)"/g)].map((m) => m[1])).toEqual(["panel", "tareas", "cultivos", "estaciones", "mas"]);
+    // El «+» va dentro de la barra, entre Tareas y Cultivos.
+    expect(html.indexOf("data-boton-accion")).toBeGreaterThan(html.indexOf('data-destino="tareas"'));
+    expect(html.indexOf("data-boton-accion")).toBeLessThan(html.indexOf('data-destino="cultivos"'));
     expect(html).toMatch(/<a [^>]*href="\/tareas"[^>]*aria-current="page"[^>]*data-destino="tareas"|<a [^>]*aria-current="page"[^>]*href="\/tareas"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain("2 tareas: 2 para hoy");

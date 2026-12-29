@@ -204,8 +204,8 @@
 
   /* --- Sombras ------------------------------------------------------------------------ */
   /* Elevación, de menos a más: lo que se arrastra y el aviso temporal; la ayuda desplegada;
-     el botón de acción del móvil. Suaves, de papel apoyado: un filo de 1 px y una sombra
-     difusa que no se sale por los lados. */
+     el menú «⋯» de la cabecera de sección en el móvil. Suaves, de papel apoyado: un filo de
+     1 px y una sombra difusa que no se sale por los lados. */
   --sombra-1:
     0 1px 0 color-mix(in srgb, var(--tinta) 5%, transparent),
     0 4px 10px -5px color-mix(in srgb, var(--tinta) 16%, transparent);
@@ -240,7 +240,6 @@
      contenido, debajo de la navegación de abajo del móvil, que nunca tapa. */
   --capa-barra-aplicar: 22;
   --capa-nav-inferior: 24;
-  --capa-accion: 25;
   --capa-cabecera-menu: 26;
   --capa-avisos: 30;
   --capa-demo: 35;
@@ -363,8 +362,8 @@
      `@container contenido (width <= 40rem)`. Lo que depende de la pantalla (la barra, la
      navegación de abajo, las zonas táctiles, lo fijo) pregunta a la ventana:
      `@media (width <= 40rem)`, `@media (width < 56rem)`. */
-  /* Alto de la navegación de abajo del móvil (componentes/acciones-rapidas.css): el botón de
-     acción va encima y el contenido deja ese hueco al final. */
+  /* Alto de la navegación de abajo del móvil (componentes/acciones-rapidas.css): el
+     contenido deja ese hueco al final. */
   --alto-nav-inferior: 3.5rem;
   /* El contador de una entrada de la barra (el de «Tareas»), normal y con la barra plegada,
      y la muestra de color de la leyenda del mapa de calor: alto y ancho mínimo a la vez. */

@@ -166,7 +166,7 @@ export const GRUPOS_SEMANTICOS: readonly Grupo[] = [
 export const SOMBRAS: readonly (readonly [string, string])[] = [
   ["sombra-1", "lo que se arrastra y el aviso temporal"],
   ["sombra-2", "la ayuda desplegada de un «?»"],
-  ["sombra-3", "el botón de acción del móvil"],
+  ["sombra-3", "el menú «⋯» de la cabecera de sección, en el móvil"],
   ["sombra-anillo", "anillo fino (una etiqueta, una celda sin dato)"],
   ["sombra-anillo-control", "anillo del color de los controles"],
   ["sombra-anillo-acento", "anillo de lo elegido"],
@@ -187,7 +187,6 @@ export const CAPAS: readonly (readonly [string, string])[] = [
   ["capa-cabecera", "la cabecera de sección pegada arriba"],
   ["capa-barra-aplicar", "«Aplicar a la estación» pegada abajo con cambios sin aplicar"],
   ["capa-nav-inferior", "la navegación de abajo del móvil"],
-  ["capa-accion", "el botón de acción del móvil"],
   ["capa-cabecera-menu", "la cabecera con el menú del móvil abierto"],
   ["capa-avisos", "los avisos temporales"],
   ["capa-demo", "la leyenda de la demo"],

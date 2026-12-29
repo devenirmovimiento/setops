@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El botón «+» del móvil ya no tapa nada.** Las acciones rápidas pasan a la barra de abajo, en medio de
+  sus entradas, y desaparece el botón redondo que flotaba encima de los campos, los textos y las cifras. Siguen
+  a un toque desde cualquier página, también con cambios sin aplicar.
+
 ## Firmware 0.46.1 — 2026-12-29
 
 - (firmware 0.46.1) **Arreglado: el 0.46.0 no arrancaba.** La placa se reiniciaba con la primera consulta de la
