@@ -48,14 +48,17 @@ import { luzDeHoyYAyer } from "@/lib/luz-medida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import type { MenuDeSalida } from "../../../componentes/estado-actuador";
 
+/** Las salidas que se regulan por PWM y las que no, por su id. Sin saberlo, vacío. */
+type Regulables = Readonly<Record<string, boolean>>;
+
 /**
  * El menú de cada salida del panel (modo manual y prueba, `MenuSalida`): tocar su nombre en la
  * lista de «Ahora» o en la tabla de «Placa y composición» lo despliega.
  */
-export function menusDe(ctx: Pick<ContextoPanel, "estacion" | "vivo" | "conexion">): (id: string) => MenuDeSalida | null {
+export function menusDe(ctx: Pick<ContextoPanel, "estacion" | "vivo" | "conexion">, regulables: Regulables = {}): (id: string) => MenuDeSalida | null {
   const { estacion, vivo, conexion } = ctx;
   return (id) => {
-    const opciones = opcionesSalida(estacion, vivo.estado ?? null, conexion, id);
+    const opciones = opcionesSalida(estacion, vivo.estado ?? null, conexion, id, regulables[id]);
     return opciones ? { estacionId: estacion.id, tieneClave: estacion.tiene_clave_ota === true, opciones } : null;
   };
 }
@@ -257,7 +260,17 @@ async function rafagaDeLaCaja(ctx: ContextoPanel): Promise<RafagaNiebla | null> 
   return rafagaDeAjustes((await ajustesDelPanel(ctx.estacion, ctx.conexion)).ajustes);
 }
 
-export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null }) {
+/**
+ * Qué salidas se regulan, para no ofrecer el brillo en una luz que va todo o nada. De la caché de los
+ * ajustes, y solo si la caja tiene luces que poner a mano.
+ */
+async function regulablesDeLaCaja(ctx: ContextoPanel): Promise<Regulables> {
+  if (Object.keys(ctx.vivo.estado?.luces_a_mano ?? {}).length === 0) return {};
+  const { composicion } = await ajustesDelPanel(ctx.estacion, ctx.conexion);
+  return Object.fromEntries(Object.entries(composicion?.salidas ?? {}).map(([id, s]) => [id, s.pwm]));
+}
+
+export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null; regulables?: Regulables }) {
   const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera, hasta_s } = ctx;
   const estado = vivo.estado;
   const piezas = estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id);
@@ -300,10 +313,10 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo
               está en su pie y en la lista de salidas. */}
           <div className="ahora-caja" data-ahora-caja>
-            <EsquemaCaja esquema={esquema} menus={menusDe(ctx)} />
+            <EsquemaCaja esquema={esquema} menus={menusDe(ctx, regulables)} />
             <AccionesCaja ctx={ctx} esquema={esquema} />
             <div className="ahora-salidas pila" data-ahora-salidas>
-              <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx)} />
+              <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx, regulables)} />
             </div>
           </div>
         </Tarjeta>
@@ -319,6 +332,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
               nombre: nombreSalida(id),
               ...l,
               ahora: contexto && estado.actuadores[id] ? explicarActuador(id, estado.actuadores[id], contexto).frase : "",
+              regulable: regulables[id],
             }))}
           />
         </Tarjeta>
@@ -401,7 +415,7 @@ export function SeccionAnotar({ ctx }: { ctx: ContextoPanel }) {
 }
 
 export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "placa" | "pausa" | "servicio" | "anotar"> = {
-  ahora: async (ctx) => <SeccionAhora ctx={ctx} rafagaCaja={await rafagaDeLaCaja(ctx)} />,
+  ahora: async (ctx) => <SeccionAhora ctx={ctx} rafagaCaja={await rafagaDeLaCaja(ctx)} regulables={await regulablesDeLaCaja(ctx)} />,
   diagnostico: async (ctx) => <SeccionDiagnostico ctx={ctx} rafagaCaja={await rafagaDeLaCaja(ctx)} />,
   // Lo que la placa dice de sí misma (GET /api/placa), bajo «Diagnóstico».
   placa: async (ctx) => <BloquePlaca datos={await ctx.datosPlaca()} vista={ctx.vista} zona={ctx.zona} />,

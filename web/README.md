@@ -2717,7 +2717,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   - **A mano, en una luz** (`PUT /api/luces`, capacidad `luces_a_mano`, firmware 0.46.0): encenderla o
     apagarla durante un tiempo y a un brillo, para revisar el cultivo o fotografiarlo; después vuelve
     sola a su horario. «Luces a mano» (`LucesAMano`, `luces-a-mano.tsx`), en «Ahora», las junta todas,
-    con una fila para todas a la vez. Acción `cambiarLucesAMano`; cada orden deja un evento `manual`, y
+    con una fila para todas a la vez: va plegada con su resumen («Todas siguen su horario», «Luz azul
+    encendida, quedan 12 min») y se abre sola si hay alguna a mano. Con una sola luz, sus botones están a
+    la vista y el tiempo y el brillo, en «Opciones». El brillo no sale si la luz no se regula (`pwm` de la
+    composición). Acción `cambiarLucesAMano`; cada orden deja un evento `manual`, y
     la vuelta al horario, no.
   - **Probar**: «Encender 5 s» y «Parpadear 3 veces» (`POST /api/prueba`, capacidad `prueba`),
     para comprobar el cableado: enciende de verdad y sin mirar los sensores, y el menú lo
@@ -2728,7 +2731,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 
   Las dos partes van en un solo formulario (acción `accionMenuSalida`, que reparte entre
   `cambiarModoManual` y `probarSalida`) y usan la **contraseña de actualización**: si la web la
-  tiene guardada la pone ella; si no, se escribe una vez y, salvo que se desmarque
+  tiene guardada la pone ella; si no, la pide al pulsar (la acción responde con `pideClave` y sale
+  `PedirClave`, con un botón que repite esa orden y sin perder lo elegido; sin JavaScript, igual en
+  «Luces a mano», y el menú la enseña desde el principio), se escribe una vez y, salvo que se desmarque
   «Recordarla», se guarda cuando la estación la acepta. Nunca se anota. Un enlace a
   `…/composicion#salida-<id>` (desde «Cambios» o tras guardar la composición) abre el menú de
   esa salida. Con la estación desconectada o un firmware sin la capacidad, el menú dice por

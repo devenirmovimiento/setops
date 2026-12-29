@@ -13,6 +13,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **En el móvil, pausar la actualización ya no parece pausar la caja.** El botón redondo ⏸ junto al nombre
   desaparece: ahí queda solo el punto de en vivo y «Pausar la actualización» está en el menú «⋯». Con la
   actualización en pausa se ve junto al título, sin abrir nada: «Actualización en pausa · Reanudar».
+- (web) **«Luces a mano» ocupa una línea mientras no se usa.** Va plegada con su resumen («Todas siguen su
+  horario» o «Luz azul encendida, quedan 12 min») y se abre sola si hay alguna a mano. Con una sola luz, los
+  botones están a la vista y el tiempo y el brillo, en «Opciones»; el brillo no sale si la luz no se regula.
+  La contraseña de actualización se pide al pulsar, y solo si la web no la recuerda, sin perder lo elegido.
+  También en el menú de cada salida.
 
 ## Firmware 0.46.1 — 2026-12-29
 

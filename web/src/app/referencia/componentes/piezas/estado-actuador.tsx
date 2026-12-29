@@ -83,7 +83,9 @@ export function CatalogoEstadoActuador() {
           <code>menu</code>, el nombre despliega <code>MenuSalida</code> (<code>menu-salida.tsx</code>): el modo manual
           (Auto, Encendido, Apagado) y las dos pruebas de esa salida, con lo que no se puede ahora y por qué (
           <code>opcionesSalida</code>, <code>src/lib/menu-salida.ts</code>). En una luz, un tiempo y un
-          brillo; <code>LucesAMano</code> (<code>luces-a-mano.tsx</code>) los junta todos en «Ahora». Lo lleva cada salida en «Ahora» y en la
+          brillo; <code>LucesAMano</code> (<code>luces-a-mano.tsx</code>) las junta todas en «Ahora», plegada mientras sigan
+          su horario. Los dos piden la contraseña al pulsar, si la web no la tiene (<code>PedirClave</code>,{" "}
+          <code>campo-clave-actualizacion.tsx</code>). Lo lleva cada salida en «Ahora» y en la
           tabla «Salidas» de «Placa y composición». En un hueco estrecho (el móvil), la lista va en una línea por
           salida y el dibujo mantiene su letra a 12 px de pantalla. Ahí, y en
           cualquier pantalla táctil (una tablet), sus piezas dejan de ser botones: no caben 44 px por pieza sin
@@ -99,7 +101,24 @@ export function CatalogoEstadoActuador() {
             ))}
           </ul>
         </Ejemplo>
-        <Ejemplo nombre={<code>LucesAMano</code>}>
+        <Ejemplo nombre={<><code>LucesAMano</code> con todas en su horario: plegada</>}>
+          <LucesAMano
+            estacionId={0}
+            tieneClave
+            luces={[
+              { id: "luz_fria", nombre: "Luz blanca fría", modo: "auto", restante_s: 0, brillo_pct: null, ahora: "Encendida: dentro de su horario", regulable: true },
+              { id: "luz_roja", nombre: "Luz roja", modo: "auto", restante_s: 0, brillo_pct: null, ahora: "Apagada: fuera de su horario", regulable: true },
+            ]}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<><code>LucesAMano</code> con una sola luz</>}>
+          <LucesAMano
+            estacionId={0}
+            tieneClave
+            luces={[{ id: "luz_roja", nombre: "Luz roja", modo: "auto", restante_s: 0, brillo_pct: null, ahora: "Apagada: fuera de su horario (enciende de 08:00 a 20:00)", regulable: false }]}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<><code>LucesAMano</code> con una a mano: abierta</>}>
           <LucesAMano
             estacionId={0}
             tieneClave

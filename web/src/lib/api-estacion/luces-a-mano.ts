@@ -96,11 +96,39 @@ export function resumenLuzEnManual(l: LuzEnManual): string {
   return `${l.nombre} ${enFemenino(l.modo)} a mano (quedan ${restoDeLuz(l.restante_s)})`;
 }
 
+/** «Luz azul, luz roja y luz cálida». */
+function enumerarLuces(nombres: readonly string[]): string {
+  const todos = nombres.map((n, i) => (i === 0 ? n : enMinuscula(n)));
+  return todos.length > 1 ? `${todos.slice(0, -1).join(", ")} y ${todos.at(-1)}` : (todos[0] ?? "");
+}
+
+/**
+ * El resumen de «Luces a mano» sin abrirla: «Todas siguen su horario» o «Luz azul encendida, quedan
+ * 12 min». Las que están igual y con lo mismo por delante van juntas.
+ */
+export function resumenLucesAMano(luces: readonly { nombre: string; modo: ModoManual; restante_s: number }[]): string {
+  const grupos = new Map<string, { nombres: string[]; modo: LuzEnManual["modo"]; resto: string }>();
+  for (const { nombre, modo, restante_s } of luces) {
+    if (modo === "auto") continue;
+    const resto = restoDeLuz(restante_s);
+    const clave = `${modo} ${resto}`;
+    const grupo = grupos.get(clave) ?? { nombres: [], modo, resto };
+    grupo.nombres.push(nombre);
+    grupos.set(clave, grupo);
+  }
+  if (grupos.size === 0) return luces.length > 1 ? "Todas siguen su horario" : "Sigue su horario";
+  return [...grupos.values()]
+    .map(({ nombres, modo, resto }) => {
+      const todas = luces.length > 1 && nombres.length === luces.length;
+      return `${todas ? "Todas" : enumerarLuces(nombres)} ${enFemenino(modo)}${nombres.length > 1 ? "s" : ""}, quedan ${resto}`;
+    })
+    .join("; ");
+}
+
 /** Lo que se le dice a la persona tras cambiar una o varias luces, con lo que ha respondido la placa. */
 export function fraseLuces(cambiadas: readonly string[], luces: LucesAMano): string {
-  const nombres = cambiadas.map((id, i) => (i === 0 ? nombreSalida(id) : enMinuscula(nombreSalida(id))));
-  const varias = nombres.length > 1;
-  const quienes = varias ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
+  const varias = cambiadas.length > 1;
+  const quienes = enumerarLuces(cambiadas.map(nombreSalida));
   const { modo, restante_s } = luces[cambiadas[0]];
   if (modo === "auto") return `${quienes} ${varias ? "vuelven a su horario" : "vuelve a su horario"}`;
   const s = varias ? "s" : "";

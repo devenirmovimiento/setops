@@ -113,7 +113,40 @@
   margin: 0;
 }
 
-/* Luces a mano (`luces-a-mano.tsx`): el tiempo y el brillo, y una fila por luz con sus botones, que
+/* La contraseña de actualización (`campo-clave-actualizacion.tsx`): un campo de ancho normal. */
+.campo-clave {
+  max-width: 22rem;
+}
+
+/* Luces a mano (`luces-a-mano.tsx`): el título y su resumen, en una línea si caben. */
+.luces-a-mano-resumen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-1) var(--espacio-3);
+}
+
+.luces-a-mano-resumen > h3 {
+  margin: 0;
+}
+
+/* Con una sola luz: el resumen, sus botones y «Opciones» en fila; abiertas, a lo ancho debajo. */
+.luz-a-mano-unica {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+}
+
+.luz-a-mano-unica > .luces-a-mano-resumen {
+  flex: 1 1 auto;
+}
+
+.luz-a-mano-opciones[open] {
+  flex-basis: 100%;
+}
+
+/* El tiempo y el brillo, y una fila por luz con sus botones, que
    bajan debajo del nombre cuando no caben. */
 .luces-a-mano-campos {
   display: flex;

@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fraseLuces, lucesEnManual, resumenLuzEnManual, validarLuces } from "@/lib/api-estacion/luces-a-mano";
+import { fraseLuces, lucesEnManual, resumenLucesAMano, resumenLuzEnManual, validarLuces } from "@/lib/api-estacion/luces-a-mano";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -79,6 +79,24 @@ describe("el simulador, como la placa", () => {
   });
 });
 
+describe("el resumen de la tarjeta", () => {
+  const luz = (nombre: string, modo: "auto" | "encendido" | "apagado" = "auto", restante_s = 0) => ({ nombre, modo, restante_s });
+  it("dice cuáles están a mano y cuánto les queda, juntando las que están igual", () => {
+    expect(resumenLucesAMano([luz("Luz azul")])).toBe("Sigue su horario");
+    expect(resumenLucesAMano([luz("Luz azul"), luz("Luz roja")])).toBe("Todas siguen su horario");
+    expect(resumenLucesAMano([luz("Luz azul", "encendido", 700), luz("Luz roja")])).toBe("Luz azul encendida, quedan 12 min");
+    expect(resumenLucesAMano([luz("Luz azul", "encendido", 720), luz("Luz roja", "encendido", 715), luz("Luz cálida", "apagado", 180), luz("Luz fría")])).toBe(
+      "Luz azul y luz roja encendidas, quedan 12 min; Luz cálida apagada, quedan 3 min",
+    );
+    expect(resumenLucesAMano([luz("Luz azul", "apagado", 720), luz("Luz roja", "apagado", 720)])).toBe("Todas apagadas, quedan 12 min");
+  });
+
+  it("el brillo no se ofrece si ninguna se regula, y se avisa si solo algunas", async () => {
+    const { alcanceBrillo } = await import("@/app/componentes/luces-a-mano");
+    expect([[false], [false, false], [true, true], [true, false], [undefined], [undefined, false]].map(alcanceBrillo)).toEqual(["ninguna", "ninguna", "todas", "algunas", "algunas", "algunas"]);
+  });
+});
+
 describe("desde la web", () => {
   let db: DatabaseSync;
   let sim: SimuladorEnMarcha;
@@ -113,6 +131,22 @@ describe("desde la web", () => {
     // Ya sin escribirla, y también desde el menú de la luz.
     expect(await accionMenuSalida(null, formulario({ orden_luz: "luz_fria:auto" }))).toMatchObject({ ok: true, mensaje: expect.stringContaining("vuelve a su horario") });
     expect(sim.estacion.lucesAMano().luz_fria.modo).toBe("auto");
+  });
+
+  it("sin contraseña devuelve la orden y lo elegido para repetirla, nunca la contraseña", async () => {
+    const { cambiarLucesAMano, accionMenuSalida } = await acciones();
+    const orden = { orden_luz: "luz_fria:encendido", duracion_s: "3600", brillo_pct: "40" };
+    const falta = await cambiarLucesAMano(null, formulario(orden));
+    expect(falta).toMatchObject({ pideClave: { motivo: "falta", campo: "orden_luz", valor: "luz_fria:encendido", recordar: true }, elegido: { duracion_s: "3600", brillo_pct: "40" } });
+    const mala = await cambiarLucesAMano(null, formulario({ ...orden, clave: "no-es-esta-clave" }));
+    expect(mala).toMatchObject({ ok: false, pideClave: { motivo: "repetir", valor: "luz_fria:encendido", recordar: false } });
+    expect(JSON.stringify(mala)).not.toContain("no-es-esta-clave");
+    // El menú, igual, con el modo manual y con la prueba.
+    expect(await accionMenuSalida(null, formulario({ modo: "ventilador:encendido" }))).toMatchObject({ pideClave: { motivo: "falta", campo: "modo", valor: "ventilador:encendido" } });
+    expect(await accionMenuSalida(null, formulario({ prueba: "ventilador:encender" }))).toMatchObject({ pideClave: { motivo: "falta", campo: "prueba", valor: "ventilador:encender" } });
+    const bien = await cambiarLucesAMano(null, formulario({ ...orden, clave: CLAVE }));
+    expect(bien.ok).toBe(true);
+    expect(bien.pideClave).toBeUndefined();
   });
 
   it("todas a la vez, y dice si alguna no enciende por seguridad", async () => {

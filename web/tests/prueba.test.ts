@@ -481,7 +481,10 @@ describe("panel: sección, acción y evento", () => {
     const sin = await probarSalida(null, formulario("ventilador:encender", null));
     expect(sin.ok).toBe(false);
     expect(sin.mensaje).toContain("escribe la contraseña");
-    expect(seccion(estacion)).toContain('data-clave="pedida"');
+    expect(sin.pideClave).toMatchObject({ motivo: "falta", campo: "prueba", valor: "ventilador:encender" });
+    // En el menú no se ve hasta pulsar: solo va dentro de <noscript>.
+    expect(seccion(estacion)).toContain('<noscript><div data-clave="sin-javascript"');
+    expect(seccion(estacion)).not.toContain('data-clave="pedida"');
     // Una mala con «recordar» no se guarda.
     const mala = formulario("ventilador:encender", "otra-clave-distinta");
     mala.set("recordar", "si");
@@ -498,7 +501,7 @@ describe("panel: sección, acción y evento", () => {
     expect(sola.ok).toBe(true);
     const conClave = seccion({ ...estacion, tiene_clave_ota: true });
     expect(conClave).toContain('data-clave="guardada"');
-    expect(conClave).not.toContain('data-clave="pedida"');
+    expect(conClave).not.toContain('data-clave="sin-javascript"');
     // La contraseña no queda en los eventos.
     expect(JSON.stringify(eventos())).not.toContain(CLAVE);
   });
