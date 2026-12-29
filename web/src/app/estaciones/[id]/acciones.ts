@@ -104,6 +104,7 @@ import { CLAVE_OTA_VALIDA } from "@/lib/api-estacion/ota";
 import type { ErroresClave } from "@/lib/api-estacion/clave";
 import { cambiarClaveDeLaCaja, quitarClaveDeLaCaja } from "@/lib/clave-caja";
 import { enlaceCon } from "@/lib/vista";
+import { enlaceRegistroErrores } from "@/lib/registro-errores";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import {
   avisoIncompatible,
@@ -1418,6 +1419,8 @@ export interface EstadoAccionFirmware {
   mensaje: string;
   /** Cambia en cada respuesta. */
   marca: number;
+  /** El firmware no ha arrancado bien: el enlace al registro de errores de la caja. */
+  registro?: string;
 }
 
 /**
@@ -1460,7 +1463,12 @@ export async function actualizarFirmwareEstacion(
       if (alDia) await recolector().sondearEstacion(alDia).catch(() => {});
     }
     revalidarPaneles();
-    return { ok: resultado.ok, mensaje: resultado.mensaje, marca: Date.now() };
+    return {
+      ok: resultado.ok,
+      mensaje: resultado.mensaje,
+      marca: Date.now(),
+      ...(resultado.noArranca ? { registro: enlaceRegistroErrores(estacion.id, Math.floor(Date.now() / 1000)) } : {}),
+    };
   } catch (e) {
     // Sin el FormData en el registro: lleva la contraseña.
     console.error(`[setops] Fallo al actualizar el firmware de ${estacion.nombre}: ${(e as Error).message}`);

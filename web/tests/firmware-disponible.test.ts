@@ -13,6 +13,7 @@ import { listarEventos } from "@/lib/eventos";
 import {
   ActualizadorAutomatico,
   ESPERA_REINTENTO_MS,
+  actualizacionOfrecida,
   actualizacionPara,
   actualizarAlDisponible,
   carpetaFirmware,
@@ -214,5 +215,27 @@ describe("actualizador automático", () => {
     dejar("9.10.0");
     expect((await a.vuelta())?.resultado).toMatchObject({ ok: true, versionNueva: "9.10.0" });
     expect(sim!.estacion.version).toBe("9.10.0");
+  });
+
+  it("una versión que no arranca no se vuelve a poner sola, ni pasadas las 6 h; la siguiente, sí", async () => {
+    dejar("9.9.0");
+    guardarClaveOta(estacion.id, CLAVE, db);
+    ponerOtaAuto(estacion.id, true, db);
+    let ahora = 1_000_000;
+    const a = actualizador({ ahora: () => ahora });
+    sim!.estacion.firmwareNoArranca = "panico";
+    expect((await a.vuelta())?.resultado).toMatchObject({ ok: false, noArranca: true });
+    const [aviso] = listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_auto_fallido");
+    expect(aviso.mensaje).toContain("No se volverá a intentar con esa versión");
+    ahora += 2 * ESPERA_REINTENTO_MS;
+    expect(await a.vuelta()).toBeNull();
+    expect(await actualizador().vuelta()).toBeNull();
+    expect(actualizacionOfrecida(buscarEstacion(estacion.id, db)!, firmwareDisponible(carpeta), db)).toBeNull();
+    sim!.estacion.firmwareNoArranca = null;
+    // El reloj simulado está parado: que se note cuándo se reinicia otra vez.
+    sim!.estacion.paso(60);
+    dejar("9.9.1");
+    expect(actualizacionOfrecida(buscarEstacion(estacion.id, db)!, firmwareDisponible(carpeta), db)?.version).toBe("9.9.1");
+    expect((await a.vuelta())?.resultado).toMatchObject({ ok: true, versionNueva: "9.9.1" });
   });
 });

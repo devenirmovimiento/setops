@@ -35,11 +35,14 @@ export function FormularioActualizar({
   estacionId,
   version,
   tieneClave,
+  otraVez = false,
 }: {
   estacionId: number;
   /** La versión a la que se actualiza. */
   version: string;
   tieneClave: boolean;
+  /** Esa versión ya falló en la caja: es una opción secundaria. */
+  otraVez?: boolean;
 }) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFirmware>(actualizarAlFirmwareDisponible);
   return (
@@ -64,9 +67,17 @@ export function FormularioActualizar({
           </CampoCasilla>
         </>
       )}
-      <Boton type="submit" disabled={enviando}>
-        {enviando ? "Actualizando…" : `Actualizar a la ${version}`}
-      </Boton>
+      {otraVez ? (
+        <div className="fila">
+          <Boton type="submit" variante="secundario" disabled={enviando}>
+            {enviando ? "Actualizando…" : "Intentarlo otra vez"}
+          </Boton>
+        </div>
+      ) : (
+        <Boton type="submit" disabled={enviando}>
+          {enviando ? "Actualizando…" : `Actualizar a la ${version}`}
+        </Boton>
+      )}
       {enviando ? <Esperando /> : null}
       <MensajeResultado resultado={resultado} />
     </form>

@@ -89,6 +89,7 @@ import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
 import { LUZ_A_MANO_S, validarLuces } from "../src/lib/api-estacion/luces-a-mano";
+import { versionDeImagen } from "../src/lib/firmware-fallido";
 import { MANUAL_DE_ARRANQUE, validarManual } from "../src/lib/api-estacion/manual";
 import { CAMPO_NVS } from "../src/lib/api-estacion/nvs";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
@@ -592,29 +593,14 @@ export interface OpcionesSimulador {
   reinicioOtaMs?: number;
   /** Milisegundos que no responde mientras «arranca» el firmware nuevo. Por defecto 3000. */
   arranqueOtaMs?: number;
+  /** Ver `firmwareNoArranca`. */
+  firmwareNoArranca?: MotivoReinicio;
 }
 
 /** Tamaño de la partición de aplicación libre, como en el firmware (`min_spiffs.csv`). */
 export const TAMANO_MAXIMO_OTA = 1_966_080;
 /** Primer byte de una imagen de aplicación de ESP32. */
 const BYTE_MAGICO_ESP32 = 0xe9;
-/** Firma de `esp_app_desc_t`, que va justo después de la cabecera de la imagen y del primer segmento. */
-const MAGIA_APP_DESC = 0xabcd5432;
-
-/**
- * Versión que lleva dentro una imagen de ESP32 (`esp_app_desc_t.version`, en el byte 48),
- * o `null` si no la lleva. El simulador la usa para «arrancar» con la versión del archivo.
- */
-export function versionDeImagen(imagen: Uint8Array): string | null {
-  if (imagen.byteLength < 80 || imagen[0] !== BYTE_MAGICO_ESP32) return null;
-  const vista = new DataView(imagen.buffer, imagen.byteOffset, imagen.byteLength);
-  if (vista.getUint32(32, true) !== MAGIA_APP_DESC) return null;
-  const crudo = imagen.subarray(48, 80);
-  const fin = crudo.indexOf(0);
-  const version = Buffer.from(crudo.subarray(0, fin === -1 ? crudo.length : fin)).toString("latin1").trim();
-  return version || null;
-}
-
 /** La siguiente versión de parche (`0.4.0-sim` → `0.4.1-sim`), para imágenes sin versión. */
 export function siguienteVersion(version: string): string {
   const m = /^(\d+)\.(\d+)\.(\d+)(.*)$/.exec(version);
@@ -1137,6 +1123,13 @@ export class EstacionSimulada {
   bytesOtaRecibidos = 0;
   readonly reinicioOtaMs: number;
   readonly arranqueOtaMs: number;
+  /**
+   * Con un motivo, el firmware que llega por OTA no arranca: la placa se reinicia por él y vuelve
+   * al anterior, con los dos arranques en su registro. Se cambia en marcha.
+   */
+  firmwareNoArranca: MotivoReinicio | null;
+  /** El firmware de la otra partición: al que se vuelve si el nuevo falla en su minuto de prueba. */
+  private firmwareAnterior: { version: string; particion: "app0" | "app1" } | null = null;
   private readonly temporizadores = new Set<NodeJS.Timeout>();
 
   // Estado físico de la caja.
@@ -1357,6 +1350,7 @@ export class EstacionSimulada {
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
     this.arranqueOtaMs = opciones.arranqueOtaMs ?? 3000;
+    this.firmwareNoArranca = opciones.firmwareNoArranca ?? null;
     this.consignas = this.leerConsignasGuardadas(opciones.consignasDeArranque);
     const fabrica = {
       ...AJUSTES_DE_FABRICA,
@@ -2338,7 +2332,7 @@ export class EstacionSimulada {
   /**
    * Firmware aceptado por OTA: a los `reinicioOtaMs` deja de responder y a los
    * `arranqueOtaMs` más vuelve con la versión nueva, recién arrancado, en la otra
-   * partición y a prueba, como el firmware.
+   * partición y a prueba, como el firmware. Con `firmwareNoArranca`, vuelve con el anterior.
    */
   programarReinicioOta(versionNueva: string): void {
     const tras = (ms: number, fn: () => void) => {
@@ -2352,13 +2346,24 @@ export class EstacionSimulada {
     tras(this.reinicioOtaMs, () => {
       this.reiniciando = true;
       tras(this.arranqueOtaMs, () => {
+        this.firmwareAnterior = { version: this.version, particion: this.particion };
         this.version = versionNueva;
         this.particion = this.particion === "app0" ? "app1" : "app0";
         this.otaAPrueba = true;
         this.reiniciar("reinicio_pedido");
+        if (this.firmwareNoArranca) this.volverAlAnterior(this.firmwareNoArranca);
         this.reiniciando = false;
       });
     });
+  }
+
+  /** El firmware a prueba se reinicia por `motivo` antes de darse por bueno: la placa arranca con el anterior. */
+  volverAlAnterior(motivo: MotivoReinicio): void {
+    if (!this.otaAPrueba || !this.firmwareAnterior) return;
+    Object.assign(this, this.firmwareAnterior);
+    this.firmwareAnterior = null;
+    this.otaAPrueba = false;
+    this.reiniciar(motivo);
   }
 
   /**

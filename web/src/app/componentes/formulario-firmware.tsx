@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { actualizarFirmwareEstacion, type EstadoAccionFirmware } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
-import { Boton } from "./boton";
+import { Boton, BotonEnlace } from "./boton";
 import { Campo } from "./campo";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
@@ -79,7 +79,15 @@ export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: nu
           {enviando ? "Actualizando…" : "Actualizar el firmware"}
         </Boton>
       </div>
-      <MensajeResultado resultado={resultado} enviando={enviando} esperando={<Esperando />} />
+      <MensajeResultado resultado={resultado} enviando={enviando} esperando={<Esperando />}>
+        {resultado?.registro ? (
+          <p>
+            <BotonEnlace href={resultado.registro} variante="secundario" data-registro-errores>
+              Preparar el registro de errores
+            </BotonEnlace>
+          </p>
+        ) : null}
+      </MensajeResultado>
     </form>
   );
 }

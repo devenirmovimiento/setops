@@ -12,13 +12,13 @@ import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import { enviarFirmware, md5Hex, TAMANO_MAXIMO_FIRMWARE } from "@/lib/api-estacion/ota";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarEstacion, guardarEstacion, type Estacion } from "@/lib/estaciones";
-import { listarEventos } from "@/lib/eventos";
+import { anotarEvento, listarEventos } from "@/lib/eventos";
+import { eventoNoArranca, firmwareFallido, versionDeImagen, versionDelArchivo } from "@/lib/firmware-fallido";
 import { actualizarFirmware, comprobarArchivoFirmware, type OpcionesActualizacion } from "@/lib/ota";
 import type { Recolector } from "@/lib/recolector";
 import {
   arrancarSimulador,
   siguienteVersion,
-  versionDeImagen,
   type SimuladorEnMarcha,
 } from "../simulador/estacion-simulada";
 
@@ -184,14 +184,100 @@ describe("actualizar el firmware desde la web", () => {
     expect(evento.datos).toMatchObject({ resultado: "actualizada", anterior, nuevo: "0.9.0", archivo: "setops-firmware-0.9.0.bin" });
   });
 
-  it("si vuelve con la misma versión (vuelta atrás o mismo archivo) lo dice y lo anota como aviso", async () => {
+  const enviar = (version: string | null, nombre = `setops-firmware-${version}.bin`) =>
+    actualizarFirmware(estacion, { nombre, bytes: imagen(version) }, CLAVE, { ...RAPIDO, db });
+  const ultimo = () => listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web")[0];
+
+  it("si el archivo era la misma versión lo dice, y no cuenta como fallo", async () => {
     const actual = sim!.estacion.version;
-    const r = await actualizarFirmware(estacion, { nombre: "mismo.bin", bytes: imagen(actual) }, CLAVE, { ...RAPIDO, db });
+    const r = await enviar(actual, "mismo.bin");
     expect(r).toMatchObject({ ok: false, enviado: true, versionNueva: actual });
-    expect(r.mensaje).toMatch(/sigue con el firmware/);
-    const eventos = listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === "firmware_web");
-    expect(eventos[0]).toMatchObject({ gravedad: "aviso" });
-    expect(eventos[0].datos).toMatchObject({ resultado: "misma_version" });
+    expect(r.noArranca).toBeUndefined();
+    expect(r.mensaje).toContain("era la misma versión");
+    expect(r.mensaje).toContain(`sigue con el firmware ${actual}`);
+    expect(ultimo()).toMatchObject({ gravedad: "aviso", datos: { resultado: "misma_version", version: actual } });
+    expect(firmwareFallido(estacion.id, actual, db)).toBeNull();
+  });
+
+  it.each([
+    ["panico", "(se ha reiniciado por un error interno)", ""],
+    ["perro_guardian", "(se ha quedado colgado y se ha reiniciado)", ""],
+    ["caida_tension", "(se ha reiniciado por una caída de tensión)", "Revisa la alimentación"],
+  ] as const)("si el nuevo no arranca (%s), dice cuál, por qué y que la caja sigue con el anterior", async (motivo, porque, consejo) => {
+    const anterior = sim!.estacion.version;
+    sim!.estacion.firmwareNoArranca = motivo;
+    const r = await enviar("9.9.0");
+    expect(r).toMatchObject({ ok: false, enviado: true, noArranca: true, versionNueva: anterior });
+    expect(r.mensaje).toContain(
+      `El firmware 9.9.0 no ha arrancado bien en «caja1» ${porque} y la caja ha vuelto sola al ${anterior}. La caja funciona con normalidad.`,
+    );
+    expect(r.mensaje).toContain(consejo);
+    expect(r.mensaje.includes("alimentación")).toBe(motivo === "caida_tension");
+    expect(sim!.estacion.info().ota).toEqual({ habilitado: true, particion: "app0", confirmado: true });
+    expect(sim!.estacion.registroArranques().reinicios.slice(-2).map((x) => x.motivo)).toEqual(["reinicio_pedido", motivo]);
+    expect(ultimo().datos).toMatchObject({ resultado: "no_arranca", version: "9.9.0", motivo, anterior });
+    expect(firmwareFallido(estacion.id, "9.9.0", db)).toMatchObject({ version: "9.9.0", motivo });
+    expect(firmwareFallido(estacion.id, "9.9.1", db)).toBeNull();
+    // Si otro intento sale bien, deja de contar.
+    sim!.estacion.firmwareNoArranca = null;
+    // El reloj simulado está parado: que se note cuándo se reinicia otra vez.
+    sim!.estacion.paso(60);
+    expect((await enviar("9.9.0")).ok).toBe(true);
+    expect(firmwareFallido(estacion.id, "9.9.0", db)).toBeNull();
+  });
+
+  it("sin la capacidad registro no dice el motivo, pero sí qué ha pasado", async () => {
+    const anterior = sim!.estacion.version;
+    sim!.estacion.conRegistro = false;
+    sim!.estacion.firmwareNoArranca = "panico";
+    const r = await enviar("9.9.0");
+    expect(r.mensaje).toBe(
+      `El firmware 9.9.0 no ha arrancado bien en «caja1» y la caja ha vuelto sola al ${anterior}. La caja funciona con normalidad.`,
+    );
+    expect(firmwareFallido(estacion.id, "9.9.0", db)).toMatchObject({ motivo: null });
+    sim!.estacion.paso(60);
+    expect((await enviar(anterior, "mismo.bin")).mensaje).toContain("era la misma versión");
+    // Ni registro ni versión en el archivo: no se puede distinguir, y se dicen los dos casos.
+    sim!.estacion.paso(60);
+    const dudoso = await enviar(null, "firmware.bin");
+    expect(dudoso.mensaje).toMatch(/o el archivo era esa misma versión, o el firmware nuevo no ha arrancado/);
+  });
+
+  it("de un archivo sin versión que entra en pánico se dice el nombre del archivo", async () => {
+    sim!.estacion.firmwareNoArranca = "panico";
+    const r = await enviar(null, "firmware.bin");
+    expect(r.mensaje).toContain("El firmware de firmware.bin no ha arrancado bien");
+    expect(ultimo().datos).toMatchObject({ resultado: "no_arranca", version: null });
+  });
+
+  it("la versión sale del texto del binario, si no del nombre y si no de la cabecera", () => {
+    const conTexto = imagen("v4.4.7-dirty");
+    conTexto.set(new TextEncoder().encode("[setops] Firmware 0.46.0\0"), 1000);
+    expect(versionDelArchivo({ nombre: "setops-firmware-0.1.0.bin", bytes: conTexto })).toBe("0.46.0");
+    expect(versionDelArchivo({ nombre: "setops-firmware-0.45.0.bin", bytes: imagen("v4.4.7") })).toBe("0.45.0");
+    expect(versionDelArchivo({ nombre: "firmware.bin", bytes: imagen("0.45.0") })).toBe("0.45.0");
+    expect(versionDelArchivo({ nombre: "firmware.bin", bytes: imagen("v4.4.7") })).toBeNull();
+  });
+
+  it("recuerda también lo anotado antes de distinguir los casos y la vuelta atrás del minuto de prueba", () => {
+    const anotar = (tipo: string, datos: Record<string, unknown>, ts: number) =>
+      anotarEvento(estacion.id, { tipo, gravedad: "info", mensaje: "x", datos }, ts, db);
+    anotar("firmware_web", { archivo: "setops-firmware-0.46.0.bin", resultado: "misma_version", anterior: "0.45.0", nuevo: "0.45.0" }, 1000);
+    anotar("firmware_web", { archivo: "setops-firmware-0.45.0.bin", resultado: "misma_version", anterior: "0.45.0", nuevo: "0.45.0" }, 1100);
+    expect(firmwareFallido(estacion.id, "0.46.0", db)).toMatchObject({ ts: 1000 });
+    expect(firmwareFallido(estacion.id, "0.45.0", db)).toBeNull();
+
+    anotar("firmware_web", { resultado: "actualizada", anterior: "0.45.0", nuevo: "0.47.0" }, 2000);
+    anotar("firmware", { anterior: "0.45.0", nuevo: "0.47.0" }, 2001);
+    expect(firmwareFallido(estacion.id, "0.47.0", db)).toBeNull();
+    anotar("firmware", { anterior: "0.47.0", nuevo: "0.45.0" }, 2060);
+    expect(firmwareFallido(estacion.id, "0.47.0", db)).toMatchObject({ ts: 2060 });
+
+    // Poner a propósito una anterior desde la web no es un fallo de la que había.
+    anotar("firmware_web", { resultado: "actualizada", anterior: "0.45.0", nuevo: "0.48.0" }, 3000);
+    anotar("firmware_web", { resultado: "actualizada", anterior: "0.48.0", nuevo: "0.45.0" }, 3100);
+    anotar("firmware", { anterior: "0.48.0", nuevo: "0.45.0" }, 3101);
+    expect(firmwareFallido(estacion.id, "0.48.0", db)).toBeNull();
   });
 
   it("contraseña incorrecta: mensaje claro, no se manda el firmware y no cambia nada", async () => {
@@ -294,6 +380,7 @@ describe("la contraseña no se guarda en ningún sitio", () => {
 });
 
 describe("la sección «Firmware» del panel", () => {
+  beforeEach(() => arrancar());
   let carpeta: string;
   const anterior = process.env.SETOPS_FIRMWARE_DIR;
   beforeEach(() => {
@@ -341,5 +428,26 @@ describe("la sección «Firmware» del panel", () => {
     expect(bloque).toMatch(/<div[^>]*data-tono="aviso"[^>]*data-aviso-actualizar/);
     expect(bloque).toContain("Mientras se actualiza, la caja no regula");
     expect(avisosAmbar(html)).toHaveLength(1);
+  });
+  it("la versión que falló no se ofrece: lo dice, con el registro de errores y «Intentarlo otra vez»; la siguiente, sí", async () => {
+    process.env.SETOPS_FIRMWARE_DIR = carpeta;
+    writeFileSync(path.join(carpeta, "setops-firmware-0.46.0.bin"), imagen("0.46.0"));
+    anotarEvento(
+      estacion.id,
+      eventoNoArranca({ version: "0.46.0", vuelveA: "0.45.0", motivo: "panico", archivo: "setops-firmware-0.46.0.bin" }),
+      undefined,
+      db,
+    );
+    const html = await pintar("0.45.0");
+    expect(html).toContain("El firmware 0.46.0 falló en esta caja");
+    expect(html).toContain("(se ha reiniciado por un error interno) y la caja ha vuelto sola al 0.45.0");
+    expect(html).toContain("Intentarlo otra vez");
+    expect(html).not.toContain("Actualizar a la 0.46.0");
+    expect(html).toMatch(new RegExp(`/sistema/errores\\?estacion=${estacion.id}&amp;desde=\\d{4}-\\d\\d-\\d\\d&amp;hasta=\\d{4}-\\d\\d-\\d\\d`));
+
+    writeFileSync(path.join(carpeta, "setops-firmware-0.46.1.bin"), imagen("0.46.1"));
+    const siguiente = await pintar("0.45.0");
+    expect(siguiente).toContain("Hay una versión nueva: 0.46.1");
+    expect(siguiente).not.toContain("falló en esta caja");
   });
 });

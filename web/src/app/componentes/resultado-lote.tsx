@@ -4,6 +4,7 @@
 // «Firmware de las cajas». Estilos en estilos/componentes/lotes.css.
 
 import { hrefLote } from "@/lib/acciones-lote";
+import { enlaceRegistroErrores } from "@/lib/registro-errores";
 import type { EstadoPaso, Lote, PasoLote } from "@/lib/lotes";
 import { BarraProgreso, porcentajeDe } from "./barra-progreso";
 import { Boton, BotonEnlace } from "./boton";
@@ -20,7 +21,7 @@ const ESTADOS: Record<EstadoPaso, { texto: string; forma: string; tono: TonoChip
   omitida: { texto: "Omitida", forma: "–", tono: "neutro" },
 };
 
-const COLUMNAS: ColumnaTabla<PasoLote>[] = [
+const columnas = (lote: Lote): ColumnaTabla<PasoLote>[] => [
   { id: "caja", titulo: "Caja", cabeceraDeFila: true, celda: (p) => <Link href={`/estaciones/${p.id}`}>{p.nombre}</Link> },
   {
     id: "estado",
@@ -31,7 +32,18 @@ const COLUMNAS: ColumnaTabla<PasoLote>[] = [
       </EtiquetaEstado>
     ),
   },
-  { id: "mensaje", titulo: "Qué ha pasado", celda: (p) => p.mensaje ?? "—" },
+  {
+    id: "mensaje",
+    titulo: "Qué ha pasado",
+    celda: (p) =>
+      p.estado === "fallo" && lote.accion === "firmware" ? (
+        <>
+          {p.mensaje} <Link href={enlaceRegistroErrores(p.id, lote.creado_s)}>Preparar el registro de errores</Link>
+        </>
+      ) : (
+        (p.mensaje ?? "—")
+      ),
+  },
 ];
 
 /** «3 hechas, 1 falló, 2 omitidas». */
@@ -61,7 +73,7 @@ export function ResultadoLote({ lote, parar }: { lote: Lote; /** La acción de n
       ) : null}
       <Tabla
         titulo={`Resultado por caja: ${lote.detalle}`}
-        columnas={COLUMNAS}
+        columnas={columnas(lote)}
         clave={(p) => p.id}
         fila={(p) => ({ "data-paso-lote": p.nombre, "data-estado-paso": p.estado })}
         pagina={{ filas: pasos, total: pasos.length, sinFiltrar: pasos.length, pagina: 1, paginas: 1, porPagina: 0 }}

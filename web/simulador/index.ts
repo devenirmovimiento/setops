@@ -5,7 +5,7 @@
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sondas-agua] [--agua-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
-//                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
+//                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE] [--firmware-no-arranca MOTIVO]
 //                      [--token] [--ambiente constante|ciclo] [--exterior HR,T] [--fisica juguete|realista]
 //                      [--carga setas|plantas] [--dias-plantas N] [--cupula] [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
 //                      [--velocidad N] [--semilla N]
@@ -235,6 +235,10 @@ Uso: npm run simulador -- [opciones]
                       actualización queda desactivada, como en una placa sin contraseña.
                       Al aceptar un firmware la estación deja de responder unos segundos
                       y vuelve con la versión de la imagen (o la siguiente de parche).
+  --firmware-no-arranca MOTIVO
+                      El firmware que se le envía no arranca: la estación se reinicia por
+                      ese motivo (panico, perro_guardian o caida_tension) y vuelve sola con
+                      el que tenía, como una placa de verdad.
   --token             Las escrituras (PUT /api/consignas, PUT /api/ajustes, PUT
                       /api/servicio, POST /api/calibracion/co2 y POST y DELETE
                       /api/pausa) piden como token
@@ -377,6 +381,7 @@ const { values } = parseArgs({
     fabrica: { type: "boolean", default: false },
     "sin-persistencia": { type: "boolean", default: false },
     "clave-ota": { type: "string", default: "simulador" },
+    "firmware-no-arranca": { type: "string" },
     token: { type: "boolean", default: false },
     ambiente: { type: "string" },
     exterior: { type: "string" },
@@ -408,6 +413,11 @@ if (!Number.isInteger(puertoBase) || puertoBase < 1 || puertoBase > 65535) throw
 const claveOta = values["clave-ota"] === "" ? null : values["clave-ota"];
 if (claveOta !== null && !/^[\x21-\x7e]{8,64}$/.test(claveOta)) {
   throw new Error("--clave-ota: de 8 a 64 caracteres ASCII sin espacios");
+}
+const MOTIVOS_DE_FALLO = ["panico", "perro_guardian", "caida_tension"] as const;
+const firmwareNoArranca = MOTIVOS_DE_FALLO.find((m) => m === values["firmware-no-arranca"]);
+if (values["firmware-no-arranca"] !== undefined && !firmwareNoArranca) {
+  throw new Error(`--firmware-no-arranca: ${MOTIVOS_DE_FALLO.join(", ")}`);
 }
 if (values.token && claveOta === null) {
   throw new Error("--token necesita una contraseña: el token es la de --clave-ota");
@@ -643,6 +653,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     ...(i === 0 && sesgoSustrato_c !== undefined ? { sesgoSustrato_c } : {}),
     claveOta,
+    firmwareNoArranca,
     tokenEnEscrituras: values.token,
     ambiente,
     ...(exterior ? { exterior } : {}),

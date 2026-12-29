@@ -10,7 +10,8 @@
 // estación (`estaciones.clave_ota`). Con ella guardada se actualiza con un clic y, si se
 // marca `ota_auto`, sola: `ActualizadorAutomatico` da una vuelta cada pocos minutos y
 // actualiza, de una en una, las que tienen pendiente, están conectadas y no están en pausa
-// ni con una prueba en marcha. Usa el mismo `actualizarFirmware` que el formulario: la
+// ni con una prueba en marcha. Una versión que ya falló en una caja no se le vuelve a ofrecer ni
+// a poner sola (src/lib/firmware-fallido.ts): espera a la siguiente. Usa el mismo `actualizarFirmware` que el formulario: la
 // estación comprueba el binario, lo prueba 60 s y vuelve sola al anterior si falla.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -20,7 +21,11 @@ import { db as dbCompartida } from "./db";
 import { claveOtaDe, listarEstaciones, type Estacion } from "./estaciones";
 import { anotarEvento } from "./eventos";
 import { actualizarFirmware, type OpcionesActualizacion, type ResultadoActualizacion } from "./ota";
+import { firmwareFallido } from "./firmware-fallido";
 import type { Recolector } from "./recolector";
+import { compararVersiones, partesVersion } from "./versiones";
+
+export { compararVersiones, partesVersion };
 
 const NOMBRE = /^setops-firmware-(\d+)\.(\d+)\.(\d+)\.bin$/;
 
@@ -35,19 +40,6 @@ export interface FirmwareDisponible {
 export function carpetaFirmware(entorno: Record<string, string | undefined> = process.env): string | null {
   const v = entorno.SETOPS_FIRMWARE_DIR?.trim();
   return v ? v : null;
-}
-
-/** `[mayor, menor, parche]` del principio de una versión («0.17.0», «0.17.0-sim»), o `null`. */
-export function partesVersion(version: string | null | undefined): [number, number, number] | null {
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? "");
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-/** Negativo si `a` es anterior a `b`, positivo si es posterior, 0 si son la misma; `null` si alguna no es una versión. */
-export function compararVersiones(a: string | null | undefined, b: string | null | undefined): number | null {
-  const [x, y] = [partesVersion(a), partesVersion(b)];
-  if (!x || !y) return null;
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
 /** El firmware más nuevo de la carpeta, o `null` si no hay carpeta, no se puede leer o no tiene ninguno. */
@@ -84,6 +76,16 @@ export function actualizacionPara(
   if (!disponible) return null;
   const orden = compararVersiones(estacion.version_firmware, disponible.version);
   return orden !== null && orden < 0 ? disponible : null;
+}
+
+/** Como `actualizacionPara`, pero sin la versión que ya falló en esa caja: lo que se le ofrece y lo que se pone sola. */
+export function actualizacionOfrecida(
+  estacion: Pick<Estacion, "id" | "version_firmware">,
+  disponible: FirmwareDisponible | null = firmwareDisponible(),
+  db: DatabaseSync = dbCompartida(),
+): FirmwareDisponible | null {
+  const para = actualizacionPara(estacion, disponible);
+  return para && !firmwareFallido(estacion.id, para.version, db) ? para : null;
 }
 
 /**
@@ -159,7 +161,8 @@ export interface OpcionesActualizador {
  * Actualiza solas las estaciones que lo tienen pedido (`ota_auto` y contraseña guardada).
  * En cada vuelta, como mucho una: la primera con una versión pendiente que esté conectada y
  * no esté en pausa de mantenimiento ni con una prueba de salida en marcha. Un intento que
- * falla no se repite con esa versión hasta pasadas 6 h (o hasta reiniciar la web).
+ * falla no se repite con esa versión hasta pasadas 6 h (o hasta reiniciar la web); si la caja la
+ * recibió y no arrancó bien, no se repite.
  */
 export class ActualizadorAutomatico {
   private readonly intentos = new Map<number, { version: string; cuando: number }>();
@@ -178,7 +181,7 @@ export class ActualizadorAutomatico {
       const disponible = (this.opciones.disponible ?? firmwareDisponible)();
       if (!disponible) return null;
       for (const estacion of listarEstaciones(db)) {
-        if (!estacion.ota_auto || !estacion.tiene_clave_ota || !actualizacionPara(estacion, disponible)) continue;
+        if (!estacion.ota_auto || !estacion.tiene_clave_ota || !actualizacionOfrecida(estacion, disponible, db)) continue;
         const previo = this.intentos.get(estacion.id);
         if (previo && previo.version === disponible.version && ahora - previo.cuando < ESPERA_REINTENTO_MS) continue;
         const recolector = this.opciones.recolector?.();
@@ -193,13 +196,16 @@ export class ActualizadorAutomatico {
           disponible,
         );
         if (!resultado.ok) {
+          const despues = firmwareFallido(estacion.id, disponible.version, db)
+            ? "No se volverá a intentar con esa versión: se pondrá la siguiente."
+            : "Se reintentará en 6 h.";
           try {
             anotarEvento(
               estacion.id,
               {
                 tipo: "firmware_auto_fallido",
                 gravedad: "aviso",
-                mensaje: `No se ha podido actualizar sola al firmware ${disponible.version}: ${resultado.mensaje} Se reintentará en 6 h.`,
+                mensaje: `No se ha podido actualizar sola al firmware ${disponible.version}: ${resultado.mensaje} ${despues}`,
                 datos: { version: disponible.version },
               },
               undefined,

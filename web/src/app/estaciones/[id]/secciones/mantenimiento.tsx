@@ -5,11 +5,14 @@ import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { tieneCapacidad } from "@/lib/estaciones";
 import { actualizacionPara, firmwareDisponible } from "@/lib/firmware-disponible";
+import { consejoDe, entreParentesis, firmwareFallido } from "@/lib/firmware-fallido";
 import { franjaDeCaja } from "@/lib/franja-caja";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
+import { enlaceRegistroErrores } from "@/lib/registro-errores";
 import { tareasPendientes } from "@/lib/tareas";
 import { Aviso } from "../../../componentes/aviso";
+import { BotonEnlace } from "../../../componentes/boton";
 import { DetallesTecnicos, Explicacion, NoDisponible, Seccion } from "../../../componentes/compartidos";
 import { FormularioActualizar, FormularioPreferenciasOta } from "../../../componentes/formulario-actualizacion";
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
@@ -67,6 +70,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   // Lo que la web tiene para ofrecer (SETOPS_FIRMWARE_DIR) y si a esta estación le toca.
   const disponible = firmwareDisponible();
   const pendiente = actualizacionPara(estacion, disponible);
+  const fallo = pendiente ? firmwareFallido(estacion.id, pendiente.version) : null;
   return (
     <Seccion id="firmware" titulo="Firmware">
       <p>
@@ -80,10 +84,31 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
       ) : (
         <>
           {pendiente ? (
-            <div data-actualizacion={pendiente.version}>
-              <h3>Hay una versión nueva: {pendiente.version}</h3>
-              <AvisoMientrasActualiza />
-              <FormularioActualizar estacionId={estacion.id} version={pendiente.version} tieneClave={estacion.tiene_clave_ota} />
+            // El formulario, siempre en el mismo sitio del árbol: al fallar no pierde su mensaje.
+            <div data-actualizacion={pendiente.version} data-fallida={fallo ? "si" : undefined} className={fallo ? "pila hueco-4" : undefined}>
+              <h3>{fallo ? `El firmware ${pendiente.version} falló en esta caja` : `Hay una versión nueva: ${pendiente.version}`}</h3>
+              {fallo ? (
+                <>
+                  <p>
+                    No ha arrancado bien{entreParentesis(fallo.motivo)} y la caja ha vuelto sola al {estacion.version_firmware}, con el que
+                    funciona con normalidad. Se ofrecerá la siguiente versión.{consejoDe(fallo.motivo)}
+                  </p>
+                  <p>
+                    <BotonEnlace href={enlaceRegistroErrores(estacion.id, fallo.ts)} variante="secundario" data-registro-errores>
+                      Preparar el registro de errores
+                    </BotonEnlace>
+                  </p>
+                  <p className="meta">Si lo intentas otra vez, la caja no regula mientras se actualiza: no la desenchufes hasta un minuto después.</p>
+                </>
+              ) : (
+                <AvisoMientrasActualiza />
+              )}
+              <FormularioActualizar
+                estacionId={estacion.id}
+                version={pendiente.version}
+                tieneClave={estacion.tiene_clave_ota}
+                otraVez={fallo !== null}
+              />
             </div>
           ) : disponible ? (
             <p data-al-dia>

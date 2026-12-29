@@ -29,7 +29,7 @@ import type { TonoChip } from "@/app/componentes/tono";
 import { composicionVista, ELEMENTO_I2C, type ComposicionVista } from "@/lib/composicion";
 import type { Estacion } from "@/lib/estaciones";
 import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
-import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
+import { actualizacionOfrecida, type FirmwareDisponible } from "@/lib/firmware-disponible";
 import { REGISTRO_MAGNITUDES } from "@/lib/magnitudes";
 import { placaDeLaEstacion, type MotivoSinFicha, type PlacaLeida } from "@/lib/placa-en-cache";
 import { recolector, type Conexion, type EstadoVivo } from "@/lib/recolector";
@@ -535,6 +535,6 @@ export function componerPlaca(
 export async function leerPlaca(estacion: Estacion): Promise<DatosPlaca> {
   const instantanea = await recolector().instantanea(estacion);
   const placa = await placaDeLaEstacion(estacion, instantanea.conexion);
-  return componerPlaca(estacion, instantanea, placa, actualizacionPara(estacion), composicionVista(estacion.id));
+  return componerPlaca(estacion, instantanea, placa, actualizacionOfrecida(estacion), composicionVista(estacion.id));
 }
 
