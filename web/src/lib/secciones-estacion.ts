@@ -271,7 +271,7 @@ export function gruposDe(presentes: Presentes = {}, pagina?: PaginaEstacion): Gr
 
 /**
  * Las marcas de las pestañas, con lo que ya sabe el contexto (sin consultas nuevas): «Ahora»,
- * con los avisos o lo grave de la caja; «Mantenimiento», con los mantenimientos vencidos o un
+ * con los avisos o lo grave de la caja (si solo le toca un mantenimiento, no: ya va en su pestaña); «Mantenimiento», con los mantenimientos vencidos o un
  * firmware nuevo que no se instala solo.
  */
 export function pestanasConMarcas(
@@ -281,7 +281,7 @@ export function pestanasConMarcas(
   firmware: string | null,
 ): PestanaEstacion[] {
   return pestanas.map((p) => {
-    if (p.id === "ahora" && (general.nivel === "aviso" || general.nivel === "grave")) {
+    if (p.id === "ahora" && !general.mantenimientos && (general.nivel === "aviso" || general.nivel === "grave")) {
       return { ...p, marca: { tono: general.nivel === "grave" ? "peligro" : "aviso", etiqueta: general.texto } };
     }
     if (p.id === "mantenimiento" && vencidos > 0) {

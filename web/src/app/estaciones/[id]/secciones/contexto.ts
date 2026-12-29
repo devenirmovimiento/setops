@@ -5,8 +5,7 @@
 
 import { IDS_SONDAS_AGUA } from "@/lib/api-estacion/agua";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
-import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
-import { colaQueToca } from "@/lib/que-toca";
+import { estadoDeCaja } from "@/lib/estado-general";
 import type { ReactNode } from "react";
 import { alertasActivas, estaPospuesta, mantenimientosPospuestos } from "@/lib/alertas";
 import { reglasCalladas } from "@/lib/alertas-calladas";
@@ -138,25 +137,14 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     mantenimientoPospuesto: mantenimientosPospuestos(alertas, hasta_s),
     // Tampoco las pospuestas en el centro de alertas (/actividad/alertas), hasta que venza su plazo.
     alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento" && !estaPospuesta(a, hasta_s)),
-    // El estado general de la caja (src/lib/estado-general.ts), con la misma cola que el inicio.
-    general: estadoGeneral({
+    // El estado general de la caja (src/lib/estado-general.ts), el mismo que en el inicio.
+    general: estadoDeCaja({
       id: estacion.id,
+      nombre: estacion.nombre,
       conexion,
       estado: vivo.estado,
-      cola: colaQueToca({
-        cajas: [
-          cajaQueToca({
-            id: estacion.id,
-            nombre: estacion.nombre,
-            conexion,
-            estado: vivo.estado,
-            alertas: alertas.filter((a) => !estaPospuesta(a, hasta_s)),
-            avisos,
-          }),
-        ],
-        tareas: [],
-        inicioHoy_s: 0,
-      }),
+      alertas: alertas.filter((a) => !estaPospuesta(a, hasta_s)),
+      avisos,
     }),
     loPide: pideToken(estacion),
     fuera: fueraDeServicio(vivo.estado),

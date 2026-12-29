@@ -68,7 +68,7 @@ import {
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { medidasDeLaCaja, piezasDeLaCaja } from "@/lib/piezas-caja";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
-import { cajaQueToca, estadoGeneral, type EstadoGeneralCaja, type NivelEstado } from "@/lib/estado-general";
+import { cajaQueToca, estadoDeCaja, type EstadoGeneralCaja, type NivelEstado } from "@/lib/estado-general";
 import { EstadoGeneral } from "./componentes/estado-general";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarUnToque } from "./componentes/anotar-un-toque";
@@ -927,7 +927,7 @@ export async function PanelInicio({
   // Las cajas con su estado general y su estado del resumen: por él se cuentan, se filtran y se ordenan.
   const conEstado = cajas.map((c) => {
     const suyas = enCola(c.estacion.id);
-    const general = estadoGeneral({ id: c.estacion.id, conexion: c.conexion, estado: c.vivo.estado, cola: suyas });
+    const general = estadoDeCaja({ id: c.estacion.id, nombre: c.estacion.nombre, conexion: c.conexion, estado: c.vivo.estado, alertas: c.deLaCaja, avisos: c.avisos });
     return { ...c, suyas, general, resumen: estadoResumen(general, c.conexion) };
   });
   const cuenta = contarEstados(conEstado);

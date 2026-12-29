@@ -17,7 +17,7 @@ import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
 import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector, type Conexion } from "@/lib/recolector";
 import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
-import { FORMA_NIVEL, type NivelEstado } from "@/lib/estado-general";
+import { FORMA_NIVEL, estadoDeCaja, type EstadoGeneralCaja } from "@/lib/estado-general";
 import { FORMA_ESTADO_MEDIDA, estadoMedida } from "@/lib/medida";
 import { cifra } from "@/lib/grafica";
 import { NOMBRE_SIN_ZONA, filtrarPorZona, leerFiltroZona, listarZonas } from "@/lib/zonas";
@@ -59,6 +59,8 @@ interface DatosCaja {
   cultivos: CultivoConTotales[];
   /** La línea de tiempo del cultivo que manda. */
   linea: LineaDeTiempo | null;
+  /** Su estado general, el mismo que en el inicio y en «Estaciones» (src/lib/estado-general.ts). */
+  general: EstadoGeneralCaja;
 }
 
 /**
@@ -176,25 +178,25 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
   );
 }
 
-/** Lo que resume una tesela del mosaico: lo peor que le pasa a la caja, en forma y en una frase. */
-function estadoTesela(caja: DatosCaja, urgencias: readonly UrgenciaPared[]): { nivel: NivelEstado; texto: string } {
-  // Lo grave va primero en `urgenciasPared`: la primera de la caja es la peor.
-  const [peor, ...otras] = urgencias;
-  if (peor) {
-    const parada = peor.tipo === "pausa" || peor.tipo === "fuera_de_servicio";
-    return {
-      nivel: peor.grave ? "grave" : parada ? "parada" : "aviso",
-      texto: `${peor.texto.replace(/^Alerta: /, "")}${otras.length > 0 ? ` y ${otras.length} más` : ""}`,
-    };
-  }
-  if (caja.conexion !== "conectada" || caja.estado === null) return { nivel: "sin-datos", texto: "Esperando datos…" };
-  return { nivel: "bien", texto: "En orden" };
+/**
+ * La frase de una tesela del mosaico: lo peor que le pasa a la caja según su estado general, con
+ * el texto de `urgenciasPared` si lo tiene (se lee de lejos), y cuántas cosas más hay.
+ */
+function textoTesela(general: EstadoGeneralCaja, urgencias: readonly UrgenciaPared[]): string {
+  // Lo grave va primero en `detalles`: el primero es el peor.
+  const [peor] = general.detalles;
+  if (!peor) return general.nivel === "sin-datos" ? "Esperando datos…" : general.texto;
+  // Las claves de los dos son las mismas: lo que sale en ambos se cuenta una vez.
+  const otras = new Set([...general.detalles, ...urgencias].map((x) => x.clave)).size - 1;
+  const texto = urgencias.find((u) => u.clave === peor.clave)?.texto.replace(/^Alerta: /, "") ?? peor.titulo;
+  return `${texto}${otras > 0 ? ` y ${otras} más` : ""}`;
 }
 
 /** La tesela de una caja en el mosaico: estado, nombre, las tres medidas y qué le pasa. */
 function TeselaCaja({ caja, urgencias }: { caja: DatosCaja; urgencias: readonly UrgenciaPared[] }) {
   const { estacion, conexion, estado } = caja;
-  const { nivel, texto } = estadoTesela(caja, urgencias);
+  const { nivel } = caja.general;
+  const texto = textoTesela(caja.general, urgencias);
   // Una caja que no responde enseña rayas, no sus últimas cifras como si fueran de ahora.
   const viva = conexion === "conectada" && estado !== null;
   return (
@@ -234,8 +236,8 @@ function TeselaCaja({ caja, urgencias }: { caja: DatosCaja; urgencias: readonly 
 }
 
 /** En mosaico, lo urgente va en cada tesela: arriba, una línea con cuántas cajas piden algo. */
-function ResumenMosaico({ graves, avisos, total, ultimoDato, zona }: { graves: number; avisos: number; total: number; ultimoDato: number | null; zona: string }) {
-  if (graves + avisos === 0) return <Urgente urgencias={[]} ultimoDato={ultimoDato} zona={zona} />;
+function ResumenMosaico({ graves, avisos, sinDatos, total, ultimoDato, zona }: { graves: number; avisos: number; sinDatos: number; total: number; ultimoDato: number | null; zona: string }) {
+  if (graves + avisos + sinDatos === 0) return <Urgente urgencias={[]} ultimoDato={ultimoDato} zona={zona} />;
   const cajas = (n: number) => `${n} ${n === 1 ? "caja" : "cajas"}`;
   return (
     <p className="pared-resumen" data-resumen-mosaico data-graves={graves} data-avisos={avisos}>
@@ -249,8 +251,9 @@ function ResumenMosaico({ graves, avisos, total, ultimoDato, zona }: { graves: n
           {FORMA_NIVEL.aviso} {cajas(avisos)} con avisos o en pausa
         </strong>
       ) : null}
-      <span>
-        {cajas(total - graves - avisos)} sin nada pendiente
+      {sinDatos > 0 ? <span>{cajas(sinDatos)} sin datos</span> : null}
+      <span data-sin-pendiente={total - graves - avisos - sinDatos}>
+        {cajas(total - graves - avisos - sinDatos)} sin nada pendiente
       </span>
     </p>
   );
@@ -321,6 +324,14 @@ export default async function Pared({
     consignas: i.vivo.consignas,
     cultivos: enCurso.get(i.estacion.id) ?? [],
     linea: lineas.get(enCurso.get(i.estacion.id)?.[0]?.id ?? 0) ?? null,
+    general: estadoDeCaja({
+      id: i.estacion.id,
+      nombre: i.estacion.nombre,
+      conexion: i.conexion,
+      estado: i.vivo.estado,
+      alertas: porCaja.get(i.estacion.id) ?? [],
+      avisos: i.avisos,
+    }),
   }));
   const urgencias = urgenciasPared(
     instantaneas.map((i) => {
@@ -357,9 +368,10 @@ export default async function Pared({
   const porCajaUrgencias = new Map<number, UrgenciaPared[]>();
   for (const u of urgencias) porCajaUrgencias.set(u.cajaId, [...(porCajaUrgencias.get(u.cajaId) ?? []), u]);
   const suyas = (c: DatosCaja) => porCajaUrgencias.get(c.estacion.id) ?? [];
-  const graves = cajas.filter((c) => suyas(c)[0]?.grave);
-  const conAviso = cajas.filter((c) => suyas(c).length > 0 && !suyas(c)[0].grave);
-  const tranquilas = cajas.filter((c) => suyas(c).length === 0);
+  const graves = cajas.filter((c) => c.general.nivel === "grave");
+  const conAviso = cajas.filter((c) => c.general.nivel === "aviso" || c.general.nivel === "parada");
+  const tranquilas = cajas.filter((c) => c.general.nivel === "bien" || c.general.nivel === "sin-datos");
+  const sinDatos = cajas.filter((c) => c.general.nivel === "sin-datos").length;
   const vencidas = tareas.filter((t) => t.vence! < hoy).length;
 
   return (
@@ -376,7 +388,7 @@ export default async function Pared({
         mosaico={enMosaico ? { fijas: graves.length + conAviso.length } : null}
         urgente={
           enMosaico ? (
-            <ResumenMosaico graves={graves.length} avisos={conAviso.length} total={cajas.length} ultimoDato={ultimoDato} zona={zona} />
+            <ResumenMosaico graves={graves.length} avisos={conAviso.length} sinDatos={sinDatos} total={cajas.length} ultimoDato={ultimoDato} zona={zona} />
           ) : (
             <Urgente urgencias={urgencias} ultimoDato={ultimoDato} zona={zona} />
           )

@@ -23,10 +23,9 @@ import { SelectorZona } from "@/app/componentes/selector-zona";
 import { filtrarPorZona, leerFiltroZona, listarZonas, opcionesZona, NOMBRE_SIN_ZONA, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
 import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
-import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
+import { estadoDeCaja } from "@/lib/estado-general";
 import { DURACION_DENSIDAD_S, estadoResumen } from "@/lib/inicio";
 import { COOKIE_FORMA, PARAMETRO_FORMA, leerForma } from "@/lib/lista-estaciones";
-import { colaQueToca } from "@/lib/que-toca";
 import { clavesTabla } from "@/lib/tabla";
 import { enlaceCon } from "@/lib/vista";
 import { RecordarDensidad } from "@/app/componentes/recordar-densidad";
@@ -150,8 +149,7 @@ export default async function Estaciones({
     const { id, nombre } = l.estacion;
     const estado = l.vivo.estado;
     // El mismo estado general que en la tarjeta y en el inicio (src/lib/estado-general.ts).
-    const cola = colaQueToca({ cajas: [cajaQueToca({ id, nombre, conexion: l.conexion, estado, alertas: suyas, avisos: l.avisos })], tareas: [], inicioHoy_s: 0 });
-    const general = estadoGeneral({ id, conexion: l.conexion, estado, cola });
+    const general = estadoDeCaja({ id, nombre, conexion: l.conexion, estado, alertas: suyas, avisos: l.avisos });
     const suZona = zonas.findIndex((z) => z.id === l.estacion.zona_id);
     const cultivos = l.cultivo ? [l.cultivo, ...l.otrosCultivos] : [];
     return {
