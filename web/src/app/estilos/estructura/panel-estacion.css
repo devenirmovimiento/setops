@@ -30,7 +30,7 @@
   color: var(--peligro);
 }
 
-/* Los botones que abren el panel derecho, en la cabecera de la estación o del cultivo. */
+/* Los botones que abren el panel derecho, en la cabecera de un cultivo o de una sección. */
 .botones-panel {
   display: inline-flex;
   flex-wrap: wrap;

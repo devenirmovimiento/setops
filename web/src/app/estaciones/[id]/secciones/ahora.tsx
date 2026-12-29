@@ -37,6 +37,7 @@ import { lucesEnManual, resumenLuzEnManual } from "@/lib/api-estacion/luces-a-ma
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { LucesAMano } from "../../../componentes/luces-a-mano";
+import { EnlacePanel } from "../../../componentes/panel-derecho";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
 import { AvisoMedidasViejas, ListaSalidas, MedidaAgua, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
@@ -287,6 +288,12 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
         periodo: "última hora",
       }
     : undefined;
+  // Lo que más se cambia, junto a lo que se mide: abre las consignas en el panel derecho.
+  const cambiarConsignas = (
+    <EnlacePanel ruta={ctx.ruta} parametros={ctx.parametros} panel="consignas" comoEnlace className="enlace-panel">
+      Cambiar consignas
+    </EnlacePanel>
+  );
   return (
     <Seccion id="ahora" titulo="Ahora" tituloSoloLector className="panel" data-estacion={estacion.nombre}>
       <AlertasActivas alertas={ctx.alertasArriba} ahora={ctx.ahora} marcar />
@@ -309,6 +316,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
             <MedidaSuelo estado={estado} />
             <MedidaAgua estado={estado} franja={estado.sensores.ph || estado.sensores.ec ? franjaDeCaja(estacion.id, hasta_s)?.franja : null} />
           </MedidasCaja>
+          <p>{cambiarConsignas}</p>
           {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo
               está en su pie y en la lista de salidas. */}
@@ -320,7 +328,9 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
             </div>
           </div>
         </Tarjeta>
-      ) : null}
+      ) : (
+        <p>{cambiarConsignas}</p>
+      )}
 
       {estado?.luces_a_mano && conexion !== "desconectada" && Object.keys(estado.luces_a_mano).length > 0 ? (
         <Tarjeta id="luces-a-mano">

@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **La cabecera de una estación ya no repite las pestañas.** Se van los botones «Consignas», «Instalación» y
+  «Mantenimiento»; las consignas se abren con «Cambiar consignas», bajo las medidas de «Ahora». «Editar vista» y
+  «Pausar la actualización» pasan al «⋯» en todas las páginas y anchos, como en el móvil. El estado, la conexión y la
+  hora de los datos siguen a la vista, y en pausa el botón de reanudar también.
 - (web) **Una tarea vencida se ve igual en toda la web, y el rojo queda para lo grave.** Va en ámbar en el Panel, Tareas,
   el cultivo, el calendario, la pared, las acciones rápidas y el contador de la barra. En Tareas, la tarjeta es normal y
   el color va solo en la fecha («vencida hace 3 días»). En «Qué toca ahora», las filas de «Tareas vencidas» y «Para hoy»

@@ -16,9 +16,10 @@ export function CatalogoPestanas() {
           sus subsecciones (<code>pestanas</code>, <code>actual</code>); una pestaña puede llevar una <code>marca</code>
           (▲ aviso, ✕ peligro, ● info) si dentro hay algo pendiente. La primera subsección es la del día a
           día; las siguientes añaden profundidad; ← y → (o deslizar el dedo) pasan de una a otra; se queda pegada arriba. Las
-          pestañas son enlaces y la página marca la suya: funcionan sin JavaScript. En el móvil, la de la página
-          ocupa dos filas: el título con lo de junto y un «⋯» que abre las acciones (un <code>popover</code>, también
-          sin JavaScript), y las pestañas, que se desplazan; la línea de <code>debajo</code> va tras ella.
+          pestañas son enlaces y la página marca la suya: funcionan sin JavaScript; las acciones no las repiten. La de
+          la página lleva un «⋯» (un <code>popover</code>, también sin JavaScript) con «Editar vista» y la pausa de la
+          actualización. En el móvil ocupa dos filas: el título con lo de junto y el «⋯», que ahí abre también las
+          acciones, y las pestañas, que se desplazan; la línea de <code>debajo</code> va tras ella.
           En la de una estación, con más de una caja, va junto al nombre el ▾ de <code>SelectorCaja</code>
           (<code>selector-caja.tsx</code>): abre otro <code>popover</code> con las demás cajas, cada una en la
           misma subsección y con sus alertas pendientes; sale sin barra lateral (hasta 56rem) y con una sola

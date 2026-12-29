@@ -166,7 +166,7 @@ export const GRUPOS_SEMANTICOS: readonly Grupo[] = [
 export const SOMBRAS: readonly (readonly [string, string])[] = [
   ["sombra-1", "lo que se arrastra y el aviso temporal"],
   ["sombra-2", "la ayuda desplegada de un «?»"],
-  ["sombra-3", "el menú «⋯» de la cabecera de sección, en el móvil"],
+  ["sombra-3", "el menú «⋯» de la cabecera de sección"],
   ["sombra-anillo", "anillo fino (una etiqueta, una celda sin dato)"],
   ["sombra-anillo-control", "anillo del color de los controles"],
   ["sombra-anillo-acento", "anillo de lo elegido"],
