@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Lo que se repite en la actividad ya no llena la pantalla.** En Actividad y en «Lo último» del Panel, los
+  avisos seguidos de la misma causa y la misma caja salen en una fila («Calentador en tiempo máximo · caja3 ·
+  6 veces, la última hace 23 min») que se despliega para ver cada uno con su hora, y «Marcar como visto» los marca
+  todos. Las alertas dejan de decir dos veces lo mismo: debajo del título va solo la cifra o el motivo.
 - (web) **En el móvil, los filtros ya no tapan la actividad.** En Actividad van plegados tras «Filtros», como en
   Tareas y Calendario, y se abren solos si hay algo filtrado; «Ver solo lo importante» sigue a la vista. Lo mismo
   en Rendimiento, el diario y las listas en tabla (inventario, eventos, alertas resueltas, tareas hechas…). En un

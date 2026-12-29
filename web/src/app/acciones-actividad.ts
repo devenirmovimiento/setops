@@ -1,18 +1,23 @@
 "use server";
 
 // Acciones de «Lo último» del panel de inicio (src/lib/lo-ultimo-visto.ts): marcar una
-// entrada, o todas las que se veían, como vistas. Son formularios: funcionan sin JavaScript.
+// entrada (o un grupo de repetidas), o todas las que se veían, como vistas. Son formularios: funcionan sin JavaScript.
 
 import { revalidatePath } from "next/cache";
-import { leerMarcaEntrada, marcarTodoVisto, marcarVista } from "@/lib/lo-ultimo-visto";
+import { leerCursor } from "@/lib/centro-actividad";
+import { LO_ULTIMO_LECTURA, leerMarcaEntrada, marcarTodoVisto, marcarVista } from "@/lib/lo-ultimo-visto";
 import { exigirSesion } from "@/lib/sesion-servidor";
 
-/** «Marcar como visto» una entrada (`ts` y `clave`). */
+/** «Marcar como visto»: una `entrada` (`textoCursor`) por cada una de las que junta la fila. */
 export async function marcarEntradaVista(datos: FormData): Promise<void> {
   await exigirSesion();
-  const marca = leerMarcaEntrada(datos.get("ts"), datos.get("clave"));
-  if (!marca) return;
-  marcarVista(marca);
+  const marcas = datos
+    .getAll("entrada")
+    .slice(0, LO_ULTIMO_LECTURA)
+    .map(leerCursor)
+    .filter((m) => m !== null);
+  if (marcas.length === 0) return;
+  marcarVista(marcas);
   revalidatePath("/");
 }
 

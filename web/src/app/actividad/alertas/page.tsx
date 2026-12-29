@@ -14,7 +14,7 @@ import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { crearTareaMantenimiento } from "@/app/estaciones/[id]/acciones-mantenimiento";
 import { haceCuanto, motorAlertas, type GravedadAlerta } from "@/lib/alertas";
-import { tituloAlerta } from "@/lib/titulo-alerta";
+import { detalleAlerta, tituloAlerta } from "@/lib/titulo-alerta";
 import { esReglaCallable, nombreReglaCallada } from "@/lib/alertas-calladas";
 import {
   HORA_VUELTA,
@@ -270,7 +270,7 @@ function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales, nivel = 3 }: { alert
         </div>
       }
     >
-      <p className="mensaje-alerta-centro">{alerta.mensaje}</p>
+      <p className="mensaje-alerta-centro">{detalleAlerta(alerta.titulo, alerta.mensaje)}</p>
       <p className="meta">
         <Link href={`/estaciones/${alerta.estacion_id}`}>{alerta.estacion_nombre}</Link> · desde hace{" "}
         {haceCuanto(alerta.desde, ahora_s * 1000)}
@@ -297,7 +297,7 @@ function columnasHistorial(zona: string): ColumnaTabla<AlertaDelCentro>[] {
       celda: (a) => (
         <>
           {tituloAlerta(a.titulo)}
-          <span className="meta mensaje-alerta">{a.mensaje}</span>
+          <span className="meta mensaje-alerta">{detalleAlerta(a.titulo, a.mensaje)}</span>
         </>
       ),
     },
