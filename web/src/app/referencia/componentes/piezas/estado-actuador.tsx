@@ -2,6 +2,7 @@ import type { EstadoActuador as DatosActuador, FuncionSalida, MotivoActuador } f
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { EsquemaCaja } from "@/app/componentes/esquema-caja";
 import { LucesAMano } from "@/app/componentes/luces-a-mano";
+import { ResumenSalidas } from "@/app/componentes/resumen-salidas";
 import { MenuSalida } from "@/app/componentes/menu-salida";
 import type { OpcionesSalida } from "@/lib/menu-salida";
 import { esquemaDeEstado, esquemaDePlaca } from "@/lib/esquema-caja";
@@ -77,7 +78,8 @@ export function CatalogoEstadoActuador() {
           pausado, ◆ en prueba) y el motivo breve; la frase entera de qué hace y por qué, al desplegarlo. En{" "}
           <code>forma=&quot;fila&quot;</code> va en la lista de salidas; en <code>forma=&quot;punto&quot;</code>, en línea
           (la vista de pared), y con <code>rotulo=&quot;estado&quot;</code> en una tabla que ya la nombra (placa,
-          prueba de salidas). <code>EsquemaCaja</code> (<code>esquema-caja.tsx</code>) dibuja la caja entera con sus
+          prueba de salidas). <code>ResumenSalidas</code> (<code>resumen-salidas.tsx</code>) las dice todas en una línea, para el
+          móvil: lo parado o a mano, lo encendido y cuántas hay apagadas. <code>EsquemaCaja</code> (<code>esquema-caja.tsx</code>) dibuja la caja entera con sus
           salidas, generada de su composición (<code>src/lib/esquema-caja.ts</code>): en vivo en «Ahora», cada pieza
           en su estado y con su motivo al enfocarla; en estático en «Placa y composición». Con{" "}
           <code>menu</code>, el nombre despliega <code>MenuSalida</code> (<code>menu-salida.tsx</code>): el modo manual
@@ -100,6 +102,11 @@ export function CatalogoEstadoActuador() {
               <EstadoActuador key={caso} id={id} actuador={a} contexto={ctx(a)} />
             ))}
           </ul>
+        </Ejemplo>
+        <Ejemplo nombre={<code>ResumenSalidas</code>}>
+          <p>
+            <ResumenSalidas estado={ocho} consignas={CONSIGNAS} />
+          </p>
         </Ejemplo>
         <Ejemplo nombre={<><code>LucesAMano</code> con todas en su horario: plegada</>}>
           <LucesAMano

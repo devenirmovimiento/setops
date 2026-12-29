@@ -469,6 +469,48 @@
   height: 1rem;
 }
 
+/* En la tarjeta de una caja de `/estaciones` (`.avisos-compactos`), en un hueco estrecho cada
+   aviso ocupa un renglón: qué pasa, recortado con «…» si no cabe, y desde cuándo, entero. El
+   detalle está en la página de la caja. Con sitio, el mensaje de siempre. */
+.aviso-breve {
+  display: none;
+}
+
+@container contenido (width <= 40rem) {
+  .avisos-compactos .aviso-detalle {
+    display: none;
+  }
+
+  .avisos-compactos > .aviso {
+    align-items: center;
+  }
+
+  .avisos-compactos .aviso-breve,
+  .avisos-compactos .aviso-cuerpo:has(> .aviso-desde) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--espacio-2);
+  }
+
+  .avisos-compactos .aviso-breve-titulo,
+  .avisos-compactos .aviso-titulo {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .avisos-compactos .aviso-breve-titulo {
+    font-weight: var(--peso-medio);
+  }
+
+  .avisos-compactos .aviso-desde {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--texto-secundario);
+  }
+}
+
 /* El tono va en el icono (IconoTono, aviso.tsx) y en el borde completo. */
 .aviso-temporal .aviso-icono {
   color: var(--info);

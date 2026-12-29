@@ -31,6 +31,8 @@ import { AyudaTermino } from "./ayuda-termino";
 import { Aviso } from "./aviso";
 import { EstadoActuador, type MenuDeSalida } from "./estado-actuador";
 import { GrupoMedidas, Medida, type TamanoMedida } from "./medida";
+import { Plegable } from "./plegable";
+import { ResumenSalidas, salidasInstaladas } from "./resumen-salidas";
 
 /**
  * Frase del último reinicio para la tarjeta, o `null` si no hay nada que contar: el
@@ -313,6 +315,7 @@ export function ListaSalidas({
   rafagaCaja,
   detalleAbierto,
   menus,
+  plegadaEnEstrecho = false,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
@@ -324,10 +327,19 @@ export function ListaSalidas({
   detalleAbierto?: boolean;
   /** El menú de cada salida (modo manual y prueba), en el panel de la estación: tocar su nombre lo despliega. */
   menus?: (id: string) => MenuDeSalida | null;
+  /** En un hueco estrecho, plegada tras su resumen (`ResumenSalidas`); con sitio, como siempre. */
+  plegadaEnEstrecho?: boolean;
 }) {
   const contexto: ContextoExplicacion = { ...contextoDe(estado, consignas, funciones), rafagaCaja };
   // Las luces siguen su horario en la pausa de mantenimiento: quien abre la caja necesita ver.
   const conLuz = Object.values(estado.actuadores).some((a) => a.instalado && a.funcion === "luz");
+  const lista = (
+    <ul className="actuadores lista-limpia pila hueco-2" data-actuadores id={menus ? "lista-salidas" : undefined}>
+      {ordenarSalidas(estado.actuadores).map(([id, a]) => (
+        <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} menu={menus?.(id)} />
+      ))}
+    </ul>
+  );
   return (
     <>
       {fueraDeServicio(estado) ? (
@@ -347,11 +359,13 @@ export function ListaSalidas({
           {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
         </Aviso>
       ) : null}
-      <ul className="actuadores lista-limpia pila hueco-2" data-actuadores id={menus ? "lista-salidas" : undefined}>
-        {ordenarSalidas(estado.actuadores).map(([id, a]) => (
-          <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} menu={menus?.(id)} />
-        ))}
-      </ul>
+      {plegadaEnEstrecho && salidasInstaladas(estado).length > 0 ? (
+        <Plegable className="salidas-plegadas" resumen={<ResumenSalidas estado={estado} consignas={consignas} />} data-salidas-plegadas>
+          {lista}
+        </Plegable>
+      ) : (
+        lista
+      )}
     </>
   );
 }
@@ -386,6 +400,7 @@ export function TarjetaEstado({
   funciones,
   rafagaCaja,
   tamano = "normal",
+  salidasPlegadas,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
@@ -397,6 +412,8 @@ export function TarjetaEstado({
   funciones?: FuncionesEstacion | null;
   /** La ráfaga y el reposo de los ajustes de la caja (capacidad `rafagas_caja`), si se han leído. */
   rafagaCaja?: RafagaNiebla | null;
+  /** En un hueco estrecho, las salidas plegadas tras su resumen (la tarjeta de `/estaciones`). */
+  salidasPlegadas?: boolean;
 }) {
   const profundo = vista === "profundo";
   return (
@@ -409,7 +426,7 @@ export function TarjetaEstado({
         <MedidaAgua estado={estado} />
         {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       </MedidasCaja>
-      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />
+      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} plegadaEnEstrecho={salidasPlegadas} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
   );

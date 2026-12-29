@@ -102,7 +102,7 @@ export function CatalogoTarjetas() {
         <>
           <code>Tarjeta</code> (<code>tarjeta.tsx</code>): la única caja de papel de la web, con su cabecera (
           <code>titulo</code>, lo que va <code>junto</code> y sus <code>acciones</code>) y su <code>pie</code>. Con{" "}
-          <code>href</code> la tarjeta entera es un enlace. Variantes: <code>caducada</code> (el último estado conocido
+          <code>href</code> la tarjeta entera es un enlace (con <code>enlace=&quot;cabecera&quot;</code>, solo su cabecera). Variantes: <code>caducada</code> (el último estado conocido
           de algo que ya no responde), <code>destacada</code> (lo que está en curso), <code>aviso</code> (lo que pide
           atención) y <code>peligro</code> (lo grave). <code>CabeceraTarjeta</code> es su cabecera sola, para un bloque que no es una caja.
         </>

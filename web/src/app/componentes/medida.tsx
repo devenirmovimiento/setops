@@ -215,7 +215,7 @@ export function Medida({
           {nota}
           {flecha}
         </dd>
-      ) : flecha ? (
+      ) : flecha && !objetivo ? (
         <dd className="medida-estado">{flecha}</dd>
       ) : null}
       {indicador ? (
@@ -226,6 +226,8 @@ export function Medida({
       {objetivo ? (
         <dd className="medida-objetivo" data-objetivo-medida>
           {objetivo}
+          {/* Sin estado (un CO₂ sin límite), la flecha va aquí: nunca sola en su renglón. */}
+          {!estado && !nota ? flecha : null}
         </dd>
       ) : null}
       {minigrafica ? <dd className="medida-mini">{minigrafica}</dd> : null}

@@ -69,3 +69,16 @@ export function detalleAlerta(titulo: string, mensaje: string): string | null {
   }
   return resto ? tituloAlerta(resto) : null;
 }
+
+/**
+ * Un aviso de una estación (`avisosDe`, src/lib/recolector.ts) en un renglón: qué pasa y, si lo
+ * dice, desde cuándo («No responde desde hace 5 min (fetch failed)» → «No responde» y «hace
+ * 5 min»). Lo que va detrás de los dos puntos en «Incompatible: …» y «Riesgo de condensación: …»
+ * es el detalle; en un fallo («SHT45: no responde…») es lo que pasa, y se queda.
+ */
+export function avisoBreve(mensaje: string): { titulo: string; desde: string | null } {
+  const cuando = /^(.+) \(desde (hace [^()]+)\)$/.exec(mensaje) ?? /^(No responde) desde (hace [^()]+?)(?: \(.*\))?$/.exec(mensaje);
+  if (cuando) return { titulo: cuando[1], desde: cuando[2] };
+  const detallado = /^(Incompatible|Riesgo de condensación|No responde): /.exec(mensaje);
+  return { titulo: detallado ? detallado[1] : mensaje, desde: null };
+}

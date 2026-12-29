@@ -10,10 +10,10 @@ import { estadoCopias } from "@/lib/copias-programadas";
 import { gruposLoUltimo } from "@/lib/lo-ultimo-visto";
 import { textoCursor } from "@/lib/centro-actividad";
 import { tituloGrupo } from "@/lib/grupos-actividad";
-import { fueraDeServicio, nombreSalida, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { ahoraSegundos, cultivosEnCursoPorCaja, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
-import { contextoDe, explicarActuador, motivoBreve, ordenarSalidas } from "@/lib/explicacion";
+import { contextoDe } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import { lecturasRecientes, type PuntoReciente } from "@/lib/historico";
 import {
@@ -87,6 +87,7 @@ import { ListaActividad } from "./componentes/lista-actividad";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { CabeceraSeccion } from "./componentes/cabecera-seccion";
 import { EstadoActuador } from "./componentes/estado-actuador";
+import { ResumenSalidas, salidasInstaladas } from "./componentes/resumen-salidas";
 import { GrupoMedidas, Medida, MedidaFila } from "./componentes/medida";
 import { BotonHecha } from "./componentes/formulario-tarea";
 import { cargarVista } from "@/lib/vista-activa";
@@ -142,37 +143,16 @@ function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
   );
 }
 
-/** El nombre de una salida dentro de una frase: «calentador», «atomizador 1». */
-const enFrase = (id: string) => {
-  const n = nombreSalida(id);
-  return n.charAt(0).toLowerCase() + n.slice(1);
-};
-
 /**
  * Las salidas instaladas. En ancho, cada una en su punto (icono, forma del estado y nombre). En
  * un hueco estrecho, donde el nombre de cada punto no cabe y el `title` no existe en una
- * pantalla táctil, una línea que se lee: primero lo parado por una salvaguarda, lo que va a mano
- * y lo que está en prueba, con su motivo breve; después lo encendido, por su nombre, y lo demás
- * contado («Encendido: calentador, luz · 6 apagadas»). Las dos formas salen siempre y el CSS
- * enseña una (paginas/inicio.css): funciona sin JavaScript.
+ * pantalla táctil, una línea que se lee (`ResumenSalidas`). Las dos formas salen siempre y el
+ * CSS enseña una (paginas/inicio.css): funciona sin JavaScript.
  */
 function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const contexto = contextoDe(estado, consignas);
-  const instaladas = ordenarSalidas(estado.actuadores).filter(([, a]) => a.instalado);
+  const instaladas = salidasInstaladas(estado);
   if (instaladas.length === 0) return null;
-  const destacadas = instaladas.filter(([id, a]) => a.motivo === "manual" || a.motivo === "prueba" || explicarActuador(id, a, contexto).tono === "alerta");
-  const resto = instaladas.filter((s) => !destacadas.includes(s));
-  const encendidas = resto.filter(([, a]) => a.encendido);
-  const apagadas = resto.length - encendidas.length;
-  const punto = ([id, a]: (typeof instaladas)[number]) => <EstadoActuador id={id} actuador={a} contexto={contexto} forma="punto" nombre={enFrase(id)} />;
-  const separados = (salidas: typeof instaladas, conMotivo: boolean) =>
-    salidas.map((s, i) => (
-      <span key={s[0]}>
-        {i > 0 ? ", " : null}
-        {punto(s)}
-        {conMotivo ? ` (${motivoBreve(s[0], s[1], contexto)})` : null}
-      </span>
-    ));
   return (
     <div className="tesela-salidas" data-salidas={instaladas.filter(([, a]) => a.encendido).length}>
       <h3 className="solo-lector">Salidas</h3>
@@ -184,24 +164,7 @@ function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
         ))}
       </ul>
       <p className="tesela-salidas-resumen" data-resumen-salidas>
-        {destacadas.length > 0 ? (
-          <>
-            <span data-salidas-destacadas={destacadas.length}>{separados(destacadas, true)}</span>
-            {" · "}
-          </>
-        ) : null}
-        <span data-salidas-encendidas={encendidas.length}>
-          {encendidas.length > 0 ? (
-            <>
-              <span className="tesela-salidas-rotulo">Encendido:</span> {separados(encendidas, false)}
-            </>
-          ) : destacadas.length > 0 ? (
-            "nada más encendido"
-          ) : (
-            "Nada encendido"
-          )}
-        </span>
-        {apagadas > 0 ? <span data-salidas-apagadas={apagadas}>{` · ${apagadas} ${apagadas === 1 ? "apagada" : "apagadas"}`}</span> : null}
+        <ResumenSalidas estado={estado} consignas={consignas} />
       </p>
     </div>
   );
