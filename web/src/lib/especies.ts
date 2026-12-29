@@ -506,6 +506,20 @@ export function textoDeEspecie(e: Pick<Especie, "propia" | "nombre" | "cientific
   return e.propia || !e.cientifico ? e.nombre : e.cientifico;
 }
 
+/** Lo que se busca en «Especies y recetas»: un trozo del nombre común o del científico, y un tipo. */
+export interface FiltroEspecies {
+  texto: string;
+  tipo: TipoCultivo | null;
+}
+
+/** Las especies que pasan el filtro, sin distinguir mayúsculas ni tildes; sin filtro, todas. */
+export function filtrarEspecies(catalogo: readonly Especie[], { texto, tipo }: FiltroEspecies): Especie[] {
+  const t = normalizarEspecie(texto);
+  return catalogo.filter(
+    (e) => (tipo === null || e.tipo === tipo) && (!t || [e.nombre, e.cientifico, `${e.nombre} (${e.cientifico})`].some((n) => normalizarEspecie(n).includes(t))),
+  );
+}
+
 export function especiesDeTipo(tipo: TipoCultivo, catalogo: readonly Especie[]): Especie[] {
   return catalogo.filter((e) => e.tipo === tipo);
 }

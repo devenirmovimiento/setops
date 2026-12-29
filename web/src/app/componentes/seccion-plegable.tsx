@@ -1,5 +1,5 @@
 // Una sección de página que se pinta plegada: un `Plegable` cuyo resumen lleva el título
-// (como `<h2>`) y, dentro, la sección tal cual (`Seccion`, con su `id`, sus acciones y su
+// (un `<h2>`, o un `<h3>` con `nivel`) y, dentro, la sección tal cual (`Seccion`, con su `id`, sus acciones y su
 // ayuda). El título propio de la sección no se repite al abrirla: lo oculta la hoja
 // (`estilos/componentes/plegables.css`). Para lo que no se mira a diario en una
 // subsección larga («Placa y composición» de una estación: el esquema, la salud…). Un enlace
@@ -21,6 +21,7 @@ import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado"
 export function SeccionPlegable({
   id,
   titulo,
+  nivel = 2,
   abierta = false,
   resumen,
   children,
@@ -33,6 +34,8 @@ export function SeccionPlegable({
   /** El `id` de la sección que envuelve: va en `data-plegable`. */
   id: string;
   titulo: ReactNode;
+  /** El nivel de su título: `3`, bajo el `<h2>` de un grupo (las especies de un tipo). */
+  nivel?: 2 | 3;
   /** Se pinta abierta (p. ej. con algo pendiente dentro). */
   abierta?: boolean;
   /** Una línea junto al título, plegada o no («3 sin probar»). */
@@ -52,6 +55,7 @@ export function SeccionPlegable({
   /** En una rejilla de secciones (`ConIndice` con `rejilla`), a lo ancho de todas: lleva una tabla. */
   anchoCompleto?: boolean;
 }) {
+  const Titulo = `h${nivel}` as const;
   const estado = estadoVista();
   const claveVista = claveDeSeccion(id, clave, estado);
   const editando = claveVista !== null && editandoVista(estado);
@@ -70,7 +74,7 @@ export function SeccionPlegable({
       abierto={abierta || editando}
       resumen={
         <>
-          <h2 className="titulo-plegable">{titulo}</h2>
+          <Titulo className="titulo-plegable">{titulo}</Titulo>
           {resumen ? (
             <span className="meta" data-resumen-plegable>
               {resumen}

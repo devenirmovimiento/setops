@@ -731,7 +731,7 @@ Dónde va lo nuevo:
   esto» del editor de reglas (`.bloques-regla`), las comprobaciones y la ficha de «Preparar para
   entregar» (`.reparto-entrega`), la lista y el alta de `/sistema/vistas` (`.reparto-vistas`) y
   lo que se elige y la hoja de `/cultivos/etiquetas` (`.reparto-etiquetas`). Las de datos hacen lo
-  mismo con sus listas: las especies de `/recetas` son una rejilla de fichas plegadas
+  mismo con sus listas: las especies de `/recetas` son, en cada tipo, una rejilla de fichas plegadas
   (`.rejilla-especies`; la que se abre ocupa la fila, con su ficha a un lado y sus recetas al otro),
   `/actividad` lleva el resumen de 24 h y los filtros a un lateral (`.reparto-actividad`),
   `/perfiles` pone los propios, si son pocos, al lado de los predefinidos (`.reparto-perfiles`),
@@ -3788,17 +3788,20 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   media noche, la web lo toma por un cambio a mano y retoma el ciclo en el tramo siguiente.
 - **Especies y recetas** (`/recetas`, pestaña «Especies y recetas» de Cultivos; una receta
   nueva se crea en el panel derecho, `?panel=nueva-receta`). Desde diciembre de 2026 el
-  catálogo de especies y las recetas son una sola página: arriba, un índice de las especies
-  con cuántas recetas tiene cada una; después, cada especie en una sección plegada
+  catálogo de especies y las recetas son una sola página: arriba, el buscador por nombre
+  común o científico (`?q=`) y el filtro por tipo (`?tipo=`), un formulario GET que va sin JavaScript
+  (`filtrarEspecies`, `src/lib/especies.ts`), y «Tus recetas», con un enlace a cada propia; después, las
+  especies en tarjetas agrupadas por tipo, con su dibujo, su dificultad y cuántas recetas tienen. Cada una es una sección plegada
   (`SeccionPlegable`, id `<clave>`) con su ficha (`recetas/ficha-especie.tsx`) y debajo sus
   recetas, las que guardan esa especie (`recetas.especie`; `recetasPorEspecie` y
   `especieDeReceta`, en `src/lib/especies.ts`: el mismo criterio con el que el asistente de
   alta recomienda recetas). La especie de una receta se elige en su editor o en su formulario
   (campo «Especie») y ya no depende de sus perfiles; tiene que ser del mismo tipo de cultivo. Cada receta lleva «Empezar un cultivo»
   (el asistente, `/cultivos/nuevo?especie=…&receta=…`) y «Crear una receta a partir de esta»
-  (la duplica como propia) y «Descargar», y la cabecera, «Importar una receta» (más abajo,
-  «Exportar e importar»). Se pintan abiertas, por ser lo del día a día, las especies con
-  recetas propias y la de la receta que se edita o previsualiza; un enlace a una especie o a
+  (la duplica como propia), «Descargar» y, en las propias, «Borrar…» en su menú «⋯»; las propias van las
+  primeras de su especie, con la insignia «Propia». La cabecera lleva «Importar una receta» (más abajo,
+  «Exportar e importar»). De entrada no hay ninguna abierta: solo se pinta así la que se edita o la
+  de la receta que se edita o previsualiza; un enlace a una especie o a
   una receta de dentro la abre (`AbrirPlegada`). Las que no tienen especie van al
   final, en «Recetas sin especie» (`#propias`), y la explicación de cómo funciona una receta
   y el aviso general de valores de partida, plegados al pie. `/especies` redirige (308) a

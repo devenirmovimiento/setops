@@ -10,6 +10,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Especies y recetas es una lista para elegir.** Las especies van en tarjetas agrupadas por tipo (setas, plantas,
+  brotes y propagación), con su dibujo, su dificultad y cuántas recetas tienen, todas cerradas de entrada. Se buscan por
+  nombre común o científico y se filtran por tipo, también sin JavaScript. Tus recetas llevan la insignia «Propia», van las
+  primeras de su especie y tienen su enlace arriba. En cada receta queda a la vista «Empezar un cultivo»; crear otra a
+  partir de ella, descargarla y borrarla van en el «⋯». Los enlaces de antes a una especie o a una receta siguen llegando.
 - (web) **Una sola ayuda por bloque en consignas y perfiles.** «Humedad relativa», «Temperatura», «CO₂» y «Renovación de
   aire» llevan un único «?» junto al título, con cómo regulan y sus términos del glosario; ya no está la línea «Cómo
   regula». En Gráficas, Rendimiento, Especies y recetas, Sistema, el diario y Referencia, «Cómo funciona» va en un «?»

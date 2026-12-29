@@ -2,7 +2,7 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
+import { TEMPERATURA_HABITACION_FRESCA_C, especieDeReceta, filtrarEspecies, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
 import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEspecies } from "@/lib/especies-archivo";
 import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
 import { proponerClase } from "@/lib/clase-fase";
@@ -45,7 +45,10 @@ import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar as borrarEspecie, duplicar as duplicarEspecie } from "../especies/acciones";
 import { ESPECIE_VACIA, valoresDeEspecie } from "../especies/valores";
-import { BotonBorrar } from "../componentes/menu-acciones";
+import { BotonBorrar, MenuAcciones } from "../componentes/menu-acciones";
+import { BarraFiltros } from "../componentes/barra-filtros";
+import { Campo } from "../componentes/campo";
+import { Chip } from "../componentes/chip";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
 import { FormularioEspecie, ImportarEspecies } from "./formulario-especie";
@@ -56,11 +59,11 @@ import { cargarVista } from "@/lib/vista-activa";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
-import { IlustracionEspecie } from "../componentes/ilustracion";
+import { Ilustracion, esIlustracion, ilustracionDeTipo } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
 import { hayLucesDeColores } from "@/lib/luces-instaladas";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
-import { TIPO_POR_DEFECTO, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, esTipoCultivo, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
 import { seEnsenaElTipo } from "../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
@@ -187,9 +190,9 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
 /** Botón para duplicar una receta como propia y adaptarla. */
 function Duplicar({ receta, texto }: { receta: Receta; texto: string }) {
   return (
-    <form action={duplicar} className="duplicar-receta" data-duplicar-receta>
+    <form action={duplicar} data-duplicar-receta>
       <input type="hidden" name="receta" value={receta.id} />
-      <Boton type="submit" variante="secundario" tamano="pequeno">
+      <Boton type="submit" variante="discreto" tamano="pequeno">
         {texto}
       </Boton>
     </form>
@@ -208,6 +211,9 @@ function Dibujo({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFluj
     />
   );
 }
+
+/** Lo más largo que se busca en el catálogo. */
+const TEXTO_MAXIMO_BUSCADOR = 100;
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -247,9 +253,11 @@ function cuentaRecetas(recetas: readonly Receta[]): string {
  * Especies y recetas, una subsección de Cultivos (conserva la ruta de las recetas, /recetas;
  * /especies lleva aquí, y sus anclas `#<clave>` a la especie). Cada especie del catálogo
  * (las de serie, src/lib/especies.ts, y las propias, src/lib/especies-propias.ts), plegada, con su
- * ficha y debajo sus recetas, las que guardan esa especie (`recetasPorEspecie`). Se pintan abiertas las que tienen
- * recetas propias (lo del día a día) y la que tiene la receta que se está editando o
- * previsualizando. Las propias que no son de ninguna especie van en su bloque, al final. El alta
+ * ficha y debajo sus recetas, las que guardan esa especie (`recetasPorEspecie`), las propias primero. Van en
+ * tarjetas agrupadas por tipo, todas cerradas: solo se pinta abierta la que se está editando o la
+ * que tiene la receta que se edita o previsualiza. Arriba, el buscador (`?q=`, por nombre común o
+ * científico) y el filtro por tipo (`?tipo=`), un formulario GET, y los enlaces a las recetas
+ * propias. Las propias que no son de ninguna especie van en su bloque, al final. El alta
  * de una receta nueva es el panel derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
  */
 export default async function Recetas({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
@@ -271,7 +279,19 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();
   const especies = catalogo.map((e) => ({ clave: e.clave, nombre: e.nombre, tipo: e.tipo }));
-  const { porEspecie, sinEspecie } = recetasPorEspecie([...RECETAS_PREDEFINIDAS, ...propias], catalogo);
+  const { porEspecie, sinEspecie } = recetasPorEspecie([...propias, ...RECETAS_PREDEFINIDAS], catalogo);
+  const tipoPedido = uno("tipo");
+  const filtro = { texto: (uno("q") ?? "").trim().slice(0, TEXTO_MAXIMO_BUSCADOR), tipo: esTipoCultivo(tipoPedido) ? tipoPedido : null };
+  const filtrado = filtro.texto !== "" || filtro.tipo !== null;
+  const visibles = filtrarEspecies(catalogo, filtro);
+  const grupos = TIPOS_CULTIVO.map((tipo) => ({ tipo, suyas: visibles.filter((e) => e.tipo === tipo) })).filter((g) => g.suyas.length > 0);
+  // Una receta sin especie no tiene nombre que buscar: con texto no sale; por tipo, sí.
+  const pasa = (r: Receta) => {
+    const especie = especieDeReceta(r, catalogo);
+    return especie ? visibles.includes(especie) : !filtro.texto && (filtro.tipo === null || r.tipo === filtro.tipo);
+  };
+  const propiasVisibles = propias.filter(pasa);
+  const sinEspecieVisibles = sinEspecie.filter(pasa);
   const comunes = { perfiles, especies, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
   const delEditor = {
     perfiles,
@@ -309,12 +329,16 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     const id = idPropio(r.id);
     const valores = id === null ? null : valoresDe(r);
     return (
-      <Tarjeta como="li" key={r.id} id={anclaReceta(r.id)} data-receta={r.nombre} data-propia={r.propia ? "" : undefined} titulo={r.nombre} nivel={3}>
+      <Tarjeta como="li" key={r.id} id={anclaReceta(r.id)} data-receta={r.nombre} data-propia={r.propia ? "" : undefined} titulo={r.nombre} nivel={especie ? 4 : 3} variante={r.propia ? "destacada" : "normal"} junto={r.propia ? <Chip tono="info">Propia</Chip> : undefined}>
         <p className="meta">
-          {r.propia ? "Propia" : "Predefinida"}
           {/* El tipo, solo si la receta o algún cultivo no son de setas (chip-tipo.tsx). */}
-          {r.tipo !== TIPO_POR_DEFECTO || seEnsenaElTipo() ? ` · ${nombreTipo(r.tipo).toLowerCase()}` : ""}
-          {r.descripcion ? ` · ${r.descripcion}` : ""}
+          {[
+            r.propia ? null : "Predefinida",
+            r.tipo !== TIPO_POR_DEFECTO || seEnsenaElTipo() ? nombreTipo(r.tipo).toLowerCase() : null,
+            r.descripcion || null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         {/* Las fases en una línea; el dibujo, sus salidas y sus tareas, al desplegarla. */}
         <Plegable
@@ -349,26 +373,28 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <BotonEnlace href={enlaceEmpezar(r, especie)} tamano="pequeno" data-empezar-con={r.id}>
             Empezar un cultivo
           </BotonEnlace>
-          <Duplicar receta={r} texto="Crear una receta a partir de esta" />
-          <BotonEnlace
-            nativo
-            href={rutaDescargaReceta(r.id)}
-            download={nombreArchivoReceta(r.nombre)}
-            variante="secundario"
-            tamano="pequeno"
-            data-descargar-receta={r.id}
-            aria-label={`Descargar la receta «${r.nombre}» como archivo`}
-          >
-            Descargar
-          </BotonEnlace>
-          {id !== null ? (
-            <BotonConfirmar
-              accion={borrar}
-              campos={{ id }}
-              objeto={`la receta «${r.nombre}»`}
-              aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
-            />
-          ) : null}
+          <MenuAcciones nombre={`la receta «${r.nombre}»`}>
+            <Duplicar receta={r} texto="Crear una receta a partir de esta" />
+            <BotonEnlace
+              nativo
+              href={rutaDescargaReceta(r.id)}
+              download={nombreArchivoReceta(r.nombre)}
+              variante="discreto"
+              tamano="pequeno"
+              data-descargar-receta={r.id}
+              aria-label={`Descargar la receta «${r.nombre}» como archivo`}
+            >
+              Descargar
+            </BotonEnlace>
+            {id !== null ? (
+              <BotonConfirmar
+                accion={borrar}
+                campos={{ id }}
+                objeto={`la receta «${r.nombre}»`}
+                aviso="Se borra la receta con sus fases. Los cultivos que ya se empezaron con ella no cambian. No se puede deshacer."
+              />
+            ) : null}
+          </MenuAcciones>
         </div>
       </Tarjeta>
     );
@@ -406,6 +432,9 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
               <BotonBorrar accion={borrarEspecie} campos={{ id }} objeto={`la especie «${e.nombre}»`} />
             </>
           ) : null}
+          <BotonEnlace nativo href={`#${e.clave}`} variante="discreto" tamano="pequeno" data-enlace-especie={e.clave} aria-label={`Enlace a la ficha de «${e.nombre}»`}>
+            Enlace a esta ficha
+          </BotonEnlace>
         </div>
       </>
     );
@@ -416,7 +445,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     termino: { clave: "receta" },
     ayuda: (
       <p className="ayuda-seccion" data-ayuda-seccion>
-        Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas, con la especie que les
+        Elige una especie para ver su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas, con la especie que les
         pongas. Para adaptar una receta, «Crear una receta a partir de esta» y edita la copia; para adaptar una especie,
         «Duplicar como propia». Las recetas que no son de ninguna van al final, en «Recetas sin especie».
       </p>
@@ -445,19 +474,40 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       <AbrirPlegada />
 
       <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={cabecera.ayuda}>
-        <nav aria-label="Índice de especies" className="indice-especies">
-          <ul>
-            {catalogo.map((e) => (
-              <li key={e.clave}>
-                <IlustracionEspecie especie={e.nombre} tamano="pequena" /> <a href={`#${e.clave}`}>{e.nombre}</a>{" "}
-                <span className="meta">({cuentaRecetas(porEspecie.get(e.clave)!)})</span>
-              </li>
-            ))}
-            <li>
-              <a href="#propias">Sin especie</a> <span className="meta">({cuentaRecetas(sinEspecie)})</span>
-            </li>
-          </ul>
-        </nav>
+        <BarraFiltros
+          accion={ruta}
+          etiqueta="Buscar una especie"
+          quitar={filtrado ? ruta : null}
+          desplazar={false}
+          data-filtro-especies
+        >
+          <Campo etiqueta="Especie">
+            <input id="especies-q" type="search" name="q" defaultValue={filtro.texto} maxLength={TEXTO_MAXIMO_BUSCADOR} placeholder="albahaca, Pleurotus…" />
+          </Campo>
+          <Campo etiqueta="Tipo">
+            <select id="especies-tipo" name="tipo" defaultValue={filtro.tipo ?? ""}>
+              <option value="">Todos</option>
+              {TIPOS_CULTIVO.map((t) => (
+                <option key={t} value={t}>
+                  {NOMBRES_TIPO[t].plural}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </BarraFiltros>
+        {propiasVisibles.length > 0 ? (
+          <nav aria-labelledby="tus-recetas" className="recetas-propias" data-tus-recetas>
+            <h2 id="tus-recetas">Tus recetas</h2>
+            <ul>
+              {propiasVisibles.map((r) => (
+                <li key={r.id}>
+                  <a href={`#${anclaReceta(r.id)}`}>{r.nombre}</a>{" "}
+                  <span className="meta">({especieDeReceta(r, catalogo)?.nombre ?? "sin especie"})</span>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
         <p className="fila" data-acciones-especies>
           <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_ESPECIE}>
             Nueva especie
@@ -473,85 +523,102 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         </p>
       </Seccion>
 
-      {/* Las especies: con sitio, en rejilla de fichas (el nombre, el científico, sus recetas y
-          a qué temperatura fructifica); la que se abre ocupa todo el ancho, con su ficha a un
-          lado y sus recetas al otro (estilos/paginas/recetas.css). */}
-      <div className="rejilla-especies pila" data-rejilla-especies>
-        {catalogo.map((e) => {
-          const recetas = porEspecie.get(e.clave)!;
-          const ultima = textoUltimaFase(e);
-          return (
-            <SeccionPlegable
-              key={e.clave}
-              id={e.clave}
-              className="especie-plegable"
-              titulo={e.nombre}
-              resumen={
-                <>
-                  {e.propia ? "Propia · " : null}
-                  {e.tipo !== TIPO_POR_DEFECTO ? `${nombreTipo(e.tipo)} · ` : null}
-                  {e.cientifico ? (
+      {/* Las especies, en tarjetas agrupadas por tipo (el dibujo, el nombre, el científico, sus
+          recetas, la dificultad y a qué temperatura fructifica); la que se abre ocupa todo el
+          ancho, con su ficha a un lado y sus recetas al otro (estilos/paginas/recetas.css). */}
+      {grupos.map(({ tipo, suyas }) => (
+        <div key={tipo} role="group" className="grupo-especies" aria-labelledby={`especies-${tipo}`} data-grupo-especies={tipo}>
+          <h2 id={`especies-${tipo}`}>{NOMBRES_TIPO[tipo].plural}</h2>
+          <div className="rejilla-especies pila" data-rejilla-especies>
+            {suyas.map((e) => {
+              const recetas = porEspecie.get(e.clave)!;
+              const ultima = textoUltimaFase(e);
+              return (
+                <SeccionPlegable
+                  key={e.clave}
+                  id={e.clave}
+                  className="especie-plegable"
+                  nivel={3}
+                  titulo={
+                    <span className="nombre-especie">
+                      <Ilustracion nombre={esIlustracion(e.clave) ? e.clave : ilustracionDeTipo(e.tipo)} />
+                      {e.nombre}
+                    </span>
+                  }
+                  resumen={
                     <>
-                      <i>{e.cientifico}</i> ·{" "}
+                      {e.propia ? "Propia · " : null}
+                      {e.cientifico ? (
+                        <>
+                          <i>{e.cientifico}</i> ·{" "}
+                        </>
+                      ) : null}
+                      {cuentaRecetas(recetas)}
+                      {e.notas.dificultad ? ` · dificultad ${e.notas.dificultad}` : null}
+                      {ultima ? ` · ${ultima}` : null}
                     </>
-                  ) : null}
-                  {cuentaRecetas(recetas)}
-                  {e.notas.dificultad ? ` · dificultad ${e.notas.dificultad}` : null}
-                  {ultima ? ` · ${ultima}` : null}
-                </>
-              }
-              abierta={recetas.some((r) => r.propia || pedida(r)) || e.clave === `propia-${editarEspecie}`}
-            >
-              <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
-                <div className="especie-abierta">
-                  <FichaEspecie especie={e} perfiles={perfilesEnteros}>
-                    {accionesDeEspecie(e)}
-                  </FichaEspecie>
-                  {recetas.length > 0 ? (
-                    <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
-                      {recetas.map((r) => tarjeta(r, e))}
-                    </ul>
-                  ) : (
-                    <EstadoVacio
-                      para="Con una, al empezar un cultivo de esta especie se programan solas sus fases."
-                      accion={
-                        <EnlacePanel ruta={ruta} parametros={{ ...parametros, especie: e.clave }} panel={PANEL_NUEVA_RECETA} tamano="normal">
-                          Crear una receta para esta especie
-                        </EnlacePanel>
-                      }
-                    >
-                      Esta especie no tiene recetas.
-                    </EstadoVacio>
-                  )}
-                </div>
-              </Seccion>
-            </SeccionPlegable>
-          );
-        })}
-      </div>
+                  }
+                  abierta={recetas.some(pedida) || e.clave === `propia-${editarEspecie}`}
+                >
+                  <Seccion id={e.clave} titulo={e.nombre} nivel={3} data-especie={e.nombre}>
+                    <div className="especie-abierta">
+                      <FichaEspecie especie={e} perfiles={perfilesEnteros}>
+                        {accionesDeEspecie(e)}
+                      </FichaEspecie>
+                      {recetas.length > 0 ? (
+                        <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
+                          {recetas.map((r) => tarjeta(r, e))}
+                        </ul>
+                      ) : (
+                        <EstadoVacio
+                          para="Con una, al empezar un cultivo de esta especie se programan solas sus fases."
+                          accion={
+                            <EnlacePanel ruta={ruta} parametros={{ ...parametros, especie: e.clave }} panel={PANEL_NUEVA_RECETA} tamano="normal">
+                              Crear una receta para esta especie
+                            </EnlacePanel>
+                          }
+                        >
+                          Esta especie no tiene recetas.
+                        </EstadoVacio>
+                      )}
+                    </div>
+                  </Seccion>
+                </SeccionPlegable>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {visibles.length === 0 ? (
+        <EstadoVacio motivo="filtro" accion={<Link href={ruta}>Ver todas las especies</Link>}>
+          Ninguna especie pasa el filtro.
+        </EstadoVacio>
+      ) : null}
 
-      <Seccion id="propias" titulo="Recetas sin especie">
-        {propias.length === 0 ? (
-          <EstadoVacio
-            para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
-            accion={
-              <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} tamano="normal">
-                Crear una receta
-              </EnlacePanel>
-            }
-          >
-            Todavía no hay ninguna: se crean desde cero o a partir de la de una especie.
-          </EstadoVacio>
-        ) : sinEspecie.length === 0 ? (
-          <p className="meta">Todas tus recetas son de una especie: están con ella, más arriba.</p>
-        ) : (
-          <ul className="lista-limpia rejilla rejilla-ancha recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
-        )}
-        <p className="ayuda-seccion" data-ayuda-seccion>
-          Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
-          la página de cada cultivo.
-        </p>
-      </Seccion>
+      {!filtrado || sinEspecieVisibles.length > 0 ? (
+        <Seccion id="propias" titulo="Recetas sin especie">
+          {propias.length === 0 ? (
+            <EstadoVacio
+              para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
+              accion={
+                <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} tamano="normal">
+                  Crear una receta
+                </EnlacePanel>
+              }
+            >
+              Todavía no hay ninguna: se crean desde cero o a partir de la de una especie.
+            </EstadoVacio>
+          ) : sinEspecie.length === 0 ? (
+            <p className="meta">Todas tus recetas son de una especie: están con ella, más arriba.</p>
+          ) : (
+            <ul className="lista-limpia rejilla rejilla-ancha recetas">{sinEspecieVisibles.map((r) => tarjeta(r, null))}</ul>
+          )}
+          <p className="ayuda-seccion" data-ayuda-seccion>
+            Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
+            la página de cada cultivo.
+          </p>
+        </Seccion>
+      ) : null}
 
       <Plegable className="como-funcionan-recetas" data-como-funcionan forma="titulo" resumen="Cómo funciona una receta y de dónde salen los valores">
         <p className="ayuda-seccion" data-ayuda-seccion>
