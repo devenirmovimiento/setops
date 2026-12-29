@@ -1606,7 +1606,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   «atrás» que Chrome hace con ese mismo gesto va apagado (`overscroll-behavior-x` en
   `estructura/cabecera-seccion.css`): haría las dos cosas a la vez. A la derecha lleva siempre «Editar vista» («Vistas»).
   **En el móvil** (hasta 40rem) ocupa como mucho dos filas: la del título, que no se parte (el
-  título se corta con «…», el refresco es solo su botón de pausa y el resto de lo de junto
+  título se corta con «…», el refresco es solo su punto de en vivo y el resto de lo de junto
   no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
   (`popovertarget`: sin JavaScript), y la de las pestañas, que se desplazan. La línea bajo el
   título (`debajo`, un resumen de la página) va después de la cabecera y no se queda pegada.
@@ -2082,7 +2082,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   panel (`historicoEnCache`), que se recalcula como mucho una vez por minuto, y lo
   demás del recolector y de la base de datos: la portada no hace ninguna petición a las
   placas. Se actualiza sola cada 5 s; el botón «Pausar la actualización», junto a la
-  hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar.
+  hora, la para (y la reanuda) en todas las páginas hasta que se vuelva a pulsar. En el
+  móvil está en el «⋯» de la cabecera (junto al nombre de una caja un botón de pausa se
+  leería como «pausar la caja») y junto al título queda el punto de en vivo (en una
+  estación, el de su insignia de conexión; en las demás, relleno en vivo y hueco si se pide
+  la página cada pocos segundos); en pausa, se ve ahí
+  «Actualización en pausa · Reanudar».
   La hora que se ve junto al botón es la de los datos que manda el servidor (en la zona
   de `SETOPS_TZ`), no la del navegador: si la web deja de responder, se queda quieta y,
   pasados tres intervalos sin datos nuevos, el indicador lo dice en ámbar («Sin

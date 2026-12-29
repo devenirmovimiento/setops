@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, pausar la actualización ya no parece pausar la caja.** El botón redondo ⏸ junto al nombre
+  desaparece: ahí queda solo el punto de en vivo y «Pausar la actualización» está en el menú «⋯». Con la
+  actualización en pausa se ve junto al título, sin abrir nada: «Actualización en pausa · Reanudar».
+
 ## Firmware 0.46.1 — 2026-12-29
 
 - (firmware 0.46.1) **Arreglado: el 0.46.0 no arrancaba.** La placa se reiniciaba con la primera consulta de la

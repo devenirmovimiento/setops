@@ -22,18 +22,22 @@
   }
 }
 
-/* El icono del botón (pausa o seguir) solo se ve en la fila del título del móvil. */
-.refresco-icono {
+/* Lo que solo es del móvil: el punto de en vivo, el texto de la pausa y los botones que van
+   al «⋯» o junto al título (componentes/auto-refresco.tsx). Con `.boton` o `.refresco` para
+   ganar a su `display`. */
+.refresco-punto,
+.refresco-texto-movil,
+.boton.boton-refresco-menu,
+.refresco.refresco-junto-titulo {
   display: none;
 }
 
-/* En la fila del título de una cabecera, en el móvil, el refresco no le suma una fila: el
-   texto («En vivo · datos de las…») y el del botón se quedan para el lector de pantalla (y en
-   el `title` del botón), y el botón es su icono, del tamaño de la zona táctil. Si la web deja
-   de responder, el aviso sí se ve. */
+/* En la fila del título de una cabecera, en el móvil, el refresco es un punto: el texto («En
+   vivo · datos de las…») se queda para el lector de pantalla y el botón de pausa pasa al «⋯»,
+   que al lado del nombre de una caja se leería como «pausar la caja». Con la actualización en
+   pausa se ve, con su texto. Si la web deja de responder, el aviso también. */
 @media (width <= 40rem) {
-  .cabecera-seccion-titulo .refresco > [data-refresco]:not(.refresco-aviso),
-  .cabecera-seccion-titulo .refresco-texto-boton {
+  .cabecera-seccion-titulo .refresco > [data-refresco]:not(.refresco-aviso) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -44,13 +48,44 @@
     border: 0;
   }
 
-  .cabecera-seccion-titulo .refresco .refresco-icono {
-    display: block;
+  /* Relleno en vivo; hueco si solo pide la página cada pocos segundos. El borde se ve también
+     con colores forzados. */
+  .cabecera-seccion-titulo .refresco-punto {
+    display: inline-block;
+    width: var(--espacio-3);
+    height: var(--espacio-3);
+    border: var(--grosor-grueso) solid var(--exito);
+    border-radius: 50%;
   }
 
-  .cabecera-seccion-titulo .refresco button {
+  .cabecera-seccion-titulo .refresco-punto[data-punto="vivo"] {
+    background: var(--exito);
+  }
+
+  /* La insignia de conexión de una estación ya es su punto de en vivo: no van dos. */
+  .cabecera-seccion-titulo:has([data-conexion]) .refresco-punto {
+    display: none;
+  }
+
+  .cabecera-seccion:has([data-mas-cabecera]) .cabecera-seccion-titulo .boton.boton-refresco:not([data-pausado]) {
+    display: none;
+  }
+
+  .cabecera-seccion-titulo .boton-refresco .refresco-texto-boton {
+    display: none;
+  }
+
+  .cabecera-seccion-titulo .refresco-texto-movil {
+    display: inline;
+  }
+
+  .boton.boton-refresco-menu {
+    display: inline-flex;
     justify-content: center;
-    min-width: var(--toque-min);
+  }
+
+  .refresco.refresco-junto-titulo {
+    display: inline-flex;
   }
 }
 
