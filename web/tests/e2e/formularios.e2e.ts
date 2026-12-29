@@ -312,8 +312,9 @@ describe.skipIf(!navegador)("la barra de «Aplicar a la estación» (barra-aplic
     // …y encima de la navegación de abajo, sin taparla.
     expect(caja.y + caja.height).toBeLessThanOrEqual(nav.y + 1);
     expect(await aplicar.isVisible()).toBe(true);
-    // El botón «+» se aparta mientras hay cambios sin aplicar.
-    expect(await p.locator("[data-boton-accion]").isVisible()).toBe(false);
+    // El «+» va dentro de esa navegación: sigue a la vista y tampoco tapa la barra de aplicar.
+    const mas = (await p.locator("[data-boton-accion]").boundingBox())!;
+    expect(caja.y + caja.height).toBeLessThanOrEqual(mas.y + 1);
 
     await barra.getByRole("button", { name: "Deshacer cambios" }).click();
     await expect.poll(() => barra.getAttribute("data-pendiente")).toBeNull();

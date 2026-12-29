@@ -1,4 +1,4 @@
-// Acciones rápidas del móvil (/rapido y el botón fijo de abajo, componentes/boton-accion-rapida.tsx):
+// Acciones rápidas del móvil (/rapido y el «+» de la navegación de abajo, componentes/boton-accion-rapida.tsx):
 // lo poco que se hace delante de las cajas, cada cosa en una sola pantalla. Aquí, sin React ni
 // Next, lo que decide qué se enseña: qué acciones hay, sobre qué se hace cada una, qué cultivo
 // o caja ya viene elegido (por la página de la que se viene o por el último usado) y la
@@ -183,7 +183,7 @@ export function destinoInferior(ruta: string | null | undefined): (typeof DESTIN
   return null;
 }
 
-/** Rutas en las que no sale el botón de acción: /rapido ya es eso. */
-export function sinBotonDeAccion(ruta: string | null | undefined): boolean {
+/** Si la ruta es ya la de las acciones rápidas: ahí el «+» es un enlace a su lista y no abre la hoja. */
+export function enAccionesRapidas(ruta: string | null | undefined): boolean {
   return !!ruta && (ruta === "/rapido" || ruta.startsWith("/rapido?") || ruta.startsWith("/rapido/"));
 }

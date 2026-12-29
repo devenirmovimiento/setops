@@ -19,7 +19,6 @@ import { SelectorVista } from "./componentes/selector-vista";
 import { leerVista } from "@/lib/vista-activa";
 import { editandoVista } from "@/lib/vistas-estado";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
-import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
 import { RegistroServiceWorker } from "./componentes/registro-service-worker";
 import { RUTA_LOTE } from "@/lib/acciones-lote";
@@ -228,12 +227,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
             {children}
           </ViewTransition>
         </main>
-        {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}
+        {/* En el móvil: la navegación de abajo, con el botón de las acciones rápidas. */}
         {dentro ? (
-          <>
-            <BotonAccionRapida hayDeposito={estacionesConDeposito().size > 0} />
-            <NavegacionInferior insigniaTareas={insignia} />
-          </>
+          <NavegacionInferior insigniaTareas={insignia} hayDeposito={estacionesConDeposito().size > 0} />
         ) : null}
         {/* Atajos de teclado y su hoja (`?`), salvo que se hayan apagado en /sistema. */}
         {dentro && atajosActivos(almacen.get(COOKIE_ATAJOS)?.value) ? <AtajosTeclado /> : null}

@@ -1,6 +1,7 @@
 // Acciones rápidas del móvil de principio a fin, en un navegador de verdad (Chromium de
 // Playwright, `playwright-core`) con una ventana de móvil (390 × 844, táctil), contra la web
-// compilada y las estaciones simuladas: el botón fijo y su hoja, cada acción hasta su
+// compilada y las estaciones simuladas: el «+» de la barra de abajo y su hoja, que no tape los
+// campos de Configuración, cada acción hasta su
 // confirmación, «Deshacer», la navegación de abajo con «Más», que todo lo que se toca mida al
 // menos 44 px y que sin JavaScript el botón lleve a /rapido. Si no hay Chromium instalado
 // (`npx playwright install chromium`), se salta.
@@ -90,7 +91,7 @@ async function pequenos(p: Page, selector: string): Promise<string[]> {
   );
 }
 
-/** Abre la hoja con el botón fijo y elige una acción. */
+/** Abre la hoja con el «+» y elige una acción. */
 async function desdeElBoton(p: Page, accion: string) {
   await p.locator("[data-boton-accion]").click();
   await expect.poll(() => p.locator(`dialog[aria-labelledby="titulo-hoja-acciones"]`).evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
@@ -99,14 +100,13 @@ async function desdeElBoton(p: Page, accion: string) {
 }
 
 describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
-  it("en el panel: botón fijo, navegación de abajo con cinco destinos y todo lo que se toca de 44 px", async () => {
+  it("en el panel: navegación de abajo con cinco destinos y el «+» y todo lo que se toca de 44 px", async () => {
     const p = await abrir("/");
     await expect.poll(() => p.locator("[data-boton-accion]").isVisible()).toBe(true);
-    // Abajo a la derecha, entero y encima de la navegación de abajo (va dentro de ella).
+    // Entero dentro de la navegación de abajo, que mide 56 px y su borde.
     const caja = (await p.locator("[data-boton-accion]").boundingBox())!;
-    expect(caja.x).toBeGreaterThan(390 / 2);
-    expect(caja.x + caja.width).toBeLessThanOrEqual(390);
-    expect(caja.y + caja.height).toBeLessThanOrEqual(844 - 56);
+    expect(caja.y).toBeGreaterThanOrEqual(844 - 57);
+    expect(caja.y + caja.height).toBeLessThanOrEqual(844);
     expect(await p.locator('nav[aria-label="Principal"] [data-destino]').count()).toBe(5);
     expect(await p.locator('nav[aria-label="Principal"] [data-destino="panel"]').getAttribute("aria-current")).toBe("page");
     // La barra de arriba ya no lleva «Menú»: lo demás está tras «Más».
@@ -114,6 +114,46 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     expect(await pequenos(p, 'nav[aria-label="Principal"] a, nav[aria-label="Principal"] label, [data-boton-accion]')).toEqual([]);
     // El arrastre no va con el dedo: «Trasladar» está a la vista en cada cultivo.
     expect(await p.locator("[data-trasladar]").first().isVisible()).toBe(true);
+    await p.close();
+  });
+
+  it("las acciones rápidas están a un toque desde Panel, Tareas, Cultivos y Estaciones", async () => {
+    for (const ruta of ["/", "/tareas", "/cultivos", "/estaciones"]) {
+      const p = await abrir(ruta);
+      await p.locator("[data-boton-accion]").click();
+      await expect.poll(() => p.locator('dialog[aria-labelledby="titulo-hoja-acciones"] [data-accion="anotar"]').isVisible(), { message: ruta }).toBe(true);
+      await p.close();
+    }
+  });
+
+  it.each([390, 820])("en Configuración, a %i px, ni el «+» ni la barra de abajo tapan un campo o un botón", async (ancho) => {
+    const p = await abrir(`/estaciones/${caja1}/configuracion`);
+    await p.setViewportSize({ width: ancho, height: 844 });
+    // Todo desplegado, y cada campo o botón llevado al borde de abajo de lo que se ve: el sitio
+    // en el que lo tapaba el botón flotante.
+    const { mirados, tapados } = await p.evaluate(async () => {
+      document.querySelectorAll<HTMLDetailsElement>("main details").forEach((d) => (d.open = true));
+      const nav = document.querySelector('nav[aria-label="Principal"]')!;
+      const mas = document.querySelector("[data-boton-accion]")!;
+      const tapados: string[] = [];
+      let mirados = 0;
+      for (const el of document.querySelectorAll<HTMLElement>("main :is(input, select, textarea, button, summary)")) {
+        if (!el.checkVisibility({ visibilityProperty: true })) continue;
+        // Los escondidos a la vista (un campo que se toca por su etiqueta) miden 1 px.
+        if (el.getBoundingClientRect().width <= 1) continue;
+        window.scrollBy({ top: el.getBoundingClientRect().bottom - nav.getBoundingClientRect().top, behavior: "instant" });
+        const r = el.getBoundingClientRect();
+        const cruza = [mas, nav].some((f) => {
+          const b = f.getBoundingClientRect();
+          return r.left < b.right && r.right > b.left && r.top < b.bottom - 1 && r.bottom > b.top + 1;
+        });
+        mirados++;
+        if (cruza) tapados.push(`${el.tagName.toLowerCase()} «${el.id || (el.textContent ?? "").trim().slice(0, 40)}»`);
+      }
+      return { mirados, tapados };
+    });
+    expect(mirados).toBeGreaterThan(10);
+    expect(tapados).toEqual([]);
     await p.close();
   });
 
@@ -341,7 +381,7 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
-  it("con el teclado abierto (un campo con el foco) la navegación de abajo y el botón se apartan", async () => {
+  it("con el teclado abierto (un campo con el foco) la navegación de abajo, con su «+», se aparta", async () => {
     const p = await abrir(`/rapido?accion=anotar&cultivo=${bloqueA}`);
     expect(await p.locator('nav[aria-label="Principal"]').isVisible()).toBe(true);
     await p.locator("#texto-rapido").focus();

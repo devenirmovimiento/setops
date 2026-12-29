@@ -183,7 +183,7 @@ async function asentar(p: Page, alto: number): Promise<void> {
 
 /**
  * Agranda la ventana hasta el alto del documento. Una captura de página entera con la ventana
- * normal pinta lo fijo (la barra lateral, la barra de abajo del móvil, el botón «+») donde
+ * normal pinta lo fijo (la barra lateral, la barra de abajo del móvil) donde
  * estaba en la ventana y corta o tapa el resto; con la ventana tan alta como la página, cada
  * cosa sale una vez y en su sitio. Se repite porque lo que mide en `vh` (la barra lateral, la
  * letra de la pared) crece con la ventana, hasta que la página cabe: parar antes dejaba «medida»

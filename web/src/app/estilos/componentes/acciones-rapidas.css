@@ -1,37 +1,30 @@
-/* 4. Componentes · Acciones rápidas del móvil: el botón fijo (`boton-accion-rapida.tsx`), su hoja, la navegación de abajo (`navegacion-inferior.tsx`) y las opciones grandes. */
+/* 4. Componentes · Acciones rápidas del móvil: la navegación de abajo (`navegacion-inferior.tsx`) con su botón «+» (`boton-accion-rapida.tsx`), la hoja que abre y las opciones grandes. */
 
-/* El botón de acción y la navegación de abajo solo existen en pantallas estrechas: aquí se
-   esconden y, hasta 56rem, se enseñan (al final de esta hoja). */
-.boton-accion,
+/* La navegación de abajo solo existe en pantallas estrechas: aquí se esconde y, hasta 56rem,
+   se enseña (al final de esta hoja). */
 .nav-inferior {
   display: none;
 }
 
-/* La región que envuelve el botón: fija y sin tamaño, para no ocupar una celda de la rejilla
-   de <body>; el botón se coloca solo. Con su z-index, el botón queda encima de lo demás. */
-.region-accion {
-  position: fixed;
-  z-index: var(--capa-accion);
-}
-
-/* El botón de acción: redondo, a la derecha y encima de la navegación de abajo. */
+/* El botón de acción: un hueco más de la navegación de abajo, que se toca entero, con el «+»
+   en un círculo relleno. No flota sobre la página, así que no tapa nada de ella. */
 .boton-accion {
-  position: fixed;
-  right: var(--espacio-5);
-  bottom: calc(var(--alto-nav-inferior) + var(--espacio-5));
-  z-index: var(--capa-accion);
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: var(--radio-pildora);
-  background: var(--acento);
-  color: var(--sobre-acento);
+  min-height: var(--alto-nav-inferior);
   text-decoration: none;
-  box-shadow: var(--sombra-3);
 }
 
 .mas-accion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--toque-min);
+  height: var(--toque-min);
+  border-radius: var(--radio-pildora);
+  background: var(--acento);
+  color: var(--sobre-acento);
   font-size: var(--letra-grande);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlinea-justa);
@@ -108,7 +101,9 @@
   font-size: var(--letra-titulo);
 }
 
-/* Navegación de abajo: cinco huecos iguales, icono encima del texto. */
+/* Navegación de abajo: cinco huecos iguales, icono encima del texto, y el del «+» (el tercero),
+   algo más estrecho porque no lleva texto. La hoja de las acciones va dentro del suyo: de ahí
+   los `>`, que no la alcanzan. */
 .nav-inferior {
   position: fixed;
   left: 0;
@@ -119,16 +114,15 @@
   background: var(--superficie-elevada);
 }
 
-.nav-inferior ul {
+.nav-inferior > ul {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 3.25rem repeat(3, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.nav-inferior a,
-.nav-inferior .mas-nav {
+.nav-inferior [data-destino] {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -142,7 +136,7 @@
   cursor: pointer;
 }
 
-.nav-inferior a[aria-current="page"] {
+.nav-inferior [data-destino][aria-current="page"] {
   color: var(--acento);
   font-weight: var(--peso-fuerte);
 }
@@ -219,26 +213,15 @@
   gap: var(--espacio-1);
 }
 
-/* Hasta 56rem (sin barra lateral): la navegación de abajo y el botón de las acciones rápidas;
-   con el teclado en pantalla (un campo con el foco) se ocultan para no tapar el botón de
-   enviar. La hoja de las acciones, pegada al borde de abajo. */
+/* Hasta 56rem (sin barra lateral): la navegación de abajo, con el botón de las acciones
+   rápidas; con el teclado en pantalla (un campo con el foco) se oculta para no tapar el botón
+   de enviar. La hoja de las acciones, pegada al borde de abajo. */
 @media (width < 56rem) {
   body.con-barra .nav-inferior {
     display: block;
   }
 
-  body.con-barra .boton-accion {
-    display: inline-flex;
-  }
-
-  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .nav-inferior,
-  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .boton-accion {
-    display: none;
-  }
-
-  /* Con cambios sin aplicar, la barra de aplicar (barra-aplicar.css) va pegada encima de la
-     navegación: el botón «+» le taparía el estado, y lo pendiente es aplicar o deshacer. */
-  body.con-barra:has(.barra-aplicar[data-pendiente]) .boton-accion {
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .nav-inferior {
     display: none;
   }
 
@@ -258,10 +241,9 @@
 }
 
 /* En papel no se navega: una hoja A4 mide menos de 56rem y, sin esto, la navegación de abajo
-   y el botón de acción saldrían impresos al pie de cada página. */
+   saldría impresa al pie de cada página. */
 @media print {
-  body.con-barra .nav-inferior,
-  body.con-barra .boton-accion {
+  body.con-barra .nav-inferior {
     display: none;
   }
 }

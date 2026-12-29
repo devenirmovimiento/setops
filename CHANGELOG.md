@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El botón «+» del móvil ya no tapa nada.** Las acciones rápidas pasan a la barra de abajo, en medio de
+  sus entradas, y desaparece el botón redondo que flotaba encima de los campos, los textos y las cifras. Siguen
+  a un toque desde cualquier página, también con cambios sin aplicar.
 - (web) **En el móvil, pausar la actualización ya no parece pausar la caja.** El botón redondo ⏸ junto al nombre
   desaparece: ahí queda solo el punto de en vivo y «Pausar la actualización» está en el menú «⋯». Con la
   actualización en pausa se ve junto al título, sin abrir nada: «Actualización en pausa · Reanudar».
