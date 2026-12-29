@@ -14,7 +14,7 @@ body.con-barra .cabecera {
   border-right: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-/* Al pie de la barra: el modo de vista, el tema, «Salir» y el lema. */
+/* Al pie de la barra: la vista, el tema, «Salir» y el lema. */
 
 body.con-barra .cabecera-pie {
   margin-top: auto;
@@ -63,6 +63,7 @@ a.marca {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-1);
 }
 
@@ -89,6 +90,18 @@ a.marca {
 
 .navegacion a:hover {
   background: var(--superficie-hundida);
+}
+
+/* El nombre de un cultivo, en una línea para que las estaciones queden a la vista; entero, en el
+   `title` y para el lector de pantalla. En el móvil no hay `title` que valga y sobra ancho: ahí
+   baja de línea si no cabe. */
+@media (width >= 56rem) {
+  .texto-nav-cultivo {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 /* Reordenar la barra (componentes/navegacion.tsx): lo que se arrastra queda tenue y donde se

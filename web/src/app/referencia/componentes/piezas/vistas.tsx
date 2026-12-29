@@ -12,7 +12,8 @@ export function CatalogoVistas() {
           <code>CabeceraSeccion</code> y la barra obedecen solas a la vista de la página (la carga{" "}
           <code>await cargarVista()</code>). En «Editar vista» pintan estas casillas (<code>controles-vista.tsx</code>):
           un botón de un formulario por cada cosa, con <code>aria-pressed</code> si se ve. El desplegable de la barra
-          es <code>SelectorVista</code> (<code>selector-vista.tsx</code>), un formulario GET. Aquí no envían nada.
+          es <code>SelectorVista</code> (<code>selector-vista.tsx</code>), un formulario GET; con{" "}
+          <code>soloEnlace</code> (nada que elegir) queda «Gestionar vistas». Aquí no envían nada.
         </>
       }
     >
@@ -47,6 +48,9 @@ export function CatalogoVistas() {
             actual={2}
             volverInicial="/referencia/componentes"
           />
+        </Ejemplo>
+        <Ejemplo nombre={<code>SelectorVista soloEnlace</code>}>
+          <SelectorVista vistas={[]} actual={0} volverInicial="/referencia/componentes" soloEnlace />
         </Ejemplo>
         <Ejemplo nombre="Lo oculto, al editar">
           <div className="vista-oculto" data-vista-oculto="explicacion">

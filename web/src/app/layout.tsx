@@ -17,6 +17,7 @@ import { TIPO_PESTANA } from "./componentes/transiciones-vista";
 import { Navegacion } from "./componentes/navegacion";
 import { SelectorVista } from "./componentes/selector-vista";
 import { leerVista } from "@/lib/vista-activa";
+import { hayVistasQueElegir } from "@/lib/vistas-claves";
 import { editandoVista } from "@/lib/vistas-estado";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
@@ -197,7 +198,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </form>
             ) : null}
           </div>
-          {vista?.vista ? <SelectorVista vistas={vista.vistas} actual={vista.vista.id} volverInicial={vista.url} /> : null}
           {dentro ? (
             <Navegacion
               entradas={entradas}
@@ -214,6 +214,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
             </p>
           ) : null}
           <div className="cabecera-pie fila hueco-4">
+            {vista?.vista ? (
+              <SelectorVista
+                vistas={vista.vistas}
+                actual={vista.vista.id}
+                volverInicial={vista.url}
+                soloEnlace={!hayVistasQueElegir(vista.vistas, vista.vista, vista.ocultos.size)}
+              />
+            ) : null}
             <ConmutadorTema tema={tema} />
             <div className="fila fila-continua hueco-4">
               <BotonSalir />

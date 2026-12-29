@@ -1189,8 +1189,8 @@ en una subsección de una estación, el enlace de otra lleva a esa misma subsecc
 volver a elegir la pestaña.
 
 La barra lleva la marca y el contador de alertas activas sin posponer (enlaza al centro de
-alertas, `/actividad/alertas`), el desplegable de la **vista** con
-«Gestionar vistas» (ver «Vistas»), las entradas por grupos y, al pie, el
+alertas, `/actividad/alertas`), las entradas por grupos y, al pie, el desplegable de la
+**vista** con «Gestionar vistas» (ver «Vistas»), el
 conmutador de tema, **Salir** si la web tiene contraseña y el lema. La entrada de la página
 actual va marcada (`aria-current="page"`); qué ruta es de qué entrada lo decide
 `entradaActiva` en `src/lib/navegacion.ts`. La estructura que propone la web (el orden de
@@ -1214,6 +1214,10 @@ su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «E
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan las migas y otras páginas).
 | **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/firmware`, `/sistema/version`, `/sistema/papelera`, `/sistema/errores`, `/sistema/restablecer`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
+
+El nombre de un cultivo va en una línea, con puntos suspensivos si no cabe, para que las
+estaciones se vean a 1440 × 900 sin desplazar la barra (`tests/e2e/barra-lateral.e2e.ts`): entero
+está en el `title` y para el lector de pantalla. En el móvil, tras «Más», baja de línea.
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
 (dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con
@@ -1815,8 +1819,9 @@ cosa hasta diciembre de 2026 y no se reutiliza).
   (`/sistema/vistas`), donde también se ve lo que oculta cada una, con «Volver a enseñar», y
   «Enseñarlo todo». Borrar pide confirmación; los navegadores que la usaban pasan solos a «Por
   defecto».
-- **Cambiar de vista**: el desplegable «Vista» de la barra lateral (arriba; en el móvil, tras
-  «Más»; con la barra plegada no sale). Es un formulario `GET /vistas/usar?id=…&volver=…`, que
+- **Cambiar de vista**: el desplegable «Vista» de la barra lateral (al pie, junto al tema; en
+  el móvil, tras «Más»; con la barra plegada no sale). Sin nada que elegir (sin vistas propias y
+  con «Por defecto» en uso y sin ocultar nada, `hayVistasQueElegir`) queda solo «Gestionar vistas». Es un formulario `GET /vistas/usar?id=…&volver=…`, que
   deja la cookie y vuelve a la página (`volver` solo vale si es una ruta de esta web): sin
   JavaScript lleva su botón «Usar»; con él, cambia al elegir. Por ser un GET funciona también
   en la demo.
