@@ -51,6 +51,7 @@ con un número suelto.
 | 3 cajas con alertas | en el centro de alertas solo parten abiertos los grupos con algo grave | `GRUPOS_ALERTAS_ABIERTOS` |
 | 4 cajas | franja de resumen en el inicio; el enlace de pared propone el mosaico | `UMBRAL_RESUMEN`, `UMBRAL_MOSAICO` |
 | 6 cajas | las gráficas las eligen en un desplegable y las comparan en rejilla | `CAJAS_SUPERPUESTAS` |
+| 6 cajas | en el móvil, la tira que abre el inicio enseña solo las tres primeras que piden atención y cuenta las demás | `UMBRAL_TIRA` |
 | 8 cajas | barra recortada y buscadores, inicio compacto, `/estaciones` en tabla, lecturas en vivo cada 30 s, «Sistema» recomienda retención | `UMBRAL_CAJAS_BARRA`, `UMBRAL_COMPACTA`, `UMBRAL_TABLA`, `CAJAS_LECTURAS_AGRUPADAS`, `CAJAS_SIN_RETENCION` |
 
 Además, la barra lleva «Todas» desde 5 estaciones, o sin ninguna (`ESTACIONES_SIN_TODAS`). Los topes de cuánto

@@ -557,6 +557,7 @@ describe("la web con 30 cajas", () => {
           const r = document.querySelector(`nav[aria-label="Principal"]`)?.getBoundingClientRect();
           return r && r.height > 0 && r.top > window.innerHeight / 2 ? r.top : window.innerHeight;
         });
+        if (process.env.SETOPS_E2E_CAPTURAS) await p.screenshot({ path: `${process.env.SETOPS_E2E_CAPTURAS}/inicio-30-${v.ancho}.png` });
         const franja = (await p.locator("[data-resumen-estados]").boundingBox())!;
         expect(franja.y + franja.height, "la franja de estados, entera").toBeLessThanOrEqual(alto);
         const cola = (await p.locator("#que-toca").boundingBox())!;
@@ -568,6 +569,15 @@ describe("la web con 30 cajas", () => {
         expect(await p.locator("#que-toca [data-que-toca]").count()).toBe(6);
         expect(Number(await p.locator("[data-que-toca-resto]").getAttribute("data-que-toca-resto"))).toBeGreaterThan(20);
         expect(await p.locator("[data-que-toca-resto] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/tareas", "/actividad/alertas"]);
+        const tira = p.locator("[data-tira-cajas]");
+        expect(await tira.isVisible()).toBe(v.movil);
+        expect(await p.locator("#que-toca [data-que-toca]:visible").count()).toBe(v.movil ? 3 : 6);
+        if (v.movil) {
+          // La tira no crece con las cajas: tres, y las demás, contadas.
+          expect(Number(await tira.locator("[data-tira-resto]").getAttribute("data-tira-resto"))).toBe(CAJAS_MUCHAS_CAJAS.length - 3);
+          expect(await tira.locator("[data-tira-caja]").count()).toBe(3);
+          expect(await tira.locator("[data-tira-caja]").first().getAttribute("data-nivel")).toBe("grave");
+        }
         if (!v.movil) {
           // En el escritorio, la cola entera cabe en la primera pantalla.
           expect(cola.y + cola.height, "la cola, entera").toBeLessThanOrEqual(alto);

@@ -359,7 +359,7 @@ describe("modo demo", () => {
     }
   });
 
-  it.skipIf(!navegador)("a 1440 y a 390 px, /inicio empieza por lo urgente: «Qué toca ahora» en la primera pantalla y, debajo, las cajas en tarjetas", { timeout: 60_000 }, async () => {
+  it.skipIf(!navegador)("a 1440 y a 390 px, /inicio empieza por lo urgente (en el móvil, tras una línea por caja): «Qué toca ahora» en la primera pantalla y, debajo, las cajas en tarjetas", { timeout: 60_000 }, async () => {
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
@@ -375,7 +375,37 @@ describe("modo demo", () => {
       });
       const cola = await p.locator("#que-toca").boundingBox();
       const primera = await p.locator("#que-toca [data-que-toca]").first().boundingBox();
-      expect(cola!.y, `${viewport.width} px: «Qué toca ahora»`).toBeLessThan(alto / 2);
+      const tira = p.locator("[data-tira-cajas]");
+      if (viewport.width === 390) {
+        // En el móvil, antes que nada, cómo están las cuatro cajas: su estado y sus tres medidas, sin desplazarse.
+        const lineas = await tira.locator("[data-tira-caja]").evaluateAll((ls) =>
+          ls.map((l) => {
+            const r = l.getBoundingClientRect();
+            const visible = (el: Element) => el.getClientRects().length > 0 && el.getBoundingClientRect().right <= innerWidth;
+            return {
+              abajo: r.bottom,
+              alto: r.height,
+              estado: [...l.querySelectorAll("[data-estado-general]")].filter(visible).length,
+              medidas: [...l.querySelectorAll("[data-medida-fila]")].filter(visible).length,
+              cortado: l.scrollWidth > l.clientWidth,
+            };
+          }),
+        );
+        expect(lineas).toHaveLength(4);
+        for (const l of lineas) {
+          expect(l).toMatchObject({ estado: 1, medidas: 3, cortado: false });
+          expect(l.abajo).toBeLessThanOrEqual(alto);
+          expect(l.alto).toBeGreaterThanOrEqual(44);
+        }
+        expect(cola!.y).toBeGreaterThanOrEqual(lineas[3].abajo);
+        expect(await p.locator("#que-toca [data-que-toca]:visible").count()).toBeLessThanOrEqual(3);
+      } else {
+        expect(cola!.y, "«Qué toca ahora»").toBeLessThan(alto / 2);
+        expect(await tira.isVisible()).toBe(false);
+        expect(await p.locator("[data-ver-cola]").filter({ visible: true }).count()).toBe(0);
+      }
+      const destino = process.env.SETOPS_E2E_CAPTURAS;
+      if (destino) await p.screenshot({ path: path.join(destino, `inicio-${viewport.width}.png`) });
       // Lo primero de la cola, entero, sin desplazarse; y no más de seis cosas.
       expect(primera!.y + primera!.height, `${viewport.width} px: lo primero de la cola`).toBeLessThanOrEqual(alto);
       expect(await p.locator("#que-toca [data-que-toca]").count()).toBeLessThanOrEqual(6);

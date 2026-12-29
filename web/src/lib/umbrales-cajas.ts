@@ -32,6 +32,12 @@ export const CAJAS_LECTURAS_AGRUPADAS = MUCHAS_CAJAS;
 export const CAJAS_SIN_RETENCION = MUCHAS_CAJAS;
 
 /**
+ * Con más cajas que estas, la tira del inicio en el móvil enseña solo las primeras que piden
+ * atención y cuenta las demás.
+ */
+export const UMBRAL_TIRA = 6;
+
+/**
  * Con menos estaciones que estas (y alguna), la barra no lleva «Todas»: cada una ya tiene su
  * entrada.
  */
