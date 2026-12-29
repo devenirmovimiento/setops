@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, la marca de las pestañas que no caben ya no se pinta encima de un nombre.** El ▲, ✕ o ●
+  del borde va sobre un hueco del color del fondo, y al entrar en una pestaña se ve además un trozo de la
+  siguiente.
 - (web) **El botón «+» del móvil ya no tapa nada.** Las acciones rápidas pasan a la barra de abajo, en medio de
   sus entradas, y desaparece el botón redondo que flotaba encima de los campos, los textos y las cifras. Siguen
   a un toque desde cualquier página, también con cambios sin aplicar.
