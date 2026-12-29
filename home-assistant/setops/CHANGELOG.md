@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.38.0 — 2026-12-29
+
+- Opción nueva, **Acceso de los usuarios que no son administradores**: ninguno (de fábrica), ver o todo. El
+  icono de setops sale ahora en la barra lateral de todos los usuarios; sin acceso, la página se lo dice.
+  Necesita el Supervisor 2026.11 o posterior.
+
 ## 0.37.0 — 2026-12-28
 
 - Sin cambios propios de la app: encender cualquier luz a mano un tiempo (firmware 0.46.0 en la caja).

@@ -4,7 +4,7 @@
 # por scripts/publicar.sh junto con la web. `version` es siempre la de la web
 # (web/package.json; lo comprueba scripts/comprobar-version.mjs) y es la etiqueta de la imagen.
 name: setops
-version: "0.37.0"
+version: "0.38.0"
 slug: setops
 description: Cajas de cultivo de setas y plantas setops, en vivo y con su histórico, en el panel de Home Assistant.
 url: https://github.com/devenirmovimiento/setops
@@ -23,6 +23,10 @@ ingress_port: 0
 ingress_entry: setops
 panel_icon: mdi:sprout
 panel_title: setops
+# El panel sale a todos los usuarios de Home Assistant, y quién entra lo decide la app con la
+# opción `acceso_usuarios` (web/docker/ha/arrancar.mjs, `accesoDe`): de fábrica, solo los
+# administradores. Con `true` el Supervisor cerraría el paso a los demás sin poder elegirlo.
+panel_admin: false
 # Red del sistema: para encontrar las estaciones por mDNS (setops-<nombre>.local) en la LAN.
 host_network: true
 # Para saber la ruta y el puerto de ingress al arrancar (GET /addons/self/info).
@@ -43,6 +47,7 @@ options:
   zona_horaria: ""
   retencion_dias: 0
   descubrir_estaciones: true
+  acceso_usuarios: ninguno
   clave: ""
   carpeta_copias: ""
   mqtt: true
@@ -52,6 +57,7 @@ schema:
   zona_horaria: str?
   retencion_dias: int(0,)
   descubrir_estaciones: bool
+  acceso_usuarios: list(ninguno|ver|todo)
   clave: password?
   carpeta_copias: str?
   mqtt: bool
