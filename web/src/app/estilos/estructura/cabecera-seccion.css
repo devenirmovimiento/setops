@@ -135,6 +135,17 @@ body.con-barra .cabecera-seccion.no-pegada {
   gap: var(--espacio-2);
   overflow-x: auto;
   scrollbar-width: thin;
+  /* Lo que tapa un borde con marca (abajo): una pestaña que llega con el foco, o la de la
+     página (IndicioPestanas), se queda fuera de ahí. */
+  scroll-padding-inline: var(--espacio-9);
+}
+
+/* El hueco de la marca de un borde. Registrado como longitud para que IndicioPestanas lo lea en
+   píxeles: la marca de una pestaña que queda debajo cuenta como fuera de la vista. */
+@property --hueco-marca {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0;
 }
 
 /* Por dónde sigue la fila (IndicioPestanas pone `data-mas-izquierda` y `data-mas-derecha` solo
@@ -142,6 +153,7 @@ body.con-barra .cabecera-seccion.no-pegada {
    queda fuera una pestaña con marca, la forma de la más grave. Sin JavaScript no hay indicio. */
 .pestanas {
   position: relative;
+  --hueco-marca: var(--espacio-6);
 }
 
 .pestanas::before,
@@ -171,6 +183,18 @@ body.con-barra .cabecera-seccion.no-pegada {
 .pestanas[data-mas-izquierda]::before,
 .pestanas[data-mas-derecha]::after {
   display: flex;
+}
+
+/* Con marca, el borde es opaco en su hueco (la marca nunca cae sobre una letra) y el degradado
+   acaba antes de llegar a él. */
+.pestanas[data-mas-izquierda]:not([data-mas-izquierda=""])::before {
+  width: var(--espacio-9);
+  background: linear-gradient(to right, var(--superficie-fondo) var(--hueco-marca), transparent);
+}
+
+.pestanas[data-mas-derecha]:not([data-mas-derecha=""])::after {
+  width: var(--espacio-9);
+  background: linear-gradient(to left, var(--superficie-fondo) var(--hueco-marca), transparent);
 }
 
 .pestanas[data-mas-izquierda="aviso"]::before,

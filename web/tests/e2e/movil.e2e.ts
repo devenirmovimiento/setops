@@ -595,6 +595,44 @@ describe("una tablet táctil de 1024 px", () => {
 });
 
 describe("las pestañas que no caben, en el móvil", () => {
+  it.skipIf(!navegador)("ponen la marca del borde sobre un hueco opaco y dejan ver la pestaña de al lado", { timeout: 120_000 }, async () => {
+    const p = await contexto.newPage();
+    try {
+      const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
+      // En «Ahora» la marca de «Mantenimiento» queda fuera por la derecha; en «Placa y composición», por la izquierda.
+      for (const [ruta, lado, pseudo] of [["", "derecha", "::after"], ["/composicion", "izquierda", "::before"]]) {
+        await p.goto(`${e.url}/estaciones/${estacion}${ruta}`, { waitUntil: "load" });
+        await p.waitForLoadState("networkidle").catch(() => {});
+        await p.waitForSelector(`nav[data-pestanas][data-mas-${lado}="aviso"]`);
+        const medida = await p.evaluate((pseudo) => {
+          const nav = document.querySelector<HTMLElement>("nav[data-pestanas]")!;
+          const caja = nav.querySelector("ul")!.getBoundingClientRect();
+          const actual = nav.querySelector<HTMLElement>("a[aria-current='page']")!;
+          const r = actual.getBoundingClientRect();
+          const borde = getComputedStyle(nav, pseudo);
+          return {
+            marca: borde.content,
+            fondo: borde.backgroundImage,
+            hueco: parseFloat(getComputedStyle(nav).getPropertyValue("--hueco-marca")),
+            ancho: parseFloat(borde.width),
+            libreIzquierda: r.left - caja.left,
+            libreDerecha: caja.right - r.right,
+            haySiguiente: Boolean(actual.closest("li")!.nextElementSibling),
+          };
+        }, pseudo);
+        expect(medida.marca).toBe('"▲"');
+        // Opaco hasta el hueco (donde va la forma) y el degradado, de ahí hacia dentro.
+        expect(medida.hueco).toBeGreaterThanOrEqual(16);
+        expect(medida.fondo).toContain(`${medida.hueco}px`);
+        // La pestaña de la página, fuera de lo que tapa el borde con marca y, con otra detrás, sin llegar al borde.
+        if (lado === "izquierda") expect(medida.libreIzquierda).toBeGreaterThanOrEqual(medida.ancho - 1);
+        if (medida.haySiguiente) expect(medida.libreDerecha).toBeGreaterThanOrEqual(medida.ancho - 1);
+      }
+    } finally {
+      await p.close();
+    }
+  });
+
   it.skipIf(!navegador)("traen la activa a la vista sin mover la página y enseñan que hay más", { timeout: 120_000 }, async () => {
     const p = await contexto.newPage();
     try {
