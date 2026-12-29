@@ -466,12 +466,6 @@
   font-weight: var(--peso-medio);
 }
 
-.cultivo-en-marcha progress {
-  width: 100%;
-  height: 0.4rem;
-  accent-color: var(--acento);
-}
-
 .cultivo-en-marcha-acciones {
   display: flex;
   gap: var(--espacio-4);

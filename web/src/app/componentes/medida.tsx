@@ -22,6 +22,7 @@ import {
 import { esClaveRegulada } from "@/lib/magnitudes";
 import { objetivoMedida, type Magnitud } from "@/lib/portada";
 import { ValorVivo } from "./valor-vivo";
+import { BarraProgreso } from "./barra-progreso";
 
 /** `compacta` en la tarjeta de una caja, `normal` en la estación y `enorme` en la pared. */
 export type TamanoMedida = "compacta" | "normal" | "enorme";
@@ -347,7 +348,7 @@ export function MedidaPeriodo({
       ) : null}
       {pct !== null ? (
         <dd className="medida-periodo-barra">
-          <progress max={100} value={pct} aria-label={`${titulo}: ${n(pct, 0)} % del tiempo en consigna`} />
+          <BarraProgreso porcentaje={pct} etiqueta={`${titulo}: tiempo en consigna`} textoValor={`${n(pct, 0)} %`} tono="magnitud" sinTexto />
         </dd>
       ) : null}
       <dd className="medida-objetivo">

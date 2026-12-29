@@ -10,6 +10,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Las barras de avance van con los colores de setops.** El avance de una fase (Panel, Cultivos, el resumen de un
+  cultivo y la pared) sale en el color de acento, y el tiempo en consigna del Histórico, en el de su magnitud, en vez
+  del verde y el gris del navegador.
+
 ## Web 0.39.0 — 2026-12-29
 
 - (web) **En el móvil, el Panel empieza por cómo están las cajas.** Una línea por caja con su estado, humedad, CO₂ y

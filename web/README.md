@@ -943,7 +943,7 @@ Lo demás se queda nativo a propósito: el `<select>`, las casillas y los radios
 son de Radix y sin JavaScript no funcionan), `Plegable` (`<details>`), el modal de confirmación
 (`<dialog>`), la ayuda de un término y los menús (`popover` del navegador, en vez de su
 `Tooltip`, `Popover` o `DropdownMenu`), las pestañas (enlaces, no su `Tabs`), las barras de
-avance (`<progress>`, `<meter>` y el `role="progressbar"` de `BarraProgreso`, no su `Progress`), las gráficas (SVG propio pintado en el
+avance (`<meter>` y el `role="progressbar"` de `BarraProgreso`, no su `Progress`; `<progress>` no se escribe), las gráficas (SVG propio pintado en el
 servidor; las suyas son de Recharts), `Medida` (su estado no cabría en un `StatusLabel`, que no
 se parte), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
 y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Tampoco se usa lo nuevo de la 0.11.4: `Tile` y `TileGrid` (su

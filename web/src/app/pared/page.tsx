@@ -23,6 +23,7 @@ import { cifra } from "@/lib/grafica";
 import { NOMBRE_SIN_ZONA, filtrarPorZona, leerFiltroZona, listarZonas } from "@/lib/zonas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
+import { BarraProgreso } from "../componentes/barra-progreso";
 import { EstadoActuador } from "../componentes/estado-actuador";
 import { EtiquetaEstado } from "../componentes/etiqueta-estado";
 import { GrupoMedidas, Medida } from "../componentes/medida";
@@ -133,10 +134,7 @@ function Cultivo({ cultivos, linea, ahora_s, zona }: { cultivos: CultivoConTotal
         · día {diasTranscurridos(manda.inicio, ahora_s, zona)} del cultivo
       </p>
       {avance !== null ? (
-        <p className="pared-avance fila fila-continua hueco-4">
-          <progress max={100} value={avance} aria-label={`Avance de la fase: ${avance} %`} />
-          <span>{avance} %</span>
-        </p>
+        <BarraProgreso porcentaje={avance} etiqueta="Avance de la fase" tamano="grande" />
       ) : null}
       {otros.length > 0 ? (
         <p data-otros-cultivos={otros.length}>

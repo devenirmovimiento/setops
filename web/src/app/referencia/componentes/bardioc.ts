@@ -190,7 +190,7 @@ export const NATIVOS: readonly Nativo[] = [
   {
     pieza: "Las barras de avance (fases, depósito, tiempo en consigna, BarraProgreso)",
     bardioc: "Progress",
-    porque: "<meter>, <progress> y el role=\"progressbar\" de BarraProgreso dicen su valor sin JavaScript; el de Bardioc es de Radix.",
+    porque: "<meter> y el role=\"progressbar\" de BarraProgreso dicen su valor sin JavaScript; el de Bardioc es de Radix.",
     secciones: ["foco-cultivo", "barra-progreso"],
   },
   {
