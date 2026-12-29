@@ -127,7 +127,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
               </ul>
             ) : null}
             <p className="meta">
-              <Link href="/actividad?importante=1">Ver solo lo importante</Link>
+              <Link href="/actividad?importante=1" className="enlace-panel">Ver solo lo importante</Link>
             </p>
           </Seccion>
 

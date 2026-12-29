@@ -184,7 +184,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
               </ul>
             )}
             <p className="meta">
-              <Link href={rutaPaginaCultivo(cultivo.id, "diario")}>Ver el diario</Link>
+              <Link href={rutaPaginaCultivo(cultivo.id, "diario")} className="enlace-panel">Ver el diario</Link>
             </p>
           </Tarjeta>
         </div>

@@ -95,7 +95,7 @@ async function medir(p: Page, toque: number): Promise<{ pequenos: string[]; anch
     // Un enlace dentro de una frase: la excepción de WCAG para el texto corrido.
     const enFrase = (el: Element) => {
       if (el.tagName !== "A" || !getComputedStyle(el).display.startsWith("inline") || getComputedStyle(el).display === "inline-flex") return false;
-      const bloque = el.closest("p, li, dd, td, figcaption, small");
+      const bloque = el.closest("p, li, dd, td, figcaption, small, [data-tarea-datos]");
       if (!bloque) return false;
       return (bloque.textContent ?? "").trim().length > (el.textContent ?? "").trim().length + 3;
     };

@@ -402,11 +402,10 @@ export function VisorFotos({
               ? `En la caja: ${f.clima}${f.climaAproximado ? " (media de esa hora)" : ""}.`
               : "Sin lecturas de la caja de ese momento."}
           </p>
-          <p className="meta">
+          <p className="meta enlaces-tarjeta">
             <a href={conRutaBase(f.anotacion)} onClick={() => alCerrar(indice)}>
               Ir a la anotación
-            </a>{" "}
-            ·{" "}
+            </a>
             <a href={conRutaBase(f.original)} target="_blank" rel="noopener">
               Abrir la original
             </a>

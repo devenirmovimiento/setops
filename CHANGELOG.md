@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **En el móvil, los enlaces de una frase ya no separan los renglones.** «Cultivo en curso: Shiitake · día 21…» o
+  «caja2 · Cultivo · vencida hace 3 días» se leen con la misma distancia entre líneas, y dos enlaces seguidos no se
+  pisan. Los que son la acción de su línea («Ver el diario», «Todas las tareas») siguen midiendo 44 px.
 - (web) **En el móvil, Estaciones cabe en la mitad.** Cada aviso ocupa una línea (qué pasa y desde cuándo), las tres
   medidas quedan alineadas y las salidas van resumidas («Encendido: calentador · 7 apagadas») y se despliegan al tocar.
   «Comparar cajas» sale plegada. Toda la cabecera de la tarjeta lleva a la caja, también en escritorio, donde lo

@@ -131,7 +131,7 @@ export function ListaTareas({
               <div className="tarea-cuerpo">
                 <p className="tarea-titulo" data-tarea-titulo>{t.titulo}</p>
                 {t.detalle ? <p className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</p> : null}
-                <p className="meta tarea-datos">
+                <p className="meta tarea-datos" data-tarea-datos>
                   <DatosTarea tarea={t} ahora_s={ahora_s} zona={zona} conVinculo={conVinculo} compacta={compacta} />
                 </p>
                 {!compacta && !hecha && t.mantenimiento !== null && t.estacion_id !== null ? (
@@ -228,7 +228,7 @@ export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; 
         <>
           <span className="tarea-titulo" data-tarea-titulo>{t.titulo}</span>
           {t.detalle ? <span className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</span> : null}
-          <span className="meta tarea-datos">
+          <span className="meta tarea-datos" data-tarea-datos>
             <span data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
             {t.repetir_dias !== null ? ` · cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}` : null}
             {t.cultivo_id !== null ? (
@@ -319,7 +319,7 @@ export function BloqueTareas({
         <FormularioTarea tipo={tipo} cultivoId={cultivoId} estacionId={estacionId} />
       </Plegable>
       <p className="meta">
-        <Link href="/tareas">Todas las tareas</Link>
+        <Link href="/tareas" className="enlace-panel">Todas las tareas</Link>
       </p>
     </>
   );

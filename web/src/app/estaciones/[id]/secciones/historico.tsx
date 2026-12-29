@@ -256,12 +256,11 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           recientes): elige un periodo más corto para verlas todas.
         </p>
       ) : null}
-      <p className="meta" data-enlace-graficas>
-        <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir en el explorador de gráficas</Link> ·{" "}
+      <p className="meta enlaces-tarjeta" data-enlace-graficas>
+        <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir en el explorador de gráficas</Link>
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "calor" })} data-enlace-patron="calor">
           mapa de calor
-        </Link>{" "}
-        ·{" "}
+        </Link>
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "distribucion" })} data-enlace-patron="distribucion">
           distribución
         </Link>
@@ -301,7 +300,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
               graficas={rango !== "24h"}
             />
             <p className="meta" data-enlace-actividad>
-              <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })}>
+              <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })} className="enlace-panel">
                 Actividad en el explorador de gráficas
               </Link>
             </p>

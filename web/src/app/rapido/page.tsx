@@ -274,7 +274,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
         <>
           <ListaCompra articulos={compra.map(articuloCompra)} conTareas={false} />
           <p className="meta">
-            <Link href="/inventario#compra">La lista en el inventario</Link>
+            <Link href="/inventario#compra" className="enlace-panel">La lista en el inventario</Link>
           </p>
         </>
       );

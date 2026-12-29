@@ -411,16 +411,13 @@
   .cal-fases-agenda a,
   /* Los enlaces sueltos (no los de una frase): el nombre o la ficha en una celda o en la
      cabecera de una tarjeta (o en su segunda línea, como «Activarlo en Instalación» de un
-     sensor), los pies con «Histórico», «Anotar» o «Ver el diario», la
+     sensor), los pies con «Histórico» o «Anotar», la
      paginación, las listas de enlaces y los títulos que enlazan. */
   :is(td, th) > a,
   :is(td, th) > .detalle-fila > a,
   .acciones-de-fila > a,
   .aviso-acciones > a,
-  p.meta > a,
-  .tarea-datos a,
   .tarea-mantenimiento > a,
-  .insumo-notas a,
   .tesela-enlaces a,
   .cultivo-en-marcha-nombre > a,
   .cultivo-en-marcha-acciones > a,
@@ -450,7 +447,7 @@
   .casilla-comparar label,
   .acciones-esquema a,
   .acciones-informe > a,
-  .guia-construir nav a,
+  .guia-construir nav li a,
   .empezar-indice a,
   .indice-catalogo a,
   .volver-catalogo > a {
@@ -461,12 +458,22 @@
     min-width: var(--toque-min);
   }
 
+  /* Los de dentro de una frase («Cultivo en curso: Shiitake · día 21…», «caja2 · Cultivo · vencida…»):
+     en línea, para que se partan con el texto, y con la zona táctil tan alta como su renglón. El
+     relleno de un elemento en línea no cambia el alto del renglón, y como no pasa de él, dos enlaces
+     de renglones seguidos no se pisan. El que es la acción de su línea va suelto, en su propia fila,
+     con `.enlace-panel` o dentro de `.enlaces-tarjeta` (web/README.md, «Estilos»). El 1.2em es el
+     alto que ocupa la letra. */
+  :is(p.meta > a, .tarea-datos a, .insumo-notas a):not([class]) {
+    padding-block: max(0px, (1lh - 1.2em) / 2);
+  }
+
   /* Los que ocupan todo el ancho de su fila (un resultado, un título, una fase, una línea de un índice):
      el texto, a la izquierda, como fuera del móvil. */
   .buscar-resultados a,
   .tarjeta-tablero-titulo > a,
   .cal-fases-agenda a,
-  .guia-construir nav a,
+  .guia-construir nav li a,
   .indice-catalogo a {
     justify-content: flex-start;
   }

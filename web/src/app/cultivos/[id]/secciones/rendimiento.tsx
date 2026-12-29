@@ -155,16 +155,14 @@ export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
       }
     >
       <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={ctx.fechaHora} />
-      <p className="meta" data-enlace-graficas>
-        <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Gráficas de todo el cultivo</Link> ·{" "}
+      <p className="meta enlaces-tarjeta" data-enlace-graficas>
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Gráficas de todo el cultivo</Link>
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "calor" })} data-enlace-patron="calor">
           mapa de calor
-        </Link>{" "}
-        ·{" "}
+        </Link>
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "distribucion" })} data-enlace-patron="distribucion">
           distribución por fase
-        </Link>{" "}
-        ·{" "}
+        </Link>
         <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "actividad" })} data-enlace-patron="actividad">
           actividad de las salidas
         </Link>

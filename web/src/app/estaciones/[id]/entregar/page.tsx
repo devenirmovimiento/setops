@@ -396,10 +396,10 @@ export default async function EntregarEstacion({ params }: Parametros) {
               Si la caja sigue enchufada en esta red, la app de Home Assistant la vuelve a encontrar por mDNS y la da de alta
               otra vez: quítala cuando ya esté desenchufada.
             </Aviso>
-            <p>
+            <p className="fila">
               <BotonEnlace href={quitar} variante="peligro" data-quitar>
                 Quitar esta estación…
-              </BotonEnlace>{" "}
+              </BotonEnlace>
               <Link href={volverA} className="enlace-panel">
                 Volver a la configuración
               </Link>

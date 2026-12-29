@@ -98,7 +98,7 @@ async function medir(p: Page, toque: number, detalle = false): Promise<Medida> {
     // Un enlace dentro de una frase: en línea y con más texto alrededor en su bloque.
     const enFrase = (el: Element) => {
       if (el.tagName !== "A" || !getComputedStyle(el).display.startsWith("inline") || getComputedStyle(el).display === "inline-flex") return false;
-      const bloque = el.closest("p, li, dd, td, figcaption, small");
+      const bloque = el.closest("p, li, dd, td, figcaption, small, [data-tarea-datos]");
       if (!bloque) return false;
       return (bloque.textContent ?? "").trim().length > (el.textContent ?? "").trim().length + 3;
     };

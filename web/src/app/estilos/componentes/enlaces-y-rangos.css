@@ -12,6 +12,7 @@
     display: inline-flex;
     align-items: center;
     vertical-align: middle;
+    min-width: var(--toque-min);
     min-height: var(--toque-min);
   }
 }

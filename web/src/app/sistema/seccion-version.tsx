@@ -174,7 +174,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                 </ul>
               ) : null}
               <p className="meta">
-                <a href={conRutaBase(nueva.url)}>Notas completas de la versión {nueva.version}</a>
+                <a href={conRutaBase(nueva.url)} className="enlace-panel">Notas completas de la versión {nueva.version}</a>
               </p>
               {actualizador.configurado && actualizador.ok && !actualizador.en_curso ? (
                 <>

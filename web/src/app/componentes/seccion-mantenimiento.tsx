@@ -28,7 +28,7 @@ import { apuntarMantenimiento } from "../actividad/alertas/acciones";
 export function TareaDelAviso({ estacionId, tipo, tareaId }: { estacionId: number; tipo: TipoMantenimiento; tareaId?: number }) {
   if (tareaId !== undefined) {
     return (
-      <Link href={enlaceTarea(tareaId)} data-tarea-del-aviso={tareaId}>
+      <Link href={enlaceTarea(tareaId)} className="enlace-panel" data-tarea-del-aviso={tareaId}>
         Ver su tarea
       </Link>
     );

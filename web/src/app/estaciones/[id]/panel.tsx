@@ -300,8 +300,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           ) : null}
           {pagina === "mantenimiento" ? (
             <p className="meta fila hueco-2" data-enlace-placa>
-              <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>
-              <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>
+              <Link href={rutaPlaca(estacion.id)} className="enlace-panel">Placa y composición</Link>
+              <Link href={`/estaciones/${estacion.id}/etiqueta`} className="enlace-panel" data-enlace-etiqueta>
                 Etiqueta con QR
               </Link>
             </p>
