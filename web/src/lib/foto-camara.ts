@@ -3,9 +3,10 @@
 // timelapse, que lleva las automáticas, hechas a ritmo fijo (src/lib/capturas.ts).
 
 import type { DatabaseSync } from "node:sqlite";
-import { CamaraNoResponde, fotoDeEstacion, type FotoCamara } from "./camara";
+import { CamaraNoResponde, type FotoCamara } from "./camara";
 import { buscarCultivo, CultivoInvalido, type Anotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { fotoDeEstacionConLuz } from "./foto-con-luz";
 import { anotarConFotos } from "./fotos";
 import { MAX_BYTES_FOTO } from "./fotos-formato";
 import { reductorSharp } from "./fotos-tamanos";
@@ -31,7 +32,7 @@ export async function ajustarAlDiario(datos: Uint8Array, reductor: typeof reduct
 export async function fotografiarCultivo(
   cultivoId: number,
   db: DatabaseSync = dbCompartida(),
-  pedir: (estacionId: number) => Promise<FotoCamara | null> = (id) => fotoDeEstacion(id, db),
+  pedir: (estacionId: number) => Promise<FotoCamara | null> = (id) => fotoDeEstacionConLuz(id, { db }),
 ): Promise<Anotacion & { estacion_id: number }> {
   const cultivo = buscarCultivo(cultivoId, db);
   if (!cultivo) throw new CultivoInvalido("Ese cultivo ya no existe.");

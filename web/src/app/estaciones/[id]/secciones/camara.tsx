@@ -2,6 +2,7 @@
 // sus fotos, en «Configuración», con las instrucciones para montar una.
 
 import Link from "@/app/componentes/enlace";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { configCamara } from "@/lib/camara";
 import { proximaCaptura } from "@/lib/camara-horario";
 import { ultimoFallo } from "@/lib/capturas";
@@ -15,6 +16,7 @@ import { Ayuda, Explicacion, Seccion } from "../../../componentes/compartidos";
 import { FotoCamara } from "../../../componentes/foto-camara";
 import { FormularioCamara } from "../../../componentes/formulario-camara";
 import { VistaCamara } from "../../../componentes/vista-camara";
+import { regulablesDeLaCaja } from "./ahora";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 export function SeccionCamara({ ctx }: { ctx: ContextoPanel }) {
@@ -40,12 +42,15 @@ export function SeccionCamara({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export function SeccionConectarCamara({ ctx }: { ctx: ContextoPanel }) {
+export function SeccionConectarCamara({ ctx, regulables = {} }: { ctx: ContextoPanel; regulables?: Record<string, boolean | undefined> }) {
   const { estacion, zona, fechaHora, hasta_s, cultivo } = ctx;
   const c = configCamara(estacion.id);
   const hechas = resumenDeEstacion(estacion.id);
   const fallo = ultimoFallo(estacion.id);
   const proxima = c?.horario ? proximaCaptura(c.horario, hasta_s, zona) : null;
+  const luz = c?.luz ?? null;
+  // La elegida sale siempre, también con la caja desconectada o si ya no la lleva: así se puede quitar.
+  const luces = new Set([...Object.keys(ctx.vivo.estado?.luces_a_mano ?? {}), ...(luz ? [luz.id] : [])]);
   const fecha = (s: number) => fechaHora.format(new Date(s * 1000));
   return (
     <Seccion
@@ -65,7 +70,20 @@ export function SeccionConectarCamara({ ctx }: { ctx: ContextoPanel }) {
         desde_min={c?.desde_min ?? 720}
         hasta_min={c?.hasta_min ?? null}
         zona={zona}
+        luces={[...luces].map((id) => ({ id, nombre: nombreSalida(id), regulable: regulables[id] }))}
+        luz={luz}
       />
+      {luz && !estacion.tiene_clave_ota ? (
+        <Aviso tono="aviso" como="p" data-foto-sin-luz>
+          Las fotos se hacen sin la luz: la web no recuerda la contraseña de actualización de la caja. Guárdala en{" "}
+          <Link href={enlaceCon(rutaSeccion(estacion.id, "firmware"), {}, "firmware")}>Mantenimiento › Firmware</Link>, en
+          «Actualizaciones automáticas».
+        </Aviso>
+      ) : luz && c?.luz_fallo ? (
+        <Aviso tono="aviso" como="p" data-foto-sin-luz>
+          La última foto se hizo sin la luz: {c.luz_fallo}.
+        </Aviso>
+      ) : null}
       {fallo ? (
         <Aviso tono="aviso" como="p" data-camara-fallo>
           La foto automática del {fecha(fallo.ts)} no salió: {fallo.error}
@@ -106,5 +124,5 @@ export function SeccionConectarCamara({ ctx }: { ctx: ContextoPanel }) {
 
 export const PINTORES_CAMARA: Pintores<"camara" | "conectar-camara"> = {
   camara: (ctx) => <SeccionCamara ctx={ctx} />,
-  "conectar-camara": (ctx) => <SeccionConectarCamara ctx={ctx} />,
+  "conectar-camara": async (ctx) => <SeccionConectarCamara ctx={ctx} regulables={await regulablesDeLaCaja(ctx)} />,
 };

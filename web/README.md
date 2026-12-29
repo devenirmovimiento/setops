@@ -3480,7 +3480,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `Estacion`, solo `tiene_camara`. La captura automática (`src/lib/camara-horario.ts`: cada cuánto,
   primera hora y última) la hace `src/lib/capturas.ts` cada 20 s, con el cerrojo `camara`, solo con
   un cultivo en curso en la caja; si la cámara falla lo reintenta 10 minutos y el motivo sale en
-  Configuración. Las fotos y los vídeos van en **archivos** junto a la base,
+  Configuración. **Luz para la foto** (migración 69; de fábrica, ninguna; `src/lib/foto-con-luz.ts`): con una
+  luz de la caja elegida ahí, al hacer una foto para guardar (sola o con «Hacer una foto ahora», no en la
+  vista) la web la enciende con `PUT /api/luces` y `duracion_s` de 30 s, espera 5 s a que la cámara ajuste
+  la exposición, hace la foto y la devuelve a su horario; si la web se corta, vuelve sola. Una que ya está a
+  mano no se toca, y las fotos de una misma caja van de una en una. Si falta la contraseña de actualización
+  o la placa no contesta o la rechaza, la foto se hace sin luz y se apunta un solo evento `foto_sin_luz`
+  hasta que vuelva a funcionar (`estaciones.camara_luz_fallo`); el encendido no deja evento. Tests en
+  `tests/foto-con-luz.test.ts`. Las fotos y los vídeos van en **archivos** junto a la base,
   `<carpeta de la base>/camara/`, y no dentro de ella: la copia de la base no los lleva, así que
   copia también esa carpeta. Los archivos sin fila en la base se borran al cabo de una hora: si
   restauras una copia antigua, las fotos posteriores a ella se pierden. Con menos de 1 GB libre no se guardan más. Son de un cultivo las de
@@ -5751,7 +5758,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/lider.ts` | Cerrojo en la base para que, con dos procesos sobre el mismo SQLite, solo uno sondee |
 | `src/app/cultivos/` | Lista y alta de cultivos, y la página de cada uno con su diario |
 | `src/lib/fotos.ts`, `src/lib/fotos-formato.ts`, `src/app/componentes/campo-fotos.tsx`, `src/app/cultivos/fotos/[id]/` | Fotos de las anotaciones del diario: validación y guardado en la tabla `fotos`, reconocimiento del formato por el contenido, reducción y miniaturas en el navegador y la ruta que las sirve |
-| `src/lib/camara.ts`, `camara-horario.ts`, `capturas.ts`, `capturas-cultivo.ts`, `foto-camara.ts`, `timelapse.ts`, `src/app/acciones-camara.ts`, `src/app/componentes/vista-camara.tsx`, `visor-imagen.tsx`, `capturas-recientes.tsx`, `foto-camara.tsx`, `formulario-camara.tsx`, `formulario-timelapse.tsx` | La cámara de cada estación, sus fotos automáticas y los timelapses de un cultivo |
+| `src/lib/camara.ts`, `camara-horario.ts`, `capturas.ts`, `capturas-cultivo.ts`, `foto-camara.ts`, `foto-con-luz.ts`, `timelapse.ts`, `src/app/acciones-camara.ts`, `src/app/componentes/vista-camara.tsx`, `visor-imagen.tsx`, `capturas-recientes.tsx`, `foto-camara.tsx`, `formulario-camara.tsx`, `formulario-timelapse.tsx` | La cámara de cada estación, sus fotos automáticas y los timelapses de un cultivo |
 | `src/lib/diario.ts`, `src/lib/diario-filtro.ts`, `src/app/componentes/galeria-diario.tsx`, `comparar-fotos.tsx`, `filtro-diario.tsx`, `campo-etiquetas.tsx`, `src/app/cultivos/diario/` | Diario como algo que se busca y se mira: filtro en la URL y búsqueda, etiquetas, galería con visor y evolución, comparación de dos fotos, clima en el momento de cada foto y el diario de todos los cultivos |
 | `src/lib/navegacion.ts`, `src/app/sistema/`, `src/app/referencia/`, `src/app/componentes/navegacion.tsx`, `migas.tsx` | La barra lateral: sus grupos, cuál es la actual y el orden propio arrastrable; las páginas de «Sistema» y de «Referencia» y las migas |
 | `src/app/componentes/cabecera-seccion.tsx`, `teclas-pestanas.tsx`, `src/lib/secciones-web.ts` | La cabecera pegada de cada sección con las pestañas de sus subsecciones y las flechas ← → |

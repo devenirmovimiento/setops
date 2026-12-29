@@ -850,7 +850,7 @@ por HTTP. Si se cae, la caja sigue igual.
   `/dev/v4l/by-id/`, que no cambia al reiniciar), `CAMARA_RESOLUCION` y `CAMARA_ESCUCHA` (la IP del equipo en
   la red; de fábrica solo escucha en la propia máquina), y `docker compose up -d --build`. La foto queda en
   `http://<equipo>:8095/snapshot`.
-- **En la web**: Configuración › Cámara de la estación. Ahí se programan también las fotos automáticas.
+- **En la web**: Configuración › Cámara de la estación. Ahí se programan también las fotos automáticas y, si se quiere, la luz de la caja que se enciende para hacerlas.
 - **Sin contraseña**: quien llegue a ese puerto ve la cámara. Solo en la LAN o en una VPN, nunca a internet.
 - **Otras**: vale cualquier dirección HTTP que devuelva una foto (cámara IP, ESP32-CAM, go2rtc para RTSP).
 

@@ -17,6 +17,7 @@ import { camarasConHorario, pedirFoto, type FotoCamara } from "./camara";
 import { capturaPendiente } from "./camara-horario";
 import { db as dbCompartida, rutaBaseDeDatos } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
+import { conLuzDeFoto, type OpcionesLuz } from "./foto-con-luz";
 import { reductorSharp } from "./fotos-tamanos";
 import { tomarLiderazgo } from "./lider";
 import { armarPendiente } from "./timelapse";
@@ -66,6 +67,7 @@ export interface OpcionesCapturas {
   ahora_s?: number;
   pedir?: (url: string) => Promise<FotoCamara>;
   libre?: () => number;
+  luz?: Omit<OpcionesLuz, "db">;
 }
 
 /** El JPEG que se guarda: el de la cámara tal cual o, si da otro formato, convertido. */
@@ -84,7 +86,7 @@ export async function hacerCapturas(o: OpcionesCapturas = {}): Promise<number> {
   const zona = o.zona ?? zonaHoraria();
   const pedir = o.pedir ?? ((url: string) => pedirFoto(url));
   const hechas = await Promise.all(
-    camarasConHorario(db).map(async ({ estacionId, url, horario }) => {
+    camarasConHorario(db).map(async ({ estacionId, url, horario, luz }) => {
       const ts = capturaPendiente(horario, ahora_s, zona);
       if (ts === null) return 0;
       if (db.prepare("SELECT 1 FROM capturas WHERE estacion_id = ? AND ts = ?").get(estacionId, ts)) return 0;
@@ -94,7 +96,9 @@ export async function hacerCapturas(o: OpcionesCapturas = {}): Promise<number> {
         if ((o.libre ?? (() => espacioLibre(carpeta)))() < LIBRE_MINIMO_BYTES) {
           throw new Error("Queda menos de 1 GB libre en el disco: no se guardan más fotos.");
         }
-        const foto = await pedir(url);
+        // Con la cámara fallando se reintenta cada 20 s: primero a oscuras, para no encender la luz en cada intento.
+        if (luz && fallos.has(estacionId)) await enJpeg(await pedir(url));
+        const foto = await conLuzDeFoto(estacionId, luz, () => pedir(url), { ...o.luz, db });
         const datos = await enJpeg(foto);
         const destino = rutaCaptura(estacionId, ts, carpeta);
         mkdirSync(path.dirname(destino), { recursive: true });

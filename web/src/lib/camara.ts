@@ -5,6 +5,7 @@
 // también dentro de Home Assistant y pide la misma sesión que lo demás.
 
 import type { DatabaseSync } from "node:sqlite";
+import { LUZ_A_MANO_BRILLO } from "./api-estacion/luces-a-mano";
 import { esPeriodoCaptura, type HorarioCaptura } from "./camara-horario";
 import { db as dbCompartida } from "./db";
 import { reconocerImagen, type ImagenReconocida } from "./fotos-formato";
@@ -19,7 +20,7 @@ const LONGITUD_URL = 500;
 export class CamaraInvalida extends Error {
   constructor(
     mensaje: string,
-    readonly campo: "url" | "periodo" | "desde" | "hasta" = "url",
+    readonly campo: "url" | "periodo" | "desde" | "hasta" | "luz" | "luz_brillo_pct" = "url",
   ) {
     super(mensaje);
   }
@@ -48,6 +49,13 @@ export function leerUrlCamara(texto: string): string | null {
   return url.toString();
 }
 
+/** La luz que se enciende mientras se hace la foto (src/lib/foto-con-luz.ts). */
+export interface LuzDeFoto {
+  id: string;
+  /** Solo cuenta en las que se regulan. */
+  brillo_pct: number;
+}
+
 export interface ConfigCamara {
   url: string | null;
   /** La captura automática, o `null` si está apagada. */
@@ -55,6 +63,10 @@ export interface ConfigCamara {
   /** Las horas guardadas, también con la captura apagada (para el formulario). */
   desde_min: number;
   hasta_min: number | null;
+  /** `null`, ninguna: lo de fábrica. */
+  luz: LuzDeFoto | null;
+  /** Por qué no se pudo encender en la última foto; `null` si no ha fallado. */
+  luz_fallo: string | null;
 }
 
 interface FilaCamara {
@@ -62,14 +74,24 @@ interface FilaCamara {
   camara_periodo_min: number | null;
   camara_desde_min: number;
   camara_hasta_min: number | null;
+  camara_luz: string | null;
+  camara_luz_brillo_pct: number;
+  camara_luz_fallo: string | null;
 }
 
 function deFila(f: FilaCamara): ConfigCamara {
   const { camara_url: url, camara_periodo_min: periodo_min, camara_desde_min: desde_min, camara_hasta_min: hasta_min } = f;
-  return { url, desde_min, hasta_min, horario: url && periodo_min ? { periodo_min, desde_min, hasta_min } : null };
+  return {
+    url,
+    desde_min,
+    hasta_min,
+    horario: url && periodo_min ? { periodo_min, desde_min, hasta_min } : null,
+    luz: url && f.camara_luz ? { id: f.camara_luz, brillo_pct: f.camara_luz_brillo_pct } : null,
+    luz_fallo: f.camara_luz_fallo,
+  };
 }
 
-const COLUMNAS = "camara_url, camara_periodo_min, camara_desde_min, camara_hasta_min";
+const COLUMNAS = "camara_url, camara_periodo_min, camara_desde_min, camara_hasta_min, camara_luz, camara_luz_brillo_pct, camara_luz_fallo";
 
 export function configCamara(estacionId: number, db: DatabaseSync = dbCompartida()): ConfigCamara | null {
   const fila = db.prepare(`SELECT ${COLUMNAS} FROM estaciones WHERE id = ?`).get(estacionId) as FilaCamara | undefined;
@@ -77,28 +99,38 @@ export function configCamara(estacionId: number, db: DatabaseSync = dbCompartida
 }
 
 /** Las estaciones con captura automática. */
-export function camarasConHorario(db: DatabaseSync = dbCompartida()): { estacionId: number; url: string; horario: HorarioCaptura }[] {
+export function camarasConHorario(db: DatabaseSync = dbCompartida()): { estacionId: number; url: string; horario: HorarioCaptura; luz: LuzDeFoto | null }[] {
   const filas = db
     .prepare(`SELECT id, ${COLUMNAS} FROM estaciones WHERE camara_url IS NOT NULL AND camara_periodo_min IS NOT NULL ORDER BY id`)
     .all() as unknown as (FilaCamara & { id: number })[];
-  return filas.map((f) => ({ estacionId: f.id, url: f.camara_url!, horario: deFila(f).horario! }));
+  return filas.map((f) => {
+    const { horario, luz } = deFila(f);
+    return { estacionId: f.id, url: f.camara_url!, horario: horario!, luz };
+  });
 }
 
-/** Guarda la cámara (o la quita, con `url: null`) y su captura automática. `false` si la estación ya no está. */
+/** Guarda la cámara (o la quita, con `url: null`), su captura automática y la luz de sus fotos (sin `luz`, ninguna). `false` si la estación ya no está. */
 export function guardarCamara(
   estacionId: number,
-  c: { url: string | null; periodo_min: number | null; desde_min: number; hasta_min: number | null },
+  c: { url: string | null; periodo_min: number | null; desde_min: number; hasta_min: number | null; luz?: LuzDeFoto | null },
   db: DatabaseSync = dbCompartida(),
 ): boolean {
   if (c.periodo_min !== null && !esPeriodoCaptura(c.periodo_min)) throw new CamaraInvalida("Elige cada cuánto se hace una foto.", "periodo");
   const minutoValido = (m: number) => Number.isInteger(m) && m >= 0 && m < 1440;
   if (!minutoValido(c.desde_min)) throw new CamaraInvalida("Pon una hora, como 08:00.", "desde");
   if (c.hasta_min !== null && !minutoValido(c.hasta_min)) throw new CamaraInvalida("Pon una hora, como 20:00, o déjala vacía.", "hasta");
+  const luz = c.url ? (c.luz ?? null) : null;
+  if (luz && !/^[a-z0-9_]{1,32}$/.test(luz.id)) throw new CamaraInvalida("Elige una luz de la caja, o ninguna.", "luz");
+  const [min, max] = LUZ_A_MANO_BRILLO;
+  if (luz && !(Number.isInteger(luz.brillo_pct) && luz.brillo_pct >= min && luz.brillo_pct <= max)) {
+    throw new CamaraInvalida(`El brillo va de ${min} a ${max} %.`, "luz_brillo_pct");
+  }
   const r = db
     .prepare(
-      `UPDATE estaciones SET camara_url = ?, camara_periodo_min = ?, camara_desde_min = ?, camara_hasta_min = ?, actualizada_en = ? WHERE id = ?`,
+      `UPDATE estaciones SET camara_url = ?, camara_periodo_min = ?, camara_desde_min = ?, camara_hasta_min = ?,
+         camara_luz = ?, camara_luz_brillo_pct = ?, camara_luz_fallo = NULL, actualizada_en = ? WHERE id = ?`,
     )
-    .run(c.url, c.url ? c.periodo_min : null, c.desde_min, c.hasta_min, new Date().toISOString(), estacionId);
+    .run(c.url, c.url ? c.periodo_min : null, c.desde_min, c.hasta_min, luz?.id ?? null, luz?.brillo_pct ?? max, new Date().toISOString(), estacionId);
   return Number(r.changes) > 0;
 }
 
