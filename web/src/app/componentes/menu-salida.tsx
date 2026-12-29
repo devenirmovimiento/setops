@@ -13,18 +13,26 @@
 // (`CamposLuzAMano`, `PUT /api/luces`). Un enlace a `#salida-<id>` lo abre al llegar.
 // Estilos en estilos/componentes/manual.css; se enseña en el catálogo (/referencia/componentes).
 
-import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { PRUEBAS_DEL_PANEL, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
 import { TEXTOS_MODO } from "@/lib/api-estacion/manual";
 import { MODOS_MANUAL } from "@/lib/api-estacion/tipos";
 import { anclaSalida, type OpcionesSalida } from "@/lib/menu-salida";
-import { accionMenuSalida, type EstadoAccionManual } from "../estaciones/[id]/acciones";
+import { accionMenuSalida, type EstadoAccionManual, type PideClave } from "../estaciones/[id]/acciones";
 import { Boton, GrupoBotones } from "./boton";
-import { BotonesLuz, CamposLuzAMano } from "./luces-a-mano";
+import { BotonesLuz, CamposLuzAMano, alcanceBrillo, textoOrdenLuz } from "./luces-a-mano";
 import { restoDeLuz } from "@/lib/api-estacion/luces-a-mano";
-import { CampoClaveActualizacion } from "./campo-clave-actualizacion";
+import { ClaveSinJavaScript, OtraClave, PedirClave } from "./campo-clave-actualizacion";
 import { MensajeResultado } from "./compartidos";
 import { useAccionFormulario } from "./usar-accion-formulario";
+
+/** Lo que dice el botón que repite la orden pulsada con la contraseña ya escrita. */
+function textoOrden({ campo, valor }: PideClave, id: string, nombre: string, segundos: number): string {
+  if (campo === "orden_luz") return textoOrdenLuz(valor, [{ id, nombre }]);
+  const que = valor.split(":")[1];
+  if (campo === "modo") return `Ponerlo en «${TEXTOS_MODO[que as keyof typeof TEXTOS_MODO] ?? que}»`;
+  return que === "encender" ? `Encender ${segundos} s` : PRUEBAS_DEL_PANEL.parpadear.texto;
+}
 
 /** Hueco entre el botón y el menú, y con los bordes de la ventana, en px. */
 const MARGEN = 6;
@@ -42,7 +50,7 @@ export function MenuSalida({
   /** «Ventilador», «Atomizador A»…: el título del menú y su nombre accesible. */
   nombre: string;
   opciones: OpcionesSalida;
-  /** La web tiene guardada la contraseña de actualización de la estación: no se pide. */
+  /** La web tiene guardada la contraseña de actualización de la estación. Si no, se pide al pulsar. */
   tieneClave?: boolean;
   /** Qué hace ahora y por qué, en una línea («encendido · por humedad»). */
   ahora?: string;
@@ -62,7 +70,8 @@ export function MenuSalida({
   const menu = useRef<HTMLDivElement>(null);
   const { id, manual, prueba, luz } = opciones;
 
-  // Bajo el botón, alineado a su izquierda, sin salirse de la ventana (por arriba si no cabe).
+  // Bajo el botón, alineado a su izquierda, sin salirse de la ventana (por arriba si no cabe, y si
+  // tampoco, pegado al borde de abajo aunque tape el botón).
   const colocar = useCallback(() => {
     const b = boton.current?.getBoundingClientRect();
     const m = menu.current;
@@ -71,7 +80,9 @@ export function MenuSalida({
     const alto = m.offsetHeight;
     const izquierda = Math.max(MARGEN, Math.min(b.left, window.innerWidth - ancho - MARGEN));
     const debajo = b.bottom + MARGEN;
-    const arriba = debajo + alto > window.innerHeight && b.top - alto - MARGEN > 0 ? b.top - alto - MARGEN : debajo;
+    const encima = b.top - alto - MARGEN;
+    const cabe = debajo + alto <= window.innerHeight;
+    const arriba = cabe ? debajo : encima > 0 ? encima : Math.max(MARGEN, window.innerHeight - alto - MARGEN);
     m.style.left = `${izquierda}px`;
     m.style.top = `${arriba}px`;
   }, []);
@@ -112,7 +123,13 @@ export function MenuSalida({
     };
   }, [colocar, id, enPieza]);
 
-  const pideClave = (manual?.disponible ?? false) || (luz?.disponible ?? false) || (prueba?.disponible ?? false);
+  // Con la contraseña o el resultado, el menú crece: que siga dentro de la ventana.
+  useLayoutEffect(() => {
+    if (resultado && menu.current?.matches(":popover-open")) colocar();
+  }, [resultado, colocar]);
+
+  const pide = resultado?.pideClave;
+  const usaClave = (manual?.disponible ?? false) || (luz?.disponible ?? false) || (prueba?.disponible ?? false);
   const modo = manual?.disponible ? manual.modo : luz?.disponible ? luz.modo : null;
 
   return (
@@ -155,6 +172,7 @@ export function MenuSalida({
         </p>
         <form {...accion} className="pila hueco-3">
           <input type="hidden" name="estacion_id" value={estacionId} />
+          {pide ? <PedirClave pide={pide} orden={textoOrden(pide, id, nombre, prueba?.disponible ? prueba.segundos : 5)} enviando={enviando} /> : null}
 
           {manual ? (
             <fieldset className="menu-salida-grupo" data-grupo-salida="manual">
@@ -197,7 +215,7 @@ export function MenuSalida({
               <legend>A mano</legend>
               {luz.disponible ? (
                 <>
-                  <CamposLuzAMano enviando={enviando} />
+                  <CamposLuzAMano enviando={enviando} brillo={alcanceBrillo([luz.regulable])} elegido={resultado?.elegido} />
                   <BotonesLuz id={id} nombre={nombre} modo={luz.modo} enviando={enviando} />
                   <small className="ayuda menu-salida-nota">
                     {luz.modo === "auto"
@@ -250,9 +268,9 @@ export function MenuSalida({
             </fieldset>
           ) : null}
 
-          {pideClave ? <CampoClaveActualizacion tieneClave={tieneClave} enviando={enviando} /> : null}
+          {!usaClave || pide ? null : tieneClave ? <OtraClave enviando={enviando} /> : <ClaveSinJavaScript />}
 
-          <MensajeResultado resultado={resultado} enviando={enviando} esperando={<p>Enviando…</p>} />
+          <MensajeResultado resultado={pide?.motivo === "falta" ? null : resultado} enviando={enviando} esperando={<p>Enviando…</p>} />
         </form>
       </div>
     </span>

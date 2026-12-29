@@ -548,7 +548,7 @@ export function BloqueSalidas({
   const conPieza = piezas !== undefined;
   const contexto = vivo.estado ? contextoDe(vivo.estado, vivo.consignas, vivo.funciones) : null;
   // El menú de cada salida (modo manual y prueba): con el estado de ahora, no con uno caducado.
-  const opciones = (id: string) => opcionesSalida(estacion, enVivo ? vivo.estado : null, enVivo ? conexion : "desconectada", id);
+  const opciones = (id: string, pwm: boolean | null) => opcionesSalida(estacion, enVivo ? vivo.estado : null, enVivo ? conexion : "desconectada", id, pwm ?? undefined);
   return (
     <Seccion
       id="salidas"
@@ -605,11 +605,11 @@ export function BloqueSalidas({
                 {datos.salidas.map((s) => (
                   <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
                     <th scope="row">
-                      {opciones(s.id) ? (
+                      {opciones(s.id, s.pwm) ? (
                         <MenuSalida
                           estacionId={estacion.id}
                           tieneClave={estacion.tiene_clave_ota === true}
-                          opciones={opciones(s.id)!}
+                          opciones={opciones(s.id, s.pwm)!}
                           nombre={s.nombre}
                           {...(enVivo && vivo.estado?.actuadores[s.id]
                             ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id], contextoDe(vivo.estado, vivo.consignas))}` }

@@ -45,7 +45,12 @@ export interface OpcionesSalida {
   /** Modo manual: solo las cuatro de siempre, con la capacidad `manual` (firmware 0.22.0). `null`: esta salida no lo tiene. */
   manual: Disponible<{ modo: ModoManual; instalada: boolean }> | null;
   /** Encender o apagar la luz un tiempo: solo las luces, con la capacidad `luces_a_mano` (firmware 0.46.0). `null`: no es una luz o el firmware no trae el grupo. */
-  luz?: Disponible<{ modo: ModoManual; restante_s: number }> | null;
+  luz?: Disponible<{
+    modo: ModoManual;
+    restante_s: number;
+    /** Se regula por PWM. Falta si no se sabe. */
+    regulable?: boolean;
+  }> | null;
   /** Prueba de 5 s o de tres parpadeos, con la capacidad `prueba`. `pega`: por qué no ahora (minutos, no segundos). `null`: sin la capacidad. */
   prueba: Disponible<{
     pega: string | null;
@@ -118,6 +123,8 @@ export function opcionesSalida(
   estado: EstadoMenu | null,
   conexion: Conexion,
   id: string,
+  /** Si es una luz: si se regula por PWM, cuando se sabe (la composición o la ficha de la placa). */
+  regulable?: boolean,
 ): OpcionesSalida | null {
   if (estacion.capacidades === null) return null;
   const fija = esIdFijo(id);
@@ -141,7 +148,7 @@ export function opcionesSalida(
       ? { disponible: false, motivo: "encender una luz a mano llega con el firmware 0.46.0: actualízalo en «Firmware»" }
       : bloqueo
         ? { disponible: false, motivo: bloqueo }
-        : { disponible: true, modo: suya?.modo ?? "auto", restante_s: suya?.restante_s ?? 0 };
+        : { disponible: true, modo: suya?.modo ?? "auto", restante_s: suya?.restante_s ?? 0, ...(regulable === undefined ? {} : { regulable }) };
   }
 
   let prueba: OpcionesSalida["prueba"] = null;

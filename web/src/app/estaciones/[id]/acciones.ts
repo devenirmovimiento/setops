@@ -1151,11 +1151,34 @@ export async function cambiarNombre(
   }
 }
 
+/**
+ * La orden que se ha quedado sin hacer por la contraseña de actualización: el formulario la pide entonces
+ * (`PedirClave`) y su botón repite `campo`=`valor`. Nunca lleva la contraseña.
+ */
+export interface PideClave {
+  /** `falta`: no se había escrito ninguna. `repetir`: la escrita no ha valido, o la orden no ha llegado. */
+  motivo: "falta" | "repetir";
+  campo: "modo" | "prueba" | "orden_luz";
+  valor: string;
+  /** La casilla «Recordarla en la web», como estaba. */
+  recordar: boolean;
+}
+
+function pedirClave(motivo: PideClave["motivo"], campo: PideClave["campo"], datos: FormData): PideClave {
+  return { motivo, campo, valor: String(datos.get(campo) ?? ""), recordar: motivo === "falta" || datos.get("recordar") === "si" };
+}
+
+/** Tras un rechazo: si la contraseña no vale o se había escrito, se deja el campo a la vista. */
+function pedirClaveTras(e: ErrorEstacion, escrita: string, campo: PideClave["campo"], datos: FormData): PideClave | undefined {
+  return escrita || e.codigo === "no_autorizado" ? pedirClave("repetir", campo, datos) : undefined;
+}
+
 export interface EstadoAccionPrueba {
   ok: boolean;
   mensaje: string;
   /** Cambia en cada respuesta. */
   marca: number;
+  pideClave?: PideClave;
 }
 
 /**
@@ -1167,7 +1190,7 @@ export interface EstadoAccionPrueba {
  */
 export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: FormData): Promise<EstadoAccionPrueba> {
   await exigirSesion();
-  const respuesta = (ok: boolean, mensaje: string): EstadoAccionPrueba => ({ ok, mensaje, marca: Date.now() });
+  const respuesta = (ok: boolean, mensaje: string, pideClave?: PideClave): EstadoAccionPrueba => ({ ok, mensaje, marca: Date.now(), ...(pideClave ? { pideClave } : {}) });
   const nada = "No se ha encendido nada";
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
@@ -1196,7 +1219,7 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
   const escrita = String(datos.get("clave") ?? "");
   const clave = escrita || claveOtaDe(estacion.id);
   if (!clave) {
-    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`, pedirClave("falta", "prueba", datos));
   }
 
   const nombre = nombreSalida(leida.actuador);
@@ -1245,7 +1268,7 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
         );
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
-      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`, pedirClaveTras(e, escrita, "prueba", datos));
     }
     console.error(e);
     return respuesta(false, `${nada} por un error de la web.`);
@@ -1257,6 +1280,9 @@ export interface EstadoAccionManual {
   mensaje: string;
   /** Cambia en cada respuesta. */
   marca: number;
+  pideClave?: PideClave;
+  /** En una luz, el tiempo y el brillo enviados: sin JavaScript, la página vuelve con ellos. */
+  elegido?: { duracion_s?: string; brillo_pct?: string };
 }
 
 /**
@@ -1268,7 +1294,7 @@ export interface EstadoAccionManual {
  */
 export async function cambiarModoManual(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
   await exigirSesion();
-  const respuesta = (ok: boolean, mensaje: string): EstadoAccionManual => ({ ok, mensaje, marca: Date.now() });
+  const respuesta = (ok: boolean, mensaje: string, pideClave?: PideClave): EstadoAccionManual => ({ ok, mensaje, marca: Date.now(), ...(pideClave ? { pideClave } : {}) });
   const nada = "No se ha cambiado nada";
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
@@ -1283,7 +1309,7 @@ export async function cambiarModoManual(_previo: EstadoAccionManual | null, dato
   const escrita = String(datos.get("clave") ?? "");
   const clave = escrita || claveOtaDe(estacion.id);
   if (!clave) {
-    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`, pedirClave("falta", "modo", datos));
   }
 
   const nombre = nombreSalida(actuador);
@@ -1311,7 +1337,7 @@ export async function cambiarModoManual(_previo: EstadoAccionManual | null, dato
         return respuesta(false, `${nada}: la caja no lleva ${enMinuscula(nombre)} (márcalo en «Instalación» si lo has montado).`);
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
-      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`, pedirClaveTras(e, escrita, "modo", datos));
     }
     console.error(e);
     return respuesta(false, `${nada} por un error de la web.`);
@@ -1325,7 +1351,12 @@ export async function cambiarModoManual(_previo: EstadoAccionManual | null, dato
  */
 export async function cambiarLucesAMano(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
   await exigirSesion();
-  const respuesta = (ok: boolean, mensaje: string): EstadoAccionManual => ({ ok, mensaje, marca: Date.now() });
+  const enviado = (campo: string) => {
+    const v = datos.get(campo);
+    return typeof v === "string" ? v : undefined;
+  };
+  const elegido = { duracion_s: enviado("duracion_s"), brillo_pct: enviado("brillo_pct") };
+  const respuesta = (ok: boolean, mensaje: string, pideClave?: PideClave): EstadoAccionManual => ({ ok, mensaje, marca: Date.now(), elegido, ...(pideClave ? { pideClave } : {}) });
   const nada = "No se ha cambiado nada";
   const idEstacion = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(idEstacion) ? buscarEstacion(idEstacion) : null;
@@ -1351,7 +1382,7 @@ export async function cambiarLucesAMano(_previo: EstadoAccionManual | null, dato
   const escrita = String(datos.get("clave") ?? "");
   const clave = escrita || claveOtaDe(estacion.id);
   if (!clave) {
-    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`, pedirClave("falta", "orden_luz", datos));
   }
   try {
     const quedan = await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).cambiarLuces(validado.cambio, clave);
@@ -1375,7 +1406,7 @@ export async function cambiarLucesAMano(_previo: EstadoAccionManual | null, dato
         return respuesta(false, `${nada}: la estación no tiene contraseña de actualización. Pónsela en su portal (botón BOOT 3 s) para poder encender las luces a mano.`);
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
-      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`, pedirClaveTras(e, escrita, "orden_luz", datos));
     }
     console.error(e);
     return respuesta(false, `${nada} por un error de la web.`);
