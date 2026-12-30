@@ -266,9 +266,13 @@ export default async function RecetaDeCultivo({ params, searchParams }: Parametr
             {Object.entries(parametrosDeElecciones({ ...elecciones, nombre: plan.nombre })).map(([k, v]) => (
               <input key={k} type="hidden" name={k} value={v} />
             ))}
+            {/* El nombre, fuera del botón: uno largo no cabe en el ancho de un móvil. */}
+            <p className="meta" data-nombre-receta>
+              Se guardará como «{plan.nombre}», con {plan.fases.filter((f) => f.perfil).length === 1 ? "un perfil propio nuevo" : `${plan.fases.filter((f) => f.perfil).length} perfiles propios nuevos`}.
+            </p>
             <p className="fila">
               <Boton type="submit" disabled={plan.errores.length > 0}>
-                Guardar como receta propia «{plan.nombre}»
+                Guardar como receta propia
               </Boton>
               <BotonEnlace href={`${ruta}?${new URLSearchParams(parametrosDeElecciones(elecciones))}`} variante="secundario">
                 Volver a elegir
