@@ -3487,6 +3487,23 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Y si un cambio programado del que manda va a dejar a otro fuera de su límite crítico, se avisa
   desde 5 días antes (`DIAS_AVISO_COMPANERO`) en «Qué toca ahora» y en el calendario. Tests en
   `tests/companeros.test.ts` y `tests/e2e/companeros.e2e.ts`.
+  **¿Puede esta caja con esta especie?** (`src/lib/encaje.ts`, puro; `src/lib/encaje-cajas.ts` lee la
+  base). Con las horas resumidas (`lecturas_hora`) de los últimos 30 días y del mismo mes de hasta tres
+  años atrás, da un veredicto por variable frente al rango ideal y al crítico de cada fase, con su motivo:
+  - «llega»: ha estado dentro el 80 % del tiempo o más, y dentro del crítico el 95 %, en general o en las
+    horas en que la consigna (o el máximo) caía en ese rango; «justo», si se le pedía y solo lo roza;
+  - «no llega»: se le pidió al menos tres días y no pudo, o no puede por construcción: `FRIO_SUELO_C`, el
+    tope de `RANGOS.humedad.objetivo_pct`, y sin aparato de frío no baja de la habitación (lo que midió los
+    días que no tuvo que calentar o, sin haberlo visto, `TEMPERATURA_HABITACION_FRESCA_C`);
+  - «no se sabe»: nunca se le ha pedido, menos de tres días de datos, o la caja no lleva el sensor. Para
+    decir que no baja la humedad hace falta que sus consignas llevaran un máximo.
+
+  No cuentan las horas en pausa o fuera de servicio ni, de cada variable, lo anterior a montar o quitar
+  una salida que la mueve. Sale en «Dónde» del asistente, que ordena las cajas por lo bien que encajan, en
+  su resumen y en la ficha de la especie («En tus cajas»); si no llega, dice qué ayudaría con enlace a la
+  guía de construcción. Nunca impide elegir una caja. Son cuatro consultas para todas las cajas, y se
+  recuerda hasta la hora siguiente. Tests en `tests/encaje.test.ts` y `tests/e2e/encaje.e2e.ts`.
+
   **Traslados.** Un cultivo en curso se puede pasar a otra caja con plazas libres (sección
   «Caja y traslado» de sus Ajustes, que dice si convive con los de cada caja; por ejemplo, si la suya se avería), ahora o con la
   hora real si se movió antes. La tabla `estancias` (migración 21) guarda en qué caja ha
@@ -6146,6 +6163,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/limites-caja.ts` | Los límites críticos que valen ahora en una caja: la fase en curso de cada cultivo casada con la de su especie |
 | `src/lib/companeros.ts`, `src/lib/companeros-caja.ts`, `src/app/componentes/convivencia.tsx` | Compañeros de caja: el cruce de los rangos de sus especies, las consignas propuestas y el aviso antes de un cambio de fase que perjudica a otro |
+| `src/lib/encaje.ts`, `src/lib/encaje-cajas.ts`, `src/app/componentes/encaje-caja.tsx` | Si una caja puede con una especie, por lo que ha conseguido hasta ahora y lo que no puede por construcción |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/latido.ts`, `src/app/sistema/estado-latido.tsx`, `src/lib/parada.ts` | Si es setops lo que se para: el latido saliente y su estado en Sistema, y el aviso al volver tras una parada |
