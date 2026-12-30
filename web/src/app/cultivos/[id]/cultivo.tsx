@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { cultivoConTotales } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import { tieneConQueComparar } from "@/lib/estres-cultivo";
 import { medidasPropias, tieneMedidas, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
 import {
@@ -60,7 +61,7 @@ export async function tituloCultivo(params: ParametrosCultivo["params"], pagina:
  * arriba, con las pestañas; ← y → pasan de una a otra). Qué secciones hay y en qué subpágina
  * lo dice `src/lib/secciones-cultivo.ts`; el contenido de cada una está en `secciones/` (un
  * archivo por subpágina, con el mismo `id`), y aquí solo se decide cuáles se pintan.
- * Resumen (el día a día): su foco, cómo va, sus tareas, su ficha (plegada en el móvil) y su caja. Diario: las
+ * Resumen (el día a día): su foco, cómo va, sus tareas, sus horas fuera de rango, su ficha (plegada en el móvil) y su caja. Diario: las
  * anotaciones con sus fotos, de 50 en 50. Fases: los cambios de fase. Rendimiento y clima: su línea de
  * vida, lo cosechado por oleada y el clima por fases. Ajustes: mandar en la caja o
  * trasladarlo, cerrarlo, editar sus datos y borrarlo. Anotar se abre en el panel derecho
@@ -90,6 +91,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     micelio: aplicaModulo(cultivo.tipo, "micelio"),
     traslado: enCurso,
     medidas: tieneMedidas(cultivo.id),
+    // Solo si su especie dice entre qué valores vive.
+    estres: tieneConQueComparar(cultivo),
     // Con cámara en su caja, o con fotos que le hizo.
     timelapse: (enCurso && buscarEstacion(cultivo.estacion_id)?.tiene_camara === true) || resumenDeCultivo(cultivo.id).fotos > 0 || timelapsesDeCultivo(cultivo.id).length > 0,
   };

@@ -593,13 +593,14 @@ export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<Esta
 export function enlaceAGraficas(
   destino:
     | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica; magnitudes?: IdSerie[] }
-    /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
-    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdSerie[]; medidas?: boolean },
+    /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. `zoom`, acercado a ese rato. */
+    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdSerie[]; medidas?: boolean; zoom?: Ventana },
 ): string {
   const base = { ...leerEstado({}), tipo: destino.tipo ?? "lineas" };
   // Las magnitudes, en su orden fijo (como al leerlas de la dirección).
   if (destino.magnitudes?.length) base.magnitudes = ordenarSeries(destino.magnitudes);
   if ("cultivo" in destino && destino.medidas) base.medidas = true;
+  if ("cultivo" in destino && destino.zoom) base.zoom = destino.zoom;
   return enlaceExplorador(
     "cultivo" in destino
       ? destino.desde !== undefined && destino.hasta !== undefined

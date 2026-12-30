@@ -47,6 +47,7 @@ const LISTA_BLANCA: Record<Pieza, Record<string, string>> = {
     "app/componentes/atajos-teclado.tsx": "la chuleta de atajos: dos columnas fijas (tecla y qué hace)",
     "app/componentes/clima-cultivo.tsx": "la versión en texto de la gráfica de clima del cultivo",
     "app/componentes/comparar-cultivos.tsx": "una rejilla de comparación: cultivos en columnas, no filas",
+    "app/componentes/estres-cultivo.tsx": "las horas fuera de rango de un cultivo: una rejilla fija, un renglón por medida y límite, y se imprime en su informe",
     "app/componentes/formularios-inventario.tsx": "un formulario en filas (la compra sugerida, con un campo por fila)",
     "app/componentes/linea-de-vida.tsx": "la versión en texto de la línea de vida (un renglón por día)",
     "app/componentes/mapa-calor.tsx": "el mapa de calor es una rejilla de celdas coloreadas, y su versión en texto",

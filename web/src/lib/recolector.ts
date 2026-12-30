@@ -60,6 +60,7 @@ import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { PARADA_LARGA_MS, anotarFinDeTrabajo, anotarParada, ultimoTrabajo } from "./parada";
 import { MARGEN_CONDENSACION_FRIO_C, riesgoCondensacion } from "./psicrometria";
 import { funcionesDe, instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
+import { anotarResumenCorte, ultimaAntesDelCorte } from "./resumen-corte";
 import {
   actividadDe,
   agregarHoras,
@@ -406,6 +407,11 @@ export class Recolector {
    * anotar una reconexión: un relleno que falla no se repite hasta la siguiente.
    */
   private readonly rellenoIntentado = new Set<number>();
+  /**
+   * La última lectura de antes del corte (s Unix) que se vio al volver, para resumirlo al acabar el
+   * relleno (src/lib/resumen-corte.ts); `null`, no hubo corte largo. Se vacía con `rellenoIntentado`.
+   */
+  private readonly cortes = new Map<number, number | null>();
   /** Rellenos en marcha, en segundo plano: uno por estación como mucho. */
   private readonly rellenos = new Map<number, Promise<ResultadoRelleno | null>>();
   /**
@@ -511,6 +517,7 @@ export class Recolector {
       this.seguimientos.clear();
       // El otro proceso pudo caerse dejando un hueco: se vuelve a mirar el historial.
       this.rellenoIntentado.clear();
+      this.cortes.clear();
       // El otro proceso pudo anotar arranques: se vuelve a mirar el registro.
       this.arranquesLeidos.clear();
       this.alertas?.olvidarPendientes();
@@ -859,11 +866,18 @@ export class Recolector {
     estado: EstadoEstacion,
   ): void {
     const id = estacion.id;
+    if (this.rellenoIntentado.has(id) || !this.escribe()) return;
+    // Lo que faltaba se mira ya, en el primer sondeo: en el siguiente habrá otra lectura delante.
+    const vuelta_s = Math.floor(this.ahora() / 1000);
+    if (!this.cortes.has(id)) this.cortes.set(id, this.antesDelCorte(estacion, vuelta_s));
     // Sin capacidades leídas aún no se sabe si tiene historial: se decide en otro sondeo.
-    if (this.rellenoIntentado.has(id) || capacidades === null || !this.escribe()) return;
-    if (this.rellenos.has(id)) return;
+    if (capacidades === null || this.rellenos.has(id)) return;
     this.rellenoIntentado.add(id);
-    if (!capacidades.includes(CAPACIDADES.historial)) return;
+    const previa_s = this.cortes.get(id) ?? null;
+    const resumir = (r: ResultadoRelleno | null) => {
+      if (previa_s !== null) this.resumirCorte(estacion, previa_s, vuelta_s, estado, r);
+    };
+    if (!capacidades.includes(CAPACIDADES.historial)) return resumir(null);
     const relleno = rellenarConHistorial(id, cliente, {
       uptime_s: estado.uptime_s,
       visto_s: this.ahora() / 1000,
@@ -885,10 +899,33 @@ export class Recolector {
         );
         return null;
       })
+      .then((r) => {
+        resumir(r);
+        return r;
+      })
       .finally(() => {
         if (this.rellenos.get(id) === relleno) this.rellenos.delete(id);
       });
     this.rellenos.set(id, relleno);
+  }
+
+  private antesDelCorte(estacion: Estacion, vuelta_s: number): number | null {
+    try {
+      return ultimaAntesDelCorte(estacion.id, vuelta_s, this.db());
+    } catch (e) {
+      console.warn(`[setops] ${estacion.nombre}: no se ha podido mirar si hubo un corte: ${(e as Error).message}`);
+      return null;
+    }
+  }
+
+  /** Anota el resumen de un corte largo, con lo que se haya podido recuperar. Nunca rompe el sondeo. */
+  private resumirCorte(estacion: Estacion, previa_s: number, vuelta_s: number, estado: EstadoEstacion, relleno: ResultadoRelleno | null): void {
+    if (!this.escribe()) return;
+    try {
+      anotarResumenCorte(estacion.id, { previa_s, vuelta_s, estado, recuperados_min: relleno?.minutos ?? 0 }, this.zona(), this.db());
+    } catch (e) {
+      console.warn(`[setops] ${estacion.nombre}: no se ha podido resumir el corte: ${(e as Error).message}`);
+    }
   }
 
   /** Espera a que acaben los rellenos del histórico que haya en marcha (para tests y scripts). */
@@ -965,6 +1002,7 @@ export class Recolector {
       const sin_respuesta_s = Math.round((ahora - sinRespuestaDesde) / 1000);
       // Lo que pasó mientras no respondía quizá lo tenga la estación en su historial.
       this.rellenoIntentado.delete(estacionId);
+      this.cortes.delete(estacionId);
       this.anotar(estacionId, {
         tipo: "reconexion",
         gravedad: "info",

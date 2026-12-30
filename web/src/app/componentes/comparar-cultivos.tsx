@@ -15,6 +15,8 @@ import { textoCoste } from "@/lib/inventario-formato";
 import { conCo2 } from "@/lib/co2-historico";
 import { textoReparto, textoTotales } from "@/lib/cosecha";
 import { cifraMedida, textoRitmo, valorConUnidad, type MedidaComparada } from "@/lib/medidas-cultivo";
+import { MAGNITUDES_LIMITE } from "@/lib/limites-especie";
+import { REGISTRO_MAGNITUDES } from "@/lib/magnitudes";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
 import {
@@ -31,6 +33,7 @@ import {
   type PuntoLectura,
 } from "@/lib/grafica";
 import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "./clima-cultivo";
+import { TextoFueraDeRango } from "./estres-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeY, EjeX, LineaBase, Leyenda, MuestraColor, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
@@ -168,6 +171,23 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("VPD medio", (c) =>
               c.clima.vpd_medio_kPa === null ? SIN_DATO : `${numero(c.clima.vpd_medio_kPa, 2)} kPa`,
             )}
+            {/* Frente a lo que admite cada especie, solo las medidas de las que alguna dice límites. */}
+            {MAGNITUDES_LIMITE.flatMap((m) =>
+              (["critico", "ideal"] as const).map((nivel) =>
+                cultivos.some((c) => c.estres.total.some((v) => v.magnitud === m && v[nivel])) ? (
+                  <tr key={`${m}-${nivel}`} data-fila-estres={`${m}-${nivel}`}>
+                    <th scope="row">
+                      {REGISTRO_MAGNITUDES[m].corto} fuera del {nivel === "critico" ? "crítico" : "ideal"}
+                    </th>
+                    {cultivos.map((c) => (
+                      <td key={c.cultivo.id}>
+                        <TextoFueraDeRango estres={c.estres} magnitud={m} nivel={nivel} />
+                      </td>
+                    ))}
+                  </tr>
+                ) : null,
+              ),
+            )}
             {fila("Cobertura de datos", (c) =>
               c.clima.cobertura_pct === null ? SIN_DATO : `${numero(c.clima.cobertura_pct, 0)} %`,
             )}
@@ -198,6 +218,11 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
           </tbody>
         </table>
       </div>
+      {cultivos.some((c) => c.estres.aproximado) ? (
+        <p className="ayuda-seccion nota-clima" data-ayuda-seccion data-estres-aproximado>
+          Parte de las horas fuera del ideal y del crítico sale de los resúmenes por hora: es aproximada.
+        </p>
+      ) : null}
       {recortado ? (
         <p className="ayuda-seccion nota-clima" data-ayuda-seccion>
           Las lecturas por minuto de parte de algún cultivo ya se han borrado (retención del histórico): ahí las medias y

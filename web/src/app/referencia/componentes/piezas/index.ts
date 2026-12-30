@@ -54,6 +54,7 @@ import { CatalogoLuzDiaria } from "./luz-diaria";
 import { CatalogoCiclo } from "./ciclo";
 import { CatalogoAclimatacion } from "./aclimatacion";
 import { CatalogoConvivencia } from "./convivencia";
+import { CatalogoEstresCultivo } from "./horas-fuera-de-rango";
 import { CatalogoGenealogia } from "./genealogia";
 import { CatalogoEtiquetas } from "./etiquetas";
 import { CatalogoGaleria } from "./galeria";
@@ -113,6 +114,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   ciclo: CatalogoCiclo,
   aclimatacion: CatalogoAclimatacion,
   convivencia: CatalogoConvivencia,
+  "horas-fuera-de-rango": CatalogoEstresCultivo,
   genealogia: CatalogoGenealogia,
   etiquetas: CatalogoEtiquetas,
   galeria: CatalogoGaleria,

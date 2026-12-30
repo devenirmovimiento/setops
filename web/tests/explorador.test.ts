@@ -248,6 +248,10 @@ describe("estado en la dirección", () => {
     expect(enlaceAGraficas({ estaciones: [3], rango: "7d" })).toBe("/graficas?e=3&m=humedad,temperatura,co2&r=7d");
     expect(enlaceAGraficas({ estaciones: [3] })).toBe("/graficas?e=3&m=humedad,temperatura,co2");
     expect(enlaceAGraficas({ cultivo: 5 })).toBe("/graficas?c=5&m=humedad,temperatura,co2");
+    // Un rato suyo: su tramo de días y acercado a él.
+    const deUnRato = enlaceAGraficas({ cultivo: 5, magnitudes: ["temperatura"], desde: "2026-12-01", hasta: "2026-12-02", zoom: { desde_s: 100, hasta_s: 200 } });
+    const parametros = Object.fromEntries(new URL(deUnRato, "http://x").searchParams);
+    expect(leerEstado(parametros)).toMatchObject({ cultivo: 5, magnitudes: ["temperatura"], desde: "2026-12-01", hasta: "2026-12-02", zoom: { desde_s: 100, hasta_s: 200 } });
   });
 
   it("leerZoom pide dos instantes en orden", () => {
