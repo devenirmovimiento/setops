@@ -12,6 +12,7 @@ import { reglasCalladas } from "@/lib/alertas-calladas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import { estadoAclimatacion } from "@/lib/aclimatacion";
 import { estadoCiclo } from "@/lib/ciclo";
 import { formatoFecha } from "@/lib/fechas";
 import { composicionVista, leerPiezas, sincronizarConPlaca } from "@/lib/composicion";
@@ -122,6 +123,8 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     zona,
     // Ciclo día y noche de la caja, si el perfil en vigor lo tiene (src/lib/ciclo.ts).
     ciclo: estadoCiclo(estacion.id, hasta_s, zona),
+    // Si la caja está pasando poco a poco a un perfil (src/lib/aclimatacion.ts), por dónde va.
+    aclimatacion: estadoAclimatacion(estacion.id, hasta_s, zona),
     cultivos,
     cultivo: cultivos[0] ?? null,
     lineas: new Map(cultivos.map((c) => [c.id, lineaDeTiempo(listarProgramaciones(c.id), hasta_s, zona)])),

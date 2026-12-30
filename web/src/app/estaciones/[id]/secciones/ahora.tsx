@@ -28,6 +28,7 @@ import { enlaceCon } from "@/lib/vista";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { Avisos } from "../../../componentes/avisos";
 import { BotonEnlace } from "../../../componentes/boton";
+import { Aclimatacion } from "../../../componentes/aclimatacion";
 import { CicloDiaNoche, textoConsignas } from "../../../componentes/ciclo-dia-noche";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
@@ -348,6 +349,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
         </Tarjeta>
       ) : null}
 
+      {ctx.aclimatacion ? <Aclimatacion aclimatacion={ctx.aclimatacion} zona={zona} ahora_s={hasta_s} /> : null}
       {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} /> : null}
 
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva

@@ -47,6 +47,9 @@ export interface FaseEscrita {
   tareas?: TareaEscrita[];
   /** «si» si la fase se pasa fuera de la caja. */
   fuera?: string;
+  /** Días en los que se aclimata al entrar (vacío o 0, de golpe) y cada cuántas horas hay un paso. */
+  aclimatar_dias?: string;
+  aclimatar_cada_h?: string;
 }
 
 /**
@@ -114,6 +117,8 @@ function leerValores(datos: FormData): ValoresReceta {
       dias: texto(datos, `fase_dias_${i}`).trim(),
       tareas,
       fuera: texto(datos, `fase_fuera_${i}`),
+      aclimatar_dias: texto(datos, `fase_aclimatar_dias_${i}`).trim(),
+      aclimatar_cada_h: texto(datos, `fase_aclimatar_cada_h_${i}`).trim(),
     });
   }
   const transiciones: TransicionEscrita[] = [];
@@ -180,6 +185,10 @@ function aDatos(v: ValoresReceta): DatosReceta {
       perfil: f.perfil,
       dias: f.dias === "" ? null : entero(f.dias),
       ...(f.fuera === "si" ? { fuera: true } : {}),
+      // Lo que no sea un número de días o de horas que valga lo rechaza `validarReceta`.
+      ...(f.aclimatar_dias && f.aclimatar_dias !== "0"
+        ? { aclimatar_dias: entero(f.aclimatar_dias), ...(f.aclimatar_cada_h ? { aclimatar_cada_h: entero(f.aclimatar_cada_h) } : {}) }
+        : {}),
       tareas: (f.tareas ?? [])
         .filter((t) => t.titulo.trim())
         .map((t) => ({

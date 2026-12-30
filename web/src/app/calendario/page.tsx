@@ -150,14 +150,16 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const { modo, fecha_s, filtro } = peticion;
   const { desde_s, hasta_s } = periodoCalendario(modo, fecha_s, zona);
   const eventos = eventosCalendario(desde_s, hasta_s, { zona, ahora_s, filtro });
-  const tramos = eventos.filter((e) => e.clase === "tramo_fase");
+  // Lo que dura varios días y va de fondo, como barra: las fases y los días de una aclimatación.
+  const esTramo = (e: EventoCalendario) => e.clase === "tramo_fase" || e.clase === "aclimatacion";
+  const tramos = eventos.filter(esTramo);
   const dias = diasEntre(desde_s, hasta_s, zona);
   const corta = formatoFecha("corta", zona);
   const fechaCorta = (d: number) => corta.format(new Date(d * 1000));
   // Lo de un día. La oleada estimada es un hito: se pone en el primer día de su rango que se
   // ve, y el rango va en su detalle.
   const puntuales: Punto[] = eventos
-    .filter((e) => e.clase !== "tramo_fase")
+    .filter((e) => !esTramo(e))
     .map((e) => {
       if (e.clase !== "oleada" || e.dia_s === e.hasta_dia_s) return e;
       const dia = Math.max(e.dia_s, dias[0] ?? e.dia_s);
@@ -300,7 +302,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         >
           <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
           <Link href={t.href}>
-            <span className="solo-lector">Fase: </span>
+            {t.clase === "aclimatacion" ? null : <span className="solo-lector">Fase: </span>}
             {t.titulo}
           </Link>{" "}
           <span className="cal-tramo-fechas meta">{textoTramo(t)}</span>
@@ -514,7 +516,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                           >
                             <Link href={t.href} title={`${t.titulo}, ${textoTramo(t)}. ${t.detalle}`}>
                               <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
-                              <span className="solo-lector">Fase: </span>
+                              {t.clase === "aclimatacion" ? null : <span className="solo-lector">Fase: </span>}
                               <span className="cal-fase-texto">{t.titulo}</span>
                               <span className="solo-lector">{`, ${textoTramo(t)}. ${t.detalle}`}</span>
                             </Link>

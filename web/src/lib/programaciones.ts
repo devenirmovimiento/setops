@@ -38,12 +38,16 @@
 // - Si el perfil tiene variante de noche activada (src/lib/ciclo.ts), se aplica la del tramo
 //   en que cae el cambio (a media noche, la de noche) y queda apuntado el ciclo de la caja.
 //   Después, cada vuelta pone el tramo que toque en las cajas con ciclo (`revisarCiclos`).
+// - Si el cambio pide aclimatar (`aclimatar_dias`, de la fase de la receta o de «Aplicar poco a
+//   poco»), no se pone el perfil entero sino su primer paso, y queda abierta la aclimatación de la
+//   caja (src/lib/aclimatacion.ts): cada vuelta pone el paso que toque (`revisarAclimataciones`).
+//   Un cambio de fase sin ella cierra la que hubiera y se aplica entero, como siempre.
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { avisoSinVpd, cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, FuncionesEstacion } from "./api-estacion/tipos";
-import { mensajeDeDetalle } from "./consignas-formulario";
+import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import {
   cicloEnPlaca,
   fijarCiclo,
@@ -54,6 +58,17 @@ import {
   NOMBRE_TRAMO,
   type ResultadoCiclos,
 } from "./ciclo";
+import {
+  abrirAclimatacion,
+  brillosDeCaja,
+  cerrarAclimatacionPorCambio,
+  necesitaBrillos,
+  origenDeCaja,
+  revisarAclimataciones,
+  textoValores,
+  type ResultadoAclimataciones,
+} from "./aclimatacion";
+import { HORAS_DE_FABRICA, MENSAJE_PLAN_INVALIDO, leerPlan, pasosDe, perfilDelPaso, textoPaso, textoPlan, type PlanAclimatacion } from "./aclimatacion-pasos";
 import { anotar, buscarCultivo, sacarDeLaCaja, volverALaCaja } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCultivo } from "./en-vivo-servidor";
@@ -115,6 +130,16 @@ export interface Programacion {
   fuera: number;
   /** Segundos Unix en que se canceló desde la web y pasó a la papelera (src/lib/papelera.ts); `null` si no. */
   borrada_en: number | null;
+  /** Días en los que se pone el perfil poco a poco (src/lib/aclimatacion.ts); 0, de golpe. */
+  aclimatar_dias: number;
+  /** Con aclimatación, cada cuántas horas hay un paso. */
+  aclimatar_cada_h: number;
+}
+
+/** El plan de aclimatación de un cambio de fase, o `null` si se aplica de golpe (o solo tendría un paso). */
+export function planDeProgramacion(p: Pick<Programacion, "aclimatar_dias" | "aclimatar_cada_h">): PlanAclimatacion | null {
+  const plan = leerPlan(p.aclimatar_dias, p.aclimatar_cada_h) ?? null;
+  return plan && pasosDe(plan) > 1 ? plan : null;
 }
 
 export class ProgramacionInvalida extends Error {
@@ -141,6 +166,8 @@ export function programar(
     perfil: string;
     cuando: number;
     fase?: { nombre: string; dias: number | null; nodo?: number | null; vuelta?: number; receta?: string | null; fuera?: boolean };
+    /** Poner el perfil poco a poco (src/lib/aclimatacion.ts); sin él o `null`, de golpe. */
+    aclimatar?: PlanAclimatacion | null;
   },
   ahora_s: number = ahoraReal(),
   db: DatabaseSync = dbCompartida(),
@@ -153,10 +180,13 @@ export function programar(
   if (!Number.isFinite(datos.cuando)) throw new ProgramacionInvalida("Falta la fecha y hora o no es válida.");
   const cuando = Math.floor(datos.cuando);
   if (cuando < ahora_s - HOLGURA_PASADO_S) throw new ProgramacionInvalida("La fecha y hora ya ha pasado.");
+  // Una fase que se pasa fuera de la caja no aplica ningún perfil: no hay nada que aclimatar.
+  const aclimatar = datos.fase?.fuera ? null : (datos.aclimatar ?? null);
+  if (aclimatar && leerPlan(aclimatar.dias, aclimatar.cada_h) == null) throw new ProgramacionInvalida(MENSAJE_PLAN_INVALIDO);
   const r = db
     .prepare(
-      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias, nodo, vuelta, receta, fuera)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias, nodo, vuelta, receta, fuera, aclimatar_dias, aclimatar_cada_h)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       cultivoId,
@@ -171,6 +201,8 @@ export function programar(
       datos.fase ? (datos.fase.vuelta ?? 1) : null,
       datos.fase ? (datos.fase.receta ?? cultivo.receta ?? null) : null,
       datos.fase?.fuera ? 1 : 0,
+      aclimatar?.dias ?? 0,
+      aclimatar?.cada_h ?? HORAS_DE_FABRICA,
     );
   avisarCultivo("fase", cultivoId, db);
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
@@ -272,6 +304,8 @@ export class Planificador {
   private enMarcha: Promise<ResultadoVuelta> | null = null;
   /** Lo que hizo el ciclo día y noche en la última vuelta (src/lib/ciclo.ts). */
   ultimosCiclos: ResultadoCiclos | null = null;
+  /** Lo que hizo la aclimatación en la última vuelta (src/lib/aclimatacion.ts). */
+  ultimasAclimataciones: ResultadoAclimataciones | null = null;
 
   constructor(private readonly opciones: OpcionesPlanificador = {}) {
     this.db = () => opciones.db ?? dbCompartida();
@@ -317,7 +351,21 @@ export class Planificador {
         console.error(`[setops] Fallo al tratar la programación ${p.id}: ${(e as Error).message}`);
       }
     }
-    // Después de los cambios de fase, el tramo de día o de noche de cada caja con ciclo.
+    // Después de los cambios de fase, el paso que toque en cada caja que se aclimata…
+    try {
+      this.ultimasAclimataciones = await revisarAclimataciones({
+        db,
+        ahora: this.ahora(),
+        zona: this.opciones.zona,
+        fetch: this.opciones.fetch,
+        timeoutMs: this.opciones.timeoutMs ?? TIMEOUT_PLANIFICADOR_MS,
+        alAplicar: this.opciones.alAplicar,
+        alPonerLuz: this.opciones.alPonerLuz,
+      });
+    } catch (e) {
+      console.error(`[setops] Fallo en la aclimatación: ${(e as Error).message}`);
+    }
+    // … y el tramo de día o de noche de cada caja con ciclo.
     try {
       this.ultimosCiclos = await revisarCiclos({
         db,
@@ -474,7 +522,7 @@ export class Planificador {
     // Solo los grupos del perfil: nunca tiempos_maximos. Con ciclo día y noche, los del
     // tramo en que cae el cambio.
     const tramo = tramoDelPerfil(perfil, ahora, this.opciones.zona ?? zonaHoraria());
-    const delPerfil: ConsignasParciales = consignasDelTramo(perfil, tramo?.tramo ?? "dia");
+    const plan = planDeProgramacion(p);
     try {
       // Con la misma base que el resto de la vuelta (el token de la estación está en ella).
       const cliente = clienteDe(
@@ -483,7 +531,16 @@ export class Planificador {
         db,
       );
       const actuales = await cliente.consignas();
-      const planLuz = await prepararLuz(estacion, cliente, perfil);
+      // Con aclimatación no se pone el perfil entero sino su primer paso: `puesto`.
+      let partida: ReturnType<typeof origenDeCaja> | null = null;
+      let puesto = perfil;
+      if (plan) {
+        const brillos = necesitaBrillos(estacion, perfil) ? brillosDeCaja(await cliente.funciones()) : null;
+        partida = origenDeCaja(estacion.id, cultivo.id, actuales, brillos, ahora, db);
+        puesto = perfilDelPaso(partida.origen, perfil, 1, pasosDe(plan));
+      }
+      const delPerfil: ConsignasParciales = consignasDelTramo(puesto, tramo?.tramo ?? "dia");
+      const planLuz = await prepararLuz(estacion, cliente, puesto);
       const planRiego = await prepararRiego(estacion.id, cliente, perfil);
       const ponerExtras = async () => {
         const luz = planLuz && (await planLuz.aplicar({ ahora_s: this.ahora(), db }));
@@ -497,17 +554,17 @@ export class Planificador {
       if (cicloEnPlaca(estacion)) {
         // El horario lo lleva la placa (capacidad `ciclo`): se le dejan las consignas de día
         // del perfil y su ciclo (o apagado, si el perfil no tiene variante de noche).
-        const plan = await prepararPerfilEnPlaca(cliente, perfil);
-        if (!plan.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${plan.detalles.map(mensajeDeDetalle).join("; ")})`);
+        const enPlaca = await prepararPerfilEnPlaca(cliente, puesto);
+        if (!enPlaca.ok) throw new FalloDefinitivo(`la estación no admite ${plan ? "el primer paso del perfil" : "el perfil"} (${enPlaca.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
         extras = await ponerExtras();
-        await plan.aplicar();
-        nuevas = tramo?.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
+        await enPlaca.aplicar();
+        nuevas = tramo?.tramo === "noche" && enPlaca.noche ? enPlaca.noche : enPlaca.dia;
       } else {
         const cambio = cambioParaCaja(actuales, delPerfil);
         const previa = combinarYValidar(actuales, cambio);
-        if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
+        if (!previa.ok) throw new FalloDefinitivo(`la estación no admite ${plan ? "el primer paso del perfil" : "el perfil"} (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
         extras = await ponerExtras();
@@ -526,12 +583,22 @@ export class Planificador {
         .join(" ");
       if (!cambiarEstado(p.id, "aplicada", avisoExtras, momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
+      if (plan && partida) {
+        abrirAclimatacion(
+          { estacionId: estacion.id, cultivoId: cultivo.id, destino: perfil, plan, origen: partida.origen, origenNombre: partida.nombre, tramo, enPlaca: cicloEnPlaca(estacion) },
+          momento,
+          db,
+        );
+      } else {
+        cerrarAclimatacionPorCambio(estacion.id, momento, db);
+      }
       fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
+      const pocoAPoco = plan ? `, poco a poco: ${textoPlan(plan)} (${textoPaso(plan, 1)}: ${textoValores(delPerfil as ConsignasPerfil)})` : "";
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
       const conTramo = tramo ? `, con las consignas de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : "";
       anotar(
         cultivo.id,
-        { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado)`, ts: momento },
+        { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado${plan ? `, aclimatando ${textoPlan(plan)}` : ""})`, ts: momento },
         db,
       );
       anotarEvento(
@@ -539,13 +606,14 @@ export class Planificador {
         {
           tipo: "fase_programada",
           gravedad: luz?.estado === "rechazada" || riego?.estado === "rechazado" ? "aviso" : "info",
-          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}${avisoExtras ? `. ${avisoExtras}` : ""}`,
+          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${pocoAPoco}${conTramo}${retraso}${avisoExtras ? `. ${avisoExtras}` : ""}`,
           datos: {
             programacion: p.id,
             cultivo: cultivo.id,
             perfil: perfil.id,
             cuando: p.cuando,
             ...(tramo ? { tramo: tramo.tramo } : {}),
+            ...(plan ? { aclimatar_dias: plan.dias, aclimatar_cada_h: plan.cada_h, paso: 1, pasos: pasosDe(plan) } : {}),
             ...(luz ? { luz: luz.estado } : {}),
             ...(riego ? { riego: riego.estado } : {}),
             ...cambiosDeConsignas(actuales, nuevas),

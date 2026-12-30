@@ -63,7 +63,7 @@ export const FORMATO_ARCHIVO_RECETA = "setops-receta";
  * 3, la `clase` de cada fase (src/lib/clase-fase.ts); la 4, el horario de luz de su perfil
  * (`luz`), que sirve para avisar si el de aquí es otro, no para cambiarlo; la 5, las salidas
  * por fecha (`condicion: "fecha"` con su `fecha`, día y mes) y las fases que se pasan fuera de
- * la caja (`fuera`). Las anteriores se
+ * la caja (`fuera`), y la aclimatación de una fase (`aclimatar_dias` y `aclimatar_cada_h`, src/lib/aclimatacion.ts). Las anteriores se
  * siguen leyendo: la 1 entra como receta de setas, y la clase de las fases de la 1 y la 2 se deduce por su nombre
  * (`deducirClaseAntigua`). Un archivo de otra versión no se importa.
  */
@@ -96,6 +96,9 @@ export interface FaseArchivo {
   tareas: PlantillaTarea[];
   /** Si la fase se pasa fuera de la caja (desde la versión 5). */
   fuera: boolean;
+  /** Días en los que se aclimata al entrar en la fase y cada cuántas horas hay un paso (desde la versión 5); sin ellos, de golpe. */
+  aclimatar_dias?: number;
+  aclimatar_cada_h?: number;
 }
 
 export interface ArchivoReceta {
@@ -143,6 +146,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
       dias: f.dias,
       tareas: (f.tareas ?? []).map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
       fuera: f.fuera === true,
+      ...(f.aclimatar_dias ? { aclimatar_dias: f.aclimatar_dias, ...(f.aclimatar_cada_h ? { aclimatar_cada_h: f.aclimatar_cada_h } : {}) } : {}),
     })),
     transiciones: receta.transiciones.map((t) => ({
       desde: t.desde,
@@ -325,7 +329,17 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     if (f.fuera !== undefined && f.fuera !== null && typeof f.fuera !== "boolean") {
       throw new RecetaInvalida(`En el archivo, «fuera» de ${donde} tiene que ser verdadero o falso.`);
     }
-    return { nombre, clase, perfil: local.id, dias: numeroOpcional(f, "dias", donde) ?? null, tareas, ...(f.fuera === true ? { fuera: true } : {}) };
+    const aclimatar_dias = numeroOpcional(f, "aclimatar_dias", donde);
+    const aclimatar_cada_h = numeroOpcional(f, "aclimatar_cada_h", donde);
+    return {
+      nombre,
+      clase,
+      perfil: local.id,
+      dias: numeroOpcional(f, "dias", donde) ?? null,
+      tareas,
+      ...(f.fuera === true ? { fuera: true } : {}),
+      ...(aclimatar_dias ? { aclimatar_dias, ...(aclimatar_cada_h ? { aclimatar_cada_h } : {}) } : {}),
+    };
   });
 
   const transiciones = lista(crudo, "transiciones", "la receta", MAXIMO_FASES * MAXIMO_SALIDAS).map((t, k) => {

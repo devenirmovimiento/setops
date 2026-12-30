@@ -53,6 +53,7 @@ export const SECCIONES_CATALOGO = [
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
   { id: "ciclo", titulo: "Ciclo día y noche" },
+  { id: "aclimatacion", titulo: "Aclimatación" },
   { id: "genealogia", titulo: "Genealogía de un cultivo" },
   { id: "etiquetas", titulo: "Etiquetas con QR" },
   { id: "galeria", titulo: "Galería y comparación de fotos" },

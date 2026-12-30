@@ -10,6 +10,16 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Aclimatación: pasar de un perfil a otro poco a poco, en varios días.** Una fase de receta puede llevar
+  «Aclimatar en N días» (hasta 21), y al programar un perfil a mano en un cultivo está «Aplicar poco a poco». En vez de
+  saltar de golpe, la web pone consignas intermedias por pasos, uno al día o cada 12, 8, 6 o 4 horas: humedad (objetivo,
+  banda y máxima), temperatura, CO₂ máximo y brillo de cada tipo de luz, de día y de noche. Los horarios, el riego y lo
+  que es sí o no cambian al empezar. Cada paso se valida entero con las reglas de las consignas de esa caja. Va por
+  estado: tras una parada de la web se pone directamente el paso de ese día, un cambio a mano se respeta hasta el paso
+  siguiente (y se avisa), y en pausa o fuera de servicio no se escribe. La estación y el cultivo dicen «Aclimatando: día
+  3 de 7» con las consignas de hoy y las del final, y se puede saltar al final o parar; el calendario marca sus días y
+  hay un evento por paso. Con la web parada la caja sigue regulando, segura, con el último paso que recibió. No toca el
+  firmware. Migración 74, que se aplica sola.
 - (firmware 0.47.0 y web) **Regular la humedad por VPD, no solo por humedad relativa.** Modo opcional de la humedad
   (`humedad.modo: "vpd"` con `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`): la placa traduce en cada ciclo el VPD
   pedido a una humedad relativa con la temperatura del SHT45 y regula con ella y con la banda de siempre. Con 0,8 kPa,

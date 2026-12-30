@@ -1857,6 +1857,50 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN noche_hr_vpd_kpa REAL;
     `,
   },
+  {
+    id: 74,
+    nombre: "aclimatación: pasar de un perfil a otro poco a poco",
+    sql: `
+      -- Una fase de receta, y un cambio de fase programado (también a mano), pueden pedir que su
+      -- perfil se ponga poco a poco (src/lib/aclimatacion.ts): en aclimatar_dias días (0, de
+      -- golpe, como siempre) y con un paso cada aclimatar_cada_h horas.
+      ALTER TABLE receta_fases ADD COLUMN aclimatar_dias INTEGER NOT NULL DEFAULT 0 CHECK (aclimatar_dias BETWEEN 0 AND 21);
+      ALTER TABLE receta_fases ADD COLUMN aclimatar_cada_h INTEGER NOT NULL DEFAULT 24 CHECK (aclimatar_cada_h IN (24, 12, 8, 6, 4));
+      ALTER TABLE programaciones ADD COLUMN aclimatar_dias INTEGER NOT NULL DEFAULT 0 CHECK (aclimatar_dias BETWEEN 0 AND 21);
+      ALTER TABLE programaciones ADD COLUMN aclimatar_cada_h INTEGER NOT NULL DEFAULT 24 CHECK (aclimatar_cada_h IN (24, 12, 8, 6, 4));
+      -- La aclimatación de cada caja. La abre el planificador al aplicar el cambio de fase y cada
+      -- vuelta compara el paso que toca con el puesto (por estado, no por evento). origen es lo que
+      -- tenía la caja al empezar, en JSON: de ahí parte cada valor. paso es el último puesto y
+      -- clave, ese paso con el tramo de día o de noche en que se puso; clave_manual, aquel en que
+      -- alguien cambió las consignas a mano (no se pisan hasta el siguiente), y clave_fallo, el que
+      -- la estación no admitió. saltada_en: la persona pidió ir ya al final. Las que acaban se
+      -- quedan, con su fin: son las que enseña el calendario.
+      CREATE TABLE aclimataciones (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        perfil TEXT NOT NULL,
+        perfil_nombre TEXT NOT NULL,
+        origen TEXT NOT NULL,
+        origen_nombre TEXT NOT NULL DEFAULT '',
+        inicio INTEGER NOT NULL,
+        dias INTEGER NOT NULL CHECK (dias BETWEEN 1 AND 21),
+        cada_h INTEGER NOT NULL CHECK (cada_h IN (24, 12, 8, 6, 4)),
+        estado TEXT NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa', 'terminada', 'parada')),
+        paso INTEGER NOT NULL DEFAULT 0,
+        clave TEXT,
+        clave_manual TEXT,
+        clave_fallo TEXT,
+        fallo TEXT,
+        saltada_en INTEGER,
+        fin INTEGER,
+        fin_motivo TEXT NOT NULL DEFAULT '',
+        actualizada_en INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX aclimataciones_activa ON aclimataciones (estacion_id) WHERE estado = 'activa';
+      CREATE INDEX aclimataciones_cultivo ON aclimataciones (cultivo_id, inicio);
+    `,
+  },
 ];
 
 /**
