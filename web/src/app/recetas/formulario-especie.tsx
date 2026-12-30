@@ -193,7 +193,8 @@ function Fase({
           <p className="ayuda">
             La temperatura y la humedad de arriba son lo que la especie prefiere: su rango ideal. Aquí va lo demás que se sepa
             de ella, y lo que la daña (el límite crítico), que no es lo mismo que la consigna del perfil. Deja vacío lo que no
-            sepas. El crítico no puede quedar dentro del ideal.
+            sepas. El crítico no puede quedar dentro del ideal. Si un cultivo en curso pasa de él el tiempo que aguanta, salta
+            una alerta grave.
           </p>
           <div className="campos">
             {IDEALES_DE_LIMITES.flatMap((i) => {

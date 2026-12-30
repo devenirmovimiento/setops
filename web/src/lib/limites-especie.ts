@@ -11,7 +11,7 @@
 // que pueden valer, salen del registro (src/lib/magnitudes.ts).
 //
 // Solo datos y funciones puras: vale en el servidor y en el navegador. Nada de esto cambia lo que
-// hace una caja.
+// hace una caja; pasar del crítico en un cultivo en curso avisa (src/lib/limites-caja.ts).
 
 import { regula } from "./api-estacion/consignas";
 import type { ConsignasPerfil } from "./consignas-formulario";

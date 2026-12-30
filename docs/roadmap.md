@@ -266,7 +266,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 
 - [x] Delicadas 1 — Evaluación: qué le falta a la web y a la caja para servir a cualquier especie de clima delicado
 - [x] Delicadas 2 — Límites por especie: rango ideal y límite crítico de cada variable en cada fase
-- [ ] Delicadas 3 — Alertas graves por límite crítico de la especie, también con el lazo apagado
+- [x] Delicadas 3 — Alertas graves por límite crítico de la especie, también con el lazo apagado
 - [ ] Delicadas 4 — Cultivos permanentes: plantas de colección sin cosecha ni final
 - [ ] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
 - [ ] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
