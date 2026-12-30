@@ -23,6 +23,7 @@ import {
   type IdSeccionEstacion,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
+import { leerLamparas } from "@/lib/dli-datos";
 import { resumenSeccion, type DatosResumenPlaca } from "@/lib/resumen-secciones";
 import { leerConsumo } from "@/lib/actividad-datos";
 import { listarCambios } from "@/lib/composicion";
@@ -144,6 +145,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         cables: esquemaDePlaca(cabezaPlaca)?.esquema.conexiones.length ?? null,
         ultimoCambio_s: listarCambios(estacion.id, 1)[0]?.ts ?? null,
         consumo: leerConsumo(estacion.id),
+        lamparas: Object.keys(leerLamparas(estacion.id)),
         zona,
       }
     : undefined;

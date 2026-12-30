@@ -33,7 +33,7 @@ export interface DatosResumen {
 
 /** Lo de «Placa y composición» que usan sus resúmenes, sacado de `ctx.datosPlaca()` y de la base. */
 export interface DatosResumenPlaca {
-  salidas: readonly Pick<FilaSalida, "id" | "instalada" | "encendida" | "conmutador">[];
+  salidas: readonly Pick<FilaSalida, "id" | "funcion" | "instalada" | "encendida" | "conmutador">[];
   sensores: readonly Pick<FilaSensor, "nombre" | "instalado" | "responde">[];
   /** El estado es de ahora: sin eso, «encendidas» sería de un estado viejo. */
   enVivo: boolean;
@@ -43,6 +43,8 @@ export interface DatosResumenPlaca {
   ultimoCambio_s: number | null;
   /** La potencia apuntada de cada salida (`consumo_salidas`). */
   consumo: Partial<Record<string, { potencia_w: number | null }>>;
+  /** Las luces de las que se ha dicho cuánta luz dan (`luz_lamparas`). */
+  lamparas: readonly string[];
   zona: string;
 }
 
@@ -213,6 +215,13 @@ function resumenConsumo({ placa }: DatosResumen): string {
   return `${con} de ${montadas.length} ${montadas.length === 1 ? "salida" : "salidas"} con potencia`;
 }
 
+function resumenLamparas({ placa }: DatosResumen): string {
+  const luces = placa ? salidasMontadas(placa).filter((s) => s.funcion === "luz") : [];
+  if (!placa || luces.length === 0) return "para estimar la luz diaria (DLI)";
+  const con = luces.filter((s) => placa.lamparas.includes(s.id)).length;
+  return `${con} de ${luces.length} ${luces.length === 1 ? "lámpara" : "lámparas"} con dato`;
+}
+
 const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>> = {
   consignas: resumenConsignas,
   funciones: resumenFunciones,
@@ -233,6 +242,7 @@ const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>>
   cambios: resumenCambios,
   correccion: resumenCorreccion,
   consumo: resumenConsumo,
+  lamparas: resumenLamparas,
 };
 
 /** El resumen de una sección, o `undefined` si no lleva (las que no van en el acordeón). */

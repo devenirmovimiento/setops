@@ -1,5 +1,5 @@
 // El registro de magnitudes: todo lo que la web mide o calcula de una caja (humedad,
-// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz, suelo, pH y EC del agua), una entrada cada una. De aquí
+// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz, suelo, pH y EC del agua, luz diaria), una entrada cada una. De aquí
 // salen las listas del histórico, las gráficas, las tarjetas, las reglas, las alertas de
 // consigna, los CSV, las métricas de Prometheus, /api/v1 y las entidades de Home Assistant: no
 // se vuelven a escribir a mano en esos módulos (tests/magnitudes.test.ts). Cómo se añade una:
@@ -305,6 +305,27 @@ export const REGISTRO_MAGNITUDES = {
     prometheus: { nombre: "setops_ec_us_cm", ayuda: "Conductividad del agua a 25 °C, en µS/cm." },
     homeAssistant: { clave: "conductividad", nombre: "conductividad del agua", clase: "conductivity", enTarjeta: true },
     regla: { nombre: "Conductividad del agua", decimales: 0, margen: 50 },
+    tarjeta: null,
+  },
+  // Luz diaria (src/lib/dli.ts): una estimación por días, del sensor de luz o del horario, así que
+  // no es una lectura en vivo ni va en las integraciones. Sin sensor también la hay.
+  dli: {
+    titulo: "Luz diaria (DLI, estimada)",
+    corto: "Luz diaria (DLI)",
+    unidad: "mol·m⁻²·día⁻¹",
+    decimales: 1,
+    minimoRango: 4,
+    color: null,
+    columna: null,
+    consigna: { tipo: "ninguna" },
+    // Un día de verano a pleno sol ronda los 60.
+    plausible: { minimo: 0, maximo: 100 },
+    sensor: null,
+    csv: { columna: "dli_mol_m2_dia", alFinal: true },
+    api: null,
+    prometheus: null,
+    homeAssistant: null,
+    regla: null,
     tarjeta: null,
   },
 } as const satisfies Record<string, DefinicionMagnitud>;

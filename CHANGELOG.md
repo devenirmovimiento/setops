@@ -10,6 +10,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita.** La web estima la DLI (mol·m⁻²·día⁻¹)
+  de cada caja con luz. Con sensor BH1750, a partir de los lux y de lo que digas de cada lámpara en «Placa y
+  composición», «Luz que da cada lámpara»: lo que marca un medidor PAR a esos lux, o su tipo si es fluorescente, de
+  halogenuros o de sodio (para LED blanco no hay un valor publicado, y con luces rojas o azules los lux engañan: solo vale
+  medirlo). Sin sensor, con las horas encendida y su brillo, solo si pones el PPFD que da al 100 %. Sin nada de eso no
+  enseña ninguna cifra y dice qué falta. Es siempre una estimación: cada día dice si sale del sensor o del horario y si está
+  incompleto. Se ve en «Ahora», en «Cómo va» del cultivo, en el Histórico y en las gráficas, también de los días ya
+  guardados. Una especie propia puede decir por fase la DLI y las horas de luz que pide: la web calcula cuántas horas harían
+  falta con la luz de ahora, sin pasar de 20, y avisa si la DLI queda fuera tres días seguidos
+  (`SETOPS_ALERTA_DLI_DIAS`). Solo informa: no cambia el horario. El CSV del explorador gana la columna
+  `dli_mol_m2_dia` si se pide. La base se actualiza sola al arrancar. Además, el límite crítico de una especie ya no
+  vigila los cultivos que están fuera de la caja.
 - (firmware 0.47.0 y web) **Regular la humedad por VPD, no solo por humedad relativa.** Modo opcional de la humedad
   (`humedad.modo: "vpd"` con `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`): la placa traduce en cada ciclo el VPD
   pedido a una humedad relativa con la temperatura del SHT45 y regula con ella y con la banda de siempre. Con 0,8 kPa,

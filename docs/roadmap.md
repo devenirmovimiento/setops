@@ -271,7 +271,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
 - [x] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
 - [ ] Delicadas 7 — Aclimatación: pasar de un perfil a otro poco a poco, en varios días
-- [ ] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita
+- [x] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita
 - [ ] Delicadas 9 — ¿Puede esta caja con esta especie? Comprobarlo con lo que la caja ha conseguido
 - [ ] Delicadas 10 — Compañeros de caja: qué especies pueden convivir y con qué consignas
 - [ ] Delicadas 11 — Aviso anticipado: decir que una variable se va del límite antes de que llegue

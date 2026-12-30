@@ -105,6 +105,11 @@ export interface PuntoHistorico
    * (`anadirMicelio`, src/lib/micelio-datos.ts). `null` o sin poner: sin dato.
    */
   micelio_ppm_min?: number | null;
+  /**
+   * La luz diaria (DLI) estimada del día del punto (src/lib/dli.ts), igual en todos los suyos. Como la
+   * del micelio, solo si se pide (`anadirDli`, src/lib/dli-datos.ts). `null` o sin poner: sin dato.
+   */
+  dli_mol?: number | null;
 }
 
 /**

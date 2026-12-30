@@ -6,6 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { estacionConMagnitud } from "./co2-historico";
 import { db as dbCompartida } from "./db";
+import { hayDli } from "./dli-datos";
 import {
   IDS_MAGNITUD,
   MAGNITUDES_DE_SALIDA,
@@ -19,6 +20,7 @@ import {
 import { HORA_S, inicioHora, salidasGuardadas, type PuntoHistorico } from "./historico";
 import { REGISTRO_MAGNITUDES, definicion, esClaveMagnitud, type ClaveMagnitud } from "./magnitudes";
 import { recolector } from "./recolector";
+import { zonaHoraria } from "./zona-horaria";
 
 /** Una caja de las que se ven, con los ratos en que cuenta y, si ya se han leído, sus puntos. */
 export interface CajaVista {
@@ -39,14 +41,14 @@ export function esActividadDeSalida(serie: IdSerie): boolean {
   return salidaDeSerie(serie) !== null || MAGNITUDES_DE_SALIDA.includes(serie as IdMagnitud);
 }
 
-/** Las columnas de `lecturas` que hacen falta para tener una serie fija; el micelio va aparte. */
+/** Las columnas de `lecturas` que hacen falta para tener una serie fija; el micelio y la luz diaria van aparte. */
 function columnasDe(serie: IdMagnitud): string[] {
   if (!esClaveMagnitud(serie)) return [`${serie}_on`];
   const { columna } = REGISTRO_MAGNITUDES[serie];
   return columna === null ? ["temperatura_c", "humedad_pct"] : [columna];
 }
 
-const MEDIDAS = IDS_MAGNITUD.filter((m) => m !== "micelio");
+const MEDIDAS = IDS_MAGNITUD.filter((m) => m !== "micelio" && m !== "dli");
 const COLUMNAS = [...new Set(MEDIDAS.flatMap(columnasDe))];
 
 /** Las series con dato en los puntos ya leídos, sin tocar la base. */
@@ -97,6 +99,7 @@ function motivoSinDato(serie: IdSerie, ids: readonly number[], db: DatabaseSync)
       ? `Sin instalar en ${donde}`
       : "Salidas sin actividad guardada en el periodo que se ve";
   }
+  if (serie === "dli") return "Sin ningún día entero con el dato de sus lámparas (se pone en «Placa y composición»)";
   const clave = serie as ClaveMagnitud;
   const { sensor } = definicion(clave);
   return sensor && ids.length > 0 && !ids.some((id) => estacionConMagnitud(id, clave, false, db))
@@ -114,6 +117,10 @@ export function seriesDisponibles(cajas: readonly CajaVista[], salidas: readonly
     for (const m of suyas) hay.add(m);
   }
   if (!hay.has("micelio") && hayMicelio(cajas, db)) hay.add("micelio");
+  if (!hay.has("dli")) {
+    const [zona, ahora_s] = [zonaHoraria(), Math.floor(Date.now() / 1000)];
+    if (cajas.some((c) => c.tramos.some((t) => hayDli(c.id, t.desde_s, t.hasta_s, zona, ahora_s, db)))) hay.add("dli");
+  }
   const ids = cajas.map((c) => c.id);
   return {
     conDato: candidatas.filter((m) => hay.has(m)),

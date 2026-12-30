@@ -50,6 +50,10 @@ export interface FaseEspecie {
   vpd?: Rango | null;
   /** CO₂ ideal, en ppm. */
   co2?: Rango | null;
+  /** Luz diaria (DLI) que pide, en mol·m⁻²·día⁻¹. */
+  dli?: Rango | null;
+  /** Horas de luz al día que pide. */
+  horas_luz?: Rango | null;
   /** Lo que la daña, por magnitud: el mínimo, el máximo y los minutos que aguanta fuera. */
   criticos?: Partial<Record<MagnitudLimite, Critico>>;
   /** De dónde salen esas cifras. */

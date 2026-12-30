@@ -5,14 +5,15 @@
 // Exportar (`archivoDeEspecies`): `formato`, `version` y, por especie, lo que se escribe en su
 // formulario, con el nombre de cada perfil sugerido (el id de uno propio no vale en otra base).
 // La versión 2 añade a cada fase sus límites (src/lib/limites-especie.ts): `temperatura_noche`,
-// `vpd`, `co2`, `criticos` y `fuente`, todos opcionales. Un archivo solo dice ser de la 2 si alguna
-// fase los lleva: los demás siguen siendo de la 1 y los lee también una web anterior, que a uno de
-// la 2 le diría que se actualice en vez de perder los límites sin avisar.
+// `vpd`, `co2`, `criticos` y `fuente`, todos opcionales; la 3, la luz diaria y las horas de luz (`dli`
+// y `horas_luz`). Un archivo dice ser de la versión más baja que tiene todo lo que lleva: así lo lee
+// también una web anterior que lo entienda, y a la que no le dice que se actualice en vez de perder
+// los límites sin avisar.
 // Lo descarga `GET /especies/especies.json` (todas las propias, o las de `?especie=<número>`,
 // que se puede repetir).
 //
 // Importar (`importarEspecies`): el archivo viene de fuera, así que no se da nada por bueno:
-// tamaño, JSON, formato y versión (la 1 y la 2); después se copian solo los campos conocidos, con su tipo, y
+// tamaño, JSON, formato y versión (de la 1 a la 3); después se copian solo los campos conocidos, con su tipo, y
 // cada especie pasa por la misma validación que una escrita a mano (`guardarEspecie`). O se
 // guardan todas o ninguna. Una que ya está con el mismo contenido se omite; si el nombre está
 // cogido por otra distinta (también de serie), entra como «… (copia)».
@@ -40,8 +41,10 @@ import { TIPOS_CULTIVO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_ESPECIES = "setops-especies";
-/** Versión del formato con límites por fase. Se leen esta y la 1; un archivo de otra no se importa. */
-export const VERSION_ARCHIVO_ESPECIES = 2;
+/** Versión del formato con la luz diaria por fase. Se leen esta y las anteriores; un archivo de otra no se importa. */
+export const VERSION_ARCHIVO_ESPECIES = 3;
+/** La de los archivos con límites y sin luz diaria. */
+export const VERSION_ARCHIVO_ESPECIES_SIN_LUZ = 2;
 /** La de los archivos sin límites: la que entiende también una web anterior a ellos. */
 export const VERSION_ARCHIVO_ESPECIES_SIN_LIMITES = 1;
 export const MAXIMO_ESPECIES_ARCHIVO = 200;
@@ -70,15 +73,24 @@ export interface EspecieArchivo {
 
 export interface ArchivoEspecies {
   formato: typeof FORMATO_ARCHIVO_ESPECIES;
-  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
+  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_LUZ | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
   especies: EspecieArchivo[];
+}
+
+/** Las versiones que se leen. */
+const VERSIONES: readonly unknown[] = [VERSION_ARCHIVO_ESPECIES, VERSION_ARCHIVO_ESPECIES_SIN_LUZ, VERSION_ARCHIVO_ESPECIES_SIN_LIMITES];
+
+function versionPara(especies: readonly Especie[]): ArchivoEspecies["version"] {
+  const fases = especies.flatMap((e) => e.fases);
+  if (fases.some((f) => f.dli || f.horas_luz)) return VERSION_ARCHIVO_ESPECIES;
+  return fases.some(tieneLimites) ? VERSION_ARCHIVO_ESPECIES_SIN_LUZ : VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
 }
 
 export function archivoDeEspecies(especies: readonly Especie[], db: DatabaseSync = dbCompartida()): ArchivoEspecies {
   const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
   return {
     formato: FORMATO_ARCHIVO_ESPECIES,
-    version: especies.some((e) => e.fases.some(tieneLimites)) ? VERSION_ARCHIVO_ESPECIES : VERSION_ARCHIVO_ESPECIES_SIN_LIMITES,
+    version: versionPara(especies),
     especies: especies.map((e) => ({
       nombre: e.nombre,
       cientifico: e.cientifico,
@@ -184,7 +196,7 @@ export function leerArchivoEspecies(contenido: string, db: DatabaseSync = dbComp
   if (!esObjeto(crudo) || crudo.formato !== FORMATO_ARCHIVO_ESPECIES) {
     throw new EspecieInvalida("El archivo no es de especies de SetOps: usa el que da «Descargar» en una especie tuya.");
   }
-  if (crudo.version !== VERSION_ARCHIVO_ESPECIES && crudo.version !== VERSION_ARCHIVO_ESPECIES_SIN_LIMITES) {
+  if (!VERSIONES.includes(crudo.version)) {
     throw new EspecieInvalida(`El archivo es de otra versión del formato y esta web lee hasta la ${VERSION_ARCHIVO_ESPECIES}: actualiza la web o descárgalo de nuevo.`);
   }
   if (!Array.isArray(crudo.especies) || crudo.especies.length === 0) throw new EspecieInvalida("El archivo no trae ninguna especie.");
