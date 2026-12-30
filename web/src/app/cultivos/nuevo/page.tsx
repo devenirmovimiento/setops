@@ -24,11 +24,13 @@ import {
   type EstadoAsistente,
   type PasoAsistente,
 } from "@/lib/asistente-cultivo";
+import { companeroNuevo, companerosPorCaja, convivenciaCon, rutaPropuesta } from "@/lib/companeros-caja";
+import type { Convivencia as DatosConvivencia } from "@/lib/companeros";
 import { ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
 import { buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
 import { catalogoEspecies } from "@/lib/especies-propias";
 import { opcionesOrigen } from "@/lib/genealogia";
-import { previsualizar } from "@/lib/grafo-receta";
+import { faseQueToca, previsualizar } from "@/lib/grafo-receta";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { textoCantidad } from "@/lib/inventario-formato";
 import { textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
@@ -43,6 +45,7 @@ import { crearConAsistente } from "../acciones";
 import { NoDisponible, EstadoVacio } from "../../componentes/compartidos";
 
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
+import { Convivencia, TextoConvivencia } from "../../componentes/convivencia";
 import { CamposSustratoYGasto } from "../../componentes/campos-con-que";
 import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
@@ -116,6 +119,15 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   });
   const ctx = { zona, recetas, cajas, origenes: origenes.map((o) => o.id), insumos };
   const { paso, errores } = resolverPaso(pedido, estado, ctx);
+  // Con los rangos de las especies, si conviviría con los que ya hay en cada caja, en la fase en la que empieza.
+  const conCajas = paso === "donde" || paso === "resumen";
+  const inicioElegido = leerFecha(estado.inicio, zona);
+  const primeraFase = receta?.fases[estado.fase !== "" ? Number(estado.fase) : faseQueToca(receta, Number.isNaN(inicioElegido) ? ahora_s : inicioElegido, zona)] ?? null;
+  const nuevo = { nombre: estado.nombre.trim() || "Este cultivo", especie: estado.especie, tipo: estado.tipo };
+  const dentro = conCajas ? companerosPorCaja(ahora_s, zona) : new Map();
+  // Una primera fase que se pasa fuera de la caja no comparte clima con nadie.
+  const este = conCajas && !primeraFase?.fuera ? companeroNuevo(nuevo, primeraFase) : null;
+  const juntos = new Map(cajas.map((c) => [c.id, este ? convivenciaCon(dentro.get(c.id), este) : null]));
   const i = indicePaso(paso);
   const anterior = i > 0 ? PASOS_ASISTENTE[i - 1] : null;
   const siguiente = i < PASOS_ASISTENTE.length - 1 ? PASOS_ASISTENTE[i + 1] : null;
@@ -149,7 +161,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : null}
 
         {paso === "resumen" ? (
-          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos}>
+          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos} juntos={estado.estacion === null ? null : (juntos.get(estado.estacion) ?? null)} propuesta={estado.estacion === null ? null : rutaPropuesta(estado.estacion, { ...nuevo, fase: primeraFase })}>
             <div className="botones-paso">
               <form action={crearConAsistente} data-formulario="asistente-alta">
                 {ocultos()}
@@ -169,7 +181,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             {paso === "tipo" ? <PasoTipo estado={estado} /> : null}
             {paso === "que" ? <PasoQue estado={estado} especies={especies} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} recetas={recetas} /> : null}
-            {paso === "donde" ? <PasoDonde estado={estado} cajas={cajas} /> : null}
+            {paso === "donde" ? <PasoDonde estado={estado} cajas={cajas} juntos={juntos} /> : null}
             {paso === "con-que" ? <PasoConQue estado={estado} origenes={origenes} insumos={insumos} /> : null}
             <BotonesPaso
               anterior={anterior}
@@ -400,7 +412,7 @@ const TEXTO_FALTA: Record<CajaAsistente["faltas"][number]["pieza"], string> = {
   luz: "sin luz",
 };
 
-function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsistente[] }) {
+function PasoDonde({ estado, cajas, juntos }: { estado: EstadoAsistente; cajas: CajaAsistente[]; juntos: ReadonlyMap<number, DatosConvivencia | null> }) {
   if (cajas.length === 0) {
     return (
       <NoDisponible data-sin-cajas>
@@ -446,6 +458,11 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
                 {c.libre ? (
                   <span className="ayuda compatibilidad-caja">
                     <TextoCompatibilidad c={c.compatibilidad} />
+                  </span>
+                ) : null}
+                {c.libre && juntos.get(c.id) ? (
+                  <span className="ayuda compatibilidad-caja">
+                    <TextoConvivencia c={juntos.get(c.id)!} />
                   </span>
                 ) : null}
                 {c.libre ? <FaltasCaja faltas={c.faltas} /> : null}
@@ -572,6 +589,8 @@ function Resumen({
   perfiles,
   origenes,
   insumos,
+  juntos,
+  propuesta,
   children,
 }: {
   estado: EstadoAsistente;
@@ -582,6 +601,10 @@ function Resumen({
   perfiles: { id: string; nombre: string; luz: HorarioLuz | null; riego_umbral_pct?: number | null }[];
   origenes: { id: number; nombre: string }[];
   insumos: { id: number; nombre: string; unidad: "g" | "kg" | "ml" | "l" | "unidades" }[];
+  /** Si conviviría con los que ya hay en la caja elegida; `null`, no comparte. */
+  juntos: DatosConvivencia | null;
+  /** Dónde se ven las consignas propuestas para todos. */
+  propuesta: string | null;
   children: ReactNode;
 }) {
   const receta = estado.receta ? buscarReceta(estado.receta) : null;
@@ -703,6 +726,7 @@ function Resumen({
 
       <h3>Consignas de la caja</h3>
       <FaltasCaja faltas={caja.faltas} />
+      {juntos ? <Convivencia c={juntos} propuesta={propuesta} /> : null}
       {!receta ? (
         <p data-resumen="consignas">No cambian: sin receta, las consignas de «{caja.nombre}» se quedan como están.</p>
       ) : !manda ? (

@@ -3,11 +3,13 @@
 
 import { textoFuera } from "@/lib/grafo-receta";
 import Link from "@/app/componentes/enlace";
+import { companerosPorCaja, convivenciaCon, rutaPropuesta } from "@/lib/companeros-caja";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { BotonEnlace } from "../../../componentes/boton";
 import { Chip } from "../../../componentes/chip";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
+import { Convivencia } from "../../../componentes/convivencia";
 import { trasResumenCosecha } from "../../../componentes/lista-cultivos";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import type { ContextoPanel, Pintores } from "./contexto";
@@ -15,6 +17,8 @@ import { IlustracionEspecie } from "../../../componentes/ilustracion";
 
 export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
   const { estacion, cultivos, lineas, hasta_s, zona, fechaHora } = ctx;
+  // Con más de uno, si sus especies aguantan el mismo clima (src/lib/companeros.ts).
+  const juntos = cultivos.length > 1 ? convivenciaCon(companerosPorCaja(hasta_s, zona).get(estacion.id)) : null;
   const plazasLibres = estacion.plazas - cultivos.length;
   return (
     <Seccion
@@ -30,6 +34,7 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
               cambios de fase programados aplican su perfil; los de los demás solo se anotan en su diario.
             </p>
           ) : null}
+          {juntos ? <Convivencia c={juntos} propuesta={rutaPropuesta(estacion.id)} /> : null}
           {cultivos.map((cultivo) => {
             const linea = lineas.get(cultivo.id) ?? null;
             return (

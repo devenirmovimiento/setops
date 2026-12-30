@@ -4,7 +4,9 @@
 // - fase: los cambios de fase programados (src/lib/programaciones.ts), con su hora, y como
 //   tramo de fondo la fase en la que está (o estuvo, o estará) cada cultivo: de un cambio de
 //   fase de receta al siguiente, o hasta que acaba su duración, el cierre o hoy; y los días que
-//   una caja pasa poco a poco a un perfil (src/lib/aclimatacion.ts), del primer paso al último;
+//   una caja pasa poco a poco a un perfil (src/lib/aclimatacion.ts), del primer paso al último; y el
+//   aviso de un cambio que saca a un compañero de caja de su límite crítico
+//   (src/lib/companeros-caja.ts), de unos días antes al día del cambio;
 // - tarea: las tareas con fecha (src/lib/tareas.ts), pendientes (las vencidas, destacadas) y
 //   hechas, y las próximas repeticiones de las pendientes que se repiten, como previsión;
 // - cosecha: las cosechas apuntadas en el diario y la próxima oleada estimada
@@ -21,6 +23,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { aclimatacionesEntre } from "./aclimatacion";
 import { inicioDelPaso, pasoEn, pasosDe, planDeFase, textoPaso, textoPlan } from "./aclimatacion-pasos";
+import { DIAS_AVISO_COMPANERO, avisosDeCompaneros, detalleAvisoCompanero, tituloAvisoCompanero } from "./companeros-caja";
 import { db as dbCompartida } from "./db";
 import { estadoMantenimientoEnCache, type EstadoMantenimiento } from "./mantenimiento";
 import { etiquetaFase } from "./recetas";
@@ -59,6 +62,7 @@ export type ClaseEvento =
   | "cambio_fase"
   | "tramo_fase"
   | "aclimatacion"
+  | "companero"
   | "tarea"
   | "repeticion"
   | "cosecha"
@@ -355,6 +359,26 @@ function aclimataciones(desde_s: number, hasta_s: number, cultivos: Map<number, 
   });
 }
 
+/** Los cambios de fase que dejarán a un compañero de caja fuera de su límite crítico: de unos días antes al día del cambio. */
+function avisosCompaneros(hasta_s: number, zona: string, ahora_s: number, db: DatabaseSync): EventoCalendario[] {
+  // Un cambio de después del periodo puede avisarse dentro de él.
+  return avisosDeCompaneros(ahora_s, hasta_s + (DIAS_AVISO_COMPANERO + 1) * 86_400, zona, db).map((a) => ({
+    uid: `companero-${a.programacion}-${a.cultivo.id}`,
+    tipo: "fase",
+    clase: "companero",
+    titulo: tituloAvisoCompanero(a),
+    detalle: detalleAvisoCompanero(a, zona),
+    dia_s: sumarDias(a.cuando, -DIAS_AVISO_COMPANERO, zona),
+    hasta_dia_s: inicioDelDia(a.cuando, zona),
+    hora_s: null,
+    href: `/estaciones/${a.estacion.id}`,
+    cultivo_id: a.cultivo.id,
+    estacion_id: a.estacion.id,
+    estado: "prevision",
+    tarea_movible: null,
+  }));
+}
+
 const SELECT_TAREAS = `
   SELECT t.*, c.nombre AS cultivo_nombre, e.nombre AS estacion_nombre
     FROM tareas t
@@ -591,6 +615,7 @@ function iniciosYCierres(cultivos: Map<number, FilaCultivo>, zona: string): Even
 const ORDEN_CLASE: Record<ClaseEvento, number> = {
   tramo_fase: 0,
   aclimatacion: 0.5,
+  companero: 0.7,
   inicio: 1,
   cambio_fase: 2,
   mantenimiento: 3,
@@ -629,6 +654,7 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
       .all() as unknown as FilaProgramacion[];
     eventos.push(...cambiosDeFase(programaciones, cultivos, zona, ahora_s));
     eventos.push(...aclimataciones(desde_s, hasta_s, cultivos, zona, ahora_s, db));
+    eventos.push(...avisosCompaneros(hasta_s, zona, ahora_s, db));
   }
   if (tipos.has("tarea")) eventos.push(...tareas(desde_s, hasta_s, zona, ahora_s, db));
   if (tipos.has("cosecha")) eventos.push(...cosechas(desde_s, hasta_s, cultivos, zona, ahora_s, db));

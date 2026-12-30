@@ -13,9 +13,10 @@
 // - Un mantenimiento vencido con su tarea entre las que tocan sale como esa tarea (con «Hecha
 //   y apuntar»), no dos veces.
 //
-// Además de las cajas, lo de la propia web que pide atención (`sistema`): hoy, las copias de
-// seguridad programadas (`elementosCopias`). Van sin caja, así que no cuentan en el estado de
-// ninguna (src/lib/estado-general.ts) ni en sus teselas.
+// Además de las cajas, lo que no es de cómo están ahora (`sistema`): las copias de seguridad
+// programadas (`elementosCopias`), sin caja, y los cambios de fase próximos que sacan a un
+// compañero de su límite crítico (src/lib/companeros-caja.ts), con ella. No cuentan en el estado
+// de ninguna (src/lib/estado-general.ts) ni en sus teselas.
 //
 // El orden: lo grave primero; luego las tareas vencidas; luego los avisos y los
 // mantenimientos; luego las tareas de hoy, y al final lo que solo informa (pausa, fuera de
@@ -122,7 +123,7 @@ export function colaQueToca({
   cajas: CajaQueToca[];
   tareas: TareaConNombres[];
   inicioHoy_s: number;
-  /** Lo de la web que no es de ninguna caja (`elementosCopias`); se ordena con lo demás. */
+  /** Lo que no es de cómo están las cajas ahora (`elementosCopias`, `elementosCompaneros`); se ordena con lo demás. */
   sistema?: ElementoQueToca[];
 }): ElementoQueToca[] {
   const cola: ElementoQueToca[] = [...sistema];

@@ -57,6 +57,8 @@ import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { EtiquetaInvalida, leerEtiquetas } from "@/lib/diario-filtro";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
+import { detalleConvivencia, tituloConvivencia, type Convivencia } from "@/lib/companeros";
+import { companerosPorCaja, convivenciaCon } from "@/lib/companeros-caja";
 import { TIMEOUT_PETICION_MS, consignasPuestas, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -216,16 +218,29 @@ function altaDesdeFormulario(datos: FormData, conEspecie: boolean): Cultivo {
   return cultivo;
 }
 
+/** Si los cultivos de una caja conviven tras meter uno más; `null` si está solo o si no se ha podido mirar (el cultivo ya está dentro). */
+function companerosTras(estacionId: number): Convivencia | null {
+  try {
+    return convivenciaCon(companerosPorCaja(Math.floor(Date.now() / 1000), zonaHoraria()).get(estacionId));
+  } catch (e) {
+    console.error(`[setops] No se ha podido mirar si los cultivos de la caja conviven: ${(e as Error).message}`);
+    return null;
+  }
+}
+
 /** El alta rápida: el formulario único de /cultivos. */
 export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
-  let id: number;
+  let cultivo: Cultivo;
   try {
-    id = altaDesdeFormulario(datos, texto(datos, "guardar_especie") === "1").id;
+    cultivo = altaDesdeFormulario(datos, texto(datos, "guardar_especie") === "1");
   } catch (e) {
     return error(e, "No se pudo dar de alta el cultivo.");
   }
-  redirect(`/cultivos/${id}`);
+  // El asistente lo dice antes de crear; aquí la caja se elige sin verlo. Corto: el porqué está en la caja.
+  const juntos = companerosTras(cultivo.estacion_id);
+  if (juntos) await ponerAviso({ texto: `Comparte caja con otros cultivos. ${tituloConvivencia(juntos)}: el porqué, en «Cultivo» de la caja.` });
+  redirect(`/cultivos/${cultivo.id}`);
 }
 
 /**
@@ -431,7 +446,8 @@ export async function mover(_previo: EstadoCultivo | null, datos: FormData): Pro
     revalidar(t.cultivo.id, t.origen.id);
     revalidatePath(`/estaciones/${t.destino.id}`);
     revalidatePath("/");
-    const hecho = `Trasladado a «${t.destino.nombre}».`;
+    const juntos = companerosTras(t.destino.id);
+    const hecho = `Trasladado a «${t.destino.nombre}».${juntos ? ` ${tituloConvivencia(juntos)}. ${detalleConvivencia(juntos)}` : ""}`;
     if (t.cultivo.manda !== 1) {
       return bien(`${hecho} Allí comparte caja y no manda: las consignas siguen siendo las del cultivo que ya estaba.`);
     }

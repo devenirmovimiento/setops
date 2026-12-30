@@ -39,6 +39,11 @@ export function faseDeEspecie(fases: readonly Pick<FaseEspecie, "nombre" | "perf
   return fases.length === 1 ? 0 : null;
 }
 
+/** La especie de un cultivo por su texto: antes una de su tipo que otra que se llame igual. */
+export function especieDeCultivo(c: Pick<Cultivo, "especie" | "tipo">, catalogo: readonly Especie[]): Especie | null {
+  return buscarEspecie(c.especie, catalogo.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, catalogo);
+}
+
 /** Los límites críticos de los cultivos en curso de una caja. `catalogo` solo se pide si hay alguno. */
 export function criticosDeCaja(
   estacionId: number,
@@ -51,8 +56,7 @@ export function criticosDeCaja(
     .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
   const porClave = new Map<string, CriticoDeCaja>();
   for (const c of cultivos) {
-    const especies = catalogo();
-    const especie = buscarEspecie(c.especie, especies.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, especies);
+    const especie = especieDeCultivo(c, catalogo());
     if (!especie?.fases.some((f) => f.criticos)) continue;
     const i = faseDeEspecie(especie.fases, faseDelCultivo(c, ahora_s, zonaHoraria(), db).nombre, perfilActual(c.id, ahora_s, db));
     if (i === null) continue;

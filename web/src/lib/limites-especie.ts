@@ -222,6 +222,19 @@ function avisosDeConsignas(consignas: ConsignasPerfil, f: FaseEspecie, especie: 
   });
 }
 
+/** Lo que un perfil deja fuera del límite crítico de una fase, de día y, si tiene noche, de noche. `especie`, a quién se nombra. */
+export function avisosDePerfilEnFase(
+  perfil: { consignas: ConsignasPerfil; noche?: { activa: boolean; consignas: ConsignasPerfil } | null },
+  fase: FaseEspecie,
+  especie: string,
+): AvisoLimite[] {
+  const noche = perfil.noche?.activa ? perfil.noche.consignas : null;
+  return [
+    ...avisosDeConsignas(perfil.consignas, fase, especie, noche ? " de día" : ""),
+    ...(noche ? avisosDeConsignas(noche, fase, especie, " de noche") : []),
+  ];
+}
+
 /**
  * Lo que hay que decirle a quien edita un perfil: las fases de las especies que lo sugieren cuyo
  * límite crítico queda dentro de lo que la consigna ± banda deja pasar, de día y, si el perfil
@@ -231,13 +244,5 @@ export function avisosDePerfil(
   perfil: { id: string; consignas: ConsignasPerfil; noche?: { activa: boolean; consignas: ConsignasPerfil } | null },
   catalogo: readonly Pick<Especie, "nombre" | "fases">[],
 ): AvisoLimite[] {
-  const noche = perfil.noche?.activa ? perfil.noche.consignas : null;
-  return catalogo.flatMap((e) =>
-    e.fases
-      .filter((f) => f.perfil === perfil.id && f.criticos)
-      .flatMap((f) => [
-        ...avisosDeConsignas(perfil.consignas, f, e.nombre, noche ? " de día" : ""),
-        ...(noche ? avisosDeConsignas(noche, f, e.nombre, " de noche") : []),
-      ]),
-  );
+  return catalogo.flatMap((e) => e.fases.filter((f) => f.perfil === perfil.id && f.criticos).flatMap((f) => avisosDePerfilEnFase(perfil, f, e.nombre)));
 }

@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Compañeros de caja: qué especies conviven y con qué consignas.** La web cruza los rangos de todos los cultivos
+  de una caja, cada uno en su fase en curso: temperatura (también la de noche), humedad, VPD y CO₂. Al empezar un cultivo
+  o trasladarlo dice «Conviven», «Conviven forzando…» (coinciden los límites críticos, no los ideales) o «No conviven»,
+  con la variable y las cifras de cada especie. Si caben, propone unas consignas dentro de lo que comparten: se abren
+  como un perfil nuevo, relleno y sin guardar, y ninguna caja cambia hasta que la persona lo aplica. Si un cambio de fase
+  programado del cultivo que manda va a dejar a otro fuera de su límite crítico, «Qué toca ahora» y el calendario lo
+  avisan desde 5 días antes. Si a una especie le faltan rangos se dice, y todo sigue como hasta ahora.
 - (web) **Aclimatación: pasar de un perfil a otro poco a poco, en varios días.** Una fase de receta puede llevar
   «Aclimatar en N días» (hasta 21), y al programar un perfil a mano en un cultivo está «Aplicar poco a poco». En vez de
   saltar de golpe, la web pone consignas intermedias por pasos, uno al día o cada 12, 8, 6 o 4 horas: humedad (objetivo,
