@@ -44,6 +44,8 @@ import {
   sinLazos,
   sinMaximos,
   sinMinimoCo2,
+  sinVpd,
+  tieneVpd,
   sinRafagas,
   tieneLazos,
   tieneMaximos,
@@ -95,6 +97,7 @@ import {
   CAMPOS,
   diferencias,
   rutaNoRegular,
+  RUTA_POR_VPD,
   leerPerfilDeFormulario,
   leerValores,
   mensajeDeDetalle,
@@ -188,7 +191,7 @@ function fallo(mensaje: string, detalles: DetalleError[] = []): EstadoAccionCons
   return { ok: false, mensaje, errores: errores(detalles), marca: Date.now() };
 }
 
-function valoresDe(datos: FormData, conLazos: boolean): ValoresFormulario {
+function valoresDe(datos: FormData, conLazos: boolean, conVpd: boolean): ValoresFormulario {
   const valores: ValoresFormulario = {};
   for (const c of CAMPOS) {
     // Un campo de la caja que el formulario no traía (la estación no lo tiene) no se lee.
@@ -201,6 +204,8 @@ function valoresDe(datos: FormData, conLazos: boolean): ValoresFormulario {
     const marcada = datos.get(ruta) === "si";
     if (conLazos || marcada) valores[ruta] = marcada ? "si" : "";
   }
+  // «Regular por VPD», igual: sin la casilla en el formulario (la caja no tiene ese modo) no se dice.
+  if (conVpd) valores[RUTA_POR_VPD] = datos.get(RUTA_POR_VPD) === "si" ? "si" : "";
   return valores;
 }
 
@@ -231,7 +236,8 @@ export async function cambiarConsignas(
   try {
     const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
     // Lo que vio la persona, con o sin ráfagas, lazos que se apagan, máximos y CO₂ mínimo según el firmware de la estación.
-    const deCo2 = (crudo as Partial<Consignas> | null)?.co2?.minimo_ppm !== undefined ? CONSIGNAS_DE_FABRICA : sinMinimoCo2(CONSIGNAS_DE_FABRICA);
+    const deVpd = tieneVpd(crudo) ? CONSIGNAS_DE_FABRICA : sinVpd(CONSIGNAS_DE_FABRICA);
+    const deCo2 = (crudo as Partial<Consignas> | null)?.co2?.minimo_ppm !== undefined ? deVpd : sinMinimoCo2(deVpd);
     const deMaximos = tieneMaximos(crudo) ? deCo2 : sinMaximos(CONSIGNAS_DE_FABRICA);
     const deLazos = tieneLazos(crudo) ? deMaximos : sinLazos(CONSIGNAS_DE_FABRICA);
     const fabrica = tieneRafagas(crudo) ? deLazos : sinRafagas(deLazos);
@@ -242,7 +248,7 @@ export async function cambiarConsignas(
     return fallo("El formulario está incompleto; recarga la página.");
   }
 
-  const leido = leerValores(valoresDe(datos, tieneLazos(original)));
+  const leido = leerValores(valoresDe(datos, tieneLazos(original), tieneVpd(original)));
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; no se ha cambiado nada.", leido.errores);
   const cambio = diferencias(original, cambioParaCaja(original, leido.cambio));
   const conLuz = String(datos.get("perfil_luz") ?? "");

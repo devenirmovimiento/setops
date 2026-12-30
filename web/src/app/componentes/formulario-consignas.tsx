@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LAZOS, minimoCo2, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
+import { LAZOS, avisoSinVpd, minimoCo2, objetivoPorVpd, regula, tieneLazos, tieneVpd, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { camposDeLuces, textoLucesPerfil, type LucesPerfil } from "@/lib/luces-perfil";
@@ -15,9 +15,15 @@ import {
   CONMUTADORES,
   GRUPOS,
   GRUPOS_PERFIL,
+  CONMUTADOR_VPD,
   RUTA_CO2_MINIMO,
+  RUTA_POR_VPD,
+  RUTA_VPD_OBJETIVO,
+  RUTAS_CASILLAS,
+  avisoVpdBajo,
   camposDe,
   cambiosPendientes,
+  formatearValor,
   esDePerfil,
   mensajeDeDetalle,
   rutaNoRegular,
@@ -92,6 +98,56 @@ function nocheDe(consignas: ConsignasPerfil, noche: VarianteNoche | null): Noche
   };
 }
 
+/** Temperaturas con las que se enseña a cuánta humedad equivale un VPD. */
+const TEMPERATURAS_EJEMPLO_C = [18, 22, 27];
+
+/**
+ * Lo que acompaña al campo del VPD objetivo: el aviso de que por debajo de 0,3 kPa no es fiable y
+ * a qué humedad equivale a varias temperaturas, ya con los recortes que hará la caja.
+ */
+function NotasVpd({ valor, banda, maxima }: { valor: string | undefined; banda: string | undefined; maxima: string | undefined }) {
+  const numero = (texto: string | undefined) => {
+    const limpio = (texto ?? "").trim().replace(",", ".");
+    return limpio !== "" && /^\d+(\.\d+)?$/.test(limpio) ? Number(limpio) : null;
+  };
+  const vpd = numero(valor);
+  const bajo = avisoVpdBajo(valor);
+  const b = numero(banda);
+  const equivalencias =
+    vpd !== null && b !== null
+      ? TEMPERATURAS_EJEMPLO_C.flatMap((t) => {
+          const o = objetivoPorVpd(
+            {
+              humedad: {
+                objetivo_pct: 0,
+                banda_pct: b,
+                maxima_pct: numero(maxima),
+                modo: "vpd",
+                vpd_objetivo_kpa: vpd,
+              },
+            },
+            t,
+          );
+          return o ? [`${formatearValor(Math.round(o.objetivo_pct))} % a ${t} °C${o.motivo === "vpd" ? "" : " (recortada)"}`] : [];
+        })
+      : [];
+  if (!bajo && equivalencias.length === 0) return null;
+  return (
+    <>
+      {bajo ? (
+        <Aviso tono="aviso" como="p" data-vpd-bajo>
+          {bajo}
+        </Aviso>
+      ) : null}
+      {equivalencias.length > 0 ? (
+        <p className="ayuda" data-vpd-equivale>
+          Equivale a una humedad del {equivalencias.join(", ")}. Es el VPD del aire: la hoja suele estar a otra temperatura.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /** Grupo de los tiempos máximos: salvaguardas de la caja, plegadas. */
 const GRUPO_SALVAGUARDAS = "tiempos_maximos";
 
@@ -109,8 +165,7 @@ function resumenPerfil(c: ConsignasPerfil): string {
 
 function iguales(a: ValoresFormulario, b: ValoresFormulario): boolean {
   return (
-    CAMPOS.every((c) => (a[c.ruta] ?? "").trim() === (b[c.ruta] ?? "").trim()) &&
-    LAZOS.every((lazo) => (a[rutaNoRegular(lazo)] === "si") === (b[rutaNoRegular(lazo)] === "si"))
+    CAMPOS.every((c) => (a[c.ruta] ?? "").trim() === (b[c.ruta] ?? "").trim()) && RUTAS_CASILLAS.every((ruta) => (a[ruta] === "si") === (b[ruta] === "si"))
   );
 }
 
@@ -163,6 +218,8 @@ export function FormularioConsignas({
   // casillas «no regular», salvo la de un perfil cargado que apaga uno: con su error, para quitarla.
   const lazos = tieneLazos(base);
   const conCasilla = (lazo: Lazo, v: ValoresFormulario) => lazos || v[rutaNoRegular(lazo)] === "si";
+  // Regular por VPD, solo si la caja lo sabe hacer (capacidad `humedad_vpd`).
+  const conVpd = tieneVpd(base);
 
   const [salvaguardasAbiertas, setSalvaguardasAbiertas] = useState<boolean | null>(null);
   const validacion = validarFormulario(base, valores);
@@ -210,10 +267,17 @@ export function FormularioConsignas({
     setPerfilElegido(id);
     const perfil = perfiles.find((p) => p.id === id);
     if (!perfil) return;
-    setValores((v) => ({ ...v, ...valoresConLazos(perfil.consignas) }));
+    const delPerfil = valoresConLazos(perfil.consignas);
+    // A una caja que no regula por VPD no se le manda: va la humedad del perfil, y se dice.
+    if (!conVpd) {
+      delete delPerfil[RUTA_POR_VPD];
+      delete delPerfil[RUTA_VPD_OBJETIVO];
+    }
+    setValores((v) => ({ ...v, ...delPerfil }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
     setPerfilLuz(perfil.luz || (perfil.luces && tiposLuz.length > 0) || perfil.riego_umbral_pct != null ? perfil.id : null);
-    setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
+    const sinVpd = avisoSinVpd(base, perfil.consignas);
+    setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».${sinVpd ? ` ${sinVpd}` : ""}`);
   }
 
   function deshacer() {
@@ -242,6 +306,28 @@ export function FormularioConsignas({
           value="si"
           checked={valores[ruta] === "si"}
           onChange={(e) => cambiarValor(ruta, e.target.checked ? "si" : "")}
+        />
+      </CampoCasilla>
+    );
+  }
+
+  /** La casilla «Regular por VPD» del grupo de la humedad, con a cuánto equivale ahora. */
+  function casillaVpd(grupo: string) {
+    if (grupo !== "humedad" || !conVpd) return null;
+    return (
+      <CampoCasilla
+        etiqueta={CONMUTADOR_VPD.etiqueta}
+        ayuda={CONMUTADOR_VPD.ayuda}
+        error={erroresPorCampo.get("humedad.modo")?.join(" · ")}
+        estado={rutasCambiadas.has(RUTA_POR_VPD) ? "cambiado" : undefined}
+      >
+        <input
+          id="consigna-humedad-por-vpd"
+          type="checkbox"
+          name={RUTA_POR_VPD}
+          value="si"
+          checked={valores[RUTA_POR_VPD] === "si"}
+          onChange={(e) => cambiarValor(RUTA_POR_VPD, e.target.checked ? "si" : "")}
         />
       </CampoCasilla>
     );
@@ -290,6 +376,7 @@ export function FormularioConsignas({
           </TextoAyudaBloque>
         )}
         {casillaLazo(g.grupo)}
+        {casillaVpd(g.grupo)}
         <div className="campos">
           {campos
             .filter((c) => c.grupo === g.grupo)
@@ -308,6 +395,11 @@ export function FormularioConsignas({
                   className={c.ayuda ? "campo-explicado" : undefined}
                   error={errs.length ? errs.join(" · ") : undefined}
                   ayuda={errs.length ? undefined : c.ayuda ? `${textoRango(c.ruta, lazos)}. ${c.ayuda}` : textoRango(c.ruta, lazos)}
+                  extra={
+                    c.ruta === RUTA_VPD_OBJETIVO ? (
+                      <NotasVpd valor={valores[c.ruta]} banda={valores["humedad.banda_pct"]} maxima={valores["humedad.maxima_pct"]} />
+                    ) : undefined
+                  }
                 >
                   <input
                     id={idInput}
@@ -454,7 +546,7 @@ export function FormularioConsignas({
           {CAMPOS.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
           ))}
-          {LAZOS.map(rutaNoRegular).map((ruta) => (
+          {RUTAS_CASILLAS.map((ruta) => (
             <input key={ruta} type="hidden" name={ruta} value={valores[ruta] ?? ""} />
           ))}
           {/* El horario de luz del perfil cargado, si lleva: se guarda con el nuevo. */}
@@ -517,7 +609,7 @@ export function FormularioConsignas({
                   onChange={(e) => setNoche((n) => ({ ...n, noche_desde: e.target.value }))}
                 />
               </Campo>
-              {CAMPOS.filter(esDePerfil).map((c) => {
+              {CAMPOS.filter((c) => esDePerfil(c) && (conVpd || c.ruta !== RUTA_VPD_OBJETIVO)).map((c) => {
                 const idInput = `noche-${c.ruta.replace(".", "-")}`;
                 return (
                   <Campo
@@ -530,6 +622,11 @@ export function FormularioConsignas({
                     }
                     unidad={c.unidad}
                     ayuda={c.ayuda ? `${textoRango(c.ruta, lazos)}. ${c.ayuda}` : textoRango(c.ruta, lazos)}
+                    extra={
+                      c.ruta === RUTA_VPD_OBJETIVO ? (
+                        <NotasVpd valor={noche.valores[c.ruta]} banda={noche.valores["humedad.banda_pct"]} maxima={noche.valores["humedad.maxima_pct"]} />
+                      ) : undefined
+                    }
                   >
                     <input
                       id={idInput}
@@ -546,6 +643,32 @@ export function FormularioConsignas({
                 );
               })}
             </div>
+            {conVpd ? (
+              <CampoCasilla
+                etiqueta={
+                  <>
+                    {CONMUTADOR_VPD.etiqueta}
+                    <span className="solo-lector"> de noche</span>
+                  </>
+                }
+                ayuda="De noche puede ir por VPD aunque de día vaya por humedad relativa, y al revés. Necesita el VPD objetivo de noche."
+              >
+                <input
+                  id="noche-humedad-por-vpd"
+                  type="checkbox"
+                  name={`noche.${RUTA_POR_VPD}`}
+                  value="si"
+                  checked={noche.valores[RUTA_POR_VPD] === "si"}
+                  onChange={(e) => {
+                    const marcada = e.target.checked ? "si" : "";
+                    setNoche((n) => ({
+                      ...n,
+                      valores: { ...n.valores, [RUTA_POR_VPD]: marcada },
+                    }));
+                  }}
+                />
+              </CampoCasilla>
+            ) : null}
             <div className="campos">
               {LAZOS.filter((lazo) => conCasilla(lazo, noche.valores)).map((lazo) => {
                 const ruta = rutaNoRegular(lazo);

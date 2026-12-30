@@ -22,7 +22,7 @@ import { medidasDeCultivo } from "./medidas-cultivo-datos";
 import { listarProgramaciones } from "./programaciones";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { etiquetaFase, faseDelCultivo } from "./recetas";
-import { avisosDe, conexionDe, type Conexion, type EstadoVivo } from "./recolector";
+import { avisosDe, conexionDe, consignasPuestas, type Conexion, type EstadoVivo } from "./recolector";
 import { respuestaJson } from "./api-v1-acceso";
 import { fechaParaCampo, resumenTareas, tareasPendientes, urgencia, type TareaConNombres } from "./tareas";
 import { zonaHoraria } from "./zona-horaria";
@@ -296,7 +296,8 @@ export function detalleEstacion(
   if (!e) return null;
   const vivo = fuente.vivo(e.id);
   const estado = vivo?.estado ?? null;
-  const consignas: Consignas | null = vivo?.consignas ?? null;
+  // Las guardadas en la caja, no las efectivas: en modo `vpd` la humedad con la que regula va en el estado.
+  const consignas: Consignas | null = consignasPuestas(vivo);
   const cultivos = cultivosDe(e.id, ahora, db, zona);
   return {
     ...identidad(e, zonasPorId(db)),

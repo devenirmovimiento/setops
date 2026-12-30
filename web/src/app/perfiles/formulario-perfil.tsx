@@ -12,8 +12,10 @@ import {
   AVISO_LIMITE_CICLO,
   CAMPOS,
   CONMUTADORES,
+  CONMUTADOR_VPD,
   GRUPOS,
   GRUPOS_PERFIL,
+  RUTA_POR_VPD,
   esDePerfil,
   rutaNoRegular,
   textoRango,
@@ -123,6 +125,34 @@ export function FormularioPerfil({
     );
   };
 
+  /** La casilla «Regular por VPD», de día o de noche. */
+  const casillaVpd = (prefijo: "" | "noche.") => {
+    const ruta = `${prefijo}${RUTA_POR_VPD}`;
+    return (
+      <CampoCasilla
+        key={ruta}
+        etiqueta={
+          prefijo ? (
+            <>
+              {CONMUTADOR_VPD.etiqueta}
+              <span className="solo-lector"> de noche</span>
+            </>
+          ) : (
+            CONMUTADOR_VPD.etiqueta
+          )
+        }
+        ayuda={
+          prefijo
+            ? undefined
+            : `${CONMUTADOR_VPD.ayuda} Necesita el «VPD objetivo». En una caja cuyo firmware no regula por VPD, el perfil pone su HR objetivo, y la web lo dice al aplicarlo.`
+        }
+        error={error(`${prefijo}humedad.modo`)}
+      >
+        <input id={`${sufijo}-${ruta.replaceAll(".", "-")}`} type="checkbox" name={ruta} value="si" defaultChecked={v[ruta] === "si"} />
+      </CampoCasilla>
+    );
+  };
+
   return (
     <form
       action={accion}
@@ -177,6 +207,7 @@ export function FormularioPerfil({
               <p>{g.ayuda}</p>
             </TextoAyudaBloque>
             {casillaDe(g.grupo as Lazo, "")}
+            {g.grupo === "humedad" ? casillaVpd("") : null}
             <div className="campos">{camposDe(g.grupo, "")}</div>
             {error(g.grupo) ? (
               <p className="error" role="alert">
@@ -306,7 +337,10 @@ export function FormularioPerfil({
             </Campo>
             {GRUPOS_DEL_PERFIL.flatMap((g) => camposDe(g.grupo, "noche."))}
           </div>
-          <div className="campos">{LAZOS_DEL_PERFIL.map((lazo) => casillaDe(lazo, "noche."))}</div>
+          <div className="campos">
+            {LAZOS_DEL_PERFIL.map((lazo) => casillaDe(lazo, "noche."))}
+            {casillaVpd("noche.")}
+          </div>
         </Plegable>
       </div>
 

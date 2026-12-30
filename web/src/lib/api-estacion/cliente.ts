@@ -40,6 +40,9 @@ import {
   type CambioNombre,
   type CicloPlaca,
   type EstadoCicloPlaca,
+  type EstadoHumedadObjetivo,
+  MODOS_HUMEDAD,
+  type ModoHumedad,
   type ComposicionEstacion,
   type Consignas,
   type ConsignasParciales,
@@ -632,6 +635,19 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ciclo = { activo: booleano(c, "activo", "ciclo."), tramo, sin_hora: booleano(c, "sin_hora", "ciclo.") };
     }
 
+    // Opcional: solo lo mandan los firmwares con la capacidad `humedad_vpd`.
+    let humedadObjetivo: EstadoHumedadObjetivo | undefined;
+    if ("humedad_objetivo" in v && v.humedad_objetivo !== null) {
+      const h = objeto(v, "humedad_objetivo");
+      humedadObjetivo = {
+        modo: leerModoHumedad(h, "humedad_objetivo."),
+        objetivo_pct: numeroONulo(h, "objetivo_pct", "humedad_objetivo."),
+        motivo: texto(h, "motivo", "humedad_objetivo."),
+        vpd_objetivo_kpa: numeroONulo(h, "vpd_objetivo_kpa", "humedad_objetivo."),
+        temperatura_c: numeroONulo(h, "temperatura_c", "humedad_objetivo."),
+      };
+    }
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -691,6 +707,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(luces ? { luces_a_mano: luces } : {}),
       ...(autoajuste ? { autoajuste } : {}),
       ...(ciclo ? { ciclo } : {}),
+      ...(humedadObjetivo ? { humedad_objetivo: humedadObjetivo } : {}),
     };
   });
 }
@@ -873,6 +890,12 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
   });
 }
 
+function leerModoHumedad(v: Record<string, unknown>, ruta: string): ModoHumedad {
+  const modo = texto(v, "modo", ruta);
+  if (!(MODOS_HUMEDAD as readonly string[]).includes(modo)) throw new CampoInvalido(`${ruta}modo no es humedad ni vpd`);
+  return modo as ModoHumedad;
+}
+
 /** Unas consignas completas (las de `/api/consignas` o las de noche del ciclo); `ruta` va delante en los errores. */
 function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
   const h = objeto(v, "humedad", ruta);
@@ -891,6 +914,9 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
       objetivo_pct: numero(h, "objetivo_pct", `${ruta}humedad.`),
       banda_pct: numero(h, "banda_pct", `${ruta}humedad.`),
       ...("maxima_pct" in h ? { maxima_pct: maximo(h, "maxima_pct", "humedad") } : {}),
+      // Opcionales: solo los mandan los firmwares con la capacidad `humedad_vpd`.
+      ...("modo" in h ? { modo: leerModoHumedad(h, `${ruta}humedad.`) } : {}),
+      ...("vpd_objetivo_kpa" in h ? { vpd_objetivo_kpa: maximo(h, "vpd_objetivo_kpa", "humedad") } : {}),
       // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
       ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", `${ruta}humedad.`) } : {}),
       ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", `${ruta}humedad.`) } : {}),

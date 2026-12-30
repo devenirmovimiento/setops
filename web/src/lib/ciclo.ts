@@ -33,7 +33,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { ClienteEstacion } from "./api-estacion/cliente";
-import { LAZOS, cambioParaCaja, combinarYValidar, maximoDe, mismasConsignas, regula } from "./api-estacion/consignas";
+import { LAZOS, cambioParaCaja, combinarYValidar, maximoDe, mismasConsignas, porVpd, regula, tieneVpd } from "./api-estacion/consignas";
 import { CAPACIDADES, fueraDeServicio, type CicloPlaca, type Consignas, type DetalleError, type FuncionesParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { buscarCultivo } from "./cultivos";
@@ -120,6 +120,12 @@ export function coinciden(actuales: Consignas, deseadas: ConsignasPerfil): boole
   for (const m of ["humedad", "temperatura"] as const) {
     const [a, b] = [maximoDe(actuales, m), maximoDe(deseadas, m)];
     if (a === null || b === null ? a !== b : Math.abs(a - b) >= 0.01) return false;
+  }
+  // El modo de la humedad, solo en una caja que regula por VPD: a las demás no se les manda, y
+  // regulan con la humedad del perfil.
+  if (tieneVpd(actuales)) {
+    if (porVpd(actuales) !== porVpd(deseadas)) return false;
+    if (porVpd(deseadas) && Math.abs((actuales.humedad.vpd_objetivo_kpa ?? 0) - (deseadas.humedad.vpd_objetivo_kpa ?? 0)) >= 0.005) return false;
   }
   // El paso más fino de la API es 0,1: lo que difiere menos es redondeo.
   return pares.every(([a, b]) => Math.abs(a - b) < 0.01) && LAZOS.every((l) => regula(actuales, l) === regula(deseadas, l));

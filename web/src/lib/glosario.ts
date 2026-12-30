@@ -117,7 +117,7 @@ export const TERMINOS = [
     breve:
       "Déficit de presión de vapor, en kPa: cuánto le falta al aire para saturarse. Cuanto más bajo, menos seca el aire lo que hay en la caja.",
     explicacion:
-      "Junta temperatura y humedad en un solo número, que es lo que nota el cultivo: con la misma humedad, el aire más caliente seca más. La web lo calcula a partir de lo que mide el SHT45; la estación no regula por él.",
+      "Junta temperatura y humedad en un solo número, que es lo que nota el cultivo: con la misma humedad, el aire más caliente seca más. La web lo calcula a partir de lo que mide el SHT45. Una estación con firmware 0.47.0 o posterior puede regular la humedad por él («Regular por VPD», en sus consignas y en los perfiles): cada poco traduce el VPD pedido a una humedad relativa con la temperatura de ese momento, dentro de los rangos de siempre. Es el VPD del aire: la hoja suele estar a otra temperatura, y su VPD es otro. Por debajo de unos 0,3 kPa no es fiable, porque cerca de la saturación el error del sensor de humedad lo mueve mucho.",
     usos: [
       { texto: "Diagnóstico de cada estación", href: "/estaciones" },
       { texto: "Explorador de gráficas", href: "/graficas" },

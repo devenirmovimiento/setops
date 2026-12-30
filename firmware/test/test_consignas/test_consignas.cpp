@@ -44,7 +44,7 @@ void espera_error(const char* json, const char* campo, const char* motivo) {
 
 void test_fabrica_serializa_como_el_contrato() {
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"vpd_objetivo_kpa\":null,\"modo\":\"humedad\",\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
@@ -211,7 +211,7 @@ void test_redondeo_al_paso() {
   TEST_ASSERT_EQUAL_DOUBLE(21.4, c.temperatura_objetivo_c);
   TEST_ASSERT_EQUAL_DOUBLE(1.3, c.temperatura_banda_c);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"maxima_pct\":null,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"maxima_pct\":null,\"vpd_objetivo_kpa\":null,\"modo\":\"humedad\",\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
       "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"

@@ -9,9 +9,12 @@ import {
   esLazo,
   maximoDe,
   minimoCo2,
+  porVpd,
   rangoEn,
   regula,
   tieneMaximos,
+  tieneVpd,
+  VPD_POCO_FIABLE_KPA,
   type Lazo,
   type MagnitudConMaximo,
   type Rango,
@@ -66,6 +69,11 @@ export const CAMPOS: CampoConsigna[] = [
   campo("humedad", "maxima_pct", "HR máxima", "%", {
     opcional: true,
     ayuda: "Por encima, ventila. Vacío: sin máximo.",
+  }),
+  campo("humedad", "vpd_objetivo_kpa", "VPD objetivo", "kPa", {
+    opcional: true,
+    ayuda:
+      "El VPD del aire que se busca: la caja lo traduce a una humedad con la temperatura que mide. Por debajo de 0,3 kPa no es fiable, por la exactitud del sensor de humedad.",
   }),
   campo("humedad", "rafaga_s", "Ráfaga de niebla", "s", {
     deLaCaja: true,
@@ -129,6 +137,33 @@ export const CONMUTADORES: Record<Lazo, { etiqueta: string; ayuda: string; apaga
 /** El `name` de la casilla de un lazo: marcada (`si`), no se regula. */
 export function rutaNoRegular(lazo: Lazo): string {
   return `${lazo}.no_regular`;
+}
+
+/** El `name` de la casilla «Regular por VPD»: marcada (`si`), `humedad.modo` es `vpd`. */
+export const RUTA_POR_VPD = "humedad.por_vpd";
+/** El campo del VPD objetivo: solo se enseña con la casilla marcada. */
+export const RUTA_VPD_OBJETIVO = "humedad.vpd_objetivo_kpa";
+
+/** La casilla «Regular por VPD» (`humedad.modo`), para las cajas con la capacidad `humedad_vpd` y para los perfiles. */
+export const CONMUTADOR_VPD = {
+  etiqueta: "Regular la humedad por VPD",
+  ayuda:
+    "En vez de una humedad fija, un VPD: con la misma humedad, el aire seca mucho más cuanto más calor hace. La caja calcula en cada momento la humedad que da ese VPD con la temperatura que mide, sin salirse de los rangos de la HR objetivo ni de la HR máxima, y con las mismas salvaguardas. Es el VPD del aire: la hoja suele estar a otra temperatura, y la caja no la mide. La HR objetivo se queda como reserva: es la que usa una caja con un firmware anterior al 0.47.0.",
+  apagado: "por humedad relativa",
+  encendido: "por VPD",
+} as const;
+
+/** Todas las casillas del formulario de consignas: las de «no regular» y la del VPD. */
+export const RUTAS_CASILLAS: readonly string[] = [...LAZOS.map(rutaNoRegular), RUTA_POR_VPD];
+
+/**
+ * El aviso que va junto al VPD objetivo cuando es tan bajo que no es fiable
+ * (docs/especies-delicadas.md, apartado 3), o `null`.
+ */
+export function avisoVpdBajo(texto: string | undefined): string | null {
+  const n = Number((texto ?? "").trim().replace(",", "."));
+  if ((texto ?? "").trim() === "" || !Number.isFinite(n) || n <= 0 || n >= VPD_POCO_FIABLE_KPA) return null;
+  return `Por debajo de ${formatearValor(VPD_POCO_FIABLE_KPA)} kPa el VPD no es fiable: tan cerca de la saturación, el error del sensor de humedad lo mueve un 30 % o más. La caja no distingue 0,10 de 0,15 kPa.`;
 }
 
 export const GRUPOS: {
@@ -207,6 +242,9 @@ export function esDePerfil(c: CampoConsigna): boolean {
 export function camposDe(consignas: Partial<Consignas>, valores?: ValoresFormulario, conValvulaCo2 = false): CampoConsigna[] {
   return CAMPOS.filter((c) => {
     if (c.ruta === RUTA_CO2_MINIMO) return consignas.co2?.minimo_ppm !== undefined && (conValvulaCo2 || minimoCo2(consignas) !== null);
+    // El VPD objetivo, solo en una caja que regula por VPD (capacidad `humedad_vpd`) y con su
+    // casilla marcada; sin `valores`, si es su modo. A una caja sin ella no se le manda.
+    if (c.ruta === RUTA_VPD_OBJETIVO) return tieneVpd(consignas) && (valores ? valores[RUTA_POR_VPD] === "si" : porVpd(consignas));
     if (c.opcional) return tieneMaximos(consignas) || (valores?.[c.ruta] ?? "").trim() !== "";
     if (!c.deLaCaja) return true;
     const grupo = consignas[c.grupo] as Record<string, unknown> | undefined;
@@ -234,6 +272,8 @@ export function valoresDesde(consignas: Partial<Consignas>): ValoresFormulario {
     const regular = consignas[lazo]?.regular;
     if (typeof regular === "boolean") valores[rutaNoRegular(lazo)] = regular ? "" : "si";
   }
+  // La casilla «por VPD», igual: solo si la caja tiene ese modo (o si el perfil lo pide).
+  if (consignas.humedad?.modo !== undefined) valores[RUTA_POR_VPD] = porVpd(consignas) ? "si" : "";
   return valores;
 }
 
@@ -243,6 +283,7 @@ export function valoresConLazos(consignas: ConsignasPerfil): ValoresFormulario {
     ...Object.fromEntries(CAMPOS.filter((c) => c.opcional && !c.deLaCaja).map((c) => [c.ruta, ""])),
     ...valoresDesde(consignas),
     ...Object.fromEntries(LAZOS.map((lazo) => [rutaNoRegular(lazo), regula(consignas, lazo) ? "" : "si"])),
+    [RUTA_POR_VPD]: porVpd(consignas) ? "si" : "",
   };
 }
 
@@ -283,6 +324,12 @@ export function leerValores(
     // Sin la casilla en `valores` (la caja no la tiene, o un perfil que regula), no se dice nada.
     const casilla = valores[rutaNoRegular(lazo)];
     if (grupos.includes(lazo) && casilla !== undefined) (cambio[lazo] ??= {}).regular = casilla !== "si";
+  }
+  // Lo mismo con «por VPD»: sin la casilla en `valores`, no se dice el modo.
+  const porVpdMarcada = valores[RUTA_POR_VPD];
+  if (grupos.includes("humedad") && porVpdMarcada !== undefined) {
+    (cambio.humedad ??= {} as Record<string, number | boolean | null>);
+    (cambio.humedad as Record<string, unknown>).modo = porVpdMarcada === "si" ? "vpd" : "humedad";
   }
   for (const c of CAMPOS) {
     if (!grupos.includes(c.grupo)) continue;
@@ -353,6 +400,8 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
     if (texto(casilla) === "si") dia[casilla] = "si";
     if (texto(`noche.${casilla}`) === "si") deNoche[casilla] = "si";
   }
+  if (texto(RUTA_POR_VPD) === "si") dia[RUTA_POR_VPD] = "si";
+  if (texto(`noche.${RUTA_POR_VPD}`) === "si") deNoche[RUTA_POR_VPD] = "si";
   const leido = leerValores(dia, GRUPOS_PERFIL, { soloPerfil: true });
   const activa = texto("noche_activa") === "si";
   const leidoNoche = leerValores(deNoche, GRUPOS_PERFIL, { soloPerfil: true });
@@ -390,6 +439,7 @@ export const SIN_MAXIMO = "sin máximo";
 
 /** Cómo se dice vacío un campo opcional: «sin máximo», o «sin enriquecer» en el CO₂ mínimo. */
 export function textoSinValor(ruta: string): string {
+  if (ruta === RUTA_VPD_OBJETIVO) return "sin poner";
   return ruta === RUTA_CO2_MINIMO ? "sin enriquecer" : SIN_MAXIMO;
 }
 
@@ -429,6 +479,11 @@ export function cambiosPendientes(
     if (apagado === (valoresBase[ruta] === "si") || !campos.some((c) => c.grupo === lazo)) return [];
     return [{ ruta, grupo: lazo, texto: `${etiquetaDe(lazo)}: ${CONMUTADORES[lazo][apagado ? "apagado" : "encendido"]}` }];
   });
+  const conVpd = valores[RUTA_POR_VPD] === "si";
+  const deVpd: CambioPendiente[] =
+    conVpd === (valoresBase[RUTA_POR_VPD] === "si") || (valores[RUTA_POR_VPD] === undefined && valoresBase[RUTA_POR_VPD] === undefined)
+      ? []
+      : [{ ruta: RUTA_POR_VPD, grupo: "humedad", texto: `Humedad: ${CONMUTADOR_VPD[conVpd ? "encendido" : "apagado"]}` }];
   const deCampos = campos
     .filter((c) => (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim())
     .map((c) => {
@@ -437,7 +492,7 @@ export function cambiosPendientes(
       const unidad = (valores[c.ruta] ?? "").trim() === "" ? "" : ` ${c.unidad}`;
       return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta], c)} → ${despues}${unidad}` };
     });
-  return [...deLazos, ...deCampos];
+  return [...deLazos, ...deVpd, ...deCampos];
 }
 
 /** Solo lo que cambia respecto a `base`, para que el PUT toque lo mínimo. */
@@ -476,6 +531,7 @@ export function validarFormulario(base: Consignas, valores: ValoresFormulario): 
 export function etiquetaDe(ruta: string): string {
   const c = POR_RUTA.get(ruta);
   if (c) return c.etiqueta;
+  if (ruta === RUTA_POR_VPD || ruta === "humedad.modo") return CONMUTADOR_VPD.etiqueta;
   const [lazo, resto] = ruta.split(".");
   if (esLazo(lazo) && (resto === "regular" || resto === "no_regular")) return CONMUTADORES[lazo].etiqueta;
   const g = GRUPOS.find((x) => x.grupo === ruta);
@@ -528,7 +584,12 @@ export function mensajeDeDetalle(d: DetalleError): string {
   }
   // Un máximo (el de un perfil) en una caja cuyo firmware no ventila por él, o un CO₂ mínimo donde no se dosifica.
   if (d.motivo === "campo desconocido" && POR_RUTA.get(d.campo)?.opcional) {
-    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo admite; hace falta el ${d.campo === RUTA_CO2_MINIMO ? "0.41.0" : "0.33.0"} o posterior`;
+    const version = d.campo === RUTA_CO2_MINIMO ? "0.41.0" : d.campo === RUTA_VPD_OBJETIVO ? "0.47.0" : "0.33.0";
+    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo admite; hace falta el ${version} o posterior`;
+  }
+  if (d.campo === RUTA_VPD_OBJETIVO && d.motivo === "hace falta con modo vpd") return "VPD objetivo: hace falta para regular por VPD";
+  if (d.campo === "humedad.modo" && d.motivo === "campo desconocido") {
+    return `${CONMUTADOR_VPD.etiqueta}: el firmware de esta caja no lo admite; hace falta el 0.47.0 o posterior`;
   }
   // La pausa frente al reposo de la niebla de la caja (capacidad `rafagas_caja`): el reposo no
   // está en este formulario, así que se dice dónde se cambia.

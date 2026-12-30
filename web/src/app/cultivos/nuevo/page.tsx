@@ -36,7 +36,7 @@ import { extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
 import { listarPerfiles } from "@/lib/perfiles";
 import { luzDeEstacion, piezasDeEstacion } from "@/lib/piezas-estacion";
 import { buscarReceta, listarRecetas, resumenReceta, type Receta } from "@/lib/recetas";
-import { recolector } from "@/lib/recolector";
+import { consignasPuestas, recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { crearConAsistente } from "../acciones";
@@ -104,7 +104,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   // La receta con la que se miran las cajas: la elegida o, si aún no, la propuesta.
   const idReceta = leido.receta ?? recetaPropuesta(leido.especie, recetas, especies);
   const receta = idReceta ? buscarReceta(idReceta) : null;
-  const cajas = cajasAsistente(receta, ahora_s, zona, (id) => recolector().vivo(id)?.consignas ?? null, undefined, (id) => ({
+  const cajas = cajasAsistente(receta, ahora_s, zona, (id) => consignasPuestas(recolector().vivo(id)), undefined, (id) => ({
     piezas: piezasDeEstacion(id),
     luz: luzDeEstacion(id),
   }));

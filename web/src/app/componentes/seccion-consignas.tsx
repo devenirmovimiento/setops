@@ -2,6 +2,7 @@
 // subpágina de configuración de la estación y el panel derecho (panel-derecho.tsx) desde
 // donde se controla el cultivo: el panel de inicio, la estación y la página de un cultivo.
 
+import { porVpd, textoMotivoObjetivo } from "@/lib/api-estacion/consignas";
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { tiposDeLuces } from "@/lib/luces-perfil";
@@ -32,6 +33,10 @@ export function SeccionConsignas({
   const piezas = piezasDeEstacion(estacion.id);
   const vivo = recolector().vivo(estacion.id);
   const conValvulaCo2 = vivo?.estado?.co2 !== undefined;
+  // En una caja que regula por VPD, las consignas en uso llevan la humedad objetivo del momento
+  // (recolector.ts): el formulario enseña las guardadas.
+  const guardadas = consignas && porVpd(consignas) && vivo?.consignasPuestas && porVpd(vivo.consignasPuestas) ? vivo.consignasPuestas : consignas;
+  const objetivoVpd = guardadas && porVpd(guardadas) ? textoMotivoObjetivo(vivo?.estado?.humedad_objetivo) : null;
   // Solo las que se programan por separado (capacidad `luz_por_canal`).
   const tiposLuz = tiposDeLuces(Object.keys(vivo?.funciones?.luces ?? {}));
   // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
@@ -71,7 +76,12 @@ export function SeccionConsignas({
               <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} />
+          {objetivoVpd ? (
+            <p className="meta" data-objetivo-vpd>
+              {objetivoVpd}.
+            </p>
+          ) : null}
+          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} />
         </>
       ) : (
         <NoDisponible>

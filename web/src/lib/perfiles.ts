@@ -570,6 +570,11 @@ export function validarPerfil(
   // Y solo el máximo que hay; sin él, el perfil no pone ninguno.
   if (humedad.maxima_pct === null) delete humedad.maxima_pct;
   if (temperatura.maxima_c === null) delete temperatura.maxima_c;
+  // Y el modo, solo si regula por VPD, con su objetivo; por humedad relativa no se guarda nada.
+  if (humedad.modo !== "vpd") {
+    delete humedad.modo;
+    delete humedad.vpd_objetivo_kpa;
+  }
   return { ok: true, consignas: { humedad, co2, temperatura, renovacion } };
 }
 
@@ -630,6 +635,8 @@ interface FilaPerfil {
   hr_objetivo_pct: number;
   hr_banda_pct: number;
   hr_maxima_pct: number | null;
+  /** El VPD objetivo (kPa) si el perfil regula la humedad por VPD; `NULL`, por humedad relativa. */
+  hr_vpd_kpa: number | null;
   co2_maximo_ppm: number;
   t_objetivo_c: number;
   t_banda_c: number;
@@ -646,6 +653,7 @@ interface FilaPerfil {
   noche_hr_objetivo_pct: number | null;
   noche_hr_banda_pct: number | null;
   noche_hr_maxima_pct: number | null;
+  noche_hr_vpd_kpa: number | null;
   noche_co2_maximo_ppm: number | null;
   noche_t_objetivo_c: number | null;
   noche_t_banda_c: number | null;
@@ -682,6 +690,16 @@ export function maximaTemperatura(maxima: number | null | undefined): { maxima_c
   return maxima == null ? {} : { maxima_c: maxima };
 }
 
+/** El modo `vpd` y su objetivo, solo si el perfil regula la humedad por VPD. */
+export function modoVpd(vpd: number | null | undefined): { modo?: "vpd"; vpd_objetivo_kpa?: number } {
+  return vpd == null ? {} : { modo: "vpd", vpd_objetivo_kpa: vpd };
+}
+
+/** El VPD objetivo de unas consignas de perfil que regulan por VPD, o `null`. */
+export function vpdDePerfil(c: { humedad: { modo?: string; vpd_objetivo_kpa?: number | null } } | null | undefined): number | null {
+  return c?.humedad.modo === "vpd" ? (c.humedad.vpd_objetivo_kpa ?? null) : null;
+}
+
 function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
   if (
     f.noche_dia_desde_min === null ||
@@ -705,6 +723,7 @@ function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
         objetivo_pct: f.noche_hr_objetivo_pct,
         banda_pct: f.noche_hr_banda_pct,
         ...maximaHumedad(f.noche_hr_maxima_pct),
+        ...modoVpd(f.noche_hr_vpd_kpa),
         ...lazo(f.noche_regula_hr),
       },
       co2: { maximo_ppm: f.noche_co2_maximo_ppm, ...lazo(f.noche_regula_co2) },
@@ -754,6 +773,7 @@ function deFila(f: FilaPerfil): Perfil {
         objetivo_pct: f.hr_objetivo_pct,
         banda_pct: f.hr_banda_pct,
         ...maximaHumedad(f.hr_maxima_pct),
+        ...modoVpd(f.hr_vpd_kpa),
         ...lazo(f.regula_hr),
       },
       co2: { maximo_ppm: f.co2_maximo_ppm, ...lazo(f.regula_co2) },
@@ -881,6 +901,7 @@ function valoresDia(c: ConsignasPerfil): (number | null)[] {
     c.renovacion.duracion_s,
     c.humedad.maxima_pct ?? null,
     c.temperatura.maxima_c ?? null,
+    vpdDePerfil(c),
   ];
 }
 
@@ -894,7 +915,7 @@ function escribirDia(id: number, nombre: string, c: ConsignasPerfil, db: Databas
     `UPDATE perfiles
         SET nombre = ?, hr_objetivo_pct = ?, hr_banda_pct = ?, co2_maximo_ppm = ?, t_objetivo_c = ?,
             t_banda_c = ?, renovacion_periodo_s = ?, renovacion_duracion_s = ?,
-            hr_maxima_pct = ?, t_maxima_c = ?,
+            hr_maxima_pct = ?, t_maxima_c = ?, hr_vpd_kpa = ?,
             regula_hr = ?, regula_co2 = ?, regula_t = ?, regula_renovacion = ?,
             actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
       WHERE id = ?`,
@@ -906,9 +927,9 @@ function insertar(nombre: string, c: ConsignasPerfil, db: DatabaseSync): number 
     db
       .prepare(
         `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
-                               renovacion_periodo_s, renovacion_duracion_s, hr_maxima_pct, t_maxima_c,
+                               renovacion_periodo_s, renovacion_duracion_s, hr_maxima_pct, t_maxima_c, hr_vpd_kpa,
                                regula_hr, regula_co2, regula_t, regula_renovacion)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(nombre, ...valoresDia(c), ...valoresLazos(c)).lastInsertRowid,
   );
@@ -920,7 +941,7 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
         SET noche_activa = ?, noche_dia_desde_min = ?, noche_desde_min = ?, noche_hr_objetivo_pct = ?,
             noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
             noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?,
-            noche_hr_maxima_pct = ?, noche_t_maxima_c = ?,
+            noche_hr_maxima_pct = ?, noche_t_maxima_c = ?, noche_hr_vpd_kpa = ?,
             noche_regula_hr = ?, noche_regula_co2 = ?, noche_regula_t = ?, noche_regula_renovacion = ?
       WHERE id = ?`,
   ).run(
@@ -936,6 +957,7 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
     v?.consignas.renovacion.duracion_s ?? null,
     v?.consignas.humedad.maxima_pct ?? null,
     v?.consignas.temperatura.maxima_c ?? null,
+    vpdDePerfil(v?.consignas),
     ...valoresLazos(v?.consignas),
     id,
   );

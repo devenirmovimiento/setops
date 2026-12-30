@@ -2,8 +2,8 @@
 // un perfil que se edita o se duplica, o los de fábrica para uno nuevo. Son los textos de cada
 // campo, con coma decimal, como los escribiría la persona.
 
-import { CONSIGNAS_DE_FABRICA, LAZOS } from "@/lib/api-estacion/consignas";
-import { CAMPOS, esDePerfil, rutaNoRegular, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
+import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
+import { CAMPOS, RUTAS_CASILLAS, esDePerfil, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
 import { camposDeFranja } from "@/lib/franja-agua";
 import { camposDeLuz } from "@/lib/horario-luz";
 import { camposDeLuces } from "@/lib/luces-perfil";
@@ -19,7 +19,7 @@ function hora(min: number): string {
 /** Los campos de un perfil de esas consignas y sus casillas «no regular», por su ruta y con `prefijo` delante. */
 function campos(consignas: ConsignasPerfil, prefijo = ""): ValoresPerfil {
   const valores = valoresConLazos(consignas);
-  const rutas = [...LAZOS.map(rutaNoRegular), ...CAMPOS.filter(esDePerfil).map((c) => c.ruta)];
+  const rutas = [...RUTAS_CASILLAS, ...CAMPOS.filter(esDePerfil).map((c) => c.ruta)];
   return Object.fromEntries(rutas.map((ruta) => [`${prefijo}${ruta}`, valores[ruta] ?? ""]));
 }
 

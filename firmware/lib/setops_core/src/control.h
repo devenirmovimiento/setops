@@ -20,6 +20,7 @@
 #include "riego.h"
 #include "secado.h"
 #include "ventilador.h"
+#include "vpd.h"
 
 namespace setops {
 
@@ -347,6 +348,8 @@ struct SalidasControl {
   ActuadorExtra extras[MAX_EXTRAS];
   EstadoMaximo humedad_maxima;
   EstadoMaximo temperatura_maxima;
+  // La humedad objetivo con la que se ha regulado en este ciclo, y por qué (vpd.h).
+  ObjetivoHumedad humedad_objetivo;
 };
 
 // Una salida añadida, para el lazo (LazoControl::configurar_extras()).
@@ -416,6 +419,8 @@ class LazoControl {
   // Un ciclo del lazo. Hay que llamarlo al menos una vez por segundo. `consignas` son las de
   // /api/consignas (las de día): con el ciclo día y noche activo (`entradas.funciones.ciclo`) y
   // hora de pared, en el tramo de noche regula con las de noche (consignas_en_vigor()).
+  // Con `humedad.modo: "vpd"` en las del tramo, la humedad objetivo es la equivalente al VPD
+  // pedido con la temperatura del SHT45 (vpd.h), dentro de los rangos de siempre.
   const SalidasControl& actualizar(const EntradasControl& entradas, const Consignas& consignas);
 
   // La última decisión.
@@ -466,6 +471,8 @@ class LazoControl {
   VigilanteEfecto efecto_extras_[MAX_EXTRAS];
   Rafagas rafagas_;
   AutoajusteRafaga autoajuste_;
+  // Temperatura suavizada con la que el modo `vpd` traduce el VPD a humedad (vpd.h).
+  TemperaturaSuavizada temperatura_vpd_;
   bool pide_humedad_ = false;
   bool pide_calor_ = false;
   // Por encima del techo de las salidas de calor a mano o en prueba (con su histéresis).

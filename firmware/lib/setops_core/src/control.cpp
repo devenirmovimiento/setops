@@ -374,6 +374,7 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   for (int i = 0; i < MAX_EXTRAS; i++) foto.extras[i] = salidas.extras[i];
   foto.humedad_maxima = salidas.humedad_maxima;
   foto.temperatura_maxima = salidas.temperatura_maxima;
+  foto.humedad_objetivo = salidas.humedad_objetivo;
 }
 
 LazoControl::LazoControl() {
@@ -422,9 +423,25 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                               const Consignas& consignas_dia) {
   // Con el ciclo día y noche, las del tramo en vigor; sin hora de pared, las de día. Todo lo
   // demás (tiempos máximos, pausas, vigilantes) sigue igual con las que toquen.
-  const Consignas& consignas = consignas_en_vigor(consignas_dia, entradas.funciones.ciclo,
-                                                  entradas.hora_valida, entradas.minuto_del_dia);
+  // Una copia: en modo `vpd` su `humedad_objetivo_pct` pasa a ser la humedad equivalente.
+  Consignas consignas = consignas_en_vigor(consignas_dia, entradas.funciones.ciclo,
+                                           entradas.hora_valida, entradas.minuto_del_dia);
   const uint32_t ahora = entradas.ahora_s;
+  // Humedad por VPD (vpd.h): la humedad objetivo de este ciclo sale del VPD pedido y de la
+  // temperatura del SHT45, suavizada. A partir de aquí es una consigna de humedad como otra, ya
+  // dentro de sus rangos: la histéresis, las ráfagas, el autoajuste, el máximo y todas las
+  // salvaguardas la tratan igual. Sin lecturas no hay objetivo, y la niebla está apagada por
+  // `fallo_sensor` como siempre.
+  if (entradas.sht45_ok) {
+    temperatura_vpd_.anotar(entradas.temperatura_c, ahora);
+  } else {
+    temperatura_vpd_.olvidar();
+  }
+  salidas_.humedad_objetivo =
+      objetivo_humedad(consignas, temperatura_vpd_.hay(), temperatura_vpd_.valor());
+  if (salidas_.humedad_objetivo.hay) {
+    consignas.humedad_objetivo_pct = salidas_.humedad_objetivo.objetivo_pct;
+  }
   // Los ids apuntan a la configuración de este lazo (también si se copió de otro).
   for (int i = 0; i < cuantas_extras_; i++) salidas_.extras[i].id = config_extras_[i].id.c_str();
   const uint32_t pausa = segundos(consignas.max_pausa_s);

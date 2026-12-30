@@ -57,7 +57,7 @@ import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { EtiquetaInvalida, leerEtiquetas } from "@/lib/diario-filtro";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
 import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
-import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
+import { TIMEOUT_PETICION_MS, consignasPuestas, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
@@ -444,7 +444,7 @@ export async function mover(_previo: EstadoCultivo | null, datos: FormData): Pro
     const cajaDestino = buscarEstacion(t.destino.id);
     const llevadas =
       cajaOrigen && cajaDestino
-        ? await llevarConsignas(cajaOrigen, cajaDestino, recolector().vivo(cajaOrigen.id)?.consignas, {
+        ? await llevarConsignas(cajaOrigen, cajaDestino, consignasPuestas(recolector().vivo(cajaOrigen.id)), {
             timeoutMs: TIMEOUT_PETICION_MS,
           })
         : ({ ok: false, motivo: "una de las dos cajas ya no está dada de alta" } as const);
