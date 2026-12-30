@@ -28,6 +28,16 @@ export function vpd_kPa(t: number | null | undefined, hr: number | null | undefi
   return es * (1 - hr / 100);
 }
 
+/**
+ * La humedad relativa (%) que da ese VPD a esa temperatura, entre 0 y 100: la traducción que hace
+ * la caja al regular la humedad por VPD (firmware/lib/setops_core/src/vpd.cpp).
+ */
+export function humedadParaVpd_pct(vpd: number | null | undefined, t: number | null | undefined): number | null {
+  const es = presionSaturacion_kPa(t);
+  if (es === null || !dato(vpd) || vpd < 0 || !(es > 0)) return null;
+  return Math.min(100, Math.max(0, 100 * (1 - vpd / es)));
+}
+
 /** Punto de rocío en °C (Magnus, con los coeficientes 17,625 y 243,04 °C). */
 export function puntoRocio_c(t: number | null | undefined, hr: number | null | undefined): number | null {
   // Con 0 % el logaritmo no existe: no hay punto de rocío.

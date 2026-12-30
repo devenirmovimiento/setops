@@ -10,6 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.47.0 y web) **Regular la humedad por VPD, no solo por humedad relativa.** Modo opcional de la humedad
+  (`humedad.modo: "vpd"` con `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`): la placa traduce en cada ciclo el VPD
+  pedido a una humedad relativa con la temperatura del SHT45 y regula con ella y con la banda de siempre. Con 0,8 kPa,
+  un 61 % a 18 °C, un 70 % a 22 °C y un 78 % a 27 °C. Es solo otra forma de decir la humedad objetivo: se recorta a los
+  rangos de siempre (nunca más del 98 %) y a la banda muerta bajo la humedad máxima, va suavizada (5 minutos) para que
+  un salto de temperatura no haga conmutar la niebla, y no cambia ningún tiempo máximo, pausa ni salvaguarda; sin SHT45
+  la niebla se apaga. `GET /api/estado` dice en `humedad_objetivo` con qué humedad regula y por qué. Vale por separado
+  de noche. De fábrica, humedad relativa. Al volver a un firmware anterior la caja regula con la humedad relativa que
+  tenía guardada. En la web, la casilla «Regular por VPD» sale en Consignas y en los perfiles solo si la caja lo sabe
+  hacer; a una caja que no, un perfil por VPD le pone su humedad y la web lo dice. El campo avisa de que por debajo de
+  0,3 kPa el VPD no es fiable y enseña a qué humedad equivale; es el VPD del aire, no el de la hoja. La franja, las
+  alertas de consigna, el tiempo en consigna y el histórico usan la humedad con la que la caja regula de verdad. El
+  simulador hace lo mismo (`--sin-humedad-vpd` imita un firmware anterior). La base se actualiza sola al arrancar.
+  Tamaño: 1452640 bytes de 1966080 (73,9 %).
 - (web) **Una alerta grave cuando un cultivo se está dañando, no solo cuando la caja se aparta de la consigna.** Si la
   temperatura, la humedad, el VPD o el CO₂ pasan del límite crítico de la especie en la fase en curso durante los minutos
   que aguanta (15 si no se sabe; `SETOPS_ALERTA_CRITICO_MIN`), avisa y dice qué cultivo, cuánto se mide y cuál es el

@@ -176,6 +176,10 @@ constexpr const char* RECUPERACION_RED = "recuperacion_red";
 // Encender o apagar una luz a mano un tiempo (GET y PUT /api/luces), el grupo `luces_a_mano` de
 // GET /api/estado y el motivo `manual` en las luces
 constexpr const char* LUCES_A_MANO = "luces_a_mano";
+// Regular la humedad por VPD: `humedad.modo` ("humedad" o "vpd") y `humedad.vpd_objetivo_kpa`
+// (número o null) en /api/consignas y en `ciclo.noche`, y el grupo `humedad_objetivo` de GET
+// /api/estado
+constexpr const char* HUMEDAD_VPD = "humedad_vpd";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -224,7 +228,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::LUZ_APAGADA,
                                              capacidad::LUZ_POR_CANAL,
                                              capacidad::RECUPERACION_RED,
-                                             capacidad::LUCES_A_MANO};
+                                             capacidad::LUCES_A_MANO,
+                                             capacidad::HUMEDAD_VPD};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

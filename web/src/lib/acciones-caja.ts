@@ -5,7 +5,7 @@
 // sesión y revalida sus páginas.
 
 import { MENSAJE_FALTA_ACEPTAR_CO2 } from "./api-estacion/co2";
-import { LAZOS, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
+import { LAZOS, avisoSinVpd, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "./api-estacion/pausa";
 import { CAPACIDADES, type Consignas, type ConsignasParciales, type DetalleError } from "./api-estacion/tipos";
@@ -50,13 +50,14 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
  * reglas de docs/api.md antes de mandarlo, y la estación vuelve a validar: todo o nada. Con
  * `perfil` pone también su horario de luz, si lleva (src/lib/luz-caja.ts), y su
  * umbral de riego (src/lib/riego-caja.ts), justo antes: si la caja no los tiene o no los admite, lo dice el mensaje y las consignas se cambian igual.
+ * Si el perfil regula la humedad por VPD y la caja no (sin la capacidad `humedad_vpd`), va su humedad relativa y el mensaje lo dice.
  * Empezar a enriquecer con CO₂ (un mínimo donde no lo había) exige `aceptaCo2`: que la persona haya
  * aceptado su aviso de seguridad.
  */
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
-  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "luces" | "riego_umbral_pct"> | null = null,
+  perfil: (Pick<Perfil, "id" | "nombre" | "luz" | "luces" | "riego_umbral_pct"> & Partial<Pick<Perfil, "consignas">>) | null = null,
   { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
@@ -79,7 +80,9 @@ export async function aplicarConsignas(
     if (luz?.estado === "puesta") recolector().anotarFunciones(estacion.id, luz.funciones);
     riego = planRiego && (await planRiego.aplicar());
     if (riego?.estado === "puesto") recolector().anotarFunciones(estacion.id, riego.funciones);
-    const extras = [luz, riego].map((r) => (r ? ` ${r.texto}` : "")).join("");
+    // Un perfil que regula por VPD en una caja que no lo sabe hacer: va su humedad, y se dice.
+    const sinVpd = avisoSinVpd(actuales, perfil?.consignas);
+    const extras = [luz, riego].map((r) => (r ? ` ${r.texto}` : "")).join("") + (sinVpd ? ` ${sinVpd}` : "");
     if (sinCambios) {
       return { ok: true, mensaje: `«${estacion.nombre}» ya tenía esas consignas.${extras}`, detalles: [], consignas: actuales };
     }

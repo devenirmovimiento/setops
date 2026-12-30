@@ -11,6 +11,7 @@ import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { motorAlertas, type MotorAlertas } from "./alertas";
 import { motorReglas, type MotorReglas } from "./reglas";
 import { anotarArranques } from "./arranques";
+import { consignasEfectivas } from "./api-estacion/consignas";
 import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import { horaDeLaWeb, motivoParaPonerHora } from "./api-estacion/hora";
 import { zonaHoraria } from "./zona-horaria";
@@ -78,6 +79,11 @@ import { esperasDeReparto, TurnosSondeo } from "./turnos-sondeo";
 export const PERIODO_SONDEO_MS = 10_000;
 /** Cada cuánto se guarda una lectura en el histórico. */
 export const PERIODO_GUARDADO_S = 60;
+/** Las consignas guardadas en la caja: las del formulario. En modo `vpd` no son las de `vivo.consignas`. */
+export function consignasPuestas(vivo: Pick<EstadoVivo, "consignas" | "consignasPuestas"> | null | undefined): Consignas | null {
+  return vivo?.consignasPuestas ?? vivo?.consignas ?? null;
+}
+
 /** Cada cuánto se vuelven a pedir las consignas (para superponerlas en las gráficas). */
 export const PERIODO_CONSIGNAS_MS = 60_000;
 /**
@@ -117,7 +123,18 @@ export interface EstadoVivo {
   estacionId: number;
   /** Última respuesta buena de `/api/estado`. Se conserva aunque luego deje de responder. */
   estado: EstadoEstacion | null;
+  /**
+   * Las consignas con las que regula la caja. En una que regula la humedad por VPD (capacidad
+   * `humedad_vpd`), con la humedad objetivo que dice su estado en cada sondeo
+   * (`consignasEfectivas`): es lo que usan la franja, las alertas de consigna, el tiempo en
+   * consigna y lo que se guarda con cada lectura. Las guardadas, en `consignasPuestas`.
+   */
   consignas: Consignas | null;
+  /**
+   * Las consignas tal como las tiene guardadas la caja: lo que rellena el formulario y lo que se
+   * compara con un perfil. Solo difieren de `consignas` en modo `vpd`; sin poner, son las mismas.
+   */
+  consignasPuestas?: Consignas | null;
   /** ms Unix de la última respuesta buena de `/api/estado`. */
   ultimaRespuesta: number | null;
   /** ms Unix de las últimas consignas leídas. */
@@ -566,7 +583,12 @@ export class Recolector {
   anotarConsignas(estacionId: number, consignas: Consignas): void {
     const vivo = this.vivos.get(estacionId);
     if (!vivo) return;
-    this.vivos.set(estacionId, { ...vivo, consignas, consignasLeidas: this.ahora() });
+    this.vivos.set(estacionId, {
+      ...vivo,
+      consignas: consignasEfectivas(consignas, vivo.estado),
+      consignasPuestas: consignas,
+      consignasLeidas: this.ahora(),
+    });
   }
 
   /** Lo mismo con los parámetros de las funciones (`PUT /api/funciones`). */
@@ -695,12 +717,14 @@ export class Recolector {
       (anterior?.estado?.ciclo?.tramo !== estado.ciclo?.tramo || anterior?.estado?.ciclo?.activo !== estado.ciclo?.activo);
     if (otroTramo || vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
       try {
-        vivo.consignas = conCiclo ? await cliente.consignasEnVigor(estado) : await cliente.consignas();
+        vivo.consignasPuestas = conCiclo ? await cliente.consignasEnVigor(estado) : await cliente.consignas();
         vivo.consignasLeidas = this.ahora();
       } catch {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
+    // En modo `vpd` la humedad objetivo cambia con la temperatura: la de este sondeo.
+    vivo.consignas = consignasEfectivas(vivo.consignasPuestas ?? vivo.consignas, estado);
     const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio, CAPACIDADES.co2].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {

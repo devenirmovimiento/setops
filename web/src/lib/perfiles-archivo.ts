@@ -41,6 +41,8 @@ import {
   listarPerfilesPropios,
   maximaHumedad,
   maximaTemperatura,
+  modoVpd,
+  vpdDePerfil,
   nombreDeCopiaPerfil,
   validarPerfil,
   validarVarianteNoche,
@@ -102,7 +104,13 @@ function lazo(g: { regular?: boolean }): { regular?: false } {
 
 function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   return {
-    humedad: { objetivo_pct: c.humedad.objetivo_pct, banda_pct: c.humedad.banda_pct, ...maximaHumedad(c.humedad.maxima_pct), ...lazo(c.humedad) },
+    humedad: {
+      objetivo_pct: c.humedad.objetivo_pct,
+      banda_pct: c.humedad.banda_pct,
+      ...maximaHumedad(c.humedad.maxima_pct),
+      ...modoVpd(vpdDePerfil(c)),
+      ...lazo(c.humedad),
+    },
     co2: { maximo_ppm: c.co2.maximo_ppm, ...lazo(c.co2) },
     temperatura: {
       objetivo_c: c.temperatura.objetivo_c,
@@ -214,6 +222,8 @@ function consignasCrudas(v: unknown, donde: string): unknown {
         if (typeof valor === "boolean") continue;
         throw new PerfilInvalido(`En el archivo, «${grupo}.regular» de ${donde} tiene que ser verdadero o falso.`);
       }
+      // El modo de la humedad es un texto; si vale, lo dice `validarPerfil`.
+      if (grupo === "humedad" && campo === "modo" && typeof valor === "string") continue;
       // «Sin máximo» también se puede decir en el archivo.
       if (valor === null && OPCIONALES.has(`${grupo}.${campo}`)) continue;
       if (typeof valor !== "number" || !Number.isFinite(valor)) {

@@ -215,6 +215,7 @@ para que la web no tenga que deducirlo de `version`:
 | `luz_por_canal` | Una programación por cada luz (desde el 0.44.0): el grupo `luces` de `/api/funciones`, con su horario, su brillo, su rampa y su `apagada`. Sin ella el grupo no sale y responde `422`: todas las luces siguen `luz` |
 | `recuperacion_red` | Lo que hace la placa para volver a la WiFi (desde el 0.45.0): el grupo `red.recuperacion` de `GET /api/placa`, con los reintentos, los reinicios de la radio, el último error, los aparatos conectados al portal y la última caída larga, que sobrevive a un reinicio y a un corte de luz. Sin ella el grupo no sale |
 | `luces_a_mano` | Encender o apagar una luz a mano un tiempo (desde el 0.46.0): `GET` y `PUT /api/luces`, el grupo `luces_a_mano` de `GET /api/estado`, el motivo `manual` en las luces y el `409 manual` al probar una luz que está a mano |
+| `humedad_vpd` | Regular la humedad por VPD (desde el 0.47.0): `humedad.modo` y `humedad.vpd_objetivo_kpa` en `/api/consignas` y en `ciclo.noche` de `/api/funciones`, y el grupo `humedad_objetivo` de `GET /api/estado` (ver «Humedad por VPD») |
 
 Reglas:
 
@@ -485,6 +486,12 @@ fallo:
 | `ciclo.activo` | booleano | `ciclo.activo` de `/api/funciones` |
 | `ciclo.tramo` | string | Con qué consignas regula el lazo ahora: `noche` (las de `ciclo.noche` de `/api/funciones`) o `dia` (las de `/api/consignas`). Siempre `dia` con el ciclo apagado o sin hora de pared |
 | `ciclo.sin_hora` | booleano | El ciclo está activo pero la placa no tiene hora (`hora.valida` es `false`): regula con las de día hasta que la web se la ponga. `false` con el ciclo apagado |
+| `humedad_objetivo` | objeto | La humedad con la que regula el lazo ahora y por qué, detrás de `ciclo`. Solo con la capacidad `humedad_vpd` (desde el 0.47.0). Ejemplos: `{"modo": "humedad", "objetivo_pct": 90, "motivo": "consigna", "vpd_objetivo_kpa": null, "temperatura_c": null}`, `{"modo": "vpd", "objetivo_pct": 69.7, "motivo": "vpd", "vpd_objetivo_kpa": 0.8, "temperatura_c": 22}` |
+| `humedad_objetivo.modo` | string | `humedad` o `vpd`: el `humedad.modo` de las consignas en vigor (las de noche en el tramo de noche) |
+| `humedad_objetivo.objetivo_pct` | número \| null | La humedad objetivo efectiva, con un decimal: la consigna en modo `humedad`, la equivalente al VPD (ya recortada) en modo `vpd`. `null` con el lazo de la humedad apagado y, en modo `vpd`, sin lectura del SHT45 |
+| `humedad_objetivo.motivo` | string | Por qué es esa: `consigna` (modo `humedad`), `vpd` (la equivalente, sin recortar), `limite_minimo` o `limite_maximo` (recortada a los rangos de la humedad objetivo), `humedad_maxima` (recortada para dejar la banda muerta bajo `humedad.maxima_pct`), `fallo_sensor` (modo `vpd` sin SHT45: no hay objetivo y la niebla está apagada) o `sin_regular` (lazo apagado). La web trata uno que no conozca como `vpd` |
+| `humedad_objetivo.vpd_objetivo_kpa` | número \| null | El VPD pedido; `null` en modo `humedad` |
+| `humedad_objetivo.temperatura_c` | número \| null | La temperatura (suavizada) con la que se ha calculado; `null` en modo `humedad` o sin SHT45 |
 | `manual` | objeto | Modo de cada una de las cuatro salidas de siempre (`PUT /api/manual`), el último grupo. Solo con la capacidad `manual`. Ejemplo: `{"atomizador_a": "auto", "atomizador_b": "auto", "ventilador": "encendido", "calentador": "apagado"}` |
 | `autoajuste` | objeto | El autoajuste de la ráfaga de niebla. Solo con la capacidad `autoajuste_rafaga` (desde el 0.23.0) |
 | `autoajuste.activo` | booleano | El ajuste `atomizadores_autoajuste` |
@@ -1283,6 +1290,8 @@ Host: setops-caja1.local
     "objetivo_pct": 90,
     "banda_pct": 5,
     "maxima_pct": null,
+    "vpd_objetivo_kpa": null,
+    "modo": "humedad",
     "regular": true
   },
   "co2": {
@@ -1424,6 +1433,40 @@ El fallo es de la variable y no del ventilador: el deshumidificador (capacidad `
 salvaguardas) seca por la misma `humedad.maxima_pct`, y el aparato de frío
 (capacidad `frio`) enfría por la misma `temperatura.maxima_c`.
 
+#### Humedad por VPD
+
+Con la capacidad `humedad_vpd` (desde el 0.47.0), `humedad.modo` dice cómo se pide la humedad:
+`"humedad"` (de fábrica: todo como antes) o `"vpd"`. En modo `vpd` la consigna es
+`humedad.vpd_objetivo_kpa`, el déficit de presión de vapor **del aire**, y la placa la traduce en
+cada ciclo a una humedad relativa con la temperatura del SHT45:
+
+`HR = 100 × (1 − VPD / es(T))`, con `es(T) = 0,61078 × exp(17,27 × T / (T + 237,3))` kPa.
+
+Con 0,8 kPa sale un 61,2 % a 18 °C, un 69,7 % a 22 °C y un 77,6 % a 27 °C. **El VPD es solo otra
+forma de decir la humedad objetivo**: a partir de ahí el lazo es el de siempre, con esa humedad y
+`humedad.banda_pct`.
+
+- **Nunca sale de los rangos de siempre.** La equivalente se recorta a los de
+  `humedad.objetivo_pct` y a las reglas con la banda: como poco `max(30, 20 + banda_pct)`, como
+  mucho `min(98, 99 − banda_pct)` y, con `humedad.maxima_pct`, `maxima_pct − banda_pct − 2` (la
+  banda muerta de «Máximos que ventilan»). Un VPD que pediría más del 98 % se queda en lo que
+  dejan los rangos.
+- **Suavizada.** Se calcula con la temperatura pasada por un filtro de primer orden de 5 minutos
+  (se olvida al perder el SHT45): un salto de temperatura no mueve el objetivo de golpe ni hace
+  conmutar la niebla. Un cambio de consigna vale al momento.
+- **Las salvaguardas no cambian**: tiempos máximos, pausas, ráfagas, autoajuste, `sin_efecto`,
+  `sin_agua`, la pausa de mantenimiento y fuera de servicio valen igual. Sin lectura del SHT45
+  no hay objetivo (`fallo_sensor`) y los atomizadores se apagan, como siempre.
+- `GET /api/estado` dice en `humedad_objetivo` con qué humedad regula y por qué.
+- `humedad.objetivo_pct` se sigue guardando y validando en modo `vpd`: es la humedad con la que
+  regula un firmware anterior (abajo). `vpd_objetivo_kpa` puede quedarse guardado en modo
+  `humedad`; en modo `vpd` hace falta (`null` no vale).
+- Va también en `ciclo.noche`, por separado: de noche puede ir por VPD y de día por humedad.
+- El deshumidificador y la ventilación por `humedad.maxima_pct` no cambian: siguen su máximo.
+- Es el VPD del aire: la hoja suele estar a otra temperatura, y su VPD es otro. Por debajo de unos
+  0,3 kPa no es fiable: cerca de la saturación el error del sensor de humedad lo mueve un 30 %
+  (`docs/especies-delicadas.md`, apartado 3). La API lo admite desde 0,1; la web avisa.
+
 #### Volver a un firmware anterior al 0.32.0
 
 Un firmware anterior no entiende `regular` ni los rangos nuevos, y unas consignas guardadas que
@@ -1453,6 +1496,11 @@ todo lo demás, también los lazos apagados. Con un firmware anterior la caja de
 ellos y al volver al 0.33.0 se recuperan, con la misma salvedad. Lo mismo el CO₂ mínimo (0.41.0), en el suyo:
 un firmware anterior no dosifica.
 
+El modo `vpd` (0.47.0) va igual, en un grupo propio (`vpd`) de esas claves aparte: la clave de
+siempre no lleva ni `modo` ni `vpd_objetivo_kpa`. Un firmware anterior regula con
+`humedad.objetivo_pct`, la humedad relativa que quedó guardada, y al volver al 0.47.0 se recupera
+el modo `vpd`, con la misma salvedad.
+
 #### Rangos válidos
 
 | Campo | Tipo | Mín. | Máx. | Paso |
@@ -1460,6 +1508,8 @@ un firmware anterior no dosifica.
 | `humedad.objetivo_pct` | número | 30 | 98 | 0,5 |
 | `humedad.banda_pct` | número | 1 | 10 | 0,5 |
 | `humedad.maxima_pct` | número o `null` | 35 | 99 | 0,5 |
+| `humedad.vpd_objetivo_kpa` | número o `null` | 0,1 | 3 | 0,05 |
+| `humedad.modo` | `"humedad"` o `"vpd"` | | | |
 | `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
 | `co2.minimo_ppm` | entero o `null` | 600 | 1200 | 1 |
 | `temperatura.objetivo_c` | número | 5 | 30 | 0,1 |
@@ -1476,7 +1526,8 @@ un firmware anterior no dosifica.
 Sin la capacidad `lazos_apagables` (antes del 0.32.0) la humedad objetivo empieza en 60, la
 temperatura objetivo en 10, el periodo de la renovación acaba en 7200, `objetivo_pct − banda_pct`
 tiene que ser como mínimo 50 y no existe `regular`. Sin `maximos_clima` (antes del 0.33.0) no
-existen `maxima_pct` ni `maxima_c`.
+existen `maxima_pct` ni `maxima_c`. Sin `humedad_vpd` (antes del 0.47.0) no existen `humedad.modo`
+ni `humedad.vpd_objetivo_kpa`, y mandarlos es un error de campo desconocido.
 
 Reglas entre campos:
 
@@ -1486,6 +1537,8 @@ Reglas entre campos:
   `temperatura.maxima_c ≥ objetivo_c + banda_c + 1`, solo con ese lazo encendido (`regular`). El
   error va en el máximo: «debe ser como mínimo objetivo_pct + banda_pct + 2 (97)». Con un
   objetivo + banda de más de 97 % no cabe un máximo de humedad.
+- Con `humedad.modo: "vpd"` hace falta `humedad.vpd_objetivo_kpa`. El error va en ese campo: «hace
+  falta con modo vpd». Un `modo` que no sea `"humedad"` ni `"vpd"`: «debe ser "humedad" o "vpd"».
 - `tiempos_maximos.pausa_s` mayor que el reposo de la caja (`atomizadores_reposo_s` de
   `/api/ajustes`; si no, cada reposo pondría a cero la cuenta del tiempo máximo y las ráfagas
   nunca lo agotarían). El error va en `tiempos_maximos.pausa_s`: «debe ser mayor que el reposo

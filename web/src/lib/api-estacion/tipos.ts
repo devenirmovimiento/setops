@@ -264,6 +264,11 @@ export const CAPACIDADES = {
    * `luces_a_mano` de `/api/estado` y el motivo `manual` en las luces.
    */
   luces_a_mano: "luces_a_mano",
+  /**
+   * Regular la humedad por VPD (firmware 0.47.0): `humedad.modo` y `humedad.vpd_objetivo_kpa` en
+   * `/api/consignas` y en `ciclo.noche`, y el grupo `humedad_objetivo` de `/api/estado`.
+   */
+  humedad_vpd: "humedad_vpd",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -1179,6 +1184,8 @@ export interface EstadoEstacion {
   autoajuste?: EstadoAutoajuste;
   /** El ciclo día y noche de las consignas y el tramo en vigor. Solo con la capacidad `ciclo`. */
   ciclo?: EstadoCicloPlaca;
+  /** La humedad objetivo en vigor y de dónde sale. Solo con la capacidad `humedad_vpd`. */
+  humedad_objetivo?: EstadoHumedadObjetivo;
 }
 
 /**
@@ -1645,6 +1652,15 @@ export interface Consignas {
      */
     maxima_pct?: number | null;
     /**
+     * Cómo se dice la humedad objetivo: `humedad` (por `objetivo_pct`, lo de siempre) o `vpd` (la
+     * caja traduce `vpd_objetivo_kpa` a una humedad con la temperatura que mide, dentro de los
+     * rangos de siempre). Falta en los firmwares sin la capacidad `humedad_vpd` y en los perfiles
+     * que regulan por humedad (`ConsignasPerfil`), donde solo se guarda el `vpd`.
+     */
+    modo?: ModoHumedad;
+    /** El VPD del aire que se busca, en kPa; `null`, sin poner. Hace falta con `modo: "vpd"`. */
+    vpd_objetivo_kpa?: number | null;
+    /**
      * Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver a
      * medir. Con `reposo_s` a 0 la niebla es seguida. Solo con la capacidad `rafagas`: faltan
      * en los firmwares anteriores a las ráfagas y en los que tienen `rafagas_caja` (0.29.0), que
@@ -1675,6 +1691,31 @@ export interface Consignas {
     calentador_s: number;
     pausa_s: number;
   };
+}
+
+export const MODOS_HUMEDAD = ["humedad", "vpd"] as const;
+export type ModoHumedad = (typeof MODOS_HUMEDAD)[number];
+
+/**
+ * De dónde sale la humedad objetivo con la que regula la caja (`humedad_objetivo.motivo`):
+ * `consigna`, es `humedad.objetivo_pct`; `vpd`, la equivalente al VPD pedido; `limite_minimo` y
+ * `limite_maximo`, esa equivalente recortada al rango de la humedad objetivo; `humedad_maxima`,
+ * recortada por `humedad.maxima_pct`; `fallo_sensor`, en modo `vpd` sin lecturas (no hay
+ * objetivo); `sin_regular`, con el lazo de la humedad apagado.
+ */
+export const MOTIVOS_OBJETIVO_HUMEDAD = ["consigna", "vpd", "limite_minimo", "limite_maximo", "humedad_maxima", "fallo_sensor", "sin_regular"] as const;
+export type MotivoObjetivoHumedad = (typeof MOTIVOS_OBJETIVO_HUMEDAD)[number];
+
+/** El grupo `humedad_objetivo` de `/api/estado` (capacidad `humedad_vpd`). */
+export interface EstadoHumedadObjetivo {
+  modo: ModoHumedad;
+  /** La humedad con la que regula el lazo ahora mismo; `null` si no hay (`fallo_sensor`, `sin_regular`). */
+  objetivo_pct: number | null;
+  /** Un motivo que esta web no conoce (de un firmware posterior) se deja como llega. */
+  motivo: MotivoObjetivoHumedad | (string & {});
+  /** Solo en modo `vpd`: el VPD pedido y la temperatura (suavizada) con la que se tradujo. */
+  vpd_objetivo_kpa: number | null;
+  temperatura_c: number | null;
 }
 
 /** Cuerpo de `PUT /api/consignas`: todos o solo algunos grupos y campos. */

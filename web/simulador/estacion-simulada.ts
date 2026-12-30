@@ -53,10 +53,13 @@ import {
   type ModeloComposicion,
   type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, regula, sinLazos, sinMaximos, sinMinimoCo2, sinRafagas } from "../src/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, objetivoPorVpd, porVpd, regula, sinLazos, sinMaximos, sinMinimoCo2, sinRafagas, sinVpd } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirLuces, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
+
+/** Constante de tiempo del suavizado de la temperatura con la que se traduce el VPD (`VPD_SUAVIZADO_S` del firmware). */
+export const VPD_SUAVIZADO_S = 300;
 import { AguaSimulada, DIRECCIONES_AGUA } from "./agua";
 import { leerCalibracionAgua } from "../src/lib/api-estacion/agua";
 import { SONDA_SIMULADA, SueloSimulado } from "./suelo";
@@ -163,6 +166,7 @@ import {
   type ModoManual,
   type ErrorNvs,
   type EstadoAutoajuste,
+  type EstadoHumedadObjetivo,
   type ModosManual,
   type NvsPlaca,
   type Servicio,
@@ -465,6 +469,13 @@ export interface OpcionesSimulador {
    * `luces_a_mano` de `/api/estado`. También lo hacen `sinRecuperacionRed` y los anteriores.
    */
   sinLucesAMano?: boolean;
+  /**
+   * Imita un firmware anterior al 0.47.0: sin la capacidad `humedad_vpd`. Las consignas y
+   * `ciclo.noche` no traen `humedad.modo` ni `humedad.vpd_objetivo_kpa` (un `PUT` con ellos responde
+   * `422`), `/api/estado` no trae `humedad_objetivo` y la caja regula siempre por humedad relativa.
+   * También lo hacen `sinLucesAMano` y los anteriores.
+   */
+  sinHumedadVpd?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1058,6 +1069,12 @@ export class EstacionSimulada {
   readonly conRecuperacionRed: boolean;
   /** Enciende y apaga luces a mano un tiempo (capacidad `luces_a_mano`, firmware 0.46.0; opción `sinLucesAMano`). */
   readonly conLucesAMano: boolean;
+  /** Regula la humedad por VPD (capacidad `humedad_vpd`, firmware 0.47.0; opción `sinHumedadVpd`). */
+  readonly conHumedadVpd: boolean;
+  /** La temperatura suavizada con la que traduce el VPD a humedad (`TemperaturaSuavizada` del firmware); `null` sin lecturas. */
+  private temperaturaVpd_c: number | null = null;
+  /** El grupo `humedad_objetivo` de `/api/estado`, del último ciclo del lazo. */
+  private objetivoHumedad: EstadoHumedadObjetivo = { modo: "humedad", objetivo_pct: null, motivo: "sin_regular", vpd_objetivo_kpa: null, temperatura_c: null };
   /** `PUT /api/luces`: lo pedido y hasta qué `uptime_s`. En RAM: un reinicio las devuelve a su horario. */
   private lucesPedidas: Record<string, { modo: ModoManual; hasta_s: number; brillo_pct: number }> = {};
   /** El agua del depósito de cultivo y sus sondas de pH y de conductividad. */
@@ -1294,6 +1311,7 @@ export class EstacionSimulada {
     this.conLuzPorCanal = this.conLuzApagada && !(opciones.sinLuzPorCanal ?? false);
     this.conRecuperacionRed = this.conLuzPorCanal && !(opciones.sinRecuperacionRed ?? false);
     this.conLucesAMano = this.conRecuperacionRed && !(opciones.sinLucesAMano ?? false);
+    this.conHumedadVpd = this.conLucesAMano && !(opciones.sinHumedadVpd ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -1311,6 +1329,9 @@ export class EstacionSimulada {
     }
     if (!this.conCo2 && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinMinimoCo2(this.funciones.ciclo.noche);
+    }
+    if (!this.conHumedadVpd && this.funciones.ciclo) {
+      this.funciones.ciclo.noche = sinVpd(this.funciones.ciclo.noche);
     }
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
@@ -1441,7 +1462,8 @@ export class EstacionSimulada {
     const conLazos =
       this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
     // Un firmware anterior al 0.33.0 no lee los máximos guardados aparte por el nuevo.
-    const conSuyas = (c: Consignas) => (!this.conMaximosClima ? sinMaximos(c) : this.conCo2 ? c : sinMinimoCo2(c));
+    const sinLoNuevo = (c: Consignas) => (this.conHumedadVpd ? c : sinVpd(c));
+    const conSuyas = (c: Consignas) => sinLoNuevo(!this.conMaximosClima ? sinMaximos(c) : this.conCo2 ? c : sinMinimoCo2(c));
     let fabrica = this.conLazosApagables ? conSuyas(conLazos) : sinLazos(conLazos);
     if (deArranque) {
       const r = combinarYValidar(conLazos, deArranque);
@@ -2304,6 +2326,7 @@ export class EstacionSimulada {
         ...(this.conLuzPorCanal ? [CAPACIDADES.luz_por_canal] : []),
         ...(this.conRecuperacionRed ? [CAPACIDADES.recuperacion_red] : []),
         ...(this.conLucesAMano ? [CAPACIDADES.luces_a_mano] : []),
+        ...(this.conHumedadVpd ? [CAPACIDADES.humedad_vpd] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -3819,14 +3842,53 @@ export class EstacionSimulada {
                 : MOTIVO_PRUEBA);
   }
 
+  /**
+   * Regular la humedad por VPD, como `objetivo_humedad()` del firmware (vpd.cpp): con
+   * `humedad.modo: "vpd"`, la humedad objetivo es la que da el VPD pedido a la temperatura del
+   * SHT45, suavizada (constante de tiempo `VPD_SUAVIZADO_S`) y recortada a los rangos de siempre.
+   * Deja en `objetivoHumedad` lo que dirá `/api/estado` y devuelve las consignas con ese objetivo.
+   */
+  private conObjetivoEfectivo(c: Consignas, sht: boolean, temperatura_c: number, dt: number): Consignas {
+    if (!sht) this.temperaturaVpd_c = null;
+    else if (this.temperaturaVpd_c === null) this.temperaturaVpd_c = temperatura_c;
+    else if (dt > 0) this.temperaturaVpd_c += (temperatura_c - this.temperaturaVpd_c) * (1 - Math.exp(-dt / VPD_SUAVIZADO_S));
+    const vpd = porVpd(c);
+    const base = {
+      modo: vpd ? ("vpd" as const) : ("humedad" as const),
+      vpd_objetivo_kpa: vpd ? (c.humedad.vpd_objetivo_kpa ?? null) : null,
+      temperatura_c: vpd && this.temperaturaVpd_c !== null ? Math.round(this.temperaturaVpd_c * 10) / 10 : null,
+    };
+    if (!regula(c, "humedad")) {
+      this.objetivoHumedad = { ...base, objetivo_pct: null, motivo: "sin_regular" };
+      return c;
+    }
+    if (!vpd) {
+      this.objetivoHumedad = { ...base, objetivo_pct: c.humedad.objetivo_pct, motivo: "consigna" };
+      return c;
+    }
+    const efectivo = objetivoPorVpd(c, this.temperaturaVpd_c);
+    if (!efectivo) {
+      this.objetivoHumedad = { ...base, objetivo_pct: null, motivo: "fallo_sensor" };
+      return c;
+    }
+    this.objetivoHumedad = { ...base, ...efectivo };
+    return { ...c, humedad: { ...c.humedad, objetivo_pct: efectivo.objetivo_pct } };
+  }
+
+  /** El grupo `humedad_objetivo` de `/api/estado` (capacidad `humedad_vpd`). */
+  humedadObjetivo(): EstadoHumedadObjetivo {
+    return { ...this.objetivoHumedad };
+  }
+
   /** El lazo del clima: humedad, calor y extracción. Devuelve el motivo de la parada, si la hay. */
   private controlarClima(dt: number): string | null {
-    const c = this.consignasEnVigor();
-    const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
-    const scd = this.sensorOk("scd40");
     // El lazo regula con la lectura del SHT45 ya corregida, no con el aire real de la caja.
     const lectura = this.sht45Corregido();
+    // En modo `vpd`, con la humedad equivalente como objetivo: de aquí en adelante, una consigna más.
+    const c = this.conHumedadVpd ? this.conObjetivoEfectivo(this.consignasEnVigor(), sht, lectura.temperatura_c, dt) : this.consignasEnVigor();
+    const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
+    const scd = this.sensorOk("scd40");
     this.leerFlotador();
     const sinAgua = this.depositoSinAgua();
     // Techo de los calentadores a mano o en prueba, con su histéresis, como en el firmware:
@@ -4456,6 +4518,7 @@ export class EstacionSimulada {
       ...(valvula ? { co2: this.co2.json(this.uptime_s, this.funciones.co2!) } : {}),
       // Delante del modo manual, como en el firmware.
       ...(this.conCiclo ? { ciclo: this.cicloDelEstado() } : {}),
+      ...(this.conHumedadVpd ? { humedad_objetivo: this.humedadObjetivo() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
       // Detrás del modo manual, como en el firmware.
       ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),

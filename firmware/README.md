@@ -444,6 +444,13 @@ motivos, en [docs/api.md](../docs/api.md)):
 - **Lazos apagados** (`regular: false` en las consignas, capacidad `lazos_apagables`, 0.32.0): su
   salida no enciende por ese lazo (motivo `sin_regular`); guardas, vigilante, prueba y modo manual
   siguen igual. Tests en `test_control` y `test_consignas`.
+- **Humedad por VPD** (`humedad.modo: "vpd"` y `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`,
+  0.47.0): `vpd.h` traduce el VPD pedido a una humedad relativa con la temperatura del SHT45
+  (suavizada 5 min, `VPD_SUAVIZADO_S`) y la recorta a los rangos de siempre y a la banda muerta
+  bajo `humedad.maxima_pct`; `LazoControl::actualizar()` regula con ella como con cualquier otra
+  consigna, así que guardas, ráfagas, autoajuste y vigilantes no cambian. Sin SHT45 no hay objetivo
+  y la niebla se apaga. Lo que regula y por qué va en `humedad_objetivo` de `/api/estado`. Tests en
+  `test_vpd`.
 - **Máximos que ventilan** (`humedad.maxima_pct` y `temperatura.maxima_c`, capacidad
   `maximos_clima`, 0.33.0): por encima, la extracción y la recirculación encienden hasta bajar una
   banda (motivos `humedad_alta` y `temperatura_alta`), con las guardas de siempre. Mientras, ni

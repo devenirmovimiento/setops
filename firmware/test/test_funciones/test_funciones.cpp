@@ -317,7 +317,7 @@ void test_get_y_put_de_funciones() {
       "\"frio\":{\"orden\":\"ventilar_primero\",\"max_s\":3600,\"pausa_s\":600},"
       "\"co2\":{\"pulso_s\":2,\"pausa_s\":180,\"max_dia_s\":600,\"caudal_l_h\":0},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"vpd_objetivo_kpa\":null,\"modo\":\"humedad\",\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"

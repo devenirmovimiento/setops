@@ -33,7 +33,7 @@ import { cambioDeLuzDePerfil, tieneLuz } from "./luz-caja";
 import { tieneRiego } from "./riego-caja";
 import type { OpcionesActualizacion } from "./ota";
 import type { Perfil } from "./perfiles";
-import { TIMEOUT_PETICION_MS, recolector, type EstadoVivo } from "./recolector";
+import { TIMEOUT_PETICION_MS, consignasPuestas, recolector, type EstadoVivo } from "./recolector";
 
 /** Cuántas cajas a la vez. El firmware, menos: cada envío son casi 2 MB por la WiFi. */
 const A_LA_VEZ = 4;
@@ -119,7 +119,7 @@ function motivoOmitir(estacion: Estacion, orden: OrdenLote, vivo: EstadoVivo | u
   }
   if (incompatible) return `${incompatible[0].toUpperCase()}${incompatible.slice(1)}.`;
   if (orden.accion === "perfil") {
-    const actuales = vivo?.consignas;
+    const actuales = consignasPuestas(vivo);
     if (!actuales) return null;
     const r = combinarYValidar(actuales, cambioParaCaja(actuales, orden.perfil.consignas));
     return r.ok ? null : `El perfil no vale para esta caja: ${r.detalles.map(mensajeDeDetalle).join("; ")}.`;
@@ -150,7 +150,8 @@ export async function preverLote(orden: OrdenLote, estaciones: readonly Estacion
       const { estado } = vivo;
       if (conexion === "desconectada") notas.push("Ahora no responde: se intentará igual.");
       if (orden.accion === "perfil") {
-        if (vivo.consignas) cambios.push(...cambiosDePerfil(vivo.consignas, orden.perfil));
+        const puestas = consignasPuestas(vivo);
+        if (puestas) cambios.push(...cambiosDePerfil(puestas, orden.perfil));
         else notas.push("No se conocen sus consignas de ahora.");
         const { luz } = orden.perfil;
         if (luz && estado && !tieneLuz(estado)) {

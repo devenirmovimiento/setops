@@ -1806,6 +1806,18 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especie_fases ADD COLUMN fuente TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    id: 72,
+    nombre: "perfiles que regulan la humedad por VPD",
+    sql: `
+      -- El VPD objetivo (kPa) de un perfil que regula la humedad por VPD (capacidad humedad_vpd del
+      -- firmware 0.47.0), de día y en su variante de noche. NULL: por humedad relativa, como todos
+      -- los que ya había. La humedad objetivo del perfil se queda: es la que pone en una caja cuyo
+      -- firmware no regula por VPD.
+      ALTER TABLE perfiles ADD COLUMN hr_vpd_kpa REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_hr_vpd_kpa REAL;
+    `,
+  },
 ];
 
 /**
