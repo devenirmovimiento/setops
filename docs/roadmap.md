@@ -277,7 +277,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 11 — Aviso anticipado: decir que una variable se va del límite antes de que llegue
 - [x] Delicadas 12 — Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo
 - [x] Delicadas 13 — Firmware y web: segundo sensor de clima para detectar que el principal miente
-- [ ] Delicadas 14 — Firmware y web: no ventilar por un máximo cuando el aire de fuera lo empeora
+- [x] Delicadas 14 — Firmware y web: no ventilar por un máximo cuando el aire de fuera lo empeora
 - [ ] Delicadas 15 — Especies delicadas de serie: fichas, perfiles, recetas y simulador
 
 ## Secciones y subsecciones
@@ -338,6 +338,7 @@ cmy82uv655p091qoxq97pfdr3 de Incubar.
 - [ ] Probar en banco el enriquecimiento de CO₂ con gas (Clima 6)
 - [ ] Probar en banco el modo VPD: que la humedad objetivo siga a la temperatura sin que la niebla conmute de más (Delicadas 6)
 - [ ] Probar en banco el segundo sensor de clima (SHT31 en la 0x45 y BME280) y hacer la prueba de la sal (Delicadas 13)
+- [ ] Probar en banco el sensor exterior: que con fuera más húmedo en términos absolutos, o más caliente, no ventile por ese máximo, que lo haga al cambiar el aire y que con el sensor desenchufado ventile como antes (Delicadas 14)
 - [ ] Calibrar las sondas de humedad del suelo, de pH y de conductividad
 
 ## Despliegue

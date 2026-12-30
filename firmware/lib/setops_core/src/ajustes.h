@@ -70,7 +70,8 @@ struct Ajustes {
   double correccion_sustrato_c;
   // Corrección de calibración del segundo sensor de temperatura y humedad (clima_2.h): lo que se
   // suma a sus lecturas antes de publicarlas, con los mismos límites que la del principal. De
-  // fábrica 0. Como ese sensor, solo informa: no cambia lo que regula la caja.
+  // fábrica 0. No cambia lo que regula la caja; con el sensor fuera (sitio `exterior`), es la lectura
+  // con la que se decide si ventilar por un máximo ayuda (aire_exterior.h).
   double correccion_humedad_2_pct;
   double correccion_temperatura_2_c;
   // Dónde está esa sonda (`sonda_sustrato_en`): en el sustrato, o en el depósito de un cultivo en

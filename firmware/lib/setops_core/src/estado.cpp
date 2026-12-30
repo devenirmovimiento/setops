@@ -782,6 +782,25 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   } else {
     objetivo["temperatura_c"] = nullptr;
   }
+  if (estado.clima_2.instalado && estado.clima_2.sitio == SitioClima::Exterior) {
+    // Lo que el lazo comparó en su último ciclo. Sin comparación (el de fuera o el principal sin
+    // lecturas) todo va a null: la caja ventila por sus máximos como si no lo llevara.
+    JsonObject exterior = destino["aire_exterior"].to<JsonObject>();
+    const EstadoExterior& aire = estado.aire_exterior;
+    exterior["ok"] = aire.hay;
+    if (aire.hay) {
+      exterior["humedad_absoluta_g_m3"] = std::round(aire.humedad_absoluta_g_m3 * 10.0) / 10.0;
+      exterior["interior_humedad_absoluta_g_m3"] =
+          std::round(aire.interior_humedad_absoluta_g_m3 * 10.0) / 10.0;
+      exterior["ventilar_seca"] = aire.ventilar_seca;
+      exterior["ventilar_enfria"] = aire.ventilar_enfria;
+    } else {
+      exterior["humedad_absoluta_g_m3"] = nullptr;
+      exterior["interior_humedad_absoluta_g_m3"] = nullptr;
+      exterior["ventilar_seca"] = nullptr;
+      exterior["ventilar_enfria"] = nullptr;
+    }
+  }
   manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
   JsonObject autoajuste = destino["autoajuste"].to<JsonObject>();
   autoajuste["activo"] = estado.autoajuste_activo;

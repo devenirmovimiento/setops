@@ -275,7 +275,7 @@ describe("los ajustes", () => {
 
   it("el cliente las lee, y exige que sean números", () => {
     const e = caja();
-    expect(capacidades(e).at(-1)).toBe("clima_2");
+    expect(capacidades(e)).toContain("clima_2");
     expect(comprobarAjustes(e.ajustesJson())).toMatchObject({ correccion_humedad_2_pct: 0, correccion_temperatura_2_c: 0 });
     expect(() => comprobarAjustes({ ...e.ajustesJson(), correccion_humedad_2_pct: "0" })).toThrow(/correccion_humedad_2_pct/);
   });

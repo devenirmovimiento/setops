@@ -5294,8 +5294,14 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   (`sensores.clima_2`, firmware 0.48.0) se declara en «Modelo de los sensores» del formulario de
   composición (modelo y «Dónde está»; el que compartiría dirección I²C con el principal da el
   error junto al campo y no se manda) y, si la caja lo lleva, tiene debajo su propia corrección
-  («Corrección del segundo sensor», acción `cambiarCorreccionClima2`). Solo informa: «Ahora»
-  enseña lo que mide y, dentro de la caja, cuánto se separa del principal (`MedidaClima2`);
+  («Corrección del segundo sensor», acción `cambiarCorreccionClima2`). Dentro de la caja solo informa: «Ahora»
+  enseña lo que mide y cuánto se separa del principal (`MedidaClima2`). Fuera de la caja (firmware
+  0.49.0, capacidad `aire_exterior`) la placa no ventila por un máximo que ese aire no bajaría: «Ahora»
+  enseña bajo la humedad de fuera el agua que lleva el aire de cada lado, en g/m³, y si ventilar no
+  secaría o no enfriaría (grupo `aire_exterior` del estado), y el ventilador parado por eso lo explica
+  con las cifras («fuera hay 14 g/m³ de agua en el aire y dentro 12»; `fueraNoAyuda` en
+  `src/lib/explicacion.ts`; en alerta si la caja no tiene deshumidificador o frío que la baje; tests en
+  `tests/aire-exterior.test.ts`);
   «Histórico» lo dibuja junto al principal en la humedad y en «Temperatura: los dos sensores»;
   la regla `clima_discrepa` avisa si no coinciden de forma sostenida (tabla de «Alertas»;
   umbrales en `src/lib/contraste-clima.ts`, explicados en el glosario, «Segundo sensor de
@@ -5547,6 +5553,9 @@ npm run simulador -- --sensor-luz --salida-extra luz_1:luz:13  # con sensor de l
 npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no conoce el sensor de luz
 npm run simulador -- --clima-2 sht31:caja  # con segundo sensor de clima (sht31 o bme280; caja o exterior): «f clima2» lo suelta y «f desvio» lo hace leer 8 puntos de humedad de menos y 1,5 °C de más (alerta `clima_discrepa`)
 npm run simulador -- --sin-clima-2         # firmware anterior al 0.48.0: no conoce el segundo sensor de clima
+npm run simulador -- --clima-2 bme280:exterior --exterior 65,30  # con el sensor fuera y un aire de fuera con más agua que el de la caja: por encima de la humedad máxima no ventila («exterior_no_ayuda»)
+npm run simulador -- --escenario exterior-variable  # el aire de fuera cambia cada 20 min entre fresco y seco y caluroso y húmedo: solo ventila por sus máximos cuando ayuda
+npm run simulador -- --sin-aire-exterior   # firmware anterior al 0.49.0: con el sensor fuera, ventila por sus máximos a ciegas
 npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de humedad del suelo (GPIO del ADC1); la tierra se seca unos 10 puntos al día, más deprisa con luz y con calor
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
 npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra
@@ -5622,7 +5631,9 @@ que un firmware anterior no entendería las lee como las dejó el 0.32.0 para é
 (`simulador/maximos-clima.ts`). Con `humedad_vpd` (firmware 0.47.0; sin ella con `--sin-humedad-vpd`)
 regula la humedad por VPD como la placa: la equivalente a la temperatura suavizada, recortada a los
 rangos de siempre, y `humedad_objetivo` en el estado. El aire de fuera es el de `--ambiente` o el que se diga con
-`--exterior HR,T`. Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
+`--exterior HR,T`, y en el escenario `exterior-variable` cambia solo. Con `aire_exterior` (firmware 0.49.0; sin ella con
+`--sin-aire-exterior`) y el segundo sensor fuera (`--clima-2 bme280:exterior`), no ventila por un máximo que ese aire no
+bajaría, como la placa: humedad absoluta, margen e histéresis (`simulador/aire-exterior.ts`). Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
 `--sin-luz-regulable`) la luz va con su brillo y su rampa y se corta por temperatura, cada ventilador
 añadido gira a su potencia (`simulador/luz-regulable.ts`) y la luz encendida calienta la caja según su
 brillo, bastante más si está declarada `calienta`. Con la física de juguete ventilar baja la humedad pero no la temperatura: para
@@ -5711,6 +5722,7 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `sonda-fuera-de-la-maceta` | Lo mismo, con agua pero con la sonda al aire: la tierra se moja y la sonda no se entera | Igual: dos riegos y bloqueo |
 | `deshumidificador-lleno` | Fuera hay más humedad que la máxima (96 %) y el deshumidificador, con tiempos cortos, tiene el depósito lleno | Ventila, pasa a secar y, tras tres tiempos máximos sin bajar, la alerta «no consigue bajar la humedad». Con `r secado` lo vacías y se recupera |
 | `exterior-caluroso` | Fuera hay 32 °C, más que la temperatura máxima (26 °C), y la caja lleva aparato de frío con compresor | Ventila un ciclo sin que baje, pasa a enfriar y vuelve bajo la máxima; entre dos arranques, 3 min parado. Con `f frio` se avería y acaba en la alerta «no consigue bajar la temperatura» |
+| `exterior-variable` | La caja lleva el segundo sensor fuera y máximos de 96 % y 26 °C, y el aire de fuera pasa cada 20 min de fresco y seco (18 °C, 50 %) a caluroso y húmedo (31 °C, 99 %) | Con el aire caluroso pasa de sus máximos y no ventila por ellos («el aire de fuera no ayuda», con las cifras de dentro y de fuera); al refrescar, ventila hasta volver. La renovación y el CO₂ siguen igual. Con `f clima2` se suelta el sensor y ventila a ciegas |
 | `enriquecer-co2` | Caja de plantas con luz de 4:00 a 0:00, válvula de CO₂ y un mínimo de 900 ppm | Baja del mínimo, da pulsos de 2 s con su pausa y vuelve a subir; no dosifica mientras ventila ni sin luz |
 | `botella-vacia` | Lo mismo con la botella vacía | Cinco pulsos sin que suba y se bloquea: alerta grave «válvula de CO₂ bloqueada», que se quita en «Mantenimiento» |
 | `fuga-co2` | Lo mismo, y a los 10 min la válvula deja de cerrar durante 5 min cada media hora | Pasa de 2000 ppm aunque ventile: alerta «demasiado CO₂: ventila la habitación» |

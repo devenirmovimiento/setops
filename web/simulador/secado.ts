@@ -24,13 +24,15 @@ export interface EntradasReparto {
   noBasta: boolean;
   /** El deshumidificador puede encender: ni se dejó de insistir ni hace demasiado calor. */
   puede: boolean;
+  /** Se sabe que el aire de fuera no la bajaría (capacidad `aire_exterior`): se seca directamente. */
+  fueraNoAyuda?: boolean;
 }
 
 /** Quién baja la humedad: ventilar, secar o los dos. */
 export function repartirHumedad(e: EntradasReparto): { ventila: boolean; seca: boolean } {
   if (e.orden === "solo_secar") return { ventila: false, seca: e.alta };
   if (e.orden === "a_la_vez") return { ventila: true, seca: e.alta };
-  const seca = e.alta && (!e.hayExtraccion || e.noBasta);
+  const seca = e.alta && (!e.hayExtraccion || e.noBasta || e.fueraNoAyuda === true);
   return { ventila: !seca || !e.puede, seca };
 }
 

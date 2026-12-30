@@ -10,6 +10,22 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.49.0 y web) **No ventilar por un máximo cuando el aire de fuera lo empeora.** Con el segundo sensor de
+  clima declarado fuera de la caja (`sensores.clima_2` con `sitio: "exterior"`) y dando lecturas, antes de extraer
+  por `humedad_alta` la placa compara la humedad **absoluta** de dentro y de fuera (gramos de agua por metro cúbico,
+  no la relativa: un aire a 30 °C y 55 % lleva más agua que uno a 22 °C y 80 %), y antes de extraer por
+  `temperatura_alta`, la temperatura. Ventilar ayuda si fuera hay al menos 0,5 g/m³ o 0,5 °C menos, y para volver a
+  ayudar, 1 g/m³ o 1 °C menos. Si no ayuda, no ventila por ese máximo (motivo nuevo `exterior_no_ayuda`, sin contarlo
+  como ciclos sin efecto) y, con deshumidificador o aparato de frío en `ventilar_primero`, pasa directamente a él con
+  todas sus protecciones. **Solo quita encendidos por un máximo**: la extracción por CO₂, la renovación periódica y el
+  techo de 1500 ppm del CO₂ para plantas no cambian, y sin sensor exterior, con él caído, saturado o con la lectura
+  vieja, la caja hace exactamente lo de antes. Capacidad `aire_exterior` y grupo `aire_exterior` en `GET /api/estado`
+  con lo comparado. En la web: el ventilador parado por eso lo explica con las cifras («fuera hay 14 g/m³ de agua en
+  el aire y dentro 12»), «Ahora» enseña el agua del aire de fuera y si ventilar serviría, y la guía de construcción
+  dice dónde poner el sensor (junto a la entrada de aire, a la sombra y lejos del aire que sale de la caja). El
+  simulador decide igual y trae el escenario `exterior-variable`, con un aire de fuera que cambia, y
+  `--sin-aire-exterior`. Sin probar todavía con sensores de verdad.
+  Tamaño: 1460352 bytes de 1966080 (74,3 %).
 - (web) **¿Puede esta caja con esta especie? Lo dice lo que la caja ha conseguido.** Al empezar un cultivo, «Dónde» ordena
   las cajas por lo bien que encajan con la especie y dice de cada variable si «llega», va «justo», «no llega» o «no se
   sabe», con el motivo: «sin aparato de frío no baja de la temperatura de la habitación: lo más frío que ha medido es

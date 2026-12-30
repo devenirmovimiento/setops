@@ -634,10 +634,16 @@ Salvaguardas, que no se pueden desactivar desde la API:
   para liberar el bus I²C, y con el bus averiado no se toca. Tests nativos: `test_bh1750`.
   Cableado y sitio: `docs/hardware.md`, «Sensor de luz BH1750».
 - El segundo sensor opcional de temperatura y humedad (`sensores.clima_2` de la composición: un
-  SHT31 en la 0x45 o un BME280, en el bus de los otros) también **solo informa**: no está en
-  `EntradasControl`, no sustituye al principal si este se cae y ninguna salida lo mira. Sirve
-  para ver que el principal miente (la web compara los dos) o, con `sitio: "exterior"`, para
-  medir el aire de fuera. `SensorClima2` (`lib/setops_core/src/clima_2.h`) lo mide cada 5 s con
+  SHT31 en la 0x45 o un BME280, en el bus de los otros) no sustituye al principal si este se cae
+  y, dentro de la caja, **solo informa**: sirve para ver que el principal miente (la web compara
+  los dos). Con `sitio: "exterior"` mide el aire de fuera, y es lo único suyo que llega a
+  `EntradasControl` (`exterior_ok` y su lectura corregida, desde el 0.49.0): con lectura válida
+  y reciente, el lazo no ventila por un máximo que ese aire no bajaría
+  (`lib/setops_core/src/aire_exterior.h`: humedad absoluta para `humedad_alta`, temperatura para
+  `temperatura_alta`, con margen e histéresis; motivo `exterior_no_ayuda`) y, con el orden
+  `ventilar_primero`, pasa directamente al deshumidificador o al frío. Solo quita esa extracción:
+  el CO₂ y la renovación no lo miran, y caído o con la lectura vieja todo es como sin él. Tests
+  nativos: `test_aire_exterior`. `SensorClima2` (`lib/setops_core/src/clima_2.h`) lo mide cada 5 s con
   el mismo `LectorClima` del principal, en las direcciones que este no usa
   (`direcciones_clima_2()`; la composición rechaza el par que chocaría, `comparten_direccion()`).
   Publica lo corregido con sus propios ajustes (`correccion_humedad_2_pct` y

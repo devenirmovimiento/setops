@@ -337,9 +337,17 @@ desvío de hasta +3 % tras 60 h seguidas ahí: lee de más, la caja cree que hay
 (`docs/especies-delicadas.md`, apartado 3). Con un solo sensor eso no se ve. Con dos, sí: si dejan
 de coincidir, uno de los dos miente.
 
-**Solo informa.** La caja regula siempre con el principal. El segundo no entra en el control, no
-lo sustituye si se cae y ninguna salida lo mira: que falle, se sature o diga otra cosa no enciende
-ni apaga nada. Si el principal se cae, la niebla y el calor se apagan igual que sin segundo sensor.
+**Dentro de la caja, solo informa.** La caja regula siempre con el principal. El segundo no entra
+en el control, no lo sustituye si se cae y ninguna salida lo mira: que falle, se sature o diga otra
+cosa no enciende ni apaga nada. Si el principal se cae, la niebla y el calor se apagan igual que sin
+segundo sensor.
+
+**Fuera de la caja hace una cosa más** (firmware 0.49.0): antes de ventilar porque la humedad o la
+temperatura pasan de su máximo, la caja mira si el aire de fuera es más seco (en gramos de agua por
+metro cúbico, no en tanto por ciento) o más fresco. Si no lo es, no ventila por ese máximo, lo dice
+(«el aire de fuera no ayuda») y, si lleva deshumidificador o aparato de frío, pasa directamente a
+él. Solo quita esa ventilación: la renovación del aire y la extracción por CO₂ siguen igual, y con
+el sensor caído la caja ventila a ciegas como sin él (`docs/api.md`, «Aire de fuera»).
 
 Los dos van en el mismo bus, así que no pueden compartir dirección. Lo que vale:
 
@@ -369,7 +377,16 @@ Los dos van en el mismo bus, así que no pueden compartir dirección. Lo que val
 - **Dónde ponerlo**: para contrastar al principal, **junto a él** (a pocos centímetros, a la misma
   altura y con la misma protección contra las gotas); dos sensores en esquinas distintas de una
   caja húmeda no coinciden aunque los dos digan la verdad. Para medir el aire de fuera, fuera de la
-  caja, a la sombra y lejos de la salida de aire.
+  caja y **junto a la entrada de aire**, que es el aire que la caja va a meter al ventilar:
+  - **A la sombra**: ni sol directo ni debajo de un foco. Al sol marca varios grados de más y la
+    caja dejaría de ventilar por temperatura cuando sí serviría.
+  - **Lejos del aire que sale de la caja** (la salida pasiva y cualquier rendija): ese aire es el de
+    dentro, húmedo y caliente, y el sensor diría que fuera está igual que dentro; la caja no
+    ventilaría nunca por sus máximos. Al otro lado de la caja, o a más de 30 cm de la salida.
+  - Lejos también de lo que calienta o moja por su cuenta: la fuente de alimentación, un
+    humidificador de la habitación, una ventana.
+  - Donde no le caigan gotas: mojado se clava en el 100 % y deja de valer (`saturado`), y la caja
+    vuelve a ventilar a ciegas hasta que se seque.
 - **Se declara**, como el modelo del principal: en la web, «Placa y composición» → «Modelo de los
   sensores» → «Segundo sensor de temperatura y humedad», con su modelo y «Dónde está» (en la caja
   o fuera); o con `sensores.clima_2` de `PUT /api/composicion` (`instalado`, `modelo` y `sitio`).

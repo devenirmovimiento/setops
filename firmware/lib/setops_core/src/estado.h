@@ -17,6 +17,7 @@
 #include "riego.h"
 #include "sensores.h"
 #include "agua.h"
+#include "aire_exterior.h"
 #include "suelo.h"
 #include "sustrato.h"
 #include "vpd.h"
@@ -37,6 +38,9 @@ constexpr const char* CO2_ALTO = "co2_alto";
 // También el deshumidificador, por la humedad, y el aparato de frío, por la temperatura.
 constexpr const char* HUMEDAD_ALTA = "humedad_alta";
 constexpr const char* TEMPERATURA_ALTA = "temperatura_alta";
+// Extracción apagada porque solo se querría ventilar por un máximo y el aire de fuera no lo bajaría
+// (aire_exterior.h): no es más seco, en humedad absoluta, o no es más fresco.
+constexpr const char* EXTERIOR_NO_AYUDA = "exterior_no_ayuda";
 // Deshumidificador o aparato de frío apagado porque primero se intenta ventilando (secado.h, frio.h).
 constexpr const char* VENTILANDO = "ventilando";
 // Aparato de frío: encendido solo para cumplir el mínimo de su compresor; apagado porque hay un
@@ -191,7 +195,8 @@ struct Instantanea {
 
   // El segundo sensor de temperatura y humedad (clima_2.h), si la composición del arranque lo
   // declara: su modelo y su sitio, donde contesta, su seguimiento, su última lectura válida sin
-  // corregir y su corrección de calibración. Solo informa: nada de esto llega al lazo.
+  // corregir y su corrección de calibración. Al lazo solo le llega el de sitio `exterior`
+  // (aire_exterior.h).
   SegundoClima clima_2;
   uint8_t clima_2_direccion = 0;
   SeguimientoSensor seguimiento_clima_2;
@@ -218,6 +223,9 @@ struct Instantanea {
   EstadoMaximo temperatura_maxima;
   // La humedad objetivo en vigor y de dónde sale (vpd.h): el grupo `humedad_objetivo`.
   ObjetivoHumedad humedad_objetivo;
+  // Lo que el lazo ha comparado con el aire de fuera (aire_exterior.h): el grupo `aire_exterior`,
+  // que solo sale con el segundo sensor de clima declarado con sitio `exterior`.
+  EstadoExterior aire_exterior;
 
   // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
   // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).

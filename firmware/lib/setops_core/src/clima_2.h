@@ -2,9 +2,11 @@
 // la 0x45 o un BME280, en el bus de los demás. Sirve para contrastar al principal (sitio `caja`) o
 // para medir el aire de fuera (sitio `exterior`).
 //
-// **Solo informa.** No está en `EntradasControl`, no sustituye al principal y ningún actuador lo
-// mira: que se caiga, se sature o diga otra cosa que el principal no cambia ninguna decisión del
-// lazo. Qué hace la caja cuando los dos no coinciden es otra función, con su propia decisión.
+// **Casi solo informa.** No sustituye al principal, y que se caiga, se sature o diga otra cosa que
+// el principal no enciende nada. Lo único que hace con el lazo es, con sitio `exterior` y lectura
+// válida, quitar la ventilación por un máximo que el aire de fuera no bajaría (aire_exterior.h,
+// `EntradasControl::exterior_ok`); con sitio `caja` ningún actuador lo mira. Qué hace la caja cuando
+// los dos no coinciden es otra función, con su propia decisión.
 // Tampoco compensa el sensor de CO2 con su presión, ni cuenta para liberar el bus I2C.
 //
 // Aquí viven su ritmo, su seguimiento y su saturación; a cada modelo le habla el mismo
@@ -46,6 +48,10 @@ class SensorClima2 {
   const SeguimientoSensor& seguimiento() const { return seguimiento_; }
   // Última lectura válida, sin corregir. Solo vale mientras seguimiento().ok().
   const LecturaSht45& lectura() const { return lectura_; }
+  // El aire de fuera para el lazo (aire_exterior.h): true, y la lectura ya corregida en `aire`, solo
+  // si está declarado con sitio `exterior` y su lectura es válida y reciente (seguimiento().ok():
+  // ni caído, ni saturado, ni con más de EDAD_MAXIMA_S). Si no, false y `aire` no se toca.
+  bool aire_exterior(const CorreccionSht45& correccion, uint32_t ahora_s, LecturaSht45& aire) const;
 
  private:
   SegundoClima declarado_;
