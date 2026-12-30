@@ -29,7 +29,7 @@ const REPETICIONES: readonly (readonly [RegExp, string])[] = [
   // «Humedad por encima del máximo» · «95,0 %, con el máximo en 92,0 %».
   [/^(?:Humedad|Temperatura|CO₂) (-?[\d.,]+ \S+), por encima del máximo de /, "$1, con el máximo en "],
   // «Humedad fuera de consigna» · «72,0 %, por debajo de 85,0 %…».
-  [/^(?:Humedad|Temperatura|CO₂) (?=-?\d)/, ""],
+  [/^(?:Humedad|Temperatura|CO₂|VPD) (?=-?\d)/, ""],
   // «Señal WiFi débil» · «-82 dBm, por debajo de…».
   [/^La señal WiFi es de /, ""],
   // «Humedad congelada: el sensor repite el mismo valor» · «Lleva 1 h en 85,00 % exactos…».

@@ -19,7 +19,7 @@ import { avisarCambio } from "./en-vivo-servidor";
 /**
  * Las reglas que se pueden callar en una caja, con su nombre. Son las que `evaluarEstacion`
  * da siempre con gravedad «aviso». Fuera quedan, a propósito:
- * - `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso` y `reinicio` (perro guardián o caída de tensión): graves.
+ * - `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico` y `reinicio` (perro guardián o caída de tensión): graves.
  * - `fallo_sensor`: grave salvo en la sonda del sustrato, el sensor de luz y las sondas de suelo y del agua, y la regla se calla entera.
  * - `mantenimiento`: es un «aviso», pero se quita apuntándolo o con su recordatorio.
  */

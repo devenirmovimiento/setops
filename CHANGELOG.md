@@ -19,6 +19,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   propone la fase que toca por la fecha y deja cambiarla, y «Mover el calendario» desplaza las fechas de una receta
   unos meses (hemisferio sur). El editor, el dibujo, la vista previa, el calendario, el iCal, la línea de vida y el
   archivo de receta (versión 5; las anteriores siguen valiendo) lo entienden. Migración 72, que se aplica sola.
+- (web) **Una alerta grave cuando un cultivo se está dañando, no solo cuando la caja se aparta de la consigna.** Si la
+  temperatura, la humedad, el VPD o el CO₂ pasan del límite crítico de la especie en la fase en curso durante los minutos
+  que aguanta (15 si no se sabe; `SETOPS_ALERTA_CRITICO_MIN`), avisa y dice qué cultivo, cuánto se mide y cuál es el
+  límite. Mira todos los cultivos de la caja, no solo el que manda, y avisa también con ese lazo apagado. Se resuelve al
+  volver dentro con un margen. Mientras dura, la de consigna de esa variable no manda mensajes. La pausa de
+  mantenimiento no cuenta, y fuera de servicio no avisa. Sin límites en la especie, todo sigue igual. Solo avisa: no
+  enciende ni apaga nada.
 - (web) **Colección: plantas que se mantienen años, sin cosecha ni final.** Tipo de cultivo nuevo para orquídeas,
   carnívoras, helechos y terrarios. Sus fases son adaptación, crecimiento, floración y reposo, y su receta puede acabar
   en una fase sin fecha de fin. No se le apuntan cosechas, y ninguna pantalla le enseña cosecha, tandas, rendimiento,
