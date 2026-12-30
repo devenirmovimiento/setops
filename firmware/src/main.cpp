@@ -127,7 +127,7 @@ bool fuera_de_servicio = false;
 // Lo que valía en el último ciclo del lazo: cuando cambia, tampoco espera.
 bool lazo_fuera_de_servicio = false;
 // Una muestra por minuto de las últimas 24 h (GET /api/historial). En RAM y en memoria
-// estática (28,1 KiB): un reinicio lo vacía.
+// estática (33,8 KiB): un reinicio lo vacía.
 setops::Historial historial;
 setops::MinutoHistorial minuto_historial;
 // Los dos puntos de cada sonda de humedad del suelo (GET y PUT /api/calibracion/suelo).
@@ -286,6 +286,15 @@ void controlar(uint32_t ahora_ms) {
   observacion.humedad_pct = entradas.humedad_pct;
   observacion.scd40_ok = entradas.scd40_ok;
   observacion.co2_ppm = entradas.co2_ppm;
+  // El segundo sensor de clima va al historial y a ningún sitio más: `entradas` no lo lleva.
+  const setops::SensorClima2& segundo = bus_sensores::sensor_clima_2();
+  observacion.clima_2_ok = segundo.instalado() && segundo.seguimiento().ok(entradas.ahora_s);
+  if (observacion.clima_2_ok) {
+    const setops::LecturaSht45 segunda =
+        setops::corregir_sht45(segundo.lectura(), setops::correccion_clima_2(ajustes));
+    observacion.temperatura_2_c = segunda.temperatura_c;
+    observacion.humedad_2_pct = segunda.humedad_pct;
+  }
   observacion.atomizador_a = salidas_lazo.atomizador_a.encendido;
   observacion.atomizador_b = salidas_lazo.atomizador_b.encendido;
   observacion.ventilador = salidas_lazo.ventilador.encendido;
@@ -340,6 +349,14 @@ setops::Instantanea instantanea() {
   foto.bh1750_direccion = bus_sensores::sensor_bh1750().direccion();
   foto.bh1750 = bus_sensores::sensor_bh1750().seguimiento();
   foto.luz_lux = bus_sensores::sensor_bh1750().lux();
+  const setops::SensorClima2& segundo = bus_sensores::sensor_clima_2();
+  foto.clima_2.instalado = segundo.instalado();
+  foto.clima_2.modelo = segundo.modelo();
+  foto.clima_2.sitio = segundo.sitio();
+  foto.clima_2_direccion = segundo.direccion();
+  foto.seguimiento_clima_2 = segundo.seguimiento();
+  foto.lectura_clima_2 = segundo.lectura();
+  foto.correccion_clima_2 = setops::correccion_clima_2(ajustes);
   for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) foto.suelo[i] = sondas_suelo::sonda(i);
   for (int i = 0; i < setops::SONDAS_AGUA; i++) {
     foto.agua[i] = setops::foto_agua(bus_sensores::sonda_agua(i));
@@ -465,6 +482,13 @@ setops::FichaPlaca ficha_placa() {
   ficha.bh1750.responde = luz.seguimiento().ok(ficha.ahora_s);
   ficha.bh1750_direccion = luz.direccion();
   setops::rellenar_fallos(luz.seguimiento(), ficha.bh1750);
+  const setops::SensorClima2& segundo = bus_sensores::sensor_clima_2();
+  ficha.clima_2.instalado = segundo.instalado();
+  ficha.clima_2.responde = segundo.seguimiento().ok(ficha.ahora_s);
+  ficha.clima_2_modelo = segundo.modelo();
+  ficha.clima_2_sitio = segundo.sitio();
+  ficha.clima_2_direccion = segundo.direccion();
+  setops::rellenar_fallos(segundo.seguimiento(), ficha.clima_2);
   for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) {
     const setops::SondaSuelo& suelo = sondas_suelo::sonda(i);
     ficha.suelo[i].instalado = suelo.instalada();
@@ -839,6 +863,7 @@ void setup() {
   entorno.luces_a_mano = &luces_a_mano;
   entorno.error_nvs = almacen::codigo_ultimo_error;
   entorno.historial = &historial;
+  entorno.historial_clima_2 = salidas::composicion().clima_2.instalado;
   entorno.registro = &registro;
   entorno.guardar_nombre = almacen::guardar_nombre;
   // PUT /api/nombre: mDNS se anuncia otra vez en marcha; si no arranca, se reinicia.
@@ -878,7 +903,7 @@ void setup() {
 
   bus_sensores::iniciar(uptime_s(), salidas::composicion().pin_sda,
                         salidas::composicion().pin_scl, salidas::composicion().scd40_instalado,
-                        salidas::composicion().modelo_clima);
+                        salidas::composicion().modelo_clima, salidas::composicion().clima_2);
   if (!salidas::composicion().scd40_instalado) Serial.println("[sensores] Caja sin SCD40");
   bus_sensores::configurar_scd40(config_scd40());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más (fuera

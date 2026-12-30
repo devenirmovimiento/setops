@@ -1426,7 +1426,7 @@ Respuesta historial(const Peticion& peticion, const Entorno& entorno) {
   if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
   return {200,
           serializar_historial(*entorno.historial, entorno.reloj_s(), desde_s, limite,
-                               entorno.columnas_extra),
+                               entorno.columnas_extra, entorno.historial_clima_2),
           ""};
 }
 

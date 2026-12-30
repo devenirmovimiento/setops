@@ -64,6 +64,13 @@ void Historial::anadir(const MuestraHistorial& muestra) {
                           : SIN_HUMEDAD;
   e.co2_ppm = muestra.hay_co2 ? static_cast<uint16_t>(acotar(muestra.co2_ppm, 0, UINT16_MAX - 1))
                               : SIN_CO2;
+  const bool hay_2 = muestra.hay_clima_2 && std::isfinite(muestra.temperatura_2_c) &&
+                     std::isfinite(muestra.humedad_2_pct);
+  e.temperatura_2_decimas =
+      hay_2 ? static_cast<int16_t>(acotar(muestra.temperatura_2_c * 10.0, -INT16_MAX, INT16_MAX))
+            : SIN_TEMPERATURA;
+  e.humedad_2_decimas =
+      hay_2 ? static_cast<uint16_t>(acotar(muestra.humedad_2_pct * 10.0, 0, 1000)) : SIN_HUMEDAD;
   e.encendido_pct[0] = a_pct(muestra.atomizador_a);
   e.encendido_pct[1] = a_pct(muestra.atomizador_b);
   e.encendido_pct[2] = a_pct(muestra.ventilador);
@@ -89,6 +96,12 @@ MuestraHistorial Historial::muestra(size_t i) const {
   if (m.hay_humedad) m.humedad_pct = e.humedad_decimas / 10.0;
   m.hay_co2 = e.co2_ppm != SIN_CO2;
   if (m.hay_co2) m.co2_ppm = e.co2_ppm;
+  m.hay_clima_2 =
+      e.temperatura_2_decimas != SIN_TEMPERATURA && e.humedad_2_decimas != SIN_HUMEDAD;
+  if (m.hay_clima_2) {
+    m.temperatura_2_c = e.temperatura_2_decimas / 10.0;
+    m.humedad_2_pct = e.humedad_2_decimas / 10.0;
+  }
   m.atomizador_a = e.encendido_pct[0] / 100.0;
   m.atomizador_b = e.encendido_pct[1] / 100.0;
   m.ventilador = e.encendido_pct[2] / 100.0;
@@ -113,7 +126,8 @@ size_t Historial::primera_desde(uint32_t desde_s) const {
 }
 
 std::string serializar_historial(const Historial& historial, uint32_t uptime_s, uint32_t desde_s,
-                                 size_t limite, const std::vector<std::string>& extras) {
+                                 size_t limite, const std::vector<std::string>& extras,
+                                 bool con_clima_2) {
   if (limite > LIMITE_HISTORIAL) limite = LIMITE_HISTORIAL;
   const size_t columnas_extra = extras.size() < static_cast<size_t>(MAX_EXTRAS)
                                     ? extras.size()
@@ -136,6 +150,7 @@ std::string serializar_historial(const Historial& historial, uint32_t uptime_s, 
     texto += extras[i];
     texto += '"';
   }
+  if (con_clima_2) texto += ",\"clima_2_temperatura_c\",\"clima_2_humedad_pct\"";
   texto += "],\"muestras\":[";
   for (size_t i = primera; i < ultima; i++) {
     MuestraHistorial m = historial.muestra(i);
@@ -167,6 +182,16 @@ std::string serializar_historial(const Historial& historial, uint32_t uptime_s, 
     for (size_t j = 0; j < columnas_extra; j++) {
       texto += ',';
       anadir_centesimas(texto, std::lround(m.extras[j] * 100.0));
+    }
+    if (con_clima_2) {
+      if (m.hay_clima_2) {
+        texto += ',';
+        anadir_centesimas(texto, std::lround(m.temperatura_2_c * 100.0));
+        texto += ',';
+        anadir_centesimas(texto, std::lround(m.humedad_2_pct * 100.0));
+      } else {
+        texto += ",null,null";
+      }
     }
     texto += ']';
   }
@@ -201,6 +226,9 @@ void MinutoHistorial::empezar(uint64_t minuto) {
   lecturas_sht45_ = 0;
   suma_co2_ = 0;
   lecturas_scd40_ = 0;
+  suma_temperatura_2_ = 0;
+  suma_humedad_2_ = 0;
+  lecturas_clima_2_ = 0;
 }
 
 bool MinutoHistorial::observar(uint64_t ahora_ms, const ObservacionHistorial& observacion,
@@ -231,6 +259,11 @@ bool MinutoHistorial::observar(uint64_t ahora_ms, const ObservacionHistorial& ob
       if (lecturas_scd40_ > 0) {
         cerrada.co2_ppm = static_cast<int>(std::lround(suma_co2_ / lecturas_scd40_));
       }
+      cerrada.hay_clima_2 = lecturas_clima_2_ > 0;
+      if (lecturas_clima_2_ > 0) {
+        cerrada.temperatura_2_c = suma_temperatura_2_ / lecturas_clima_2_;
+        cerrada.humedad_2_pct = suma_humedad_2_ / lecturas_clima_2_;
+      }
       if (observado_ms_ > 0) {
         double total = observado_ms_;
         cerrada.atomizador_a = encendido_ms_[0] / total;
@@ -259,6 +292,12 @@ bool MinutoHistorial::observar(uint64_t ahora_ms, const ObservacionHistorial& ob
   if (observacion.scd40_ok) {
     suma_co2_ += observacion.co2_ppm;
     lecturas_scd40_++;
+  }
+  if (observacion.clima_2_ok && std::isfinite(observacion.temperatura_2_c) &&
+      std::isfinite(observacion.humedad_2_pct)) {
+    suma_temperatura_2_ += observacion.temperatura_2_c;
+    suma_humedad_2_ += observacion.humedad_2_pct;
+    lecturas_clima_2_++;
   }
   return hay_muestra;
 }

@@ -158,6 +158,9 @@ struct Composicion {
   bool scd40_instalado = true;
   // Qué sensor de temperatura y humedad lleva (clima.h). No se puede declarar ausente.
   ModeloClima modelo_clima = ModeloClima::Sht45;
+  // El segundo sensor de temperatura y humedad (clima_2.h), opcional y solo informativo: su
+  // modelo y dónde está. Va en el mismo bus, en una dirección que el principal no use.
+  SegundoClima clima_2;
 };
 
 bool operator==(const Composicion& a, const Composicion& b);
@@ -222,6 +225,9 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // `extras_nuevas` (0.39.0) solo va si hay alguna añadida de una función posterior al 0.38.0 (hoy,
 // `secado` y, desde el 0.40.0, `frio`, con su `aparato`): como en `extras`, con su `sitio` entre las añadidas. Un firmware anterior no la lee y
 // conserva todo lo demás; el pin de esa salida queda sin configurar, en alta impedancia.
+// `sensores.clima_2` (0.48.0, `{"modelo":"sht31","sitio":"caja"}`) solo va si la caja lleva el
+// segundo sensor; un firmware anterior no lo lee y no le habla. Uno que no se entienda (un modelo de
+// un firmware posterior) se da por no instalado: de él no depende nada.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,
@@ -236,8 +242,8 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
 // Combina un PUT /api/composicion con lo actual (docs/api.md): parcial por id de salida; una
 // salida con un id nuevo se crea (con `funcion` y `pin`), una añadida con `null` se quita; y
 // `sensores` e `i2c` cambian sus pines; `instalada` vale para cualquier salida y
-// `sensores.scd40.instalado` para el SCD40 y `sensores.sht45.modelo` para el de temperatura y
-// humedad. Todo o nada: true y rellena `composicion` y
+// `sensores.scd40.instalado` para el SCD40, `sensores.sht45.modelo` para el de temperatura y
+// humedad y `sensores.clima_2` (`instalado`, `modelo`, `sitio`) para el segundo. Todo o nada: true y rellena `composicion` y
 // `activas_bajo` solo si no hay ningún error. Rechaza campos desconocidos, funciones que este
 // firmware aún no controla, más de MAX_SALIDAS salidas o de MAX_PWM con PWM, y lo que no pase
 // validar_composicion().

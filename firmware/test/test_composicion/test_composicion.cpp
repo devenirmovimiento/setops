@@ -211,7 +211,7 @@ void test_json_de_la_api() {
       "\"atomizador_b\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":26,\"instalada\":true,\"funcion\":\"humedad\",\"fija\":true,\"pin_pulso\":null},"
       "\"ventilador\":{\"conmutador\":\"rele\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,\"funcion\":\"extraccion\",\"fija\":true,\"pide_pwm\":true},"
       "\"calentador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":true,\"admite_pwm\":false,\"pwm\":false,\"pin\":33,\"instalada\":false,\"funcion\":\"calor\",\"fija\":true}},"
-      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"instalado\":true},"
+      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"instalado\":true},\"clima_2\":{\"instalado\":false,\"modelo\":\"sht31\",\"sitio\":\"caja\"},"
       "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
@@ -565,6 +565,15 @@ void test_combinar_rechaza_pines_ids_funciones_y_limites() {
       {"{\"sensores\":{\"sht45\":{\"modelo\":\"dht22\"}}}", "sensores.sht45.modelo"},
       {"{\"sensores\":{\"sht45\":{\"modelo\":null}}}", "sensores.sht45.modelo"},
       {"{\"sensores\":{\"sht45\":null}}", "sensores.sht45"},
+      // El segundo sensor de clima: un modelo que valga, un sitio conocido y nada más.
+      {"{\"sensores\":{\"clima_2\":{\"instalado\":true,\"modelo\":\"sht45\"}}}",
+       "sensores.clima_2.modelo"},
+      {"{\"sensores\":{\"clima_2\":{\"modelo\":\"dht22\"}}}", "sensores.clima_2.modelo"},
+      {"{\"sensores\":{\"clima_2\":{\"sitio\":\"nevera\"}}}", "sensores.clima_2.sitio"},
+      {"{\"sensores\":{\"clima_2\":{\"instalado\":1}}}", "sensores.clima_2.instalado"},
+      {"{\"sensores\":{\"clima_2\":{\"pin\":13}}}", "sensores.clima_2.pin"},
+      {"{\"sensores\":{\"clima_2\":null}}", "sensores.clima_2"},
+      {"{\"salidas\":{\"clima_2\":{\"funcion\":\"humedad\",\"pin\":13}}}", "salidas.clima_2"},
       {"{\"sensores\":[]}", "sensores"},
   };
   for (const Caso& caso : casos) {
@@ -804,6 +813,139 @@ void test_modelo_del_sensor_de_clima() {
       "{\"conmutadores\":{},\"sensores\":{\"clima\":\"dht22\"}}", leida));
 }
 
+void test_segundo_sensor_de_clima() {
+  const Composicion fabrica;
+  TEST_ASSERT_FALSE(fabrica.clima_2.instalado);
+  // Sin él, la NVS se escribe igual que antes.
+  TEST_ASSERT_TRUE(serializar_composicion(fabrica).find("clima") == std::string::npos);
+
+  Composicion nueva;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(
+      "{\"sensores\":{\"clima_2\":{\"instalado\":true,\"modelo\":\"bme280\",\"sitio\":\"exterior\"}}}",
+      fabrica, 0, nueva, bajo, errores));
+  TEST_ASSERT_TRUE(nueva.clima_2.instalado);
+  TEST_ASSERT_TRUE(ModeloClima::Bme280 == nueva.clima_2.modelo);
+  TEST_ASSERT_TRUE(SitioClima::Exterior == nueva.clima_2.sitio);
+  // Es otra composición (guardarla reinicia la placa) y no toca nada más.
+  TEST_ASSERT_TRUE(nueva != fabrica);
+  TEST_ASSERT_TRUE(ModeloClima::Sht45 == nueva.modelo_clima);
+  TEST_ASSERT_EQUAL(fabrica.cuantas, nueva.cuantas);
+
+  // Va a la NVS dentro de `sensores` y vuelve.
+  const std::string texto = serializar_composicion(nueva);
+  TEST_ASSERT_NOT_NULL(
+      strstr(texto.c_str(), "\"clima_2\":{\"modelo\":\"bme280\",\"sitio\":\"exterior\"}"));
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(texto, leida));
+  TEST_ASSERT_TRUE(leida == nueva);
+
+  // El PUT es parcial: cambiar solo el sitio conserva lo demás, y se puede quitar.
+  Composicion otra;
+  TEST_ASSERT_TRUE(
+      combinar("{\"sensores\":{\"clima_2\":{\"sitio\":\"caja\"}}}", nueva, 0, otra, bajo, errores));
+  TEST_ASSERT_TRUE(otra.clima_2.instalado);
+  TEST_ASSERT_TRUE(ModeloClima::Bme280 == otra.clima_2.modelo);
+  TEST_ASSERT_TRUE(SitioClima::Caja == otra.clima_2.sitio);
+  TEST_ASSERT_TRUE(combinar("{\"sensores\":{\"clima_2\":{\"instalado\":false}}}", nueva, 0, otra,
+                            bajo, errores));
+  TEST_ASSERT_FALSE(otra.clima_2.instalado);
+  TEST_ASSERT_TRUE(serializar_composicion(otra).find("clima_2") == std::string::npos);
+  TEST_ASSERT_TRUE(errores.empty());
+
+  // GET /api/composicion lo cuenta siempre.
+  JsonDocument d;
+  const SalidaComposicion salidas[MAX_SALIDAS] = {};
+  composicion_a_json(nueva, 0, salidas, d.to<JsonObject>());
+  TEST_ASSERT_EQUAL_STRING("{\"instalado\":true,\"modelo\":\"bme280\",\"sitio\":\"exterior\"}",
+                           d["sensores"]["clima_2"].as<std::string>().c_str());
+}
+
+// Dos sensores en la misma dirección contestarían a la vez: no valdría la lectura de ninguno,
+// tampoco la del que regula.
+void test_el_segundo_sensor_no_comparte_direccion_con_el_principal() {
+  struct Caso {
+    const char* principal;
+    const char* segundo;
+    bool vale;
+  } const casos[] = {
+      {"sht45", "sht31", true},  {"sht45", "bme280", true},  {"sht31", "bme280", true},
+      {"bme280", "sht31", true}, {"sht31", "sht31", false}, {"bme280", "bme280", false},
+  };
+  for (const Caso& caso : casos) {
+    const std::string nombre = std::string(caso.principal) + " + " + caso.segundo;
+    const std::string json = std::string("{\"sensores\":{\"sht45\":{\"modelo\":\"") + caso.principal +
+                             "\"},\"clima_2\":{\"instalado\":true,\"modelo\":\"" + caso.segundo +
+                             "\"}}}";
+    const Composicion actual;
+    Composicion nueva = actual;
+    uint8_t bajo = 0;
+    std::vector<DetalleError> errores;
+    TEST_ASSERT_EQUAL_MESSAGE(caso.vale, combinar(json.c_str(), actual, 0, nueva, bajo, errores),
+                              nombre.c_str());
+    if (caso.vale) continue;
+    TEST_ASSERT_TRUE_MESSAGE(nueva == actual, nombre.c_str());
+    TEST_ASSERT_EQUAL_MESSAGE(1, errores.size(), nombre.c_str());
+    TEST_ASSERT_EQUAL_STRING("sensores.clima_2.modelo", errores[0].campo.c_str());
+    TEST_ASSERT_NOT_NULL(strstr(errores[0].motivo.c_str(), "compartiría dirección I2C"));
+  }
+
+  // Tampoco cambiando después el principal a un modelo que choque con el segundo ya declarado.
+  Composicion con_segundo;
+  con_segundo.clima_2.instalado = true;
+  con_segundo.clima_2.modelo = ModeloClima::Sht31;
+  Composicion nueva;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_FALSE(combinar("{\"sensores\":{\"sht45\":{\"modelo\":\"sht31\"}}}", con_segundo, 0,
+                             nueva, bajo, errores));
+  TEST_ASSERT_EQUAL_STRING("sensores.clima_2.modelo", errores[0].campo.c_str());
+  // Sin instalar no se mira: el modelo guardado de un segundo que no está no estorba.
+  con_segundo.clima_2.instalado = false;
+  errores.clear();
+  TEST_ASSERT_TRUE(combinar("{\"sensores\":{\"sht45\":{\"modelo\":\"sht31\"}}}", con_segundo, 0,
+                            nueva, bajo, errores));
+  // Y validar_composicion() lo dice igual de una composición hecha a mano.
+  Composicion mala;
+  mala.modelo_clima = ModeloClima::Bme280;
+  mala.clima_2.instalado = true;
+  mala.clima_2.modelo = ModeloClima::Bme280;
+  errores.clear();
+  TEST_ASSERT_FALSE(validar_composicion(mala, errores));
+  mala.modelo_clima = ModeloClima::Sht45;
+  mala.clima_2.modelo = ModeloClima::Sht45;
+  errores.clear();
+  TEST_ASSERT_FALSE(validar_composicion(mala, errores));
+  TEST_ASSERT_EQUAL_STRING("debe ser sht31 o bme280", errores[0].motivo.c_str());
+}
+
+// Una NVS con un segundo sensor que este firmware no entiende no invalida la composición: de él
+// no depende nada, y las salidas añadidas siguen en su sitio.
+void test_un_segundo_sensor_que_no_se_entiende_se_da_por_no_instalado() {
+  for (const char* segundo :
+       {"{\"modelo\":\"sht85\",\"sitio\":\"caja\"}", "{\"modelo\":\"sht31\",\"sitio\":\"nevera\"}",
+        "{\"modelo\":\"sht45\",\"sitio\":\"caja\"}", "{\"modelo\":\"sht31\"}", "\"sht31\"", "7"}) {
+    const std::string texto =
+        std::string("{\"conmutadores\":{},\"extras\":[{\"id\":\"luz\",\"funcion\":\"luz\","
+                    "\"conmutador\":\"rele\",\"activo_bajo\":false,\"pin\":13,\"pulso\":-1,"
+                    "\"instalada\":true}],\"sensores\":{\"clima_2\":") +
+        segundo + "}}";
+    Composicion leida;
+    TEST_ASSERT_TRUE_MESSAGE(composicion_desde_texto(texto, leida), segundo);
+    TEST_ASSERT_FALSE_MESSAGE(leida.clima_2.instalado, segundo);
+    TEST_ASSERT_EQUAL_MESSAGE(SALIDAS_FIJAS + 1, leida.cuantas, segundo);
+  }
+  // Ni uno que comparta dirección con el principal guardado.
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(
+      "{\"conmutadores\":{},\"sensores\":{\"clima\":\"sht31\","
+      "\"clima_2\":{\"modelo\":\"sht31\",\"sitio\":\"caja\"}}}",
+      leida));
+  TEST_ASSERT_TRUE(ModeloClima::Sht31 == leida.modelo_clima);
+  TEST_ASSERT_FALSE(leida.clima_2.instalado);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_solo_un_mosfet_activo_a_nivel_alto_admite_pwm);
@@ -836,5 +978,8 @@ int main(int, char**) {
   RUN_TEST(test_nvs_de_lo_ausente_ida_y_vuelta_y_hacia_atras);
   RUN_TEST(test_el_calentador_que_vuelve_con_su_pin_ocupado_invalida_la_composicion);
   RUN_TEST(test_modelo_del_sensor_de_clima);
+  RUN_TEST(test_segundo_sensor_de_clima);
+  RUN_TEST(test_el_segundo_sensor_no_comparte_direccion_con_el_principal);
+  RUN_TEST(test_un_segundo_sensor_que_no_se_entiende_se_da_por_no_instalado);
   return UNITY_END();
 }

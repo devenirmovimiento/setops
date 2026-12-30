@@ -20,15 +20,17 @@ constexpr size_t CAPACIDAD_HISTORIAL = 1440;
 // Muestras por respuesta de GET /api/historial, como mucho. Con la fila más larga posible
 // (FILA_HISTORIAL_MAXIMA) el cuerpo no pasa de RESPUESTA_HISTORIAL_MAXIMA.
 constexpr size_t LIMITE_HISTORIAL = 240;
-// 56 con las cuatro salidas de siempre y 5 más («,0.55») por cada añadida.
-constexpr size_t FILA_HISTORIAL_MAXIMA = 56 + 5 * MAX_EXTRAS;
+// 56 con las cuatro salidas de siempre, 5 más («,0.55») por cada añadida y 13 («,-12.34,100.5»)
+// del segundo sensor de clima.
+constexpr size_t FILA_HISTORIAL_MAXIMA = 56 + 5 * MAX_EXTRAS + 13;
 constexpr size_t RESPUESTA_HISTORIAL_MAXIMA = 512 + LIMITE_HISTORIAL * FILA_HISTORIAL_MAXIMA;
 
 // Una muestra: lo que pasó en el minuto que termina en `uptime_s`. Temperatura, humedad
 // y CO2 son la media de las lecturas válidas de ese minuto (las que usa el lazo: T y HR
 // del SHT45, CO2 del SCD40); lo que no se pudo medir en todo el minuto no se tiene. De
 // cada actuador, la fracción del minuto que estuvo encendido, de 0 a 1; las salidas añadidas
-// van en `extras`, en el orden de la composición del arranque.
+// van en `extras`, en el orden de la composición del arranque. `temperatura_2_c` y `humedad_2_pct`
+// son la media del segundo sensor de clima (clima_2.h), ya corregida; sin él no se tienen nunca.
 struct MuestraHistorial {
   uint32_t uptime_s = 0;
   bool hay_temperatura = false;
@@ -37,6 +39,9 @@ struct MuestraHistorial {
   double humedad_pct = 0;
   bool hay_co2 = false;
   int co2_ppm = 0;
+  bool hay_clima_2 = false;
+  double temperatura_2_c = 0;
+  double humedad_2_pct = 0;
   double atomizador_a = 0;
   double atomizador_b = 0;
   double ventilador = 0;
@@ -45,9 +50,10 @@ struct MuestraHistorial {
 };
 
 // Búfer circular de CAPACIDAD_HISTORIAL muestras en memoria estática (sin `new`): cada
-// una ocupa 20 bytes en enteros escalados (décimas de grado y de punto de humedad, ppm
-// y tantos por ciento de cada una de las MAX_SALIDAS salidas), así que todo el historial
-// son 28,1 KiB. Lleno, cada muestra nueva pisa la más vieja.
+// una ocupa 24 bytes en enteros escalados (décimas de grado y de punto de humedad de los dos
+// sensores de clima, ppm y tantos por ciento de cada una de las MAX_SALIDAS salidas), así que todo
+// el historial son 33,8 KiB. Eran 20 bytes y 28,1 KiB hasta el 0.48.0: los 4 de más son del segundo
+// sensor de clima, lo lleve la caja o no. Lleno, cada muestra nueva pisa la más vieja.
 class Historial {
  public:
   // Guarda la muestra con la resolución del búfer. Una que no sea posterior a la última
@@ -66,10 +72,12 @@ class Historial {
     int16_t temperatura_decimas;  // INT16_MIN = sin dato
     uint16_t humedad_decimas;     // UINT16_MAX = sin dato
     uint16_t co2_ppm;             // UINT16_MAX = sin dato
+    int16_t temperatura_2_decimas;  // el segundo sensor de clima; INT16_MIN = sin dato
+    uint16_t humedad_2_decimas;     // UINT16_MAX = sin dato
     // Atomizador A, atomizador B, ventilador, calentador y las añadidas.
     uint8_t encendido_pct[MAX_SALIDAS];
   };
-  static_assert(sizeof(Empaquetada) <= 20, "cada muestra del historial cabe en 20 bytes");
+  static_assert(sizeof(Empaquetada) <= 24, "cada muestra del historial cabe en 24 bytes");
 
   const Empaquetada& en(size_t i) const { return datos_[(inicio_ + i) % CAPACIDAD_HISTORIAL]; }
 
@@ -83,11 +91,15 @@ class Historial {
 // `[uptime_s, temperatura_c, humedad_pct, co2_ppm, atomizador_a, atomizador_b,
 // ventilador, calentador, <extras...>]`, y `siguiente_s` con el `uptime_s` de la primera que
 // no cupo (o `null`). `extras` son los ids de las salidas añadidas, en su orden (como mucho
-// MAX_EXTRAS): una columna más por cada una. `uptime_s` es el de la estación ahora. Se
+// MAX_EXTRAS): una columna más por cada una. Con `con_clima_2` (la caja lleva el segundo sensor de
+// clima) van al final `clima_2_temperatura_c` y `clima_2_humedad_pct`, con `null` en el minuto sin
+// lecturas suyas; esos nombres no valen de id de salida, así que una web anterior los ignora.
+// `uptime_s` es el de la estación ahora. Se
 // escribe a mano, sin JsonDocument, para que la respuesta ocupe solo su texto.
 std::string serializar_historial(const Historial& historial, uint32_t uptime_s, uint32_t desde_s,
                                  size_t limite,
-                                 const std::vector<std::string>& extras = {});
+                                 const std::vector<std::string>& extras = {},
+                                 bool con_clima_2 = false);
 
 // Lo que el lazo ve en un ciclo, para ir haciendo la muestra del minuto.
 struct ObservacionHistorial {
@@ -96,6 +108,10 @@ struct ObservacionHistorial {
   double humedad_pct = 0;
   bool scd40_ok = false;
   int co2_ppm = 0;
+  // El segundo sensor de clima, con su corrección; false si la caja no lo lleva.
+  bool clima_2_ok = false;
+  double temperatura_2_c = 0;
+  double humedad_2_pct = 0;
   bool atomizador_a = false;
   bool atomizador_b = false;
   bool ventilador = false;
@@ -130,6 +146,9 @@ class MinutoHistorial {
   uint32_t lecturas_sht45_ = 0;
   double suma_co2_ = 0;
   uint32_t lecturas_scd40_ = 0;
+  double suma_temperatura_2_ = 0;
+  double suma_humedad_2_ = 0;
+  uint32_t lecturas_clima_2_ = 0;
 };
 
 }  // namespace setops

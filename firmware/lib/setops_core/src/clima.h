@@ -102,9 +102,42 @@ CodigoFallo interpretar_bme280(const uint8_t trama[bme280::BYTES_MEDIDA],
                                const bme280::Calibracion& calibracion, LecturaSht45& lectura,
                                double& presion_hpa);
 
+// --- El segundo sensor de temperatura y humedad (`sensores.clima_2` de la composición) ---------
+// Opcional y solo informativo (clima_2.h): contrasta al principal, y con sitio `exterior` mide el
+// aire de fuera. Va en el mismo bus, así que tiene que contestar en una dirección que el principal
+// no use nunca.
+
+// Dónde está: dentro de la caja, junto al principal, o fuera de ella.
+enum class SitioClima : uint8_t { Caja, Exterior };
+// Ids estables de la API y de la NVS: "caja", "exterior".
+const char* id_sitio_clima(SitioClima sitio);
+bool sitio_clima_desde_id(const std::string& id, SitioClima& sitio);
+
+struct SegundoClima {
+  bool instalado = false;
+  ModeloClima modelo = ModeloClima::Sht31;
+  SitioClima sitio = SitioClima::Caja;
+};
+bool operator==(const SegundoClima& a, const SegundoClima& b);
+inline bool operator!=(const SegundoClima& a, const SegundoClima& b) { return !(a == b); }
+
+// Los modelos que valen de segundo sensor: el SHT31 y el BME280. El SHT45 solo tiene la 0x44.
+bool modelo_vale_de_segundo(ModeloClima modelo);
+// Donde se busca el segundo: el SHT31, solo en la 0x45 (ADDR a 3V3; en la 0x44 está, o puede
+// estar, el principal); el BME280, en sus dos direcciones.
+DireccionesClima direcciones_clima_2(ModeloClima modelo);
+// "0x45", o "0x76 ni en 0x77".
+std::string texto_direcciones_clima_2(ModeloClima modelo);
+// Si el segundo, de ese modelo, se buscaría en una dirección en la que puede contestar el
+// principal: dos SHT31 (el principal vale en la 0x44 y en la 0x45) o dos BME280.
+bool comparten_direccion(ModeloClima principal, ModeloClima segundo);
+
 class LectorClima {
  public:
   explicit LectorClima(ModeloClima modelo = ModeloClima::Sht45);
+  // Uno que solo se busca en esas direcciones (`segunda` 0 = solo en la primera): el segundo
+  // sensor, que no debe hablarle nunca a la dirección del principal.
+  LectorClima(ModeloClima modelo, DireccionesClima donde);
 
   // Una medida entera. Bloquea unos 10 ms con el SHT45, 17 con el SHT31 y 15 con el BME280 (30
   // la primera vez, por su calibración). Ninguno: `lectura` vale. Si no, no la toca.
@@ -125,6 +158,7 @@ class LectorClima {
   CodigoFallo medir_bme280(BusI2c& bus, LecturaSht45& lectura);
 
   ModeloClima modelo_;
+  DireccionesClima donde_;
   uint8_t direccion_;
   bool localizado_ = false;
   // Fallos sin respuesta seguidos: al llegar a FALLOS_SEGUIDOS_PARA_CAIDO se vuelve a buscar, por

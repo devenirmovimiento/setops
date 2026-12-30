@@ -18,6 +18,8 @@ const char* const CAMPO_AUTOAJUSTE = "atomizadores_autoajuste";
 const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
 const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
 const char* const CAMPO_CORRECCION_SUSTRATO = "correccion_sustrato_c";
+const char* const CAMPO_CORRECCION_HUMEDAD_2 = "correccion_humedad_2_pct";
+const char* const CAMPO_CORRECCION_TEMPERATURA_2 = "correccion_temperatura_2_c";
 const char* const CAMPO_SONDA_EN = "sonda_sustrato_en";
 const char* const SONDA_EN_SUSTRATO = "sustrato";
 const char* const SONDA_EN_DEPOSITO = "deposito";
@@ -157,6 +159,8 @@ Ajustes ajustes_de_fabrica() {
   a.correccion_humedad_pct = 0;
   a.correccion_temperatura_c = 0;
   a.correccion_sustrato_c = 0;
+  a.correccion_humedad_2_pct = 0;
+  a.correccion_temperatura_2_c = 0;
   a.sonda_en_deposito = false;
   a.salidas_activas_bajo = 0;
   return a;
@@ -202,6 +206,13 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
     } else if (std::strcmp(nombre, CAMPO_CORRECCION_SUSTRATO) == 0) {
       asignar_correccion(CAMPO_CORRECCION_SUSTRATO, par.value(), sustrato::CORRECCION_MAXIMA_C,
                          candidatos.correccion_sustrato_c, errores);
+    } else if (std::strcmp(nombre, CAMPO_CORRECCION_HUMEDAD_2) == 0) {
+      asignar_correccion(CAMPO_CORRECCION_HUMEDAD_2, par.value(), CORRECCION_HUMEDAD_MAXIMA_PCT,
+                         candidatos.correccion_humedad_2_pct, errores);
+    } else if (std::strcmp(nombre, CAMPO_CORRECCION_TEMPERATURA_2) == 0) {
+      asignar_correccion(CAMPO_CORRECCION_TEMPERATURA_2, par.value(),
+                         CORRECCION_TEMPERATURA_MAXIMA_C, candidatos.correccion_temperatura_2_c,
+                         errores);
     } else if (std::strcmp(nombre, CAMPO_SONDA_EN) == 0) {
       const char* donde = par.value().as<const char*>();
       const bool deposito = donde != nullptr && std::strcmp(donde, SONDA_EN_DEPOSITO) == 0;
@@ -267,6 +278,13 @@ CorreccionSht45 correccion_sht45(const Ajustes& ajustes) {
   return correccion;
 }
 
+CorreccionSht45 correccion_clima_2(const Ajustes& ajustes) {
+  CorreccionSht45 correccion;
+  correccion.humedad_pct = ajustes.correccion_humedad_2_pct;
+  correccion.temperatura_c = ajustes.correccion_temperatura_2_c;
+  return correccion;
+}
+
 void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad) {
   destino[CAMPO_CALENTADOR] = ajustes.calentador_instalado;
   destino[CAMPO_ALTITUD] = ajustes.altitud_m;
@@ -280,6 +298,12 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
   destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
   destino[CAMPO_CORRECCION_SUSTRATO] = ajustes.correccion_sustrato_c;
+  // Sin polaridad es el texto de la NVS: ahí solo va si no es la de fábrica (ajustes.h).
+  if (con_polaridad || ajustes.correccion_humedad_2_pct != 0 ||
+      ajustes.correccion_temperatura_2_c != 0) {
+    destino[CAMPO_CORRECCION_HUMEDAD_2] = ajustes.correccion_humedad_2_pct;
+    destino[CAMPO_CORRECCION_TEMPERATURA_2] = ajustes.correccion_temperatura_2_c;
+  }
   destino[CAMPO_SONDA_EN] = ajustes.sonda_en_deposito ? SONDA_EN_DEPOSITO : SONDA_EN_SUSTRATO;
   if (con_polaridad) {
     polaridad_a_json(ajustes.salidas_activas_bajo, destino[CAMPO_POLARIDAD].to<JsonArray>());
