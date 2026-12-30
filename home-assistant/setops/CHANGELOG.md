@@ -6,6 +6,8 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.41.0 — 2026-12-30
+
 - Opción nueva, **Dirección del latido**: setops hace una petición cada 2 minutos a Uptime Kuma, healthchecks u otro
   mientras funciona, para que avise otro programa si se para. Vacía de fábrica.
 
