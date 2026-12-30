@@ -41,6 +41,11 @@ export function faseDeEspecie(fases: readonly Pick<FaseEspecie, "nombre" | "perf
   return fases.length === 1 ? 0 : null;
 }
 
+/** La especie de un cultivo por su texto: antes una de su tipo que otra que se llame igual. */
+export function especieDeCultivo(c: Pick<Cultivo, "especie" | "tipo">, catalogo: readonly Especie[]): Especie | null {
+  return buscarEspecie(c.especie, catalogo.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, catalogo);
+}
+
 /** Un cultivo de la caja con la fase de su especie en la que está. */
 interface FaseEnCaja {
   cultivo: { id: number; nombre: string };
@@ -64,15 +69,14 @@ function fasesEnCaja(
     .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
     .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
   return cultivos.flatMap((c): FaseEnCaja[] => {
-    const especies = catalogo();
-    const especie = buscarEspecie(c.especie, especies.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, especies);
+    const especie = especieDeCultivo(c, catalogo());
     if (!especie?.fases.some(interesa)) return [];
     const i = faseDeEspecie(especie.fases, faseDelCultivo(c, ahora_s, zonaHoraria(), db).nombre, perfilActual(c.id, ahora_s, db));
     return i === null ? [] : [{ cultivo: { id: c.id, nombre: c.nombre }, clave: `${especie.clave}:${i}`, fase: especie.fases[i] }];
   });
 }
 
-/** Los límites críticos de los cultivos en curso de una caja. `catalogo` solo se pide si hay alguno. */
+/** Los límites críticos de los cultivos que están dentro de una caja (no los que pasan una fase fuera). `catalogo` solo se pide si hay alguno. */
 export function criticosDeCaja(
   estacionId: number,
   ahora_s: number,

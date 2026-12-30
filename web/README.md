@@ -1458,6 +1458,8 @@ solo hay uno, va la lista sin rótulo. Bajo su rótulo, una tarea no repite la i
 («Tarea vencida», «Tarea de hoy»): basta «hace 3 días». Cada cosa sale **una vez**: la caja
 caída es un solo elemento aunque estén su alerta y su aviso de desconexión, el depósito vacío
 tapa el fallo de su sensor y un mantenimiento vencido con su tarea pendiente sale como la tarea.
+También avisa del cambio de fase que dejará a un compañero de caja fuera de su límite crítico, que
+no cuenta en la tesela de la caja porque aún no le pasa nada (ver «Compañeros de caja»).
 Cada elemento lleva su acción, con formularios y enlaces (sin JavaScript): la casilla para
 hacer la tarea (o «Hecha y apuntar» si sale de un mantenimiento), «Mañana» para pasarla un día,
 «Apuntarlo» para un mantenimiento y «Ir» a la caja, al cultivo o al inventario. El inicio enseña
@@ -1818,7 +1820,8 @@ dibujo; un enlace que ya trae tipo, especie o receta se lo salta), **Qué** (una
 catálogo de ese tipo u «Otra», nombre propuesto «Especie, lote N» e inicio), **Cómo** (receta,
 solo las de ese tipo y primero las de la especie —la de serie o la primera propia es la que se
 propone—, con la vista previa y el calendario de la elegida), **Dónde** (caja: las plazas libres, los cultivos que ya hay y si sus consignas casan
-con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si la caja no la va a
+con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si las especies conviven, ver
+«Compañeros de caja»; si la caja no la va a
 mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir; y si la receta pide algo que
 la caja no lleva —calor sin calentador, luz sin salida de luz—, lo explica sin impedir elegirla,
 aquí y en el resumen: `faltasDeCaja`, `src/lib/necesidades-receta.ts`; si una fase necesita luz lo
@@ -3115,7 +3118,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **próxima oleada** estimada (la del tablero de rendimiento: un hito en el primer día de su
   rango, con el rango en su detalle); el
   **mantenimiento** previsto de cada caja (por días, la fecha; por horas de uso, al ritmo de
-  uso desde la última vez; si ya toca, hoy; si ya tiene su tarea, solo sale la tarea), y el
+  uso desde la última vez; si ya toca, hoy; si ya tiene su tarea, solo sale la tarea), el aviso
+  de un cambio de fase que perjudica a un compañero de caja (desde 5 días antes), y el
   **inicio y cierre** de los cultivos. Vistas de **mes** y de **semana** (de lunes a
   domingo) y **agenda** en lista, que es la que se ve en pantallas estrechas y la
   alternativa accesible; anterior, siguiente y hoy. En el mes y la semana, cada semana es una
@@ -3460,8 +3464,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   mande este cultivo» en la sección «Caja» del otro, y si el que manda se cierra o se
   traslada, hereda el más antiguo de los que quedan. El panel de la caja lista todos, y la
   portada y la API de lectura ponen primero al que manda.
+  **Compañeros de caja** (`src/lib/companeros.ts`, puro; `src/lib/companeros-caja.ts` lee la base).
+  Con los rangos de cada especie («Rango ideal y límite crítico») en la fase en curso de cada
+  cultivo, se cruza variable a variable: si los ideales coinciden, «Conviven»; si solo coinciden los
+  límites críticos, «Conviven forzando» esa variable; si ni eso, «No conviven», con las cifras y de
+  quién es cada una. El VPD se comprueba con las parejas de temperatura y humedad que quedan, y la
+  noche va aparte si alguna especie tiene su temperatura de noche. Si a una especie le faltan rangos
+  se dice cuál y qué falta, y no se afirma que convivan. Sale en el asistente («Dónde» y resumen), en
+  el mensaje del alta rápida y del traslado, en los Ajustes del cultivo y en la sección «Cultivo» de
+  la caja; nada de eso impide elegirla. Un cultivo que pasa su fase fuera de la caja no cuenta.
+  «Ver consignas propuestas» abre `/perfiles?panel=nuevo-perfil&convivencia=<caja>` con un perfil
+  nuevo **relleno y sin guardar** (`proponerConsignas`): parte del perfil del que manda (o de las
+  consignas de la caja), lleva la consigna ± banda dentro del cruce y pasa la misma validación que
+  cualquier perfil. Ver o guardar la propuesta no cambia ninguna caja: se aplica a mano, como todos.
+  Y si un cambio programado del que manda va a dejar a otro fuera de su límite crítico, se avisa
+  desde 5 días antes (`DIAS_AVISO_COMPANERO`) en «Qué toca ahora» y en el calendario. Tests en
+  `tests/companeros.test.ts` y `tests/e2e/companeros.e2e.ts`.
   **Traslados.** Un cultivo en curso se puede pasar a otra caja con plazas libres (sección
-  «Caja y traslado» de sus Ajustes; por ejemplo, si la suya se avería), ahora o con la
+  «Caja y traslado» de sus Ajustes, que dice si convive con los de cada caja; por ejemplo, si la suya se avería), ahora o con la
   hora real si se movió antes. La tabla `estancias` (migración 21) guarda en qué caja ha
   estado y cuándo; `cultivos.estacion_id` es la caja en la que está. El cultivo conserva su
   diario, sus cosechas y sus programaciones pendientes, que desde entonces miran a la caja
@@ -4865,7 +4885,8 @@ que conviene saber:
 - La fase en curso de un cultivo se casa con las de su especie (`src/lib/limites-caja.ts`) por el
   nombre; si no coincide, por el perfil que lleva, si solo una fase lo sugiere; y si la especie
   tiene una sola fase, es esa. Si no se sabe en cuál está, su límite crítico **no se vigila**: pon
-  a las fases de la especie el mismo nombre que a las de la receta.
+  a las fases de la especie el mismo nombre que a las de la receta. Tampoco se vigila mientras el
+  cultivo pasa una fase fuera de la caja.
 - Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
   y de desconexión vuelven a contar. La del límite crítico, que puede ser de horas, se recupera de
   las lecturas guardadas (hasta la última pausa, el último cambio de fase o un hueco de más de
@@ -6081,6 +6102,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/firmware-fallido.ts`, `src/lib/versiones.ts` | La versión de un archivo de firmware, por qué no arrancó y si ya falló en esa caja; comparar versiones |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/limites-caja.ts` | Los límites críticos que valen ahora en una caja: la fase en curso de cada cultivo casada con la de su especie |
+| `src/lib/companeros.ts`, `src/lib/companeros-caja.ts`, `src/app/componentes/convivencia.tsx` | Compañeros de caja: el cruce de los rangos de sus especies, las consignas propuestas y el aviso antes de un cambio de fase que perjudica a otro |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/latido.ts`, `src/app/sistema/estado-latido.tsx`, `src/lib/parada.ts` | Si es setops lo que se para: el latido saliente y su estado en Sistema, y el aviso al volver tras una parada |
