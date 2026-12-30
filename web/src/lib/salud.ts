@@ -13,7 +13,7 @@
 // van las consultas que las alimentan, para probarlas con datos sintéticos.
 
 import type { DatabaseSync } from "node:sqlite";
-import { ORIGEN_BH1750, ORIGEN_BUS, ORIGEN_SUSTRATO } from "./api-estacion/tipos";
+import { ORIGEN_BH1750, ORIGEN_BUS, ORIGEN_CLIMA_2, ORIGEN_SUSTRATO } from "./api-estacion/tipos";
 import type { IdSondaAgua } from "./api-estacion/agua";
 import type { IdSondaSuelo } from "./api-estacion/suelo";
 import { textoMotivo } from "./arranques";
@@ -79,13 +79,14 @@ export function huecosDe(filas: readonly FilaSensor[], hasta_s: number, minimo_s
 }
 
 /** Sensores cuya salud se sigue: los dos que regulan y los opcionales: la sonda del sustrato, el de luz, las de suelo y las del agua. */
-export type IdSensorSalud = "sht45" | "scd40" | typeof ORIGEN_SUSTRATO | typeof ORIGEN_BH1750 | IdSondaSuelo | IdSondaAgua;
+export type IdSensorSalud = "sht45" | "scd40" | typeof ORIGEN_SUSTRATO | typeof ORIGEN_BH1750 | typeof ORIGEN_CLIMA_2 | IdSondaSuelo | IdSondaAgua;
 
 export const NOMBRES_SENSOR_SALUD: Record<IdSensorSalud, string> = {
   sht45: "SHT45",
   scd40: "SCD40",
   sustrato: "Sonda del sustrato",
   bh1750: "Sensor de luz",
+  clima_2: "Segundo sensor de clima",
   suelo_1: "Humedad del suelo 1",
   suelo_2: "Humedad del suelo 2",
   ph: "Sonda de pH",
@@ -369,6 +370,8 @@ export interface OpcionesSalud {
   sustratoInstalado?: boolean | null;
   /** Lo mismo del sensor de luz. */
   luzInstalado?: boolean | null;
+  /** Y del segundo sensor de temperatura y humedad. */
+  clima2Instalado?: boolean | null;
   /** Y de las sondas de humedad del suelo: las que lleva la caja. */
   sueloInstaladas?: readonly IdSondaSuelo[];
   /** Y de las del agua: las que ha encontrado la placa. */
@@ -430,11 +433,12 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
     .prepare(
       `SELECT ts, humedad_pct IS NOT NULL OR temperatura_c IS NOT NULL AS sht45, co2_ppm IS NOT NULL AS scd40,
               sustrato_c IS NOT NULL AS sustrato, luz_lux IS NOT NULL AS bh1750,
+              humedad_2_pct IS NOT NULL OR temperatura_2_c IS NOT NULL AS clima_2,
               suelo_1_pct IS NOT NULL AS suelo_1, suelo_2_pct IS NOT NULL AS suelo_2,
               ph IS NOT NULL AS ph, ec_us_cm IS NOT NULL AS ec
          FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts`,
     )
-    .all(estacionId, desde, hasta) as unknown as { ts: number; sht45: number; scd40: number; sustrato: number; bh1750: number; suelo_1: number; suelo_2: number; ph: number; ec: number }[];
+    .all(estacionId, desde, hasta) as unknown as { ts: number; sht45: number; scd40: number; sustrato: number; bh1750: number; clima_2: number; suelo_1: number; suelo_2: number; ph: number; ec: number }[];
   const filasDe = (campo: "sht45" | "scd40" | "sustrato"): FilaSensor[] => filas.map((f) => ({ ts: f.ts, valida: f[campo] === 1 }));
   const sensores: SaludSensor[] = [
     saludDeSensor("sht45", filasDe("sht45"), hasta, cuentas.get("sht45")),
@@ -451,6 +455,7 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
   for (const [id, instalado] of [
     [ORIGEN_SUSTRATO, opciones.sustratoInstalado],
     [ORIGEN_BH1750, opciones.luzInstalado],
+    [ORIGEN_CLIMA_2, opciones.clima2Instalado],
     ["suelo_1", opciones.sueloInstaladas?.includes("suelo_1")],
     ["suelo_2", opciones.sueloInstaladas?.includes("suelo_2")],
     ["ph", opciones.aguaInstaladas?.includes("ph")],
@@ -509,7 +514,7 @@ export function saludDeLaPlaca(estacionId: number, opciones: Omit<OpcionesSalud,
   const db = opciones.db ?? dbCompartida();
   let porEstacion = cache.get(db);
   if (!porEstacion) cache.set(db, (porEstacion = new Map()));
-  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}:${String(opciones.luzInstalado ?? null)}:${[...(opciones.sueloInstaladas ?? []), ...(opciones.aguaInstaladas ?? [])].join("+")}:${String(opciones.scd40Instalado ?? null)}`;
+  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}:${String(opciones.luzInstalado ?? null)}:${String(opciones.clima2Instalado ?? null)}:${[...(opciones.sueloInstaladas ?? []), ...(opciones.aguaInstaladas ?? [])].join("+")}:${String(opciones.scd40Instalado ?? null)}`;
   const ahora = Date.now();
   const guardada = porEstacion.get(clave);
   if (guardada && guardada.caduca > ahora) return guardada.salud;

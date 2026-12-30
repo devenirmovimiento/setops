@@ -123,6 +123,8 @@ import {
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_BH1750,
+  ORIGEN_CLIMA_2,
+  type LecturaClima2,
   aguaMedida,
   humedadSueloMedida,
   ORIGEN_HORA,
@@ -191,6 +193,9 @@ import {
 } from "./mantenimiento";
 import { CLAVES_REGULADAS, REGISTRO_MAGNITUDES, esClaveRegulada, limitesConsigna, medidasDe, type ClaveRegulada } from "./magnitudes";
 import { piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
+import { fotoVista } from "./composicion";
+import { HUMEDAD_ALTA_PCT, contrastar, umbralHumedadDe, umbralesContraste, type ParContraste } from "./contraste-clima";
+import { MODELO_CLIMA_DE_FABRICA, esModeloClima } from "./api-estacion/modelos-sensor";
 import { piezasDeEstacion } from "./piezas-estacion";
 import type { Conexion, EstadoVivo } from "./recolector";
 import { anotarSucesoWeb } from "./sucesos-web";
@@ -211,6 +216,8 @@ export type ReglaAlerta =
   | "reinicios_repetidos"
   | "sensor_congelado"
   | "sensores_discrepan"
+  /** El sensor de clima principal y el segundo, los dos en la caja, no coinciden (clave `humedad` o `temperatura`). */
+  | "clima_discrepa"
   | "co2_no_baja"
   | "wifi_debil"
   | "sustrato_caliente"
@@ -293,6 +300,8 @@ export interface ConfiguracionAlertas {
   congeladoMs: number | null;
   /** Espera de la discrepancia de temperatura entre el SHT45 y el SCD40. `null` = regla apagada. */
   discrepanciaMs: number | null;
+  /** Ventana en la que el sensor de clima principal y el segundo se llevan más de lo que admiten. `null` = regla apagada. */
+  contrasteMs: number | null;
   /** Ventana en la que el ventilador no consigue bajar el CO₂. `null` = regla apagada. */
   co2NoBajaMs: number | null;
   /** Espera de la WiFi débil. `null` = regla apagada. */
@@ -344,6 +353,7 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   topeHora: 20,
   congeladoMs: 45 * 60_000,
   discrepanciaMs: 30 * 60_000,
+  contrasteMs: 30 * 60_000,
   co2NoBajaMs: 30 * 60_000,
   wifiMs: 30 * 60_000,
   atomizadoresVeces: 2,
@@ -467,6 +477,10 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
       60_000,
     ),
     discrepanciaMs: min("SETOPS_ALERTA_DISCREPANCIA_MIN", d.discrepanciaMs),
+    contrasteMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_CONTRASTE_MIN", d.contrasteMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
+      60_000,
+    ),
     co2NoBajaMs: ms(
       numeroDe(env, "SETOPS_ALERTA_CO2_NO_BAJA_MIN", d.co2NoBajaMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
       60_000,
@@ -856,6 +870,9 @@ export class MotorAlertas {
         return c.atomizadoresVeces === null ? null : 0;
       case "sensores_discrepan":
         return c.discrepanciaMs;
+      // La ventana va en los datos, como en las que leen `lecturas`.
+      case "clima_discrepa":
+        return c.contrasteMs === null ? null : 0;
       case "wifi_debil":
         return c.wifiMs;
       case "sustrato_caliente":
@@ -929,6 +946,59 @@ export class MotorAlertas {
     };
     mirar("humedad", "h", "%", "los atomizadores encendidos");
     mirar("temperatura", "t", "°C", "el calentador encendido");
+    return condiciones;
+  }
+
+  /**
+   * Los dos sensores de clima no coinciden: con el segundo **en la caja**, casi todas las
+   * lecturas por minuto de la ventana se llevan más de lo que admite la exactitud de los dos
+   * modelos, y hacia el mismo lado (src/lib/contraste-clima.ts). Un pico no llega: hace falta
+   * la ventana entera. `null` = sin lecturas suficientes de los dos (uno caído, web recién
+   * arrancada): sin veredicto, lo activo sigue. Solo avisa: la caja regula con el principal.
+   */
+  private climaDiscrepa(db: DatabaseSync, estacionId: number, segundo: LecturaClima2, ahora: number): Condicion[] | null {
+    const ventana = this.config.contrasteMs!;
+    const desde_s = Math.floor((ahora - ventana) / 1000);
+    const hasta_s = Math.floor(ahora / 1000);
+    /** Lo que guardó cada minuto de la ventana de una magnitud del principal y de su pareja del segundo. */
+    const pares = (principal: "humedad" | "temperatura", segundo: "humedad_2" | "temperatura_2") =>
+      db
+        .prepare(
+          `SELECT ${REGISTRO_MAGNITUDES[principal].columna} AS principal, ${REGISTRO_MAGNITUDES[segundo].columna} AS segundo
+             FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ?`,
+        )
+        .all(estacionId, desde_s, hasta_s) as unknown as ParContraste[];
+    // El modelo del principal, de la última composición vista; sin saberlo, el de fábrica.
+    const visto = fotoVista(estacionId, db)?.sht45?.modelo;
+    const principal = esModeloClima(visto) ? visto : MODELO_CLIMA_DE_FABRICA;
+    const umbrales = umbralesContraste(principal, segundo.modelo);
+    const minutos = ventana / 60_000;
+    const humedad = contrastar(pares("humedad", "humedad_2"), minutos, umbralHumedadDe(umbrales));
+    const temperatura = contrastar(pares("temperatura", "temperatura_2"), minutos, () => umbrales.temperatura_c);
+    if (humedad.discrepan === null && temperatura.discrepan === null) return null;
+    const condiciones: Condicion[] = [];
+    const nombres = `El sensor principal (${principal.toUpperCase()}) y el segundo (${segundo.modelo.toUpperCase()})`;
+    if (humedad.discrepan) {
+      const alta = humedad.umbral === umbrales.humedad_alta_pct;
+      condiciones.push({
+        regla: "clima_discrepa",
+        clave: "humedad",
+        gravedad: "aviso",
+        titulo: "los dos sensores de clima no coinciden en la humedad",
+        mensaje: `${nombres} llevan ${duracion(ventana)} sin coincidir: de media ${n(humedad.principal!, 1)} % y ${n(humedad.segundo!, 1)} %, ${n(Math.abs(humedad.diferencia!), 1)} puntos de diferencia, más de los ${n(humedad.umbral!, 1)} que admiten los dos juntos${alta ? ` por encima del ${HUMEDAD_ALTA_PCT} %` : ""}. Uno de los dos miente: la caja sigue regulando con el principal. Contrasta los dos con la prueba de la sal`,
+        desde: ahora - ventana,
+      });
+    }
+    if (temperatura.discrepan) {
+      condiciones.push({
+        regla: "clima_discrepa",
+        clave: "temperatura",
+        gravedad: "aviso",
+        titulo: "los dos sensores de clima no coinciden en la temperatura",
+        mensaje: `${nombres} llevan ${duracion(ventana)} sin coincidir: de media ${n(temperatura.principal!, 1)} °C y ${n(temperatura.segundo!, 1)} °C, ${n(Math.abs(temperatura.diferencia!), 1)} °C de diferencia, más de los ${n(temperatura.umbral!, 1)} °C que admiten los dos juntos. La caja sigue regulando con el principal: mira que estén juntos y lejos del calentador`,
+        desde: ahora - ventana,
+      });
+    }
     return condiciones;
   }
 
@@ -1270,6 +1340,8 @@ export class MotorAlertas {
         if (deCo2 && (fuera || (f.codigo !== CODIGO_SIN_SENSOR && f.codigo !== MOTIVO_LECTURA_DUDOSA))) continue;
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         const deLuz = f.sensor === ORIGEN_BH1750;
+        // El segundo sensor de clima no regula nada: sin él solo se pierde la comparación.
+        const deClima2 = f.sensor === ORIGEN_CLIMA_2;
         const deSuelo = esSondaSuelo(f.sensor) || esSondaAgua(f.sensor);
         const deMaximo = esFalloDeMaximo(f);
         // Sin sonda o con agua en la bandeja no se riega, que es lo seguro; lo demás sigue.
@@ -1281,12 +1353,14 @@ export class MotorAlertas {
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego || deSecado || deFrio || deCo2 ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deClima2 || deSuelo || deMaximo || deRiego || deSecado || deFrio || deCo2 ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
               : deLuz
               ? "fallo del sensor de luz"
+              : deClima2
+              ? "fallo del segundo sensor de clima"
               : deSuelo
               ? `fallo de la ${enMinuscula(nombreOrigenFallo(f.sensor))}`
               : f.sensor === ORIGEN_RIEGO
@@ -1560,6 +1634,20 @@ export class MotorAlertas {
             titulo: "los dos sensores discrepan en la temperatura",
             mensaje: `El SHT45 da ${n(sht45.temperatura_c, 1)} °C y el SCD40 ${n(scd40.temperatura_c, 1)} °C: se llevan ${n(diferencia, 1)} °C, más de ${n(DISCREPANCIA_MAXIMA_C, 0)} °C`,
           });
+        }
+      }
+    }
+
+    // El principal y el segundo sensor de clima, si el segundo está dentro de la caja (el de
+    // fuera mide otro aire). Sin segundo sensor no hay nada que comparar y lo activo se resuelve.
+    if (!apagada("clima_discrepa") && hayDatos) {
+      const segundo = estado.sensores.clima_2;
+      if (!segundo || segundo.sitio !== "caja") evaluadas.add("clima_discrepa");
+      else {
+        const veredicto = this.climaDiscrepa(db, estacion.id, segundo, ahora);
+        if (veredicto !== null) {
+          evaluadas.add("clima_discrepa");
+          condiciones.push(...veredicto);
         }
       }
     }

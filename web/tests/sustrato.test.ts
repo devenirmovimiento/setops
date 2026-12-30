@@ -366,7 +366,7 @@ describe("gráfica de temperatura con el sustrato", () => {
     humedad_pct: 90,
     co2_ppm: 700,
     sustrato_c,
-    luz_lux: null, suelo_1_pct: null, suelo_2_pct: null, ph: null, ec_us_cm: null,
+    luz_lux: null, suelo_1_pct: null, suelo_2_pct: null, ph: null, ec_us_cm: null, temperatura_2_c: null, humedad_2_pct: null,
     hr_objetivo_pct: 90,
     hr_banda_pct: 5,
     co2_maximo_ppm: 800,

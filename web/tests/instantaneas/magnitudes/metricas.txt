@@ -28,6 +28,10 @@ setops_ph{estacion="caja1"} 6.02
 # HELP setops_ec_us_cm Conductividad del agua a 25 °C, en µS/cm.
 # TYPE setops_ec_us_cm gauge
 setops_ec_us_cm{estacion="caja1"} 1413.3
+# HELP setops_temperatura_2_c Temperatura del segundo sensor de clima, en grados Celsius.
+# TYPE setops_temperatura_2_c gauge
+# HELP setops_humedad_2_pct Humedad relativa del segundo sensor de clima, en %.
+# TYPE setops_humedad_2_pct gauge
 # HELP setops_conectada La estación responde (1) o no (0).
 # TYPE setops_conectada gauge
 setops_conectada{estacion="caja1"} 1

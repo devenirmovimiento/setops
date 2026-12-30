@@ -189,7 +189,7 @@ describe("no reclama lo que la caja no lleva", () => {
 
   it("el mantenimiento solo pide lo de las piezas que hay", () => {
     const { estacion } = caja(PROPAGADOR);
-    expect(estadoMantenimiento(estacion.id, { db }).map((e) => e.tipo)).toEqual(["limpieza"]);
+    expect(estadoMantenimiento(estacion.id, { db }).map((e) => e.tipo)).toEqual(["contraste_humedad", "limpieza"]);
   });
 
   it("Home Assistant no recibe la entidad del CO₂ ni las de esas salidas", () => {

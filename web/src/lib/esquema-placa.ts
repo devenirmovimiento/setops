@@ -267,6 +267,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
           ? hardware("sonda-de-temperatura-del-sustrato-opcional", "«Sonda de temperatura del sustrato» en docs/hardware.md")
           : s.id === "bh1750"
           ? hardware("sensor-de-luz-bh1750-opcional", "«Sensor de luz BH1750» en docs/hardware.md")
+          : s.id === "clima_2"
+          ? hardware("segundo-sensor-de-temperatura-y-humedad-opcional", "«Segundo sensor de temperatura y humedad» en docs/hardware.md")
           : s.id === "bandeja"
           ? hardware("riego-con-una-bomba-opcional", "«Riego con una bomba» en docs/hardware.md")
           : esSondaSuelo(s.id)

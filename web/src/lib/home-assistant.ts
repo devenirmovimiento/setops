@@ -33,6 +33,8 @@ export interface EquipoEstacion {
   sustrato: boolean;
   /** Lleva sensor de luz (BH1750). Sin poner, no. */
   sensorLuz?: boolean;
+  /** Lleva segundo sensor de temperatura y humedad (`sensores.clima_2`). Sin poner, no. */
+  segundoClima?: boolean;
   /** Las sondas de humedad del suelo que lleva. Sin poner, ninguna. */
   sondasSuelo?: readonly IdSondaSuelo[];
   /** Las sondas del agua (pH y conductividad) que lleva. Sin poner, ninguna. */
@@ -63,6 +65,7 @@ const LLEVA: Record<Exclude<SensorMagnitud["id"], IdSondaSuelo | IdSondaAgua>, (
   scd40: (e) => e.co2 !== false,
   sustrato: (e) => e.sustrato,
   bh1750: (e) => e.sensorLuz === true,
+  clima_2: (e) => e.segundoClima === true,
 };
 
 function equipoLleva(e: EquipoEstacion, clave: ClaveMagnitud): boolean {

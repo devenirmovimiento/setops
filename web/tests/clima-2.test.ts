@@ -394,7 +394,7 @@ describe("lo que dice la placa simulada", () => {
     expect(temperatura2Medida(undefined)).toBeNull();
   });
 
-  it("el cliente rechaza un grupo a medias", () => {
+  it("el cliente rechaza un grupo a medias e ignora el de un modelo o un sitio que no conoce", () => {
     const crudo = JSON.parse(JSON.stringify(caja({ clima2: { modelo: "sht31" } }).estado()));
     expect(comprobarEstado(structuredClone(crudo)).sensores.clima_2?.modelo).toBe("sht31");
     const sin = (campo: string) => {
@@ -402,12 +402,16 @@ describe("lo que dice la placa simulada", () => {
       delete copia.sensores.clima_2[campo];
       return () => comprobarEstado(copia);
     };
-    for (const campo of ["modelo", "sitio", "ok", "temperatura_c", "humedad_pct", "edad_s", "medido"]) {
+    for (const campo of ["ok", "temperatura_c", "humedad_pct", "edad_s", "medido"]) {
       expect(sin(campo), campo).toThrow(new RegExp(`sensores\\.clima_2\\.${campo}`));
     }
+    // Solo informa: de un modelo o en un sitio que esta web no conoce (un firmware posterior), el
+    // grupo se ignora y el resto de la respuesta de la caja sigue valiendo.
+    for (const campo of ["modelo", "sitio"]) expect(sin(campo)().sensores.clima_2, campo).toBeUndefined();
     const raro = structuredClone(crudo);
     raro.sensores.clima_2.sitio = "tejado";
-    expect(() => comprobarEstado(raro)).toThrow(/sensores\.clima_2\.sitio/);
+    expect(comprobarEstado(raro).sensores.clima_2).toBeUndefined();
+    expect(comprobarEstado(raro).sensores.sht45.ok).toBe(true);
   });
 });
 

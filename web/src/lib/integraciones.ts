@@ -50,6 +50,7 @@ export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCom
       ...(piezasDeLaCaja(estado).co2 ? {} : { co2: false }),
       sustrato: estado.sensores.sustrato !== undefined,
       ...(estado.sensores.bh1750 ? { sensorLuz: true } : {}),
+      ...(estado.sensores.clima_2 ? { segundoClima: true } : {}),
       ...(sondasSuelo.length > 0 ? { sondasSuelo } : {}),
       ...(sondasAgua.length > 0 ? { sondasAgua } : {}),
       deposito: estado.sensores.deposito?.instalado === true,
