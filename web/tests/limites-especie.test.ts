@@ -21,7 +21,7 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
-const { ESPECIES } = await import("@/lib/especies");
+const { ESPECIES, ESPECIES_DELICADAS } = await import("@/lib/especies");
 const { EspecieInvalida, duplicarEspecie, guardarEspecie, listarEspeciesPropias } = await import("@/lib/especies-propias");
 const { archivoDeEspecies, importarEspecies } = await import("@/lib/especies-archivo");
 const { COLUMNAS_LIMITES, MAGNITUDES_LIMITE, avisosDePerfil, filasDeLimites, limitesAColumnas, limitesDeColumnas, textoAguante, textoCritico, tieneLimites } =
@@ -65,7 +65,7 @@ const INDUCCION = fase("Inducción", {
   },
   fuente: "AOS, Phalaenopsis Culture Sheet",
 });
-const ORQUIDEA = { nombre: "Orquídea mariposa", cientifico: "", tipo: "planta" as const, notas: { dificultad: "difícil" as const }, fases: [INDUCCION, fase("Floración")] };
+const ORQUIDEA = { nombre: "Orquídea de casa", cientifico: "", tipo: "planta" as const, notas: { dificultad: "difícil" as const }, fases: [INDUCCION, fase("Floración")] };
 
 const formulario = (campos: Record<string, string>) => {
   const f = new FormData();
@@ -105,8 +105,12 @@ describe("guardar y leer", () => {
     expect(limitesDeColumnas({ vpd_min: 0.8 })).toEqual({ vpd: { min: 0.8, max: 0.8 } });
   });
 
-  it("las de serie no llevan límites: no hay fuente citada para ninguno", () => {
-    expect(ESPECIES.flatMap((e) => e.fases).filter(tieneLimites)).toEqual([]);
+  it("de las de serie solo llevan límites las de clima delicado, y cada una cita su fuente", () => {
+    const delicadas = new Set(ESPECIES_DELICADAS.map((e) => e.clave));
+    expect(ESPECIES.filter((e) => !delicadas.has(e.clave)).flatMap((e) => e.fases).filter(tieneLimites)).toEqual([]);
+    const conLimites = ESPECIES_DELICADAS.flatMap((e) => e.fases).filter(tieneLimites);
+    expect(conLimites.length).toBeGreaterThan(0);
+    for (const f of conLimites) expect(f.fuente, f.nombre).toBeTruthy();
   });
 });
 
@@ -189,9 +193,9 @@ describe("archivo", () => {
       const { creadas } = importarEspecies(JSON.stringify(archivo), otra);
       expect(creadas[0].especie.fases).toEqual(ORQUIDEA.fases);
       // La misma otra vez se omite; con otro crítico, es otra.
-      expect(importarEspecies(JSON.stringify(archivo), otra).omitidas).toEqual(["Orquídea mariposa"]);
+      expect(importarEspecies(JSON.stringify(archivo), otra).omitidas).toEqual(["Orquídea de casa"]);
       archivo.especies[0].fases[0].criticos = { temperatura: { min: 8, max: 32, aguante_min: 180 } };
-      expect(importarEspecies(JSON.stringify(archivo), otra).creadas[0].especie.nombre).toBe("Orquídea mariposa (copia)");
+      expect(importarEspecies(JSON.stringify(archivo), otra).creadas[0].especie.nombre).toBe("Orquídea de casa (copia)");
     } finally {
       otra.close();
     }
@@ -343,7 +347,7 @@ describe("el perfil frente al límite crítico de la especie", () => {
     const escrito = { ...valoresDePerfil(p, p.nombre), id: String(id), "temperatura.objetivo_c": "9,5" };
     await expect(accionesPerfil.guardarPerfilDePagina(null, formulario(escrito))).rejects.toThrow(/REDIRECT \/perfiles#/);
     // Se ha guardado, y lo dice.
-    expect(compartida.avisos.at(-1)?.texto).toMatch(/guardado\..*Ojo: sale del límite crítico de «Orquídea mariposa» \(Inducción\); el detalle, al editarlo\./);
+    expect(compartida.avisos.at(-1)?.texto).toMatch(/guardado\..*Ojo: sale del límite crítico de «Orquídea de casa» \(Inducción\); el detalle, al editarlo\./);
     const html = await editar();
     expect(html).toContain("data-aviso-limite-especie");
     expect(html).toContain("su límite crítico mínimo es 10 °C");

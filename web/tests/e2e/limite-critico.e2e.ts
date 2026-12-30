@@ -22,10 +22,10 @@ beforeAll(async () => {
       caja1.sim.estacion.consignas.humedad.regular = false;
       const criticos = { humedad: { min: null, max: 40, aguante_min: null } };
       const fases = [{ nombre: "Crecimiento", dias: null, temperatura: null, humedad: null, perfil: null, criticos }];
-      guardarEspecie({ nombre: "Orquídea mariposa", cientifico: "", tipo: "planta", notas: { dificultad: null }, fases }, null, db);
+      guardarEspecie({ nombre: "Orquídea de casa", cientifico: "", tipo: "planta", notas: { dificultad: null }, fases }, null, db);
       const inicio = Math.floor(Date.now() / 1000) - 86_400;
       crearCultivo(caja1.id, { nombre: "Lechugas", especie: "Lechuga", tipo: "planta", inicio }, db);
-      crearCultivo(caja1.id, { nombre: "Orquídea 1", especie: "Orquídea mariposa", tipo: "planta", inicio }, db);
+      crearCultivo(caja1.id, { nombre: "Orquídea 1", especie: "Orquídea de casa", tipo: "planta", inicio }, db);
     },
     { SETOPS_ALERTA_CRITICO_MIN: "0.1" },
   );

@@ -528,11 +528,12 @@ describe("lo que la receta pide y la caja no lleva", () => {
     expect(luzDe("planta", "produccion", null)).toEqual([]);
   });
 
-  it("las de plantas de serie valen en una caja sin atomizadores ni CO₂; solo los esquejes piden humedad", () => {
+  it("las de plantas de serie valen en una caja sin atomizadores ni CO₂; solo piden humedad los esquejes y las de clima delicado que la regulan", () => {
     const perfiles = listarPerfiles(db);
     const sinNada = { piezas: { atomizadores: false, ventilador: true, calentador: true, co2: false, ph: false, ec: false }, luz: true };
     for (const r of RECETAS_PREDEFINIDAS.filter((x) => x.tipo !== "seta")) {
-      expect(faltasDeCaja(r, perfiles, sinNada).map((f) => f.pieza), r.nombre).toEqual(r.id === "predefinida:esquejes" ? ["atomizadores"] : []);
+      const pideHumedad = ["esquejes", "phalaenopsis", "masdevallia", "nepenthes-altura", "culantrillo", "in-vitro"].some((c) => r.id === `predefinida:${c}`);
+      expect(faltasDeCaja(r, perfiles, sinNada).map((f) => f.pieza), r.nombre).toEqual(pideHumedad ? ["atomizadores"] : []);
     }
   });
 

@@ -106,7 +106,7 @@ describe("npm run sembrar", () => {
     }
 
     const cultivos = listarCultivos({}, db);
-    expect(cultivos).toHaveLength(7);
+    expect(cultivos).toHaveLength(8);
     const cerrado = cultivos.find((c) => c.id === r.cultivos.cerrado)!;
     const enCurso = cultivos.find((c) => c.id === r.cultivos.enCurso)!;
     expect(cerrado.fin).not.toBeNull();
@@ -118,11 +118,11 @@ describe("npm run sembrar", () => {
     expect(enCurso.estacion_id).toBe(caja2.id);
     // El shiitake es el que manda en caja2; caja1 se queda sin cultivo en curso.
     expect(enCurso.manda).toBe(1);
-    expect(cultivos.filter((c) => c.fin === null).map((c) => c.estacion_id).sort()).toEqual([caja2.id, caja2.id, r.estaciones[2].id, r.estaciones[3].id]);
+    expect(cultivos.filter((c) => c.fin === null).map((c) => c.estacion_id).sort()).toEqual([caja2.id, caja2.id, r.estaciones[2].id, r.estaciones[2].id, r.estaciones[3].id]);
     expect(new Set(listarAnotaciones(cerrado.id, db).map((a) => a.tipo))).toEqual(new Set(["nota", "fase", "cosecha", "incidencia", "medida"]));
     expect(listarAnotaciones(cerrado.id, db)).toHaveLength(11);
     expect(r.anotaciones).toBe(contar(db, "SELECT COUNT(*) AS n FROM anotaciones WHERE borrada_en IS NULL"));
-    expect(r.anotaciones).toBe(52);
+    expect(r.anotaciones).toBe(61);
 
     const tipos = (db.prepare("SELECT tipo FROM eventos ORDER BY ts, id").all() as { tipo: string }[]).map((e) => e.tipo);
     expect(tipos).toEqual(
@@ -161,6 +161,27 @@ describe("npm run sembrar", () => {
       expect(hr).toBeGreaterThan(40);
       expect(hr).toBeLessThan(80);
     }
+    db.close();
+  }, 90_000);
+
+  it("trae una planta de colección: una orquídea con la receta de serie, que va por fecha, junto a la albahaca y sin mandar", () => {
+    const db = abrirBaseDeDatos(":memory:");
+    const r = sembrar(db, { dias: 1, ahora_s: AHORA, zona: ZONA });
+    const cultivo = buscarCultivo(r.cultivos.orquidea, db)!;
+    expect(cultivo).toMatchObject({ estacion_id: r.estaciones[2].id, tipo: "coleccion", especie: "Phalaenopsis", manda: 0, fin: null });
+    expect(buscarCultivo(r.cultivos.albahaca, db)!.manda).toBe(1);
+    const receta = recetaPorNombre(cultivo.receta, db)!;
+    expect(receta.id).toBe("predefinida:phalaenopsis");
+    // Lleva 200 días: ha pasado al menos por una fase y está en una de las de la receta.
+    const actual = lineaDeTiempo(listarProgramaciones(cultivo.id, db), AHORA, ZONA, receta)!.actual!;
+    expect(receta.fases.map((f) => f.nombre)).toContain(actual.nombre);
+    const diario = listarAnotaciones(cultivo.id, db);
+    expect(diario.filter((a) => a.tipo === "fase").length).toBeGreaterThan(0);
+    // No se cosecha, y no habla de setas ni de cosechas.
+    expect(diario.filter((a) => a.tipo === "cosecha")).toEqual([]);
+    const tareas = db.prepare("SELECT titulo, detalle FROM tareas WHERE cultivo_id = ?").all(cultivo.id);
+    expect(JSON.stringify([diario.map((a) => a.texto), tareas])).not.toMatch(/oleada|micelio|primordio|fructific|inócul|bloque|cosech/i);
+    expect(tareasPendientes({}, db).filter((t) => t.cultivo_id === cultivo.id && urgencia(t, AHORA, ZONA) === "vencida")).toEqual([]);
     db.close();
   }, 90_000);
 
@@ -220,7 +241,7 @@ describe("npm run sembrar", () => {
     expect(hermanos(r.cultivos.deLote, db).map((h) => h.id)).toContain(cerrado.id);
 
     // Tareas: de todas las urgencias y de todos los orígenes.
-    expect(resumenTareas(AHORA, ZONA, db)).toEqual({ vencidas: 4, hoy: 5, pendientes: 13 });
+    expect(resumenTareas(AHORA, ZONA, db)).toEqual({ vencidas: 4, hoy: 5, pendientes: 15 });
     const urgencias = Object.fromEntries(tareasPendientes({}, db).map((t) => [t.id, urgencia(t, AHORA, ZONA)]));
     expect(urgencias[r.tareas.vencida]).toBe("vencida");
     expect(urgencias[r.tareas.mantenimiento]).toBe("vencida");
@@ -365,7 +386,7 @@ describe("npm run sembrar", () => {
       db.close();
       return visto;
     });
-    expect(resultados[0].resumen).toEqual({ vencidas: 4, hoy: 5, pendientes: 13 });
+    expect(resultados[0].resumen).toEqual({ vencidas: 4, hoy: 5, pendientes: 15 });
     expect(resultados[0].fase).toMatchObject({ nombre: "Fructificación, 2.ª vuelta", dia: 3 });
     for (const r of resultados.slice(1)) expect(r).toEqual(resultados[0]);
   }, 90_000);
@@ -394,7 +415,7 @@ describe("npm run sembrar", () => {
     expect(segunda.quitadas).toBe(4);
     expect(listarEstaciones(db).map((e) => e.nombre).sort()).toEqual(["caja1", "caja2", "caja3", "caja4", "mi-caja"]);
     // Lo de la primera siembra se ha ido: no hay nada duplicado, y lo de verdad sigue ahí.
-    expect(contar(db, "SELECT COUNT(*) AS n FROM cultivos")).toBe(8);
+    expect(contar(db, "SELECT COUNT(*) AS n FROM cultivos")).toBe(9);
     expect(contar(db, "SELECT COUNT(*) AS n FROM lecturas")).toBe(segunda.estaciones.reduce((s, e) => s + e.lecturas, 0));
     expect((db.prepare("SELECT nombre FROM recetas ORDER BY nombre").all() as { nombre: string }[]).map((f) => f.nombre)).toEqual([
       RECETA_DEMOSTRACION,

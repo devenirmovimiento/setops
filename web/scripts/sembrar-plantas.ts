@@ -1,13 +1,14 @@
-// La siembra de una caja de plantas (`npm run sembrar -- --escenario armario-plantas`, `propagador`
-// o `microgreens`): da de alta en una base vacía la `caja1` que levanta el simulador con ese mismo
+// La siembra de una caja de plantas (`npm run sembrar -- --escenario armario-plantas`, `propagador`,
+// `microgreens` o `terrario`): da de alta en una base vacía la `caja1` que levanta el simulador con ese mismo
 // escenario (simulador/escenarios-plantas.ts), con su cultivo, sus tareas de fase y las lecturas
 // de las últimas `horas`, generadas avanzando `EstacionSimulada` segundo a segundo.
 //
 // Usa la especie, la receta y los perfiles de serie. Con más de un día se ve crecer el cultivo, y
-// si en ese tiempo cambia de fase, la caja cambia de consignas y de luz.
+// si en ese tiempo cambia de fase, la caja cambia de consignas y de luz. El terrario lleva además
+// un segundo cultivo que está fuera de la caja, en el reposo invernal de su receta.
 
 import type { DatabaseSync } from "node:sqlite";
-import { ESCENARIOS_DE_PLANTAS, cultivoDeEscenario, opcionesDePlantas, perfilPorDias, type NombreEscenarioPlantas } from "../simulador/escenarios-plantas";
+import { ESCENARIOS_DE_PLANTAS, cultivoDeEscenario, cultivoFueraDeEscenario, opcionesDePlantas, perfilPorDias, type NombreEscenarioPlantas } from "../simulador/escenarios-plantas";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
 import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
 import { abrirBaseDeDatos } from "../src/lib/db";
@@ -40,6 +41,8 @@ export interface OpcionesPlantas {
 export interface ResultadoPlantas {
   estacion: number;
   cultivo: number;
+  /** El cultivo que está fuera de la caja, si el escenario lo lleva. */
+  fuera: number | null;
   lecturas: number;
 }
 
@@ -90,9 +93,26 @@ export function sembrarPlantas(db: DatabaseSync, escenario: NombreEscenarioPlant
       dbt,
     );
     aplicarFases(cultivo.id, fin, zona, dbt);
+    // El que está fuera: empieza ya en su fase de fuera, y al aplicarla sale de la caja.
+    let fuera: number | null = null;
+    const otro = cultivoFueraDeEscenario(escenario);
+    if (otro) {
+      const suya = ESPECIES.find((e) => e.clave === otro.especie)!;
+      const desde = fin - otro.dias * DIA_S;
+      fuera = crearCultivoConReceta(
+        estacion.id,
+        { nombre: `${suya.nombre} de prueba`, especie: suya.cientifico || suya.nombre, tipo: suya.tipo, inicio: desde },
+        suya.receta!,
+        zona,
+        desde,
+        dbt,
+        otro.fase,
+      ).cultivo.id;
+      aplicarFases(fuera, fin, zona, dbt);
+    }
     db.exec("COMMIT");
     recalcularEquipo(estacion.id, { deposito: false, sustrato: false }, fin, db);
-    return { estacion: estacion.id, cultivo: cultivo.id, lecturas };
+    return { estacion: estacion.id, cultivo: cultivo.id, fuera, lecturas };
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
@@ -106,6 +126,7 @@ export function sembrarPlantasYContar(ruta: string, escenario: NombreEscenarioPl
     const r = sembrarPlantas(db, escenario, { horas });
     console.log(`Sembrado el escenario «${escenario}» en ${ruta}: ${ESCENARIOS_DE_PLANTAS[escenario]}.`);
     console.log(`  ${CAJA_PLANTAS.nombre} con ${r.lecturas} lecturas por minuto y su cultivo, en /cultivos/${r.cultivo}`);
+    if (r.fuera !== null) console.log(`  y otro que pasa el reposo fuera de la caja, en /cultivos/${r.fuera}`);
     console.log(`Para verla conectada: npm run simulador -- --escenario ${escenario}`);
     return r;
   } finally {

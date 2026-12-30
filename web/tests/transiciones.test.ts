@@ -86,8 +86,8 @@ describe("receta lineal", () => {
     expect(girgola.transiciones).toEqual([{ desde: 0, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "" }]);
     expect(esLineal(girgola)).toBe(true);
     expect(resumenReceta(girgola)).toBe("Incubación 14 días → Fructificación");
-    // Todas las predefinidas de antes siguen siendo una lista.
-    expect(RECETAS_PREDEFINIDAS.filter((r) => !esLineal(r)).map((r) => r.id)).toEqual([OLEADAS]);
+    // Las predefinidas siguen siendo una lista, menos las oleadas y las dos que vuelven cada año por fecha.
+    expect(RECETAS_PREDEFINIDAS.filter((r) => !esLineal(r)).map((r) => r.id)).toEqual([OLEADAS, "predefinida:phalaenopsis", "predefinida:dionaea"]);
 
     const { cultivo } = crearCultivoConReceta(estacionId, { nombre: "Lineal", inicio: INICIO }, GIRGOLA, ZONA, ahora, db);
     expect(resumen(vivas(cultivo.id))).toEqual([

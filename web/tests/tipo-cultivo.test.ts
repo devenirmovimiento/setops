@@ -207,8 +207,7 @@ describe("el tipo en cultivos y recetas", () => {
   });
 
   it("hay recetas predefinidas de todos los tipos con especies de serie y una propia guarda el suyo; empezar con receta respeta el del cultivo", () => {
-    // Las plantas de colección aún no tienen especies ni recetas de serie: las suyas son propias.
-    expect(new Set(RECETAS_PREDEFINIDAS.map((r) => r.tipo))).toEqual(new Set(tipos.TIPOS_CULTIVO.filter((t) => t !== "coleccion")));
+    expect(new Set(RECETAS_PREDEFINIDAS.map((r) => r.tipo))).toEqual(new Set(tipos.TIPOS_CULTIVO));
     const propia = guardarReceta({ nombre: "Albahaca en coco", tipo: "planta", fases: [{ nombre: "Germinación", perfil: "predefinido:incubacion", dias: null }] }, null, db);
     expect(propia.tipo).toBe("planta");
     expect(db.prepare("SELECT tipo FROM recetas").get()).toEqual({ tipo: "planta" });
