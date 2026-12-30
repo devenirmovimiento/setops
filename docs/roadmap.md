@@ -258,6 +258,28 @@ mucho. Se bloquea tras 2 riegos seguidos sin efecto, y el flotador de bandeja es
 - [x] Riego 2 — Riego por bomba, por la humedad del suelo o por horario
 - [ ] Riego 3 — Probar el riego en banco con agua: máximos, tope diario y bloqueo
 
+## Especies delicadas
+
+Añadida el 2026-12-30: lo que falta para cualquier planta o seta que pida un cuidado fino del
+ambiente. La evaluación, con las fuentes de cada cifra, el orden recomendado y las decisiones que
+quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
+
+- [x] Delicadas 1 — Evaluación: qué le falta a la web y a la caja para servir a cualquier especie de clima delicado
+- [ ] Delicadas 2 — Límites por especie: rango ideal y límite crítico de cada variable en cada fase
+- [ ] Delicadas 3 — Alertas graves por límite crítico de la especie, también con el lazo apagado
+- [ ] Delicadas 4 — Cultivos permanentes: plantas de colección sin cosecha ni final
+- [ ] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
+- [ ] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
+- [ ] Delicadas 7 — Aclimatación: pasar de un perfil a otro poco a poco, en varios días
+- [ ] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita
+- [ ] Delicadas 9 — ¿Puede esta caja con esta especie? Comprobarlo con lo que la caja ha conseguido
+- [ ] Delicadas 10 — Compañeros de caja: qué especies pueden convivir y con qué consignas
+- [ ] Delicadas 11 — Aviso anticipado: decir que una variable se va del límite antes de que llegue
+- [ ] Delicadas 12 — Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo
+- [ ] Delicadas 13 — Firmware y web: segundo sensor de clima para detectar que el principal miente
+- [ ] Delicadas 14 — Firmware y web: no ventilar por un máximo cuando el aire de fuera lo empeora
+- [ ] Delicadas 15 — Especies delicadas de serie: fichas, perfiles, recetas y simulador
+
 ## Secciones y subsecciones
 
 Añadida el 2026-12-07.
