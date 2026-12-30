@@ -35,6 +35,7 @@
 // fase se crean sus tareas (src/lib/tareas-receta.ts). Esas sí se leen de la receta al
 // entrar en cada fase: una plantilla editada vale para las fases que aún no han empezado.
 
+import { HORAS_DE_FABRICA, MENSAJE_PLAN_INVALIDO, leerPlan, planDeFase } from "./aclimatacion-pasos";
 import type { DatabaseSync } from "node:sqlite";
 import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
@@ -121,6 +122,13 @@ export interface FaseReceta {
    * aplica su perfil y el cultivo no cuenta en la caja mientras dura. Sin ella, dentro.
    */
   fuera?: boolean;
+  /**
+   * Aclimatar: al entrar en la fase, su perfil se pone poco a poco, en estos días (de 1 a 21),
+   * partiendo de lo que tenía la caja (src/lib/aclimatacion.ts). Sin ello o 0, de golpe.
+   */
+  aclimatar_dias?: number;
+  /** Con aclimatación, cada cuántas horas hay un paso; sin decirlo, uno al día. */
+  aclimatar_cada_h?: number;
 }
 
 export type CondicionTransicion = "dias" | "manual" | "hito" | "fecha";
@@ -669,7 +677,15 @@ export function validarReceta(
       throw new RecetaInvalida(`Di si la fase ${n} («${nombreFase}») se pasa fuera de la caja o dentro.`);
     }
     // Solo la que va fuera lo lleva escrito: las demás quedan como eran.
-    const fuera = f.fuera === true ? { fuera: true } : {};
+    const plan = leerPlan(f.aclimatar_dias, f.aclimatar_cada_h);
+    if (plan === undefined) throw new RecetaInvalida(`En la fase ${n} («${nombreFase}»): ${MENSAJE_PLAN_INVALIDO}`);
+    if (plan && f.fuera === true) {
+      throw new RecetaInvalida(`La fase ${n} («${nombreFase}») se pasa fuera de la caja: no se le aplica ningún perfil, así que no hay nada que aclimatar.`);
+    }
+    const fuera = {
+      ...(f.fuera === true ? { fuera: true } : {}),
+      ...(plan ? { aclimatar_dias: plan.dias, ...(plan.cada_h === HORAS_DE_FABRICA ? {} : { aclimatar_cada_h: plan.cada_h }) } : {}),
+    };
     if (f.dias === null || f.dias === undefined) {
       if (!ultima && !conRamas) {
         throw new RecetaInvalida(`Falta la duración de la fase ${n} («${nombreFase}»): solo la última puede no tenerla.`);
@@ -819,8 +835,8 @@ interface FilaReceta {
 
 function deFila(f: FilaReceta, db: DatabaseSync): Receta {
   const fases = db
-    .prepare("SELECT orden, nombre, clase, perfil, dias, fuera FROM receta_fases WHERE receta_id = ? ORDER BY orden")
-    .all(f.id) as unknown as (Omit<FaseReceta, "fuera"> & { orden: number; fuera: number })[];
+    .prepare("SELECT orden, nombre, clase, perfil, dias, fuera, aclimatar_dias, aclimatar_cada_h FROM receta_fases WHERE receta_id = ? ORDER BY orden")
+    .all(f.id) as unknown as (Omit<FaseReceta, "fuera"> & { orden: number; fuera: number; aclimatar_dias: number; aclimatar_cada_h: number })[];
   const plantillas = db
     .prepare("SELECT fase, titulo, tipo, dia, repetir_dias FROM receta_tareas WHERE receta_id = ? ORDER BY fase, orden")
     .all(f.id) as unknown as (PlantillaTarea & { fase: number })[];
@@ -869,6 +885,9 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
         .filter((t) => t.fase === x.orden)
         .map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
       ...(Number(x.fuera) === 1 ? { fuera: true } : {}),
+      ...(Number(x.aclimatar_dias) > 0
+        ? { aclimatar_dias: Number(x.aclimatar_dias), ...(Number(x.aclimatar_cada_h) === HORAS_DE_FABRICA ? {} : { aclimatar_cada_h: Number(x.aclimatar_cada_h) }) }
+        : {}),
     })),
   };
 }
@@ -958,12 +977,12 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
       db.prepare("DELETE FROM receta_tareas WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_transiciones WHERE receta_id = ?").run(recetaId);
     }
-    const insertar = db.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, clase, perfil, dias, fuera) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    const insertar = db.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, clase, perfil, dias, fuera, aclimatar_dias, aclimatar_cada_h) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     const insertarTarea = db.prepare(
       "INSERT INTO receta_tareas (receta_id, fase, orden, titulo, tipo, dia, repetir_dias) VALUES (?, ?, ?, ?, ?, ?, ?)",
     );
     r.fases.forEach((f, i) => {
-      insertar.run(recetaId, i, f.nombre, f.clase, f.perfil, f.dias, f.fuera ? 1 : 0);
+      insertar.run(recetaId, i, f.nombre, f.clase, f.perfil, f.dias, f.fuera ? 1 : 0, f.aclimatar_dias ?? 0, f.aclimatar_cada_h ?? HORAS_DE_FABRICA);
       (f.tareas ?? []).forEach((t, j) => insertarTarea.run(recetaId, i, j, t.titulo, t.tipo, t.dia, t.repetir_dias));
     });
     const insertarTransicion = db.prepare(
@@ -1236,6 +1255,7 @@ export function crearCultivoConReceta(
           perfil: f.perfil,
           cuando: i === 0 ? ahora_s : paso.empieza,
           fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
+          aclimatar: planDeFase(f),
         },
         ahora_s,
         db,

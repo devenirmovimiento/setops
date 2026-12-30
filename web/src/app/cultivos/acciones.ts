@@ -4,6 +4,7 @@
 // caja, plazas de cada caja, diario y cambios de fase programados. Los errores de validación
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
+import { MENSAJE_PLAN_INVALIDO, leerPlan, textoPlan } from "@/lib/aclimatacion-pasos";
 import { revalidatePath } from "next/cache";
 import { guardaLaEspecie } from "@/lib/asistente-cultivo";
 import { buscarEspecie } from "@/lib/especies";
@@ -735,9 +736,11 @@ export async function programarFase(_previo: EstadoCultivo | null, datos: FormDa
     if (!perfil) return mal("Elige el perfil.");
     const cuando = leerFechaHora(datos.get("cuando"), zonaHoraria());
     if (Number.isNaN(cuando)) return mal("Pon la fecha y hora.");
-    const p = programar(cultivoId, { perfil, cuando });
+    const aclimatar = leerPlan(texto(datos, "aclimatar_dias").trim(), texto(datos, "aclimatar_cada_h").trim());
+    if (aclimatar === undefined) return mal(MENSAJE_PLAN_INVALIDO);
+    const p = programar(cultivoId, { perfil, cuando, aclimatar });
     revalidar(cultivoId);
-    return bien(`Programado: «${p.perfil_nombre}».`);
+    return bien(`Programado: «${p.perfil_nombre}»${aclimatar ? `, poco a poco: ${textoPlan(aclimatar)}` : ""}.`);
   } catch (e) {
     return error(e, "No se pudo programar el cambio de fase.");
   }

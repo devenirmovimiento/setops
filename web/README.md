@@ -3858,6 +3858,45 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dicen el formulario del perfil y el panel. Al actualizar el firmware de una caja con ciclo,
   la web le pasa el horario en la vuelta siguiente; si se vuelve a un firmware anterior a
   media noche, la web lo toma por un cambio a mano y retoma el ciclo en el tramo siguiente.
+- **Aclimatación: pasar de un perfil a otro poco a poco** (`src/lib/aclimatacion.ts`, con los
+  escalones en `src/lib/aclimatacion-pasos.ts`): un esqueje enraizado, una planta in vitro o una
+  plántula necesitan bajar la humedad y subir la luz a lo largo de días, no de golpe. Una fase de
+  receta puede llevar «Aclimatar en N días» (0 de fábrica, 21 como mucho), y al programar un perfil
+  a mano en un cultivo está «Aplicar poco a poco, en N días». De fábrica hay un paso al día; se
+  puede elegir uno cada 12, 8, 6 o 4 horas. No es una rampa continua ni hay lógica en la placa: la
+  web le escribe las consignas de cada paso, que son consignas como otras cualesquiera.
+  - **Qué cambia por pasos**: la humedad (objetivo, banda y máxima), la temperatura (objetivo,
+    banda y máxima), el CO₂ máximo y el brillo de cada tipo de luz del perfil (en una caja con
+    luces con tipo y la capacidad `luz_por_canal`; una sola luz regulable también puede llevar tipo),
+    de día y de noche. El paso `k` de `n` pone el origen más `k/n` del camino: el primero ya se
+    mueve y el último es el perfil entero. **Qué cambia al empezar**: la renovación, el horario de
+    luz, el umbral de riego y todo lo que es sí o no (si un lazo regula, si hay máximo, si una luz
+    enciende). Un lazo que no regulaba no tiene de dónde partir y va con los valores nuevos.
+  - **De dónde parte**: del perfil que el último cambio de fase puso en esa caja (también su noche
+    y sus brillos); si no se sabe, de las consignas y los brillos que tiene la caja en ese momento;
+    y si ya se estaba aclimatando, del paso por el que iba.
+  - **Cada paso se valida entero** con las reglas de las consignas de esa caja, redondeado al paso
+    de cada campo, antes de escribirlo. Si no las cumple no se escribe: se avisa
+    (`aclimatacion_fallida`) y la caja sigue con el paso anterior hasta el siguiente.
+  - **Por estado, no por evento**, como el ciclo día y noche: cada vuelta del planificador calcula
+    qué paso toca ahora y, si no es el apuntado en la tabla `aclimataciones`, lo pone. Tras una
+    parada de la web se pone directamente el paso de ese día, y el evento dice cuántos no se
+    llegaron a poner. **Con la web parada la caja sigue regulando, segura, con el último paso que
+    recibió**: lo que no hace es avanzar.
+  - **Un cambio a mano** no se pisa hasta el paso siguiente (con el horario de día y noche en la
+    web, hasta el siguiente tramo o paso), y se avisa (`aclimatacion_manual`); el panel tiene
+    «Volver a la aclimatación ya». En pausa de mantenimiento o fuera de servicio no se escribe.
+  - **Saltar al final y parar**: el bloque «Aclimatando: día 3 de 7» del panel de la caja y de
+    «Cómo va» del cultivo enseña las consignas de hoy y las del final, cuándo es el paso siguiente,
+    y los botones «Saltar al final» (pone ya el perfil entero) y «Parar aquí» (la caja se queda con
+    lo que tiene; se le quita también el ciclo día y noche de la web, que la llevaría al final).
+  - **Con variante de noche**, cada paso tiene sus consignas de día y de noche y mientras dura la
+    aclimatación es ella, y no el ciclo, quien pone cada tramo (o los dos en la placa, con la
+    capacidad `ciclo`); al acabar sigue el ciclo con el perfil entero. Si el cultivo deja de mandar,
+    se cierra o se traslada, o se borra el perfil, se para sola (`aclimatacion_parada`).
+  - Un evento por paso (`aclimatacion_paso`), el calendario marca sus días y el cambio de fase
+    programado dice que va poco a poco. Viaja en el archivo de receta (`aclimatar_dias`,
+    `aclimatar_cada_h`).
 - **Especies y recetas** (`/recetas`, pestaña «Especies y recetas» de Cultivos; una receta
   nueva se crea en el panel derecho, `?panel=nueva-receta`). Desde diciembre de 2026 el
   catálogo de especies y las recetas son una sola página: arriba, el buscador por nombre
@@ -6003,6 +6042,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/franja-agua.ts`, `src/lib/franja-caja.ts` | Franja de pH y de conductividad de un perfil: validación, textos y campos; y la que toca ahora en una caja |
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
+| `src/lib/aclimatacion.ts`, `src/lib/aclimatacion-pasos.ts`, `src/app/componentes/aclimatacion.tsx` | Aclimatación: los escalones entre dos perfiles, la revisión del planificador y el bloque «Aclimatando» del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/lib/limites-especie.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |

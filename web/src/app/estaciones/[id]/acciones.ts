@@ -122,6 +122,7 @@ import {
   tieneCapacidad,
 } from "@/lib/estaciones";
 import { aplicarConsignas, cambiarPausa } from "@/lib/acciones-caja";
+import { aclimatacionDe, pararAclimatacion, revisarAclimataciones, saltarAlFinal, volverALaAclimatacion } from "@/lib/aclimatacion";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
 import { combinarFunciones } from "@/lib/api-estacion/funciones";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
@@ -307,6 +308,67 @@ export async function volverAlCicloAhora(datos: FormData): Promise<void> {
       timeoutMs: TIMEOUT_PETICION_MS,
       alAplicar: (estacionId, consignas) => recolector().anotarConsignas(estacionId, consignas),
     });
+  }
+  revalidarPaneles();
+  revalidatePath("/cultivos/[id]", "page");
+}
+
+/** Lo que hace una vuelta de la aclimatación de una sola caja, con el recolector al tanto. */
+async function revisarAclimatacionDe(id: number, ahora: number): Promise<void> {
+  await revisarAclimataciones({
+    ahora,
+    estacionId: id,
+    timeoutMs: TIMEOUT_PETICION_MS,
+    alAplicar: (estacionId, consignas) => recolector().anotarConsignas(estacionId, consignas),
+    alPonerLuz: (estacionId, funciones) => recolector().anotarFunciones(estacionId, funciones),
+  });
+}
+
+/**
+ * «Saltar al final» de una aclimatación (src/lib/aclimatacion.ts): pone ya el perfil entero. Si
+ * la caja no responde, está en pausa o fuera de servicio, se pone en cuanto vuelva.
+ */
+export async function saltarAclimatacion(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  if (!Number.isInteger(id)) return;
+  const ahora = Math.floor(Date.now() / 1000);
+  if (saltarAlFinal(id, ahora)) {
+    await revisarAclimatacionDe(id, ahora);
+    await ponerAviso(
+      aclimatacionDe(id)
+        ? { texto: "Pedido: el perfil entero se pone en cuanto la caja responda y no esté en pausa ni fuera de servicio." }
+        : { texto: "Aclimatación saltada al final: la caja ya tiene el perfil entero." },
+    );
+  }
+  revalidarPaneles();
+  revalidatePath("/cultivos/[id]", "page");
+}
+
+/** «Parar aquí»: la aclimatación se acaba y la caja se queda con las consignas que tiene. */
+export async function pararAclimatacionAhora(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  if (!Number.isInteger(id)) return;
+  const parada = pararAclimatacion(id, Math.floor(Date.now() / 1000));
+  if (parada) await ponerAviso({ texto: `Aclimatación parada: la caja se queda con las consignas que tiene. Para seguir, programa de nuevo el perfil «${parada.perfil_nombre}» en el cultivo.` });
+  revalidarPaneles();
+  revalidatePath("/cultivos/[id]", "page");
+}
+
+/** «Volver a la aclimatación ya»: vuelve a poner las consignas del paso en vigor tras un cambio a mano. */
+export async function volverALaAclimatacionAhora(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  if (!Number.isInteger(id)) return;
+  const ahora = Math.floor(Date.now() / 1000);
+  if (volverALaAclimatacion(id, ahora)) {
+    anotarEvento(id, {
+      tipo: "aclimatacion_vuelta",
+      gravedad: "info",
+      mensaje: "Se vuelve a la aclimatación desde la web: la caja recibe ya las consignas del paso en vigor.",
+    });
+    await revisarAclimatacionDe(id, ahora);
   }
   revalidarPaneles();
   revalidatePath("/cultivos/[id]", "page");

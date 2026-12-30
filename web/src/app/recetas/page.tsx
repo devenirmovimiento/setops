@@ -1,3 +1,4 @@
+import { planDeFase, textoPlan } from "@/lib/aclimatacion-pasos";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { ayudaDePagina } from "@/app/componentes/ayuda-pagina";
 import type { Metadata } from "next";
@@ -100,6 +101,7 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo
             <>
               {perfiles.get(f.perfil)?.nombre ?? <span className="error">perfil borrado: corrige la fase</span>}
               {extrasDe(perfiles.get(f.perfil))}
+              {planDeFase(f) ? <span data-aclimatar>{` · se aclimata ${textoPlan(planDeFase(f)!)}`}</span> : null}
             </>
           )}
           <span className="meta" data-clase={f.clase}>
@@ -153,6 +155,8 @@ function valoresDe(r: Receta): ValoresReceta {
       perfil: f.perfil,
       dias: f.dias === null ? "" : String(f.dias),
       fuera: f.fuera ? "si" : "",
+      aclimatar_dias: f.aclimatar_dias ? String(f.aclimatar_dias) : "",
+      aclimatar_cada_h: f.aclimatar_cada_h ? String(f.aclimatar_cada_h) : "",
       tareas: (f.tareas ?? []).map((t) => ({
         titulo: t.titulo,
         tipo: t.tipo,

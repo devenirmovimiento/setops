@@ -28,6 +28,8 @@ function faseDeEjemplo(id: number, fase: string, cuando: number, dias: number | 
     receta: "Gírgola de ejemplo",
     borrada_en: null,
     fuera: 0,
+    aclimatar_dias: 0,
+    aclimatar_cada_h: 24,
   };
 }
 
