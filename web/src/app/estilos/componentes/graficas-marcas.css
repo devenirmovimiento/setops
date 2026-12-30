@@ -109,3 +109,12 @@
 .lista-marcas .marca-incidencia {
   --marca: var(--peligro);
 }
+
+/* Las fases de fondo (GraficaMedida, grafica-medida.tsx): una sí y otra no, para ver dónde cambian. */
+.grafica .fondo-fase {
+  fill: transparent;
+}
+
+.grafica .fondo-fase-par {
+  fill: var(--superficie-hundida);
+}

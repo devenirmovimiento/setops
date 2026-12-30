@@ -14,6 +14,7 @@ import { textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { textoCoste } from "@/lib/inventario-formato";
 import { conCo2 } from "@/lib/co2-historico";
 import { textoReparto, textoTotales } from "@/lib/cosecha";
+import { cifraMedida, textoRitmo, valorConUnidad, type MedidaComparada } from "@/lib/medidas-cultivo";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
 import {
@@ -202,6 +203,31 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
   );
 }
 
+/**
+ * Gráfica de una medida del cultivo (altura, peso…: src/lib/medidas-cultivo.ts), una línea por
+ * cultivo, en días desde su inicio. Entre dos medidas la línea sigue: no se mide cada día.
+ */
+export function GraficaCompararMedida({ cultivos, medida }: { cultivos: Pick<CultivoComparado, "cultivo" | "duracion_dias">[]; medida: MedidaComparada }) {
+  const valores = medida.porCultivo.flatMap((p) => p.map((x) => x.valor));
+  return (
+    <GraficaPorDia
+      variable={`medida-${medida.clave.replace(/[^a-z0-9]+/g, "-")}`}
+      series={cultivos.map((c, i) => ({ c, puntos: medida.porCultivo[i].map((p) => ({ t: p.dia, v: p.valor })) }))}
+      titulo={medida.nombre}
+      unidad={medida.unidad ?? ""}
+      cifras={(v) => cifraMedida(v, 1)}
+      minimoRango={Math.max(1, ...valores.map((v) => v * 0.1))}
+      huecoMax={Infinity}
+      queEs="lo medido cada día, la media si hay varios ejemplares"
+      frase={(con, nombre) => {
+        const ultimo = con[con.length - 1];
+        const ritmo = con.length > 1 ? textoRitmo((ultimo.v - con[0].v) / (ultimo.t - con[0].t), medida.unidad) : null;
+        return `${nombre}: ${valorConUnidad(ultimo.v, medida.unidad, 1)} el día ${ultimo.t}${ritmo ? `; ${ritmo} desde el día ${con[0].t}` : ""}.`;
+      }}
+    />
+  );
+}
+
 /** Gráfica de una magnitud con una línea por cultivo, en días desde su inicio. */
 export function GraficaComparar({
   cultivos,
@@ -219,19 +245,63 @@ export function GraficaComparar({
   decimales: number;
   minimoRango: number;
 }) {
-  const series = cultivos.map((c) => ({
-    c,
-    puntos: c.medias.map((m: MediaDiaria) => ({ t: m.dia, v: m[variable] })),
-  }));
+  const cifras = (v: number) => numero(v, decimales);
+  return (
+    <GraficaPorDia
+      variable={variable}
+      series={cultivos.map((c) => ({ c, puntos: c.medias.map((m: MediaDiaria) => ({ t: m.dia, v: m[variable] })) }))}
+      titulo={titulo}
+      unidad={unidad}
+      cifras={cifras}
+      minimoRango={minimoRango}
+      // Un día sin dato corta la línea.
+      huecoMax={1}
+      queEs="media de cada día"
+      frase={(con, nombre) => {
+        const media = con.reduce((a, p) => a + p.v, 0) / con.length;
+        return `${nombre}: ${con.length} ${con.length === 1 ? "día" : "días"} con dato, media de las medias diarias ${cifras(media)} ${unidad}.`;
+      }}
+    />
+  );
+}
+
+/** Lo común a las dos: una línea por cultivo sobre los días desde su inicio. */
+function GraficaPorDia({
+  variable,
+  series,
+  titulo,
+  unidad,
+  cifras,
+  minimoRango,
+  huecoMax,
+  queEs,
+  frase,
+}: {
+  /** Qué se dibuja: de él sale el `id` de la gráfica. */
+  variable: string;
+  series: { c: Pick<CultivoComparado, "cultivo" | "duracion_dias">; puntos: { t: number; v: number | null }[] }[];
+  titulo: string;
+  unidad: string;
+  cifras: (v: number) => string;
+  minimoRango: number;
+  /** Días sin dato que cortan la línea. */
+  huecoMax: number;
+  /** Qué es cada punto: «media de cada día». */
+  queEs: string;
+  /** El resumen en texto de un cultivo con datos. */
+  frase: (con: { t: number; v: number }[], nombre: string) => string;
+}) {
   const valores = series.flatMap((s) => s.puntos.flatMap((p) => (p.v === null ? [] : [p.v])));
   const conDatos = valores.length > 0;
-  const maxDia = Math.max(1, ...cultivos.map((c) => c.duracion_dias), ...series.flatMap((s) => s.puntos.map((p) => p.t)));
-  const y = escalaY(valores, minimoRango);
+  const maxDia = Math.max(1, ...series.map((s) => s.c.duracion_dias), ...series.flatMap((s) => s.puntos.map((p) => p.t)));
+  const cruda = escalaY(valores, minimoRango);
+  // Nada de lo que se dibuja baja de 0.
+  const y = cruda.min < 0 && valores.every((v) => v >= 0) ? escalaY([0, ...valores, minimoRango], minimoRango) : cruda;
   const geo = geometria();
   // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
   const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const id = `comparar-${variable}`;
-  const fmt = (v: number | null) => (v === null ? "sin dato" : numero(v, decimales));
+  const fmt = (v: number | null) => (v === null ? "sin dato" : cifras(v));
 
   // Días con algún dato en algún cultivo, para la tabla y la lectura.
   const diasTabla = [...new Set(series.flatMap((s) => s.puntos.filter((p) => p.v !== null).map((p) => p.t)))].sort(
@@ -241,8 +311,7 @@ export function GraficaComparar({
     const con = s.puntos.filter((p): p is { t: number; v: number } => p.v !== null);
     const nombre = `«${s.c.cultivo.nombre}» (línea ${TRAZOS[i]})`;
     if (con.length === 0) return `${nombre}: sin datos.`;
-    const media = con.reduce((a, p) => a + p.v, 0) / con.length;
-    return `${nombre}: ${con.length} ${con.length === 1 ? "día" : "días"} con dato, media de las medias diarias ${fmt(media)} ${unidad}.`;
+    return frase(con, nombre);
   });
   const valorDia = (s: (typeof series)[number], d: number) => s.puntos.find((p) => p.t === d)?.v ?? null;
   const ticks = marcasDias(maxDia);
@@ -258,7 +327,7 @@ export function GraficaComparar({
         const v = valorDia(s, d);
         return v === null
           ? []
-          : [{ texto: `${series.length > 1 ? `${s.c.cultivo.nombre}: ` : ""}${fmt(v)} ${unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+          : [{ texto: `${series.length > 1 ? `${s.c.cultivo.nombre}: ` : ""}${fmt(v)}${unidad ? ` ${unidad}` : ""}`, y: redondear(py(v)), clase: `linea-${i}` }];
       }),
     }));
     return {
@@ -273,9 +342,8 @@ export function GraficaComparar({
           />
           {series.map((s, i) => (
             <g key={s.c.cultivo.id} data-serie={s.c.cultivo.nombre}>
-              {/* Un día sin dato corta la línea. */}
               <SerieLinea
-                tramos={tramos(s.puntos, 1)}
+                tramos={tramos(s.puntos, huecoMax)}
                 x={px}
                 y={py}
                 className={`linea-comparar linea-${i}`}
@@ -298,7 +366,7 @@ export function GraficaComparar({
       data-grafica-comparar
       data-variable={variable}
       titulo={titulo}
-      meta={`media de cada día, en ${unidad}`}
+      meta={unidad ? `${queEs}, en ${unidad}` : queEs}
       antes={
         <Leyenda
           entradas={series.map((s, i) => ({
@@ -325,11 +393,11 @@ export function GraficaComparar({
       tabla={
         diasTabla.length ? (
           <TablaGrafica
-            resumen="Ver los datos en una tabla (media de cada día)"
+            resumen={`Ver los datos en una tabla (${queEs})`}
             etiqueta={`Tabla de ${titulo}`}
             caption={
               <>
-                {titulo}: media de cada día de cultivo, en {unidad}. El día 0 es el del inicio.
+                {titulo} por día de cultivo: {queEs}{unidad ? `, en ${unidad}` : ""}. El día 0 es el del inicio.
               </>
             }
             columnas={["Día", ...series.map((s) => s.c.cultivo.nombre)]}

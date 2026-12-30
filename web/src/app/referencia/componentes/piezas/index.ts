@@ -41,6 +41,7 @@ import { CatalogoMarcoGrafica } from "./marco-grafica";
 import { CatalogoMinigrafica } from "./minigrafica";
 import { CatalogoGrafica } from "./grafica";
 import { CatalogoGraficaExplorador } from "./grafica-explorador";
+import { CatalogoGraficaMedida } from "./grafica-medida";
 import { CatalogoMapaCalor } from "./mapa-calor";
 import { CatalogoDistribucion } from "./distribucion";
 import { CatalogoOleadasComparar } from "./oleadas-comparar";
@@ -96,6 +97,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   minigrafica: CatalogoMinigrafica,
   grafica: CatalogoGrafica,
   "grafica-explorador": CatalogoGraficaExplorador,
+  "grafica-medida": CatalogoGraficaMedida,
   "mapa-calor": CatalogoMapaCalor,
   distribucion: CatalogoDistribucion,
   "oleadas-comparar": CatalogoOleadasComparar,

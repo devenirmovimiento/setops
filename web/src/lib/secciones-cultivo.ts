@@ -74,6 +74,8 @@ export const SECCIONES_CULTIVO = [
   // La subida del CO₂ con el ventilador parado a lo largo de su vida (src/lib/micelio.ts).
   { id: "micelio", pagina: "rendimiento", titulo: "Actividad del micelio" },
   { id: "rendimiento", pagina: "rendimiento", titulo: "Rendimiento" },
+  // Lo que se mide en la planta o el bloque: altura, hojas, peso… (src/lib/medidas-cultivo.ts).
+  { id: "medidas", pagina: "rendimiento", titulo: "Medidas" },
   { id: "clima", pagina: "rendimiento", titulo: "Clima del cultivo" },
   // Mandar en las consignas de la caja y trasladarlo a otra.
   { id: "traslado", pagina: "ajustes", titulo: "Caja y traslado" },
@@ -123,7 +125,7 @@ export function pestanasCultivo(cultivoId: number, presentes: Marcas = {}): { id
 }
 
 /** Enlace que abre el formulario de anotar de un cultivo en el panel derecho. */
-export function enlaceAnotar(cultivoId: number, tipo?: "cosecha"): string {
+export function enlaceAnotar(cultivoId: number, tipo?: "cosecha" | "medida"): string {
   return enlaceCon(`/cultivos/${cultivoId}`, { panel: "anotar", anotar: tipo });
 }
 

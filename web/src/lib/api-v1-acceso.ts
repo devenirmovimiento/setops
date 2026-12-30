@@ -142,8 +142,8 @@ export function metodoNoPermitido(): Response {
   );
 }
 
-export function respuestaNoEncontrada(): Response {
-  return respuestaJson({ error: "no_encontrada", mensaje: "No hay ninguna estación con ese id." }, 404);
+export function respuestaNoEncontrada(mensaje = "No hay ninguna estación con ese id."): Response {
+  return respuestaJson({ error: "no_encontrada", mensaje }, 404);
 }
 
 /**

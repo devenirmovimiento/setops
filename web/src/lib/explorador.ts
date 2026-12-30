@@ -437,6 +437,8 @@ export interface EstadoExplorador {
   modo: "juntas" | "separadas";
   marcas: boolean;
   consigna: boolean;
+  /** Con un cultivo elegido y en líneas: además, las gráficas de lo medido en él (src/lib/medidas-cultivo.ts). */
+  medidas: boolean;
   /**
    * El detalle pedido (`detalle=si`): la resolución más fina que cabe (el minuto a minuto
    * hasta dos días) y solo las líneas. Sin él, cada serie es su media con la banda mín–máx
@@ -513,6 +515,7 @@ export function leerEstado(p: Parametros): EstadoExplorador {
     modo: uno(p.modo) === "separadas" ? "separadas" : "juntas",
     marcas: uno(p.marcas) !== "no",
     consigna: uno(p.consigna) !== "no",
+    medidas: conCultivo && uno(p.medidas) === "si",
     detalle: uno(p.detalle) === "si",
   };
 }
@@ -571,6 +574,7 @@ export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<Es
   if (e.modo === "separadas") partes.push(["modo", "separadas"]);
   if (!e.marcas) partes.push(["marcas", "no"]);
   if (!e.consigna) partes.push(["consigna", "no"]);
+  if (e.medidas && e.cultivo !== null) partes.push(["medidas", "si"]);
   if (e.detalle) partes.push(["detalle", "si"]);
   if (e.zoom !== null) partes.push(["z", `${e.zoom.desde_s}-${e.zoom.hasta_s}`]);
   // Las comas y los dos puntos (`salida:luz`) se dejan a la vista: son seguros en una consulta y
@@ -588,11 +592,12 @@ export function enlaceAGraficas(
   destino:
     | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica; magnitudes?: IdSerie[] }
     /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
-    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdSerie[] },
+    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdSerie[]; medidas?: boolean },
 ): string {
   const base = { ...leerEstado({}), tipo: destino.tipo ?? "lineas" };
   // Las magnitudes, en su orden fijo (como al leerlas de la dirección).
   if (destino.magnitudes?.length) base.magnitudes = ordenarSeries(destino.magnitudes);
+  if ("cultivo" in destino && destino.medidas) base.medidas = true;
   return enlaceExplorador(
     "cultivo" in destino
       ? destino.desde !== undefined && destino.hasta !== undefined

@@ -113,6 +113,7 @@ describe("estado en la dirección", () => {
       zoom: null,
       modo: "juntas",
       marcas: true,
+      medidas: false,
       consigna: true,
       detalle: false,
     });

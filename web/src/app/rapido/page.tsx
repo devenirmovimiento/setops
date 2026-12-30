@@ -20,6 +20,8 @@ import { avisoIncompatible, listarEstaciones, tieneCapacidad } from "@/lib/estac
 import { articuloCompra, listaDeCompra } from "@/lib/inventario";
 import { estacionesConDeposito } from "@/lib/mantenimiento";
 import { estacionesConLuz } from "@/lib/piezas-estacion";
+import { nombreMedida } from "@/lib/medidas-cultivo";
+import { medidasPropias, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -43,6 +45,9 @@ export async function generateMetadata({
   const pedida = Array.isArray(p.accion) ? p.accion[0] : p.accion;
   return { title: esAccionRapida(pedida) ? `${accionRapida(pedida).titulo} · Acciones rápidas` : "Acciones rápidas" };
 }
+
+/** Botones de lo que ya se mide en un cultivo, como mucho; lo demás, en «Cambiar qué se mide». */
+const MAXIMO_ATAJOS_MEDIDA = 8;
 
 interface Opcion {
   id: number;
@@ -71,7 +76,7 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
 
 /**
  * Acciones rápidas para el móvil, delante de las cajas: anotar, hacer una foto, apuntar una
- * cosecha, marcar una tarea, la lista de la compra, encender la luz, pausar la caja y apuntar el depósito. Sin
+ * cosecha o una medida, marcar una tarea, la lista de la compra, encender la luz, pausar la caja y apuntar el depósito. Sin
  * `?accion=` es la lista (lo mismo que la hoja del «+» de abajo, y lo que abre ese botón sin
  * JavaScript); con ella, esa acción en una sola pantalla, preguntando antes sobre qué cultivo
  * o caja si hay más de uno.
@@ -144,6 +149,8 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
     } else {
       const c = eleccion.opcion;
       recordar = { cultivo: c.id };
+      const medidas = accion.id === "medida" ? ultimasMedidas(c.id) : [];
+      const como = medidas.find((m) => m.id === leerId(p.como)) ?? medidas[0];
       cuerpo = (
         <>
           <p className="sobre-que" data-sobre-cultivo={c.id}>
@@ -155,10 +162,28 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
               </>
             ) : null}
           </p>
+          {/* Lo demás que ya se mide en él, a un toque: enlaces, para que valga también sin JavaScript. */}
+          {medidas.length > 1 ? (
+            <nav className="fila hueco-3" aria-label="Otras medidas de este cultivo" data-medidas-anteriores>
+              {medidas.filter((m) => m !== como).slice(0, MAXIMO_ATAJOS_MEDIDA).map((m) => (
+                <BotonEnlace
+                  key={m.id}
+                  href={`${enlaceRapido("medida", { cultivo: c.id })}&como=${m.id}`}
+                  variante="secundario"
+                >
+                  {nombreMedida(m.medida)}
+                  {m.ejemplar ? ` · ${m.ejemplar}` : ""}
+                </BotonEnlace>
+              ))}
+            </nav>
+          ) : null}
           <AnotarRapido
-            accion={accion.id as "anotar" | "foto" | "cosecha"}
+            accion={accion.id as "anotar" | "foto" | "cosecha" | "medida"}
             cultivo={{ id: c.id, nombre: c.nombre, tipo: c.tipo }}
             ultimaOleada={accion.id === "cosecha" ? ultimaOleada(c.id) : null}
+            medidas={medidas}
+            propias={accion.id === "medida" ? medidasPropias() : []}
+            como={como?.id}
           />
         </>
       );

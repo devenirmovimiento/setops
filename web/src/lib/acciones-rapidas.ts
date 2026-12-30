@@ -7,7 +7,7 @@
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
 
-export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "tarea" | "compra" | "luz" | "pausa" | "deposito";
+export type IdAccionRapida = "anotar" | "foto" | "cosecha" | "medida" | "tarea" | "compra" | "luz" | "pausa" | "deposito";
 
 /** Sobre qué se hace: un cultivo en curso, una caja o nada (las tareas y la compra se eligen en su lista). */
 export type SobreQue = "cultivo" | "estacion" | "nada";
@@ -26,6 +26,7 @@ export const ACCIONES_RAPIDAS: readonly AccionRapida[] = [
   { id: "anotar", titulo: "Anotar", detalle: "Una nota o una incidencia en el diario", sobre: "cultivo", hecho: "Anotado en" },
   { id: "foto", titulo: "Foto", detalle: "Abre la cámara y la guarda en el diario", sobre: "cultivo", hecho: "Foto guardada en" },
   { id: "cosecha", titulo: "Cosecha", detalle: "Peso o cantidad, y de qué tanda", sobre: "cultivo", hecho: "Cosecha apuntada en" },
+  { id: "medida", titulo: "Medida", detalle: "Altura, hojas, diámetro o peso, con lo último ya puesto", sobre: "cultivo", hecho: "Medida apuntada en" },
   { id: "tarea", titulo: "Tarea hecha", detalle: "Las de hoy y las vencidas, de un toque", sobre: "nada", hecho: "Hecha" },
   { id: "compra", titulo: "Lista de la compra", detalle: "Lo que falta: márcalo en la tienda y apunta lo comprado", sobre: "nada", hecho: "Apuntado" },
   { id: "luz", titulo: "Encender la luz", detalle: "15 minutos, para revisar el cultivo o hacerle una foto", sobre: "estacion", hecho: "Encendida" },

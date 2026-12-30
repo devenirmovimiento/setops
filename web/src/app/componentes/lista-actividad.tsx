@@ -50,6 +50,8 @@ const TRAZOS: Record<TipoActividad, ReactNode> = {
       <path d="M8 10v5a2 2 0 0 0 4 0v-5" />
     </>
   ),
+  // Medida: una regla.
+  medida: <path d="M3 7h14v6H3zM6.5 7v3M10 7v3M13.5 7v3" />,
   // Incidencia: una exclamación dentro de un círculo.
   incidencia: (
     <>

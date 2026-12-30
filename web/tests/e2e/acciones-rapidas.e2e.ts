@@ -190,6 +190,34 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
+  it("medida: la primera dice qué se mide; la siguiente, solo el número, y «Deshacer» la quita", async () => {
+    const p = await abrir(`/rapido?accion=medida&cultivo=${bloqueA}`);
+    await p.locator('[name="medida"]').selectOption("peso");
+    expect(await p.locator('[name="unidad_medida"]').inputValue()).toBe("g");
+    await p.locator('[name="unidad_medida"]').fill("kg");
+    await p.locator('[name="valor"]').fill("2,4");
+    await p.getByRole("button", { name: "Apuntar la medida" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Medida apuntada en Bloque A.");
+
+    // Desde el cultivo, dos toques y el número.
+    await p.goto(`${e.url}/cultivos/${bloqueA}`);
+    await p.waitForLoadState("networkidle");
+    await desdeElBoton(p, "medida");
+    const formulario = p.locator('[data-accion-rapida="medida"]');
+    await expect.poll(() => formulario.textContent()).toContain("La última: 2,4 kg");
+    expect(await p.locator('[name="unidad_medida"]').isVisible()).toBe(false);
+    expect(await pequenos(p, "[data-accion-rapida] button, [data-accion-rapida] input, [data-accion-rapida] summary")).toEqual([]);
+    await p.locator('[name="valor"]').fill("2,1");
+    await p.getByRole("button", { name: "Apuntar la medida" }).click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Medida apuntada en Bloque A.");
+    const rendimiento = async () => (await e.pedir(`/cultivos/${bloqueA}/rendimiento`)).text();
+    expect(await rendimiento()).toContain("2,1 kg");
+    await p.locator("[data-deshacer-rapido]").click();
+    await expect.poll(() => p.locator("[data-hecho-rapido]").getAttribute("data-hecho-rapido")).toBe("deshecho");
+    expect(await rendimiento()).not.toContain("2,1 kg");
+    await p.close();
+  });
+
   it("foto: desde la página del cultivo ya está elegido y la guarda en su diario", async () => {
     const p = await abrir(`/cultivos/${bloqueA}?desde=qr`);
     await desdeElBoton(p, "foto");
@@ -408,7 +436,7 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.goto(`${e.url}/cultivos/${bloqueA}`);
     await p.locator("[data-boton-accion]").click();
     await p.waitForURL(new RegExp(`/rapido\\?cultivo=${bloqueA}$`));
-    expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(7);
+    expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(8);
     await sinJs.close();
   });
 

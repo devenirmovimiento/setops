@@ -18,6 +18,7 @@ import {
 import { DURACION_LUZ_S, detalleLuzAMano, resumenLucesAMano } from "@/lib/api-estacion/luces-a-mano";
 import type { LuzAMano } from "@/lib/api-estacion/tipos";
 import { duracion } from "@/lib/duracion";
+import type { MedidaApuntada } from "@/lib/medidas-cultivo";
 import { cambiarLucesAMano, type EstadoAccionManual } from "../estaciones/[id]/acciones";
 import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos/acciones";
 import { completar, completarConMantenimiento } from "../tareas/acciones";
@@ -27,6 +28,7 @@ import { PedirClave } from "./campo-clave-actualizacion";
 import { EstadoVacio, MensajeResultado } from "./compartidos";
 import { textoOrdenLuz } from "./luces-a-mano";
 import { AyudaTermino } from "./ayuda-termino";
+import { CamposMedidaCultivo } from "./campos-medida";
 import { CamposCantidad } from "./formularios-cultivo";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
@@ -85,10 +87,19 @@ export function AnotarRapido({
   accion,
   cultivo,
   ultimaOleada,
+  medidas = [],
+  propias = [],
+  como,
 }: {
-  accion: Extract<IdAccionRapida, "anotar" | "foto" | "cosecha">;
+  accion: Extract<IdAccionRapida, "anotar" | "foto" | "cosecha" | "medida">;
   cultivo: { id: number; nombre: string; tipo?: TipoCultivo };
   ultimaOleada: number | null;
+  /** Solo en «medida»: la última de cada cosa que se mide en él, la más reciente primero. */
+  medidas?: MedidaApuntada[];
+  /** Las medidas con nombre propio que ya hay. */
+  propias?: string[];
+  /** De cuál de `medidas` se parte; sin ella, la primera. */
+  como?: number;
 }) {
   // Cómo se llama la tanda de una cosecha en este cultivo: «oleada» en setas, «corte» en plantas.
   const { tanda } = vocabulario(cultivo.tipo ?? TIPO_POR_DEFECTO);
@@ -136,6 +147,12 @@ export function AnotarRapido({
                 enterKeyHint="send"
               />
             </Campo>
+          </>
+        ) : accion === "medida" ? (
+          <>
+            <input type="hidden" name="tipo" value="medida" />
+            {/* key: al pasar a otra de las que ya se miden, sus campos parten de ella. */}
+            <CamposMedidaCultivo key={como ?? 0} id="rapido" ultimas={medidas} propias={propias} como={como} plegado={medidas.length > 0} />
           </>
         ) : (
           <>
@@ -186,7 +203,9 @@ export function AnotarRapido({
               ? "Anotar"
               : accion === "foto"
                 ? "Guardar la foto"
-                : "Apuntar la cosecha"}
+                : accion === "medida"
+                  ? "Apuntar la medida"
+                  : "Apuntar la cosecha"}
         </Boton>
         {estado && !estado.ok ? <MensajeResultado resultado={estado} /> : null}
       </form>

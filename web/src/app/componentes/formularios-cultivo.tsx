@@ -25,6 +25,8 @@ import {
 import { semillaTotal } from "@/lib/inventario-formato";
 import { motivosOfrecidos } from "@/lib/cierre-cultivo";
 import { LISTA_UNIDADES_COSECHA, UNIDADES_COSECHA, type UnidadCosecha } from "@/lib/cosecha";
+import { CamposMedidaCultivo } from "./campos-medida";
+import type { CamposMedida, MedidaApuntada } from "@/lib/medidas-cultivo";
 import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
@@ -735,6 +737,7 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "fase", texto: "Cambio de fase" },
   { valor: "cosecha", texto: "Cosecha" },
   { valor: "incidencia", texto: "Incidencia" },
+  { valor: "medida", texto: "Medida" },
 ];
 
 /** Lo que cambia en el formulario con cada tipo de anotación. Los ejemplos, de cada tipo de cultivo (`ejemplos.diario`). */
@@ -747,11 +750,12 @@ const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ayuda: string; obliga
     boton: "Anotar el cambio de fase",
   },
   cosecha: { etiqueta: "Comentario (opcional)", ayuda: "Pon el peso, la cantidad o las dos cosas.", obligatorio: false, boton: "Anotar la cosecha" },
+  medida: { etiqueta: "Comentario (opcional)", ayuda: "Cada medida tiene su gráfica en «Rendimiento y clima».", obligatorio: false, boton: "Anotar la medida" },
   incidencia: { etiqueta: "Qué ha pasado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
 };
 
 /** Una anotación, como la quiere el formulario para editarla. */
-export interface AnotacionEnFormulario {
+export interface AnotacionEnFormulario extends CamposMedida {
   id: number;
   tipo: string;
   texto: string;
@@ -782,6 +786,8 @@ export function FormularioAnotacion({
   tipoCultivo = TIPO_POR_DEFECTO,
   tipoInicial = "nota",
   etiquetasUsadas = [],
+  ultimasMedidas = [],
+  medidasPropias = [],
   anotacion,
   volver,
 }: {
@@ -793,6 +799,10 @@ export function FormularioAnotacion({
   tipoInicial?: string;
   /** Las etiquetas ya usadas en el diario, para el autocompletado. */
   etiquetasUsadas?: string[];
+  /** La última de cada cosa que se mide en el cultivo: una medida nueva parte de la más reciente. */
+  ultimasMedidas?: MedidaApuntada[];
+  /** Las medidas con nombre propio que ya hay. */
+  medidasPropias?: string[];
   /** La anotación que se edita. */
   anotacion?: AnotacionEnFormulario;
   /** Al editar, la página a la que volver tras guardar (la misma, sin el panel). */
@@ -884,6 +894,8 @@ export function FormularioAnotacion({
             {/* Al editar, la suya elegida; una cosecha antigua «sin oleada» se queda así. */}
             {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} tipo={tipoCultivo} />}
           </div>
+        ) : tipo === "medida" ? (
+          <CamposMedidaCultivo id="anotacion" ultimas={ultimasMedidas} propias={medidasPropias} editada={anotacion} />
         ) : null}
         {texto}
       </div>

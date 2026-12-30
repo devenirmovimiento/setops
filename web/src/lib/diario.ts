@@ -22,6 +22,7 @@ import type { FiltroDiario } from "./diario-filtro";
 import { FASE_INICIAL, fasesCultivo, tramosCultivo } from "./estadisticas";
 import type { Foto } from "./fotos";
 import { inicioHora } from "./historico";
+import { textoMedidaCultivo, type CamposMedida } from "./medidas-cultivo";
 import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Cuántas anotaciones devuelve como mucho una búsqueda. */
@@ -145,7 +146,8 @@ export function buscarAnotaciones(
   if (filtro.texto) {
     const buscado = sinTildes(filtro.texto);
     condiciones.push(
-      `(instr(setops_sin_tildes(a.texto), ?) > 0
+      // Lo medido también se busca: por qué es («altura») y de qué ejemplar.
+      `(instr(setops_sin_tildes(a.texto || ' ' || COALESCE(a.medida, '') || ' ' || COALESCE(a.ejemplar, '')), ?) > 0
         OR EXISTS (SELECT 1 FROM anotacion_etiquetas e WHERE e.anotacion_id = a.id AND instr(setops_sin_tildes(e.etiqueta), ?) > 0))`,
     );
     valores.push(buscado, buscado);
@@ -319,12 +321,12 @@ export function galeriaDeCultivo(
   const filas = db
     .prepare(
       `SELECT f.id, f.anotacion_id, f.ancho, f.alto, (f.miniatura IS NOT NULL) AS con_miniatura,
-              a.ts, a.tipo, a.texto
+              a.ts, a.tipo, a.texto, a.medida, a.valor, a.unidad_medida, a.ejemplar
          FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id
         WHERE a.cultivo_id = ? AND a.borrada_en IS NULL
         ORDER BY a.ts, a.id, f.id`,
     )
-    .all(cultivo.id) as {
+    .all(cultivo.id) as unknown as ({
     id: number;
     anotacion_id: number;
     ancho: number;
@@ -333,7 +335,7 @@ export function galeriaDeCultivo(
     ts: number;
     tipo: TipoAnotacion;
     texto: string;
-  }[];
+  } & CamposMedida)[];
   if (filas.length === 0) return { fotos: [], grupos: [] };
   const cambios = db
     .prepare("SELECT id, ts, tipo, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND borrada_en IS NULL")
@@ -355,7 +357,7 @@ export function galeriaDeCultivo(
       con_miniatura: Number(f.con_miniatura) === 1,
       ts,
       tipo: f.tipo,
-      texto: f.texto,
+      texto: [textoMedidaCultivo(f), f.texto].filter(Boolean).join(" · "),
       etiquetas: etiquetas.get(anotacion) ?? [],
       dia: diasTranscurridos(cultivo.inicio, ts, zona),
       fase: fases[indice]?.nombre ?? FASE_INICIAL,

@@ -576,6 +576,82 @@ describe("formulario", () => {
   });
 });
 
+describe("medida del cultivo", () => {
+  const PESO_BAJO: Condicion = { tipo: "medida_cultivo", medida: "peso", comparacion: "menor", valor: 800, unidad: "g" };
+  const REGAR: Accion[] = [{ tipo: "tarea", titulo: "Regar {cultivo} ({valor})", tipo_tarea: "cultivo", plazo_dias: 0 }];
+  const tareas = () => (db.prepare("SELECT titulo FROM tareas ORDER BY id").all() as { titulo: string }[]).map((t) => t.titulo);
+
+  it("un peso por debajo crea la tarea, una vez por medida y también en otra unidad; por encima, nada", async () => {
+    const id = cultivo("Albahaca");
+    anotar(id, { tipo: "medida", medida: "peso", valor: 500, ts: T0 - DIA }, db); // Anterior a la regla.
+    regla(PESO_BAJO, REGAR);
+    let ahora = T0 + MIN;
+    const m = motor(() => ahora);
+    await m.vuelta();
+    expect(tareas()).toEqual([]);
+    anotar(id, { tipo: "medida", medida: "peso", valor: 900, ts: ahora }, db);
+    anotar(id, { tipo: "medida", medida: "altura", valor: 12, ts: ahora }, db);
+    await m.vuelta();
+    expect(tareas()).toEqual([]);
+    ahora += MIN;
+    anotar(id, { tipo: "medida", medida: "peso", valor: 0.75, unidad_medida: "kg", ts: ahora }, db);
+    await m.vuelta();
+    await m.vuelta();
+    expect(tareas()).toEqual(["Regar Albahaca (Peso: 0,75 kg)"]);
+  });
+
+  it("una medida atrasada, con otra posterior, no cuenta; la borrada tampoco", async () => {
+    const id = cultivo("Albahaca");
+    anotar(id, { tipo: "medida", medida: "peso", valor: 1200, ts: T0 - 60 }, db);
+    regla(PESO_BAJO, REGAR);
+    const m = motor(() => T0 + MIN);
+    anotar(id, { tipo: "medida", medida: "peso", valor: 700, ts: T0 - 3 * DIA }, db);
+    const mal = anotar(id, { tipo: "medida", medida: "peso", valor: 7, ts: T0 + 30 }, db);
+    db.prepare("UPDATE anotaciones SET borrada_en = ? WHERE id = ?").run(T0 + 40, mal.id);
+    await m.vuelta();
+    expect(tareas()).toEqual([]);
+  });
+
+  it("cada ejemplar lleva su propia espera", async () => {
+    const id = cultivo("Albahaca");
+    regla(PESO_BAJO, REGAR, { espera_min: 720 });
+    let ahora = T0 + MIN;
+    const m = motor(() => ahora);
+    for (const ejemplar of ["Maceta 1", "Maceta 2"]) anotar(id, { tipo: "medida", medida: "peso", valor: 700, ejemplar, ts: ahora }, db);
+    await m.vuelta();
+    expect(tareas()).toHaveLength(2);
+    ahora += 60 * MIN;
+    anotar(id, { tipo: "medida", medida: "peso", valor: 690, ejemplar: "maceta 1", ts: ahora }, db);
+    await m.vuelta();
+    expect(tareas()).toHaveLength(2);
+    ahora += DIA;
+    anotar(id, { tipo: "medida", medida: "peso", valor: 680, ejemplar: "Maceta 1", ts: ahora }, db);
+    await m.vuelta();
+    expect(tareas()).toHaveLength(3);
+  });
+
+  it("el ensayo dice cuántas veces se habría disparado, sin tocar nada", () => {
+    const id = cultivo("Albahaca");
+    for (const [i, valor] of [900, 780, 1100, 760].entries()) anotar(id, { tipo: "medida", medida: "peso", valor, ts: T0 - (8 - 2 * i) * DIA }, db);
+    const r = ensayarRegla({ estacion_id: null, cultivo_id: null, condicion: PESO_BAJO, espera_min: 0 }, T0, db);
+    expect(r.disparos.map((d) => d.valor)).toEqual(["Peso: 780 g", "Peso: 760 g"]);
+    expect(cuenta("tareas")).toBe(0);
+  });
+
+  it("se valida, y el formulario va y vuelve", () => {
+    const base = { nombre: "Prueba", ambito: "todos", acciones: REGAR, espera_min: 0 };
+    expect(() => validarRegla({ ...base, condicion: { ...PESO_BAJO, unidad: "cm" } } as never, db)).toThrow(/Peso se apunta en g o kg/);
+    expect(() => validarRegla({ ...base, condicion: { ...PESO_BAJO, medida: "" } } as never, db)).toThrow(/qué se mide/);
+    const r = regla(PESO_BAJO, REGAR);
+    const valores = valoresDeRegla({ ...r, ambito: "todos" });
+    expect(valores).toMatchObject({ mc_medida: "Peso", mc_comparacion: "menor", mc_valor: "800", mc_unidad: "g" });
+    const datos = new FormData();
+    for (const [k, v] of Object.entries(valores)) if (typeof v === "string") datos.set(k, v);
+    datos.set("acc_tarea", "1");
+    expect(validarRegla(datosDeFormulario(datos), db).condicion).toEqual(PESO_BAJO);
+  });
+});
+
 describe("en la web", () => {
   it("con SETOPS_CLAVE y sin sesión, ninguna acción toca nada", async () => {
     const r = regla(CO2_ALTO);
@@ -616,7 +692,7 @@ describe("en la web", () => {
     expect(html).toContain("CO₂ por encima de 1500 ppm durante 30 min");
     expect(html).toContain("Caja: caja1");
     expect(html).toContain('data-activa="1"');
-    expect((html.match(/data-plantilla=/g) ?? []).length).toBe(4);
+    expect((html.match(/data-plantilla=/g) ?? []).length).toBe(PLANTILLAS_REGLA.length);
     expect(html).toContain("nunca");
 
     const Ficha = FichaRegla;

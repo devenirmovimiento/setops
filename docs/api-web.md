@@ -2,7 +2,7 @@
 
 La web ofrece una API JSON de **solo lectura** para integraciones (Home Assistant, Node-RED,
 un script): la lista de estaciones, el estado en vivo de cada una y su histórico, los cultivos
-en curso con su fase, las alertas activas, las tareas pendientes, un resumen para un panel, y las métricas para
+en curso con su fase, lo medido en cada uno, las alertas activas, las tareas pendientes, un resumen para un panel, y las métricas para
 Prometheus (en texto, no en JSON). También el calendario en iCalendar, para suscribirse
 desde otra aplicación de calendario. No es el
 contrato entre el firmware y la web, que está en [api.md](api.md); esta API la sirve la web
@@ -421,6 +421,32 @@ lista de estaciones y, dentro de cada una, primero el que manda. Vacío sin cult
 | `fase` | La fase en la que está, la misma que enseña su tarjeta: `nombre` (con la vuelta si no es la primera: «Fructificación, 2.ª vuelta»), `dia` (de la fase, desde 1; `null` en «Inicio», antes del primer cambio) y `de` (días que dura según la receta, o `null`). Sin receta, la del último cambio de fase anotado en el diario; sin ninguno, «Inicio». |
 | `siguiente_fase` | El próximo cambio de fase programado (pendiente, sin los de la papelera): `nombre` (la fase de la receta, o el perfil si se programó a mano), `cuando` y `aplica` (si cambiará las consignas: solo en el que manda; en los demás, solo se anota). `null` si no hay ninguno. |
 | `estacion` | La caja en la que está (`id` y `nombre`). |
+
+## `GET /api/v1/cultivos/<id>/medidas`
+
+Lo que alguien ha medido en la planta o en el bloque de un cultivo (las anotaciones «Medida» de
+su diario), de la más antigua a la más reciente, sin las de la papelera. Sirve para cualquier
+cultivo, también cerrado; con un `id` que no existe, `404`.
+
+```json
+{
+  "generado_en": "2026-12-04T12:00:00.000Z",
+  "zona": "Europe/Madrid",
+  "cultivo": { "id": 3, "nombre": "Albahaca del balcón", "especie": "Ocimum basilicum", "inicio": "2026-11-01T09:00:00.000Z", "fin": null },
+  "medidas": [
+    { "id": 41, "cuando": "2026-11-20T18:00:00.000Z", "dia": 19, "medida": "altura", "nombre": "Altura", "valor": 12.5, "unidad": "cm", "ejemplar": "Planta 2" },
+    { "id": 42, "cuando": "2026-11-20T18:01:00.000Z", "dia": 19, "medida": "hojas", "nombre": "Número de hojas", "valor": 8, "unidad": null, "ejemplar": "Planta 2" }
+  ]
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `medida` | `altura`, `hojas`, `diametro` o `peso` (de la maceta o del bloque); en una con nombre propio, ese nombre. |
+| `nombre` | El mismo, como lo enseña la web. |
+| `valor`, `unidad` | Lo apuntado, tal cual: `cm`, `mm` o `m` la altura, `cm` o `mm` el diámetro, `g` o `kg` el peso, `null` las hojas y la que se escribiera en una propia (`null` sin unidad). No se convierte: una misma medida puede venir en `g` y en `kg`. |
+| `ejemplar` | De qué planta o bloque, o `null` si no se dijo. |
+| `dia` | Día del cultivo en que se midió, contando desde 0 (en `zona`). |
 
 ## `GET /api/v1/alertas`
 

@@ -8,7 +8,7 @@
 
 import type { TipoAnotacion } from "./cultivos";
 
-const TIPOS: readonly TipoAnotacion[] = ["nota", "fase", "cosecha", "incidencia"];
+const TIPOS: readonly TipoAnotacion[] = ["nota", "fase", "cosecha", "incidencia", "medida"];
 
 /** Etiquetas por anotación y largo máximo de cada una. */
 export const MAX_ETIQUETAS = 8;

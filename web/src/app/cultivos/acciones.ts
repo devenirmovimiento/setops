@@ -60,6 +60,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
 import { TIPO_POR_DEFECTO, deTermino, esTipoCultivo, leerTipoCultivo, vocabulario } from "@/lib/tipo-cultivo";
 import { esUnidadCosecha, type MedidaCosecha } from "@/lib/cosecha";
+import { MEDIDA_OTRA, type CamposMedida } from "@/lib/medidas-cultivo";
 
 export interface EstadoCultivo {
   ok: boolean;
@@ -482,6 +483,20 @@ function medidaDelFormulario(datos: FormData): MedidaCosecha {
   return { peso_g, cantidad, unidad: cantidad !== null && esUnidadCosecha(unidad) ? unidad : null };
 }
 
+/** Los campos de una medida del cultivo (componentes/campos-medida.tsx); vacío si el formulario no los trae. */
+function medidaCultivoDelFormulario(datos: FormData): CamposMedida {
+  if (!datos.has("medida")) return {};
+  const valor = leerGramos(datos.get("valor"));
+  if (Number.isNaN(valor)) throw new CultivoInvalido("La medida tiene que ser un número, por ejemplo 12,5.");
+  const elegida = texto(datos, "medida");
+  return {
+    medida: elegida === MEDIDA_OTRA ? texto(datos, "medida_nombre") : elegida,
+    valor,
+    unidad_medida: texto(datos, "unidad_medida"),
+    ejemplar: texto(datos, "ejemplar"),
+  };
+}
+
 export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
   try {
@@ -508,7 +523,7 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     const miniaturas = await fotosDelFormulario(datos, "miniaturas");
     const anotacion = anotarConFotos(
       cultivoId,
-      { tipo, texto: texto(datos, "texto"), ...medida, oleada, ts, etiquetas },
+      { tipo, texto: texto(datos, "texto"), ...medida, ...(tipo === "medida" ? medidaCultivoDelFormulario(datos) : {}), oleada, ts, etiquetas },
       fotos,
       undefined,
       miniaturas,
@@ -578,6 +593,7 @@ export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos
       {
         texto: texto(datos, "texto"),
         ...medida,
+        ...medidaCultivoDelFormulario(datos),
         oleada: pedida ? Number(pedida) : undefined,
         ts,
         etiquetas,

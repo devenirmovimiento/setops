@@ -82,8 +82,8 @@ describe("web con una base sembrada", () => {
     expect(texto).toMatch(/<dt[^>]*>Eficiencia biológica<span[^>]*data-ayuda-termino=[\s\S]*?<\/dt><dd[^>]*>31,4\s?%/);
     const diario = /<ol[^>]*data-diario[^>]*>([\s\S]*?)<\/ol>/.exec(pagina)?.[1] ?? "";
     const tipos = [...diario.matchAll(/data-tipo="([a-z]+)"/g)].map((m) => m[1]);
-    expect(tipos).toHaveLength(6);
-    expect(new Set(tipos)).toEqual(new Set(["nota", "fase", "cosecha", "incidencia"]));
+    expect(tipos).toHaveLength(11);
+    expect(new Set(tipos)).toEqual(new Set(["nota", "fase", "cosecha", "incidencia", "medida"]));
     for (const frase of ["Primera oleada", "Segunda oleada", "Tercera oleada", "Bloques colocados en la caja."]) {
       expect(diario).toContain(frase);
     }

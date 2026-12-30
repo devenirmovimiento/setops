@@ -35,6 +35,7 @@ import {
 } from "./api-estacion/tipos";
 import type { DatabaseSync } from "node:sqlite";
 import { esMotivoCierre, motivoCorto } from "./cierre-cultivo";
+import { textoMedidaCultivo, type CamposMedida } from "./medidas-cultivo";
 import { sumarUnidades, textoMedida, textoTotales, type MedidaCosecha } from "./cosecha";
 import { leerTipoCultivo } from "./tipo-cultivo";
 import { db as dbCompartida } from "./db";
@@ -54,6 +55,7 @@ export type TipoActividad =
   | "fase"
   | "anotacion"
   | "cosecha"
+  | "medida"
   | "incidencia"
   | "tarea_creada"
   | "tarea_hecha"
@@ -79,6 +81,7 @@ export const TIPOS_ACTIVIDAD: readonly { tipo: TipoActividad; nombre: string }[]
   { tipo: "fase", nombre: "Cambio de fase" },
   { tipo: "anotacion", nombre: "Anotación" },
   { tipo: "cosecha", nombre: "Cosecha" },
+  { tipo: "medida", nombre: "Medida" },
   { tipo: "incidencia", nombre: "Incidencia" },
   { tipo: "tarea_creada", nombre: "Tarea creada" },
   { tipo: "tarea_hecha", nombre: "Tarea hecha" },
@@ -278,14 +281,16 @@ const FUENTES: readonly Fuente[] = [
     donde: "al.resuelta_en IS NOT NULL",
   },
   {
-    tipos: ["fase", "anotacion", "cosecha", "incidencia"],
+    tipos: ["fase", "anotacion", "cosecha", "medida", "incidencia"],
     ts: "a.ts",
     select: `SELECT a.ts AS ts, printf('an%012d', a.id) AS clave,
         CASE a.tipo WHEN 'nota' THEN 'anotacion' ELSE a.tipo END AS tipo, a.tipo AS subtipo,
-        CASE a.tipo WHEN 'incidencia' THEN 'aviso' ELSE 'info' END AS gravedad, a.texto AS texto,
+        CASE a.tipo WHEN 'incidencia' THEN 'aviso' ELSE 'info' END AS gravedad,
+        CASE a.tipo WHEN 'medida' THEN a.medida || ' ' || COALESCE(a.ejemplar, '') || ' ' || a.texto ELSE a.texto END AS texto,
         ${cajaDelCultivo("a.cultivo_id", "a.ts", "c.estacion_id")} AS estacion_id, a.cultivo_id AS cultivo_id,
         a.id AS ref,
-        CASE a.tipo WHEN 'cosecha' THEN json_object('peso_g', a.peso_g, 'cantidad', a.cantidad, 'unidad', a.unidad) END AS extra
+        CASE a.tipo WHEN 'cosecha' THEN json_object('peso_g', a.peso_g, 'cantidad', a.cantidad, 'unidad', a.unidad)
+          WHEN 'medida' THEN json_object('medida', a.medida, 'valor', a.valor, 'unidad_medida', a.unidad_medida, 'ejemplar', a.ejemplar, 'texto', a.texto) END AS extra
       FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id`,
     donde: "a.borrada_en IS NULL",
   },
@@ -495,6 +500,9 @@ function deFila(f: Fila): EntradaActividad {
     const medida = f.extra === null ? null : textoMedida(JSON.parse(f.extra) as MedidaCosecha, gramosTexto);
     const cosecha = medida ? `Cosecha de ${medida}` : "Cosecha sin pesar";
     texto = texto ? `${cosecha}: ${texto}` : cosecha;
+  } else if (f.tipo === "medida") {
+    // El `texto` de la consulta es donde busca el filtro; lo que se lee sale de sus campos.
+    texto = [textoMedidaCultivo(extra as CamposMedida), extra.texto].filter(Boolean).join(" · ");
   } else if (f.tipo === "cultivo_cierre" && esMotivoCierre(f.subtipo)) {
     texto = `${texto} (${motivoCorto(f.subtipo, leerTipoCultivo(f.extra))})`;
   } else if (f.tipo === "alerta" || f.tipo === "alerta_resuelta") {

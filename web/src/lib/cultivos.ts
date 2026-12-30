@@ -9,7 +9,8 @@
 // cerrarse).
 //
 // El diario son anotaciones: notas, cambios de fase, cosechas (con su peso, lo contado o las dos
-// cosas: src/lib/cosecha.ts) e incidencias.
+// cosas: src/lib/cosecha.ts), incidencias y medidas de la planta o el bloque
+// (src/lib/medidas-cultivo.ts).
 // Las de fase y cosecha se dibujan como marcas en las gráficas del panel de la caja en la
 // que estaba el cultivo en ese momento. Un cultivo se borra con la caja en la que está; al
 // quitar una caja por la que solo pasó, pierde las lecturas de esa estancia.
@@ -22,19 +23,22 @@ import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
+import { MedidaInvalida, normalizarEjemplar, normalizarMedida, normalizarUnidad, normalizarValor, type CamposMedida } from "./medidas-cultivo";
+import { medidaYaEscrita } from "./medidas-cultivo-datos";
 import { esUnidadCosecha, sumarUnidades, textoMedida, type MedidaCosecha, type TotalUnidad, type UnidadCosecha } from "./cosecha";
 import { TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, conArticulo, deTermino, erroresTanda, esTipoCultivo, mayuscula, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export { gramos } from "./cosecha";
 export { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
 
-export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
+export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia" | "medida";
 
 export const TIPOS_ANOTACION: Record<TipoAnotacion, string> = {
   nota: "Nota",
   fase: "Cambio de fase",
   cosecha: "Cosecha",
   incidencia: "Incidencia",
+  medida: "Medida",
 };
 
 export function esTipoAnotacion(v: unknown): v is TipoAnotacion {
@@ -130,7 +134,8 @@ export interface CultivoConTotales extends Cultivo {
   eficiencia_pct: number | null;
 }
 
-export interface Anotacion {
+/** Con `CamposMedida`, rellenos solo en las de tipo «medida». */
+export interface Anotacion extends CamposMedida {
   id: number;
   cultivo_id: number;
   /** Segundos Unix. */
@@ -166,7 +171,8 @@ export interface DatosCultivo {
   origen?: OrigenCultivo | null;
 }
 
-export interface NuevaAnotacion {
+/** Con `CamposMedida`, solo en las de tipo «medida»: qué se mide y cuánto; la unidad vacía es la habitual. */
+export interface NuevaAnotacion extends CamposMedida {
   tipo: TipoAnotacion;
   texto?: string;
   peso_g?: number | null;
@@ -218,6 +224,28 @@ function peso(v: number | null | undefined, etiqueta: string): number | null {
   if (!Number.isFinite(v) || v <= 0) throw new CultivoInvalido(`${etiqueta} tiene que ser un número de gramos mayor que 0.`);
   if (v > 10_000_000) throw new CultivoInvalido(`${etiqueta} es demasiado grande.`);
   return Math.round(v * 10) / 10;
+}
+
+const SIN_MEDIDA = { medida: null, valor: null, unidad_medida: null, ejemplar: null };
+
+/** Los campos de una medida del cultivo, ya limpios; en los demás tipos, vacíos. */
+function medidaDelCultivo(tipo: TipoAnotacion, a: CamposMedida, db: DatabaseSync): Required<CamposMedida> {
+  if (tipo !== "medida") {
+    if (a.medida || (a.valor !== null && a.valor !== undefined)) throw new CultivoInvalido("Lo medido solo se apunta en las medidas.");
+    return SIN_MEDIDA;
+  }
+  try {
+    const medida = medidaYaEscrita(normalizarMedida(a.medida), db);
+    return {
+      medida,
+      valor: normalizarValor(medida, a.valor),
+      unidad_medida: normalizarUnidad(medida, a.unidad_medida),
+      ejemplar: normalizarEjemplar(a.ejemplar),
+    };
+  } catch (e) {
+    if (e instanceof MedidaInvalida) throw new CultivoInvalido(e.message);
+    throw e;
+  }
 }
 
 /** Lo contado en una cosecha: cantidad y unidad van juntas. */
@@ -894,7 +922,7 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   }
   const peso_g = peso(a.peso_g, "El peso cosechado");
   if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
-  if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
+  if (!texto && a.tipo !== "cosecha" && a.tipo !== "medida") throw new CultivoInvalido("Escribe algo en la anotación.");
   if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
   const medida = contado(a.cantidad, a.unidad);
   if (medida.cantidad !== null && a.tipo !== "cosecha") throw new CultivoInvalido("La cantidad solo se apunta en las cosechas.");
@@ -902,9 +930,13 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   const ts = a.ts === undefined ? Math.floor(Date.now() / 1000) : instante(a.ts, "la fecha");
   if (!buscarCultivo(cultivoId, db)) throw new CultivoInvalido("Ese cultivo no existe.");
   const oleada = oleadaDeAnotacion(cultivoId, a, db);
+  const m = medidaDelCultivo(a.tipo, a, db);
   const r = db
-    .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada, cantidad, unidad) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(cultivoId, ts, a.tipo, texto, peso_g, oleada, medida.cantidad, medida.unidad);
+    .prepare(
+      `INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada, cantidad, unidad, medida, valor, unidad_medida, ejemplar)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(cultivoId, ts, a.tipo, texto, peso_g, oleada, medida.cantidad, medida.unidad, m.medida!, m.valor!, m.unidad_medida!, m.ejemplar!);
   const id = Number(r.lastInsertRowid);
   const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
   for (const e of etiquetas) etiquetar.run(id, e);
@@ -912,8 +944,8 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
 }
 
-/** Lo que se cambia al editar una anotación: ni su tipo ni sus fotos (las nuevas, `editarAnotacionConFotos`). */
-export interface EdicionAnotacion {
+/** Lo que se cambia al editar una anotación (en una medida, también qué se mide y cuánto): ni su tipo ni sus fotos (las nuevas, `editarAnotacionConFotos`). */
+export interface EdicionAnotacion extends CamposMedida {
   texto?: string;
   /** Solo en cosechas. Sin él (o `null`), sin peso. */
   peso_g?: number | null;
@@ -958,7 +990,7 @@ export function editarAnotacion(
   }
   const peso_g = peso(d.peso_g, "El peso cosechado");
   if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
-  if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
+  if (!texto && a.tipo !== "cosecha" && a.tipo !== "medida") throw new CultivoInvalido("Escribe algo en la anotación.");
   if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
   const medida = contado(d.cantidad, d.unidad);
   if (medida.cantidad !== null && a.tipo !== "cosecha") throw new CultivoInvalido("La cantidad solo se apunta en las cosechas.");
@@ -986,15 +1018,23 @@ export function editarAnotacion(
     }
     oleada = d.oleada;
   }
+  const m = medidaDelCultivo(a.tipo, d, db);
   db.exec("BEGIN");
   try {
-    db.prepare("UPDATE anotaciones SET texto = ?, ts = ?, peso_g = ?, oleada = ?, cantidad = ?, unidad = ? WHERE id = ?").run(
+    db.prepare(
+      `UPDATE anotaciones SET texto = ?, ts = ?, peso_g = ?, oleada = ?, cantidad = ?, unidad = ?,
+              medida = ?, valor = ?, unidad_medida = ?, ejemplar = ? WHERE id = ?`,
+    ).run(
       texto,
       ts,
       peso_g,
       oleada,
       medida.cantidad,
       medida.unidad,
+      m.medida!,
+      m.valor!,
+      m.unidad_medida!,
+      m.ejemplar!,
       id,
     );
     db.prepare("DELETE FROM anotacion_etiquetas WHERE anotacion_id = ?").run(id);

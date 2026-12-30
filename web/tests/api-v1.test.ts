@@ -16,7 +16,7 @@ import {
   rangoDeConsulta,
   resumenGeneral,
 } from "@/lib/api-v1";
-import { anotar, cambiarPlazas, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
+import { anotar, cambiarPlazas, cerrarCultivo, crearCultivo, eliminarAnotacion } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { guardarLectura } from "@/lib/historico";
@@ -135,6 +135,7 @@ const rutas = {
   metricas: () => import("@/app/api/v1/metricas/route"),
   tareas: () => import("@/app/api/v1/tareas/route"),
   cultivos: () => import("@/app/api/v1/cultivos/route"),
+  medidas: () => import("@/app/api/v1/cultivos/[id]/medidas/route"),
   alertas: () => import("@/app/api/v1/alertas/route"),
   resumen: () => import("@/app/api/v1/resumen/route"),
 };
@@ -164,6 +165,7 @@ async function llamar(ruta: string, opciones: Parameters<typeof pedir>[1] = {}):
   if (url.pathname === "/api/v1/alertas") return (await rutas.alertas())[metodo](peticion);
   if (url.pathname === "/api/v1/resumen") return (await rutas.resumen())[metodo](peticion);
   const params = Promise.resolve({ id: partes[4] });
+  if (partes[5] === "medidas") return (await rutas.medidas())[metodo](peticion, { params });
   if (partes[5] === "historico") return (await rutas.historico())[metodo](peticion, { params });
   if (url.pathname === "/api/copia") {
     const { GET } = await import("@/app/api/copia/route");
@@ -179,6 +181,7 @@ const RUTAS_V1 = () => [
   "/api/v1/metricas",
   "/api/v1/tareas",
   "/api/v1/cultivos",
+  "/api/v1/cultivos/1/medidas",
   "/api/v1/alertas",
   "/api/v1/resumen",
 ];
@@ -414,6 +417,28 @@ describe("contenido de las respuestas", () => {
       resumen: { temperatura_c: null, vpd_kpa: null },
     });
     expect(detalleEstacion(estacion.id, vacio, AHORA, prueba.db!, "UTC")).toMatchObject({ control: { vpd_kpa: null } });
+  });
+});
+
+describe("medidas de un cultivo", () => {
+  it("las de su diario, de la más antigua a la más reciente, sin las de la papelera", async () => {
+    const db = prueba.db!;
+    const t = AHORA / 1000;
+    const borrada = anotar(1, { tipo: "medida", medida: "peso", valor: 1, ts: t - 60 }, db);
+    eliminarAnotacion(borrada.id, db);
+    anotar(1, { tipo: "medida", medida: "peso", valor: 0.9, unidad_medida: "kg", ejemplar: "Bloque 1", ts: t - 3600 }, db);
+    anotar(1, { tipo: "medida", medida: "Grosor del tallo", valor: 4, unidad_medida: "mm", ts: t - 2 * 86_400 }, db);
+    anotar(1, { tipo: "nota", texto: "No es una medida" }, db);
+    const r = await llamar("/api/v1/cultivos/1/medidas");
+    expect(r.status).toBe(200);
+    const cuerpo = await r.json();
+    expect(cuerpo.cultivo).toMatchObject({ id: 1, nombre: "Ostra gris", fin: null });
+    expect(cuerpo.medidas).toEqual([
+      { id: 3, cuando: "2026-12-02T12:00:00.000Z", dia: 1, medida: "Grosor del tallo", nombre: "Grosor del tallo", valor: 4, unidad: "mm", ejemplar: null },
+      { id: 2, cuando: "2026-12-04T11:00:00.000Z", dia: 3, medida: "peso", nombre: "Peso", valor: 0.9, unidad: "kg", ejemplar: "Bloque 1" },
+    ]);
+    expect((await llamar("/api/v1/cultivos/999/medidas")).status).toBe(404);
+    expect((await llamar("/api/v1/cultivos/x/medidas")).status).toBe(404);
   });
 });
 

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { medidasPropias } from "@/lib/medidas-cultivo-datos";
 import { fechaHora } from "@/lib/grafica";
 import { ambitoDe, buscarRegla, describirAccion, describirCondicion, disparosDe, ensayarRegla, textoMinutos, valorAmbito } from "@/lib/reglas";
 import { valoresDeRegla } from "@/lib/reglas-formulario";
@@ -118,6 +119,7 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
           cultivos={listarCultivos()
             .filter((c) => c.fin === null || c.id === regla.cultivo_id)
             .map((c) => ({ id: c.id, nombre: c.nombre }))}
+          medidasPropias={medidasPropias()}
           zona={zona}
         />
       </Seccion>
