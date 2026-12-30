@@ -10,7 +10,7 @@ import { listaAlertas } from "@/lib/api-v1";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { centroAlertas } from "@/lib/centro-alertas";
-import { anotar, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
+import { anotar, cerrarCultivo, crearCultivo, sacarDeLaCaja } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { ESPECIES, type FaseEspecie } from "@/lib/especies";
 import { guardarEspecie } from "@/lib/especies-propias";
@@ -183,6 +183,17 @@ describe("todos los cultivos de la caja, no solo el que manda", () => {
     expect(criticas()).toHaveLength(1);
     cerrarCultivo(b.id, s(), db);
     await durante(motor, 1, { temperatura_c: 8 });
+    expect(criticas()).toEqual([]);
+  });
+
+  it("el que está fuera de la caja (un reposo en la ventana) no cuenta: al sacarlo, se resuelve", async () => {
+    especie("Orquídea", fase("Inducción", FRIO));
+    const { id } = cultivo("Orquídea 1", "Orquídea");
+    const motor = motorCon({ SETOPS_ALERTA_CONSIGNA_MIN: "no" });
+    await durante(motor, 61, { temperatura_c: 8.5 });
+    expect(criticas()).toHaveLength(1);
+    sacarDeLaCaja(id, s(), db);
+    await durante(motor, 61, { temperatura_c: 8.5 });
     expect(criticas()).toEqual([]);
   });
 

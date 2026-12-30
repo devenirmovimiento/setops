@@ -1,6 +1,7 @@
 // Los límites críticos que valen ahora en una caja: los de la fase en curso de cada cultivo que
 // tiene dentro, mande o no, según su especie (src/lib/limites-especie.ts). Los mira la alerta grave
-// `limite_critico` (src/lib/alertas.ts), que no depende de la consigna ni de que la caja regule.
+// `limite_critico` (src/lib/alertas.ts), que no depende de la consigna ni de que la caja regule. El que
+// está fuera de la caja (`fuera_desde`: un reposo en la ventana) no cuenta: su clima no es el de ella.
 //
 // La especie de un cultivo se busca por su texto, como en el resto de la web. Su fase en curso se
 // casa con una de las de la especie por el nombre (sin la vuelta: «Fructificación, 2.ª vuelta» es
@@ -47,7 +48,7 @@ export function criticosDeCaja(
   db: DatabaseSync = dbCompartida(),
 ): CriticoDeCaja[] {
   const cultivos = db
-    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
+    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
     .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
   const porClave = new Map<string, CriticoDeCaja>();
   for (const c of cultivos) {
