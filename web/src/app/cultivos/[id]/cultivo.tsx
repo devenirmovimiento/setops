@@ -8,19 +8,19 @@ import { buscarEstacion } from "@/lib/estaciones";
 import { medidasPropias, tieneMedidas, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
 import {
-  PAGINAS_CULTIVO,
   SECCIONES_CULTIVO,
   pestanasCultivo,
   rutaPaginaCultivo,
   rutaSeccionCultivo,
   seccionesCultivo,
+  tituloPaginaCultivo,
   type IdSeccionCultivo,
   type PaginaCultivo,
 } from "@/lib/secciones-cultivo";
 import { FormularioAnotacion } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo } from "../../componentes/lista-cultivos";
 import { ChipTipo, seEnsenaElTipo } from "../../componentes/chip-tipo";
-import { aplicaModulo } from "@/lib/tipo-cultivo";
+import { aplicaModulo, seCosecha } from "@/lib/tipo-cultivo";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
@@ -31,6 +31,7 @@ import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { PanelEditarTarea } from "../../componentes/tareas";
 import { PanelEditarAnotacion, anotacionDelPanel } from "./secciones/diario";
 import { contextoCultivo } from "./secciones/contexto";
+import { PanelDividir } from "./secciones/resumen";
 import { PINTORES_CULTIVO } from "./secciones";
 
 export type ParametrosCultivo = {
@@ -49,7 +50,7 @@ function cultivoPedido(id: string) {
 export async function tituloCultivo(params: ParametrosCultivo["params"], pagina: PaginaCultivo): Promise<string> {
   const cultivo = cultivoPedido((await params).id);
   if (!cultivo) return "Cultivo no encontrado";
-  const titulo = PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
+  const titulo = tituloPaginaCultivo(pagina, cultivo.tipo);
   return pagina === "resumen" ? `${cultivo.nombre} · Cultivos` : `${titulo} · ${cultivo.nombre} · Cultivos`;
 }
 
@@ -83,7 +84,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     caja: enCurso || estancias.length > 1,
     programadas: enCurso || programaciones.length > 0,
     cerrar: enCurso,
-    rendimiento: cosecha.cosechas > 0,
+    // Solo con algo cosechado; en un tipo que no se cosecha (una planta de colección), nunca.
+    rendimiento: seCosecha(cultivo.tipo) && cosecha.cosechas > 0,
     // La actividad del micelio solo existe en los cultivos de setas (src/lib/tipo-cultivo.ts).
     micelio: aplicaModulo(cultivo.tipo, "micelio"),
     traslado: enCurso,
@@ -133,7 +135,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             ) : null}
           </span>
         }
-        pestanas={pestanasCultivo(cultivo.id, presentes)}
+        pestanas={pestanasCultivo(cultivo.id, presentes, cultivo.tipo)}
         actual={pagina}
         etiqueta="Subsecciones del cultivo"
       />
@@ -165,9 +167,15 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
               Hacer una foto
             </BotonEnlace>
           )}
-          <BotonEnlace href={conQr({ anotar: "cosecha" })} nativo variante="secundario" data-accion-qr="cosecha">
-            Apuntar una cosecha
-          </BotonEnlace>
+          {seCosecha(cultivo.tipo) ? (
+            <BotonEnlace href={conQr({ anotar: "cosecha" })} nativo variante="secundario" data-accion-qr="cosecha">
+              Apuntar una cosecha
+            </BotonEnlace>
+          ) : (
+            <BotonEnlace href={conQr({ anotar: "medida" })} nativo variante="secundario" data-accion-qr="medida">
+              Apuntar una medida
+            </BotonEnlace>
+          )}
         </nav>
       ) : null}
 
@@ -189,7 +197,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             cultivoId={cultivo.id}
             ultimaOleada={cosecha.ultima_oleada}
             tipoCultivo={cultivo.tipo}
-            tipoInicial={anotarPedido === "cosecha" || anotarPedido === "medida" ? anotarPedido : "nota"}
+            tipoInicial={anotarPedido ?? "nota"}
             etiquetasUsadas={usadas}
             ultimasMedidas={ultimasMedidas(cultivo.id)}
             medidasPropias={medidasPropias()}
@@ -208,6 +216,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           <SeccionConsignas estacion={cajaEnPanel} consignas={consignasDeCaja} />
         </PanelDerecho>
       ) : null}
+
+      {/* «Dividir la planta», en las de colección (`?panel=dividir`). */}
+      <PanelDividir ctx={ctx} panel={panel} />
 
       {/* «Editar» de una anotación del diario (`?panel=editar-anotacion-<id>`). */}
       <PanelEditarAnotacion ctx={ctx} panel={panel} />

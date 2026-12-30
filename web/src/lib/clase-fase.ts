@@ -25,6 +25,21 @@ export const OPCIONES_CLASE: Record<ClaseFase, string> = {
   final: "Final (agotado o terminado)",
 };
 
+/**
+ * Las opciones con las palabras de un tipo que no las llama como los demás: en una planta de
+ * colección no hay cosecha, y «Producción» es su floración. En el resto, las de siempre.
+ */
+export function opcionesClase(tipo: TipoCultivo): Record<ClaseFase, string> {
+  if (tipo !== "coleccion") return OPCIONES_CLASE;
+  return {
+    arranque: "Adaptación (recién llegada, dividida o trasplantada)",
+    crecimiento: "Crecimiento (hojas y raíces)",
+    produccion: "Floración",
+    reposo: "Reposo (invernal o tras la floración)",
+    final: "Retirada (ya no está en la colección)",
+  };
+}
+
 export function esClaseFase(v: unknown): v is ClaseFase {
   return typeof v === "string" && (CLASES_FASE as readonly string[]).includes(v);
 }
@@ -32,7 +47,7 @@ export function esClaseFase(v: unknown): v is ClaseFase {
 /**
  * La clase que se propone para una fase por su sitio (`indice`, desde 0) y el tipo de cultivo.
  * La primera es siempre el arranque. Las demás: en setas, producción; en propagación,
- * crecimiento; en plantas y brotes, crecimiento salvo la última, que es producción. Sin `total`
+ * crecimiento; en colección, crecimiento, floración (producción) y reposo; en plantas y brotes, crecimiento salvo la última, que es producción. Sin `total`
  * (una fase que se añade, y no se sabe si vendrán más), la segunda es crecimiento y las
  * siguientes, producción.
  */
@@ -40,6 +55,8 @@ export function proponerClase(tipo: TipoCultivo, indice: number, total?: number)
   if (indice === 0) return "arranque";
   if (tipo === "seta") return "produccion";
   if (tipo === "propagacion") return "crecimiento";
+  // Una planta de colección: adaptación, crecimiento, floración y reposo, y vuelta a empezar.
+  if (tipo === "coleccion") return indice === 1 ? "crecimiento" : indice === 2 ? "produccion" : "reposo";
   const produce = total === undefined ? indice >= 2 : indice === total - 1;
   return produce ? "produccion" : "crecimiento";
 }

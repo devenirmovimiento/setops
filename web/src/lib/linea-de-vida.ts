@@ -35,7 +35,9 @@ import { enlaceAnotacion, rutaPaginaCultivo } from "./secciones-cultivo";
 import { enlaceTarea, inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
 import { enlaceCon } from "./vista";
 import { textoMedida, type UnidadCosecha } from "./cosecha";
-import { TIPO_POR_DEFECTO, nombreTanda, vocabulario, type Termino, type TipoCultivo } from "./tipo-cultivo";
+import { TIPO_POR_DEFECTO, nombreTanda, seCosecha, vocabulario, type Termino, type TipoCultivo } from "./tipo-cultivo";
+import { HECHOS_PLANTA, hechoDeEtiquetas, tieneHechos, type HechoPlanta } from "./hechos-planta";
+import { etiquetasDe } from "./diario";
 
 export { PASOS_EJE, nivelesZoom, pasoEje } from "./linea-de-vida-eje";
 
@@ -102,7 +104,11 @@ export interface CajaVida {
   href: string;
 }
 
-export type TipoHito = "cosecha" | "incidencia" | "nota";
+/**
+ * `hecho`: lo que le pasa a una planta de colección (floración, trasplante, poda, división:
+ * src/lib/hechos-planta.ts), que va en el carril que en los demás tipos es el de las cosechas.
+ */
+export type TipoHito = "cosecha" | "hecho" | "incidencia" | "nota";
 
 /** Una anotación del diario que sale como marca. */
 export interface HitoVida {
@@ -194,6 +200,8 @@ export interface LineaDeVida {
   tareas_fuera: number;
   /** Algún día tiene clima. */
   conClima: boolean;
+  /** De un tipo que no se cosecha (una planta de colección): sin carril ni cuenta de cosechas, y con el de sus hechos. */
+  sinCosecha?: boolean;
   /** Las pestañas a las que llevan los tramos. */
   hrefFases: string;
   hrefGraficas: string;
@@ -203,7 +211,10 @@ export interface EntradaLineaDeVida {
   cultivo: Pick<Cultivo, "id" | "nombre" | "inicio" | "fin" | "manda" | "estacion_id"> & { estacion_nombre?: string; tipo?: TipoCultivo };
   programaciones: Programacion[];
   /** Del diario, en cualquier orden y sin las de la papelera. */
-  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida>[];
+  anotaciones: (Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida> & {
+    /** Sus etiquetas, si se han leído: con ellas se reconocen los hechos de una planta de colección. */
+    etiquetas?: readonly string[];
+  })[];
   estancias: (Pick<EstanciaConNombre, "estacion_id" | "estacion_nombre" | "desde" | "hasta"> & { id?: number })[];
   /**
    * Si mandaba en cada estancia y desde cuándo (`mandosDe`). Sin ellos, solo se sabe de la
@@ -409,9 +420,18 @@ export function cajasDeVida(
   });
 }
 
-function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida>, fotos: number, tanda: Termino): string {
+function etiquetaHito(
+  a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida>,
+  fotos: number,
+  tanda: Termino,
+  hecho: HechoPlanta | null = null,
+): string {
   const conFotos = fotos > 0 ? ` con ${plural(fotos, "foto", "fotos")}` : "";
   const texto = corto(a.texto);
+  if (hecho) {
+    const { nombre } = HECHOS_PLANTA[hecho];
+    return `${nombre}${conFotos}${texto && texto !== nombre ? `: ${texto}` : ""}`;
+  }
   if (a.tipo === "cosecha") {
     const medida = textoMedida(a);
     const oleada = nombreTanda(tanda, a.oleada).toLowerCase();
@@ -496,7 +516,15 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
   const techoFuturo = fin_s + MARGEN_FUTURO_DIAS * DIA_S;
 
   // Las medidas tienen su propia gráfica: aquí solo salen las que llevan foto, como una nota.
-  const candidatos = entrada.anotaciones.filter((a) => a.tipo !== "fase" && (a.tipo !== "medida" || (entrada.fotos?.get(a.id)?.length ?? 0) > 0));
+  // En un tipo que no se cosecha (una planta de colección) no hay cosechas que marcar, y sus
+  // floraciones, trasplantes, podas y divisiones (notas con su etiqueta) tienen carril propio.
+  const tipoCultivo = entrada.cultivo.tipo ?? TIPO_POR_DEFECTO;
+  const sinCosecha = !seCosecha(tipoCultivo);
+  const hechoDe = (a: EntradaLineaDeVida["anotaciones"][number]) =>
+    a.tipo === "nota" && tieneHechos(tipoCultivo) && a.etiquetas ? hechoDeEtiquetas(a.etiquetas) : null;
+  const candidatos = entrada.anotaciones.filter(
+    (a) => a.tipo !== "fase" && (a.tipo !== "cosecha" || !sinCosecha) && (a.tipo !== "medida" || (entrada.fotos?.get(a.id)?.length ?? 0) > 0),
+  );
   const hitos: HitoVida[] = candidatos
     .filter((a) => a.ts >= suelo && a.ts <= techoHitos)
     .sort((a, b) => a.ts - b.ts || a.id - b.id)
@@ -504,10 +532,11 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
       const suyas = entrada.fotos?.get(a.id) ?? [];
       const fotos = suyas.length;
       const primera = suyas[0];
+      const hecho = hechoDe(a);
       return {
         id: a.id,
         ts: a.ts,
-        tipo: a.tipo === "medida" ? "nota" : (a.tipo as TipoHito),
+        tipo: hecho ? "hecho" : a.tipo === "medida" ? "nota" : (a.tipo as TipoHito),
         texto: a.texto,
         peso_g: a.peso_g,
         cantidad: a.cantidad,
@@ -515,7 +544,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
         oleada: a.oleada,
         fotos,
         foto: primera ? { id: primera.id, mini: primera.mini ?? `/cultivos/fotos/${primera.id}?miniatura=1` } : null,
-        etiqueta: etiquetaHito(a, fotos, vocabulario(entrada.cultivo.tipo ?? TIPO_POR_DEFECTO).tanda),
+        etiqueta: etiquetaHito(a, fotos, vocabulario(tipoCultivo).tanda, hecho),
         href: hrefDiario(a.id),
       };
     });
@@ -595,6 +624,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
     hitos_fuera: candidatos.length - hitos.length,
     tareas_fuera: pendientes - tareas.filter((t) => t.estado !== "hecha").length,
     conClima: dias.some((d) => d.clima !== null),
+    ...(sinCosecha ? { sinCosecha: true } : {}),
     hrefFases: enlaceCon(rutaPaginaCultivo(cultivo.id, "fases"), {}, "programadas"),
     hrefGraficas,
   };
@@ -609,6 +639,13 @@ const CLIMA_GUARDADOS = 20_000;
 // varias consultas por día: se guarda unos minutos, por base de datos, cultivo, estancias
 // y tramo. El día en curso se calcula siempre.
 const climaGuardado = new WeakMap<DatabaseSync, Map<string, { caduca: number; clima: ClimaDia }>>();
+
+/** Las anotaciones con sus etiquetas, solo donde hacen falta: en los tipos con hechos propios. */
+function conEtiquetas(anotaciones: Anotacion[], tipo: TipoCultivo | undefined, db: DatabaseSync): EntradaLineaDeVida["anotaciones"] {
+  if (!tipo || !tieneHechos(tipo)) return anotaciones;
+  const etiquetas = etiquetasDe(anotaciones.filter((a) => a.tipo === "nota").map((a) => a.id), db);
+  return anotaciones.map((a) => ({ ...a, etiquetas: etiquetas.get(a.id) ?? [] }));
+}
 
 /** La línea de vida de un cultivo, con lo que hay en la base. */
 export function lineaDeVida(
@@ -635,7 +672,7 @@ export function lineaDeVida(
     {
       cultivo,
       programaciones: listarProgramaciones(cultivo.id, db),
-      anotaciones: listarAnotaciones(cultivo.id, db),
+      anotaciones: conEtiquetas(listarAnotaciones(cultivo.id, db), cultivo.tipo, db),
       estancias,
       mandos: mandosDe(cultivo.id, db),
       fotos: fotosDeCultivo(cultivo.id, db),

@@ -2,8 +2,9 @@
 // web le aplican. Es el único sitio que lo decide: los nombres visibles de cada tipo, su
 // vocabulario (cómo se llama cada tanda de cosecha y cada clase de fase, en qué crece y de dónde sale) y los
 // módulos que solo tienen sentido para algunos (la actividad del micelio y la eficiencia
-// biológica son de setas). La interfaz pregunta aquí en vez de llevar los textos fijos; lo que
-// no aplica a un tipo no se enseña (no «sin datos»: ausente).
+// biológica son de setas; la cosecha y el rendimiento, de todo menos de las plantas de
+// colección, que se mantienen años y no acaban en cosecha). La interfaz pregunta aquí en vez de
+// llevar los textos fijos; lo que no aplica a un tipo no se enseña (no «sin datos»: ausente).
 //
 // El tipo se guarda en `cultivos.tipo` y en `recetas.tipo` (migración 52); todo lo anterior
 // es `seta`. Sin dependencias de la base ni de React: lo usan el servidor, los formularios
@@ -12,10 +13,10 @@
 import { CLASES_FASE, type ClaseFase } from "./clase-fase";
 import type { UnidadCosecha } from "./cosecha";
 
-export type TipoCultivo = "seta" | "planta" | "brotes" | "propagacion";
+export type TipoCultivo = "seta" | "planta" | "brotes" | "propagacion" | "coleccion";
 
 /** Los tipos, en el orden en que se ofrecen. */
-export const TIPOS_CULTIVO: readonly TipoCultivo[] = ["seta", "planta", "brotes", "propagacion"];
+export const TIPOS_CULTIVO: readonly TipoCultivo[] = ["seta", "planta", "brotes", "propagacion", "coleccion"];
 
 /** El de todo lo que había antes de que hubiera tipos, y el que se supone si no se dice. */
 export const TIPO_POR_DEFECTO: TipoCultivo = "seta";
@@ -35,6 +36,7 @@ export const NOMBRES_TIPO: Record<TipoCultivo, NombreTipo> = {
   planta: { nombre: "Planta", plural: "Plantas", descripcion: "Hortalizas y aromáticas, de la siembra o el trasplante a la cosecha." },
   brotes: { nombre: "Brotes", plural: "Brotes", descripcion: "Microgreens y germinados: ciclos cortos de una sola siega." },
   propagacion: { nombre: "Propagación", plural: "Propagación", descripcion: "Esquejes y plantel: enraizar y sacar plantones." },
+  coleccion: { nombre: "Colección", plural: "Colección", descripcion: "Orquídeas, carnívoras, helechos y terrarios: plantas que se mantienen años, sin cosecha ni final." },
 };
 
 export function esTipoCultivo(v: unknown): v is TipoCultivo {
@@ -128,6 +130,7 @@ export interface NombreClase {
 
 const SUSTRATO: Termino = { singular: "sustrato", plural: "sustratos", femenino: false };
 const MEDIO: Termino = { singular: "medio de cultivo", plural: "medios de cultivo", femenino: false };
+const TANDA: Termino = { singular: "tanda", plural: "tandas", femenino: true };
 const CORTE: Termino = { singular: "corte", plural: "cortes", femenino: false };
 const PLANTA: Termino = { singular: "planta", plural: "plantas", femenino: true };
 const ESQUEJE: Termino = { singular: "esqueje o alvéolo", plural: "esquejes o alvéolos", femenino: false };
@@ -221,7 +224,7 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     },
   },
   propagacion: {
-    tanda: { singular: "tanda", plural: "tandas", femenino: true },
+    tanda: TANDA,
     sustrato: MEDIO,
     inoculo: { singular: "planta madre", plural: "plantas madre", femenino: true },
     relaciones: { ...RELACIONES, inoculo: "Esqueje de" },
@@ -247,6 +250,36 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       diario: { nota: "Los primeros con raíz por debajo del alvéolo", fase: "Cúpula entreabierta", cosecha: "Enraizados, los más grandes", incidencia: "Tres esquejes mustios; retirados" },
     },
   },
+  // Una planta de colección no se cosecha (`MODULOS_TIPO`): su `tanda`, su unidad de cosecha y el
+  // ejemplo de cosecha están por el tipado y no llegan a enseñarse.
+  coleccion: {
+    tanda: TANDA,
+    sustrato: SUSTRATO,
+    inoculo: { singular: "planta madre", plural: "plantas madre", femenino: true },
+    relaciones: { ...RELACIONES, inoculo: "Sale de" },
+    // «Planta ya hecha»: la que se compra adulta, o la misma planta que sigue de otro cultivo de la web.
+    relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "Sale de", trasplante: "Planta ya hecha" },
+    relacionesOfrecidas: ["division", "esqueje", "semilla", "trasplante"],
+    ejemplar: null,
+    unidadCosecha: "unidades",
+    pideSemilla: false,
+    origen: { titulo: "Origen: división, esqueje, semilla o compra", cultivo: "Otra planta de la web", lote: "Comprada o de fuera", aviso: "si una enferma, avisar de las que vienen de la misma" },
+    clasesConLuz: ["arranque", "crecimiento", "produccion", "reposo"],
+    explicacionTanda: "",
+    fases: {
+      arranque: { titulo: "Adaptación", explicacion: "Recién llegada, dividida o trasplantada: se aclimata." },
+      crecimiento: { titulo: "Crecimiento", explicacion: "Echa hojas y raíces." },
+      produccion: { titulo: "Floración", explicacion: "Vara floral, capullos y flores." },
+      reposo: { titulo: "Reposo", explicacion: "Descanso de la planta: invernal o tras la floración." },
+      final: { titulo: "Retirada", explicacion: "Ya no está en la colección, a la espera de cerrar el cultivo." },
+    },
+    ejemplos: {
+      nombre: "Phalaenopsis blanca", especie: "Phalaenopsis amabilis", sustrato: "Corteza de pino y esfagno", proveedor: "Vivero del Valle", lote: "Comprada en flor, maceta de 12 cm", valoracion: "Más humedad por la noche; trasplantarla antes",
+      receta: "Orquídea, ciclo anual",
+      etiquetas: "riego, abonado",
+      diario: { nota: "Raíz nueva con la punta verde", fase: "Reposo", cosecha: "", incidencia: "Cochinilla en la axila de una hoja; retirada con alcohol" },
+    },
+  },
 };
 
 /** Las clases de fase cuando se habla de tipos que no las llaman igual. */
@@ -267,6 +300,8 @@ export const CLASES_HABITUALES: Record<TipoCultivo, readonly ClaseFase[]> = {
   planta: ["arranque", "crecimiento", "produccion", "final"],
   brotes: ["arranque", "crecimiento", "produccion", "final"],
   propagacion: ["arranque", "crecimiento", "final"],
+  // Sin «Retirada»: una planta de colección no pasa por un final; su columna sale solo si alguna está en él.
+  coleccion: ["arranque", "crecimiento", "produccion", "reposo"],
 };
 
 export function vocabulario(tipo: TipoCultivo): Vocabulario {
@@ -289,22 +324,25 @@ export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
   if (distintos.length === 0) return VOCABULARIO[TIPO_POR_DEFECTO];
   if (distintos.length === 1) return VOCABULARIO[distintos[0]];
   const primero = VOCABULARIO[distintos[0]];
-  const mismaTanda = distintos.every((t) => VOCABULARIO[t].tanda.singular === primero.tanda.singular);
+  // La tanda es de los que se cosechan: una planta de colección entre ellos no la cambia de nombre.
+  const conCosecha = distintos.filter((t) => MODULOS_TIPO[t].cosecha);
+  const tandaDe = conCosecha.length > 0 ? VOCABULARIO[conCosecha[0]] : primero;
+  const mismaTanda = conCosecha.every((t) => VOCABULARIO[t].tanda.singular === tandaDe.tanda.singular);
   const mismoSustrato = distintos.every((t) => VOCABULARIO[t].sustrato.singular === primero.sustrato.singular);
   const mismoInoculo = distintos.every((t) => VOCABULARIO[t].inoculo.singular === primero.inoculo.singular);
   return {
-    tanda: mismaTanda ? primero.tanda : { singular: "tanda", plural: "tandas", femenino: true },
+    tanda: mismaTanda ? tandaDe.tanda : TANDA,
     sustrato: mismoSustrato ? primero.sustrato : MEDIO,
     inoculo: mismoInoculo ? primero.inoculo : { singular: "origen", plural: "orígenes", femenino: false },
     relaciones: mismoInoculo ? primero.relaciones : { ...RELACIONES, inoculo: "Sale de" },
     relacionesCortas: mismoInoculo ? primero.relacionesCortas : { ...RELACIONES_CORTAS, inoculo: "Sale de" },
     relacionesOfrecidas: primero.relacionesOfrecidas,
     ejemplar: distintos.every((t) => VOCABULARIO[t].ejemplar === primero.ejemplar) ? primero.ejemplar : null,
-    unidadCosecha: primero.unidadCosecha,
+    unidadCosecha: tandaDe.unidadCosecha,
     pideSemilla: distintos.every((t) => VOCABULARIO[t].pideSemilla),
     origen: { ...primero.origen, titulo: "Origen" },
     clasesConLuz: primero.clasesConLuz,
-    explicacionTanda: mismaTanda ? primero.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
+    explicacionTanda: mismaTanda ? tandaDe.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
     fases: Object.fromEntries(
       CLASES_FASE.map((c) => {
         const { titulo } = primero.fases[c];
@@ -381,19 +419,30 @@ export type ModuloCultivo =
   /** Actividad del micelio: la subida del CO₂ con el ventilador parado (src/lib/micelio.ts). */
   | "micelio"
   /** Eficiencia biológica: gramos cosechados por cada 100 g de sustrato seco. */
-  | "eficiencia";
+  | "eficiencia"
+  /**
+   * Cosecha: apuntar cosechas y todo lo que sale de ellas (tandas, rendimiento, próxima cosecha,
+   * coste por kilo). No la tienen las plantas de colección, que se mantienen y no se cosechan.
+   */
+  | "cosecha";
 
 /** Qué módulos aplican a cada tipo: solo se escribe aquí. */
 export const MODULOS_TIPO: Record<TipoCultivo, Record<ModuloCultivo, boolean>> = {
-  seta: { micelio: true, eficiencia: true },
-  planta: { micelio: false, eficiencia: false },
-  brotes: { micelio: false, eficiencia: false },
-  propagacion: { micelio: false, eficiencia: false },
+  seta: { micelio: true, eficiencia: true, cosecha: true },
+  planta: { micelio: false, eficiencia: false, cosecha: true },
+  brotes: { micelio: false, eficiencia: false, cosecha: true },
+  propagacion: { micelio: false, eficiencia: false, cosecha: true },
+  coleccion: { micelio: false, eficiencia: false, cosecha: false },
 };
 
 /** Si un módulo aplica a un cultivo de ese tipo. Lo que no aplica no se enseña. */
 export function aplicaModulo(tipo: TipoCultivo, modulo: ModuloCultivo): boolean {
   return MODULOS_TIPO[tipo][modulo];
+}
+
+/** Si un cultivo de ese tipo se cosecha: sin ello no hay cosechas, tandas ni rendimiento que enseñar. */
+export function seCosecha(tipo: TipoCultivo): boolean {
+  return MODULOS_TIPO[tipo].cosecha;
 }
 
 /** Si un módulo aplica a alguno de varios cultivos (una columna de una tabla que los mezcla). */
@@ -415,6 +464,8 @@ function otrosNombres(termino: "tanda" | "sustrato" | "inoculo"): [string, TipoC
   const propio = VOCABULARIO[TIPO_POR_DEFECTO][termino].singular;
   const grupos = new Map<string, TipoCultivo[]>();
   for (const t of TIPOS_CULTIVO) {
+    // La tanda solo se nombra en los tipos que se cosechan.
+    if (termino === "tanda" && !MODULOS_TIPO[t].cosecha) continue;
     const nombre = VOCABULARIO[t][termino].singular;
     if (nombre === propio) continue;
     grupos.set(nombre, [...(grupos.get(nombre) ?? []), t]);
@@ -439,10 +490,13 @@ export function fraseSoloEn(modulo: ModuloCultivo): string {
 export function explicacionTipos(): string {
   const tipos = TIPOS_CULTIVO.map((t) => `${NOMBRES_TIPO[t].nombre.toLowerCase()} (${NOMBRES_TIPO[t].descripcion.replace(/\.$/, "").toLowerCase()})`).join("; ");
   const setas = VOCABULARIO[TIPO_POR_DEFECTO];
+  const sinCosecha = TIPOS_CULTIVO.filter((t) => !MODULOS_TIPO[t].cosecha);
   return [
     `Hay ${TIPOS_CULTIVO.length}: ${tipos}.`,
     "Con el tipo cambian las palabras respecto a las de las setas.",
     ...(["tanda", "sustrato", "inoculo"] as const).map((t) => `${mayuscula(conArticulo(setas[t]))}: ${fraseOtrosNombres(t).replace(/^E/, "e")}`),
-    "La actividad del micelio y la eficiencia biológica solo salen en los cultivos de setas. El tipo se puede corregir en los ajustes del cultivo sin perder nada de lo anotado.",
+    "La actividad del micelio y la eficiencia biológica solo salen en los cultivos de setas.",
+    ...(sinCosecha.length > 0 ? [`Los de ${listaDeTipos(sinCosecha)} no se cosechan: en ellos no salen la cosecha, las ${setas.tanda.plural} ni el rendimiento, y siguen abiertos mientras la planta viva.`] : []),
+    "El tipo se puede corregir en los ajustes del cultivo sin perder nada de lo anotado.",
   ].join(" ");
 }

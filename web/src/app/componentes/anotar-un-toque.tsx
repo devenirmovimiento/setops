@@ -2,7 +2,7 @@
 
 // «Anotar» en la tarjeta de un cultivo del panel de inicio: abre la anotación mínima en un
 // modal, sin pasar por el panel derecho. Una foto (en el móvil, la cámara: se abre sola con el
-// primer toque), un peso opcional y una línea de texto; el segundo toque, «Anotar», la guarda.
+// primer toque), un peso opcional (no en una planta de colección, que no se cosecha) y una línea de texto; el segundo toque, «Anotar», la guarda.
 // Qué anotación es lo decide src/lib/anotar-un-toque.ts (con peso, cosecha; sin él, nota) y la
 // guarda la acción de siempre (`anotarEnDiario`: sesión, demo y validación incluidas). Al
 // terminar, la confirmación queda junto al botón con «Deshacer» (`borrarAnotacion`, que la
@@ -14,7 +14,7 @@ import { useState, type MouseEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { anotacionUnToque } from "@/lib/anotar-un-toque";
 import { enlaceAnotar } from "@/lib/secciones-cultivo";
-import { vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { seCosecha, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos/acciones";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
@@ -138,17 +138,20 @@ function DialogoUnToque({
         <h2 id={idTitulo}>Anotar en {cultivo.nombre}</h2>
         <input type="hidden" name="cultivo" value={cultivo.id} />
         <CampoFotos alOcupado={setReduciendo} camara opcional />
-        <Campo etiqueta="Peso cosechado" unidad="g" ayuda="Opcional. Con peso se apunta como cosecha.">
-          <input
-            id={`peso-un-toque-${cultivo.id}`}
-            name="peso_g"
-            inputMode="decimal"
-            pattern="[0-9]+([.,][0-9]+)?"
-            autoComplete="off"
-            enterKeyHint="next"
-            placeholder="350"
-          />
-        </Campo>
+        {/* El peso es de una cosecha: en una planta de colección no se pregunta. */}
+        {seCosecha(cultivo.tipo) ? (
+          <Campo etiqueta="Peso cosechado" unidad="g" ayuda="Opcional. Con peso se apunta como cosecha.">
+            <input
+              id={`peso-un-toque-${cultivo.id}`}
+              name="peso_g"
+              inputMode="decimal"
+              pattern="[0-9]+([.,][0-9]+)?"
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder="350"
+            />
+          </Campo>
+        ) : null}
         <Campo etiqueta="Qué ves">
           <input
             id={`texto-un-toque-${cultivo.id}`}

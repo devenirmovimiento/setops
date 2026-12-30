@@ -18,11 +18,15 @@ import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib
 import { faseDelCultivo } from "@/lib/recetas";
 import { rutaRecetaDeCultivo } from "@/lib/receta-de-cultivo";
 import { enlaceTarea, tareasPendientes } from "@/lib/tareas";
-import { aplicaModulo, mayuscula, vocabulario } from "@/lib/tipo-cultivo";
+import { aplicaModulo, mayuscula, seCosecha, vocabulario } from "@/lib/tipo-cultivo";
+import { tieneHechos } from "@/lib/hechos-planta";
+import { listarEstaciones } from "@/lib/estaciones";
+import { cultivosEnCurso, fechaFormulario } from "@/lib/cultivos";
+import { FormularioDivision } from "../../../componentes/formulario-division";
 import { Seccion } from "../../../componentes/compartidos";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
-import { EnlacePanel, enlacePanel } from "../../../componentes/panel-derecho";
+import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
 import { FocoCultivo, type FaseFoco, type FotoFoco } from "../../../componentes/foco-cultivo";
 import { portadaDeCultivo } from "@/lib/fotos";
 import { srcsetFoto, urlFoto } from "@/lib/fotos-formato";
@@ -132,8 +136,8 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         <p data-enlace-informe>
           <BotonEnlace href={rutaInformeCultivo(cultivo.id)}>Ver el informe de cierre</BotonEnlace>{" "}
           <span className="meta">
-            {cultivo.cierre_motivo ? `Cerrado: ${motivoCorto(cultivo.cierre_motivo, cultivo.tipo)}. ` : ""}Ficha, cosechas, clima
-            por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
+            {cultivo.cierre_motivo ? `Cerrado: ${motivoCorto(cultivo.cierre_motivo, cultivo.tipo)}. ` : ""}
+            {seCosecha(cultivo.tipo) ? "Ficha, cosechas, clima" : "Ficha, clima"} por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
           </span>{" "}
           <Link href={rutaRecetaDeCultivo(cultivo.id)} data-crear-receta>
             Crear receta de este cultivo
@@ -163,10 +167,12 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
                 new Date(cultivo.inicio * 1000),
               )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
         </Dato>
-        <Dato termino="Cosechado">
-          {textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
-        </Dato>
-        {aplicaModulo(cultivo.tipo, "eficiencia") ? (
+        {seCosecha(cultivo.tipo) ? (
+          <Dato termino="Cosechado">
+            {textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
+          </Dato>
+        ) : null}
+        {!seCosecha(cultivo.tipo) ? null : aplicaModulo(cultivo.tipo, "eficiencia") ? (
           <Dato
             termino={
               <>
@@ -229,6 +235,8 @@ export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
   // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él y sus hermanos.
   const linaje = { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) };
   const conGasto = gastoInsumos.lineas.length > 0 || hayCoste(coste);
+  // Una planta de colección en curso se puede dividir: sale otra, enlazada aquí (panel `?panel=dividir`).
+  const divisible = ctx.enCurso && tieneHechos(cultivo.tipo);
   const tituloCoste = conGasto ? "Insumos y coste" : "Notas";
   const resumenCoste = [
     coste.total !== null ? textoCosteTotal(coste) : null,
@@ -289,7 +297,7 @@ export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
                         </span>
                       ) : null}
                     </Dato>
-                    <Dato termino="Coste por kilo" data-coste-kilo={coste.por_kg ?? ""}>{textoCostePorKilo(coste)}</Dato>
+                    {seCosecha(cultivo.tipo) ? <Dato termino="Coste por kilo" data-coste-kilo={coste.por_kg ?? ""}>{textoCostePorKilo(coste)}</Dato> : null}
                   </>
                 ) : null}
               </ListaDatos>
@@ -336,6 +344,11 @@ export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
             >
               Empezar uno que salga de este
             </BotonEnlace>
+            {divisible ? (
+              <EnlacePanel ruta={ctx.ruta} parametros={ctx.parametros} panel="dividir" variante="secundario" tamano="pequeno">
+                Dividir la planta
+              </EnlacePanel>
+            ) : null}
             {linaje.hermanos.length > 0 ? (
               <BotonEnlace
                 href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
@@ -421,6 +434,39 @@ export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
         </p>
       ) : null}
     </Seccion>
+  );
+}
+
+/** El id del panel derecho de «Dividir la planta». */
+export const PANEL_DIVIDIR = "dividir";
+
+/**
+ * «Dividir la planta» (`?panel=dividir`): el nombre de la que sale, su caja (las que tienen una
+ * plaza libre) y la fecha. Solo en una planta de colección en curso (src/lib/hechos-planta.ts).
+ */
+export function PanelDividir({ ctx, panel }: { ctx: ContextoCultivo; panel: string | null }) {
+  const { cultivo, ruta, parametros, zona, ahora_s, enCurso } = ctx;
+  if (panel !== PANEL_DIVIDIR || !enCurso || !tieneHechos(cultivo.tipo)) return null;
+  const cajas = listarEstaciones().map((e) => ({
+    id: e.id,
+    nombre: e.nombre,
+    llena: cultivosEnCurso(e.id).length >= e.plazas,
+  }));
+  return (
+    <PanelDerecho id={PANEL_DIVIDIR} titulo="Dividir la planta" subtitulo={cultivo.nombre} ruta={ruta} parametros={parametros}>
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Crea otra planta con la misma especie y el mismo sustrato, que sale de esta por división: queda enlazada en
+        «Origen y linaje» de las dos, y en el diario de esta se apunta la división. La nueva empieza sin receta.
+      </p>
+      <FormularioDivision
+        cultivoId={cultivo.id}
+        nombre={`${cultivo.nombre}, división`}
+        cajas={cajas}
+        cajaActual={cultivo.estacion_id}
+        hoy={fechaFormulario(ahora_s, zona)}
+        inicio={fechaFormulario(cultivo.inicio, zona)}
+      />
+    </PanelDerecho>
   );
 }
 

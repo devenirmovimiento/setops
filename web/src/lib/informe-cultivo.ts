@@ -11,6 +11,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { consumoDeCultivo, leerPrecioKwh } from "./actividad-datos";
 import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
 import { textoMedida } from "./cosecha";
+import { HECHOS_PLANTA, hechoDeEtiquetas, tieneHechos } from "./hechos-planta";
 import { mediasDiarias, type MediaDiaria } from "./comparar";
 import {
   cultivoConTotales,
@@ -32,7 +33,7 @@ import { costeDeCultivo, type CosteDeCultivo } from "./inventario";
 import { partirTextoFase } from "./nombre-fase";
 import type { ConsumoCultivo } from "./actividad";
 import { formatoFecha } from "@/lib/fechas";
-import { vocabulario } from "./tipo-cultivo";
+import { seCosecha, vocabulario } from "./tipo-cultivo";
 
 /** Fotos que entran en el informe, como mucho. */
 export const FOTOS_EN_INFORME = 8;
@@ -41,8 +42,10 @@ export const NOTAS_EN_INFORME = 8;
 
 export interface EntradaCronologia {
   ts: number;
-  tipo: "inicio" | "fase" | "traslado" | "cosecha" | "incidencia" | "cierre";
+  tipo: "inicio" | "fase" | "traslado" | "cosecha" | "incidencia" | "hecho" | "cierre";
   texto: string;
+  /** En un `hecho` de una planta de colección (src/lib/hechos-planta.ts), cuál: «Floración», «Poda»… */
+  hecho?: string;
 }
 
 export interface InformeCultivo {
@@ -135,7 +138,11 @@ export function informeCultivo(
   ];
   for (const a of conEtiquetas) {
     if (a.tipo === "fase") cronologia.push({ ts: a.ts, tipo: "fase", texto: `Pasa a «${partirTextoFase(a.texto, "otra fase").nombre}»` });
-    if (a.tipo === "cosecha") {
+    // Lo que le pasa a una planta de colección: sus floraciones, trasplantes, podas y divisiones.
+    const hecho = a.tipo === "nota" && tieneHechos(cultivo.tipo) ? hechoDeEtiquetas(a.etiquetas) : null;
+    if (hecho) cronologia.push({ ts: a.ts, tipo: "hecho", texto: a.texto, hecho: HECHOS_PLANTA[hecho].nombre });
+    // Las cosechas, solo en lo que se cosecha.
+    if (a.tipo === "cosecha" && seCosecha(cultivo.tipo)) {
       const medida = textoMedida(a, (g) => `${g.toLocaleString("es-ES")} g`);
       cronologia.push({
         ts: a.ts,
@@ -149,7 +156,7 @@ export function informeCultivo(
     cronologia.push({ ts: e.desde, tipo: "traslado", texto: `Se traslada a ${e.estacion_nombre}` });
   }
   if (cultivo.fin !== null) cronologia.push({ ts: cultivo.fin, tipo: "cierre", texto: "Se cierra" });
-  const orden = { inicio: 0, traslado: 1, fase: 2, cosecha: 3, incidencia: 4, cierre: 5 } as const;
+  const orden = { inicio: 0, traslado: 1, fase: 2, cosecha: 3, hecho: 3, incidencia: 4, cierre: 5 } as const;
   cronologia.sort((a, b) => a.ts - b.ts || orden[a.tipo] - orden[b.tipo]);
 
   // La energía y el agua estimadas: solo si hay algo (sin actividad guardada, no se dice nada).

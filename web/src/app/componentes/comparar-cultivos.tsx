@@ -35,7 +35,7 @@ import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeY, EjeX, LineaBase, Leyenda, MuestraColor, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { nombreOleada } from "./rendimiento-cultivo";
-import { TIPO_POR_DEFECTO, aplicaModulo, aplicaModuloAAlguno, mayuscula, nombreTipo, vocabulario, vocabularioComun } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, aplicaModulo, aplicaModuloAAlguno, mayuscula, nombreTipo, seCosecha, vocabulario, vocabularioComun } from "@/lib/tipo-cultivo";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
@@ -73,13 +73,18 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
   // Las palabras de su tipo si todos son del mismo; mezclados, las comunes (src/lib/tipo-cultivo.ts).
   const tipos = cultivos.map((c) => c.cultivo.tipo ?? TIPO_POR_DEFECTO);
   const voc = vocabularioComun(tipos);
+  // Las filas de la cosecha, solo si alguno se cosecha; al que no (una planta de colección), no le aplican.
+  const conCosecha = aplicaModuloAAlguno(tipos, "cosecha");
+  const cosecha = (celda: (c: CultivoComparado) => ReactNode) => (c: CultivoComparado) =>
+    seCosecha(c.cultivo.tipo ?? TIPO_POR_DEFECTO) ? celda(c) : "no aplica";
   return (
     <>
       <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table>
           <caption>
-            Cultivos lado a lado: rendimiento, {voc.tanda.plural} (gramos y día de cultivo de su primera cosecha), coste, duración y
-            clima de todo el cultivo (media y, entre paréntesis, mínimo y máximo).
+            {conCosecha
+              ? `Cultivos lado a lado: rendimiento, ${voc.tanda.plural} (gramos y día de cultivo de su primera cosecha), coste, duración y clima de todo el cultivo (media y, entre paréntesis, mínimo y máximo).`
+              : "Cultivos lado a lado: coste, duración y clima de todo el cultivo (media y, entre paréntesis, mínimo y máximo)."}
           </caption>
           <thead>
             <tr>
@@ -107,11 +112,11 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             )}
             {fila("Lote de origen", (c) => c.linaje.lote?.nombre ?? SIN_DATO)}
             {fila("Duración", (c) => `${dias(c.duracion_dias)}${c.cultivo.fin === null ? " (en curso)" : ""}`)}
-            {fila("Hasta la primera cosecha", (c) =>
-              c.primera_cosecha_dias === null ? "sin cosechas" : dias(c.primera_cosecha_dias),
-            )}
-            {fila("Cosechado", (c) => textoTotales(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad))}
-            {fila("Por día de cultivo", (c) => textoReparto(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad, Math.max(1, c.duracion_dias)) ?? SIN_DATO)}
+            {conCosecha ? fila("Hasta la primera cosecha", cosecha((c) => (c.primera_cosecha_dias === null ? "sin cosechas" : dias(c.primera_cosecha_dias)))) : null}
+            {conCosecha ? fila("Cosechado", cosecha((c) => textoTotales(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad))) : null}
+            {conCosecha
+              ? fila("Por día de cultivo", cosecha((c) => textoReparto(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad, Math.max(1, c.duracion_dias)) ?? SIN_DATO))
+              : null}
             {tipos.some((t) => vocabulario(t).ejemplar)
               ? fila("Por planta o bandeja", (c) => {
                   const { ejemplar } = vocabulario(c.cultivo.tipo ?? TIPO_POR_DEFECTO);
@@ -119,7 +124,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
                   return ejemplar && reparto ? `${reparto} por ${ejemplar.singular}` : SIN_DATO;
                 })
               : null}
-            {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
+            {conCosecha ? fila("Cosechas", cosecha((c) => String(c.cultivo.cosechas))) : null}
             {/* Solo si alguno es de setas; al que no lo es, no le aplica. */}
             {aplicaModuloAAlguno(tipos, "eficiencia")
               ? fila("Eficiencia biológica", (c) =>
@@ -136,7 +141,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
                 ))}
               </tr>
             ))}
-            {fila(`Días entre ${voc.tanda.plural}`, (c) => textoEntreOleadas(c.dias_entre_oleadas))}
+            {conCosecha ? fila(`Días entre ${voc.tanda.plural}`, cosecha((c) => textoEntreOleadas(c.dias_entre_oleadas))) : null}
             {fila("Coste", (c) => (
               <span data-coste={c.coste.total ?? ""}>
                 {textoCosteTotal(c.coste)}
@@ -150,7 +155,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
                 ) : null}
               </span>
             ))}
-            {fila("Coste por kilo", (c) => <span data-coste-kilo={c.coste.por_kg ?? ""}>{textoCostePorKilo(c.coste)}</span>)}
+            {conCosecha ? fila("Coste por kilo", cosecha((c) => <span data-coste-kilo={c.coste.por_kg ?? ""}>{textoCostePorKilo(c.coste)}</span>)) : null}
             {fila("Incidencias", (c) => String(c.incidencias))}
             {fila("Humedad", (c) => <MedidaResumen e={c.clima.humedad} decimales={1} unidad="%" />)}
             {fila("Humedad en consigna", (c) => <EnConsignaResumen e={c.clima.humedad} recortado={c.clima.recortado} />)}

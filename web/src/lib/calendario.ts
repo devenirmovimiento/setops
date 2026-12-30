@@ -29,7 +29,7 @@ import { instanteLocal, partesLocales } from "./zona-horaria";
 import { leerFiltroZona, valorFiltroZona, type Zona } from "./zonas";
 import { formatoFecha } from "./fechas";
 import { textoMedida, type MedidaCosecha } from "./cosecha";
-import { deTermino, nombreTanda, vocabulario, type TipoCultivo } from "./tipo-cultivo";
+import { deTermino, nombreTanda, seCosecha, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export type TipoCalendario = "fase" | "tarea" | "cosecha" | "mantenimiento" | "cultivo";
 
@@ -403,7 +403,8 @@ function cosechas(
   const eventos: EventoCalendario[] = [];
   for (const f of filas) {
     const c = cultivos.get(Number(f.cultivo_id));
-    if (!c) continue;
+    // Las de un cultivo que ya no se cosecha (pasó a ser de colección) se quedan en su diario.
+    if (!c || !seCosecha(c.tipo)) continue;
     const dia = inicioDelDia(Number(f.ts), zona);
     const medida = textoMedida(f, gramosTexto);
     const cuanto = medida ? `, ${medida}` : "";

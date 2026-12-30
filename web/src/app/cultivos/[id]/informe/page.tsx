@@ -27,7 +27,7 @@ import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
 import { InsigniaCultivo, dias, porcentaje } from "../../../componentes/lista-cultivos";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
 import { seEnsenaElTipo } from "../../../componentes/chip-tipo";
-import { aplicaModulo, mayuscula, nombreTipo, vocabulario } from "@/lib/tipo-cultivo";
+import { aplicaModulo, mayuscula, nombreTipo, seCosecha, vocabulario } from "@/lib/tipo-cultivo";
 import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
@@ -51,6 +51,7 @@ const TIPO_CRONOLOGIA: Record<EntradaCronologia["tipo"], string> = {
   fase: "Fase",
   traslado: "Traslado",
   cosecha: "Cosecha",
+  hecho: "Hecho",
   incidencia: "Incidencia",
   cierre: "Cierre",
 };
@@ -73,6 +74,8 @@ export default async function InformeCultivo({ params }: Props) {
   if (!informe) notFound();
   const { cultivo, rendimiento: r, clima } = informe;
   const voc = vocabulario(cultivo.tipo);
+  // Una planta de colección no se cosecha: su informe no lleva el bloque de cosechas ni el coste por kilo.
+  const conCosecha = seCosecha(cultivo.tipo);
   const fecha = formatoFecha("fecha", zona);
   const fechaHora = formatoFecha("fechaHora", zona);
   const dia = (t: number) => fecha.format(new Date(t * 1000));
@@ -86,7 +89,7 @@ export default async function InformeCultivo({ params }: Props) {
     <>
       <article className="informe-cultivo hoja-impresion" data-informe={cultivo.id} data-cerrado={informe.cerrado}>
         <header className="cabecera-informe">
-          <p className="meta">{informe.cerrado ? "Informe de cierre" : "Informe provisional"}</p>
+          <p className="meta">{informe.cerrado ? "Informe de cierre" : conCosecha ? "Informe provisional" : "Informe hasta hoy"}</p>
           <CabeceraTarjeta nivel={1} titulo={cultivo.nombre} junto={<InsigniaCultivo enCurso={!informe.cerrado} />} />
           {informe.portada ? (
             // La foto de portada del cultivo (la elegida en su pestaña Fotos o la más reciente).
@@ -107,7 +110,7 @@ export default async function InformeCultivo({ params }: Props) {
           ) : null}
           {informe.cerrado ? null : (
             <Aviso tono="aviso" como="p" data-provisional>
-              El cultivo sigue en curso: el informe llega hasta hoy. Al cerrarlo (en sus{" "}
+              {conCosecha ? "El cultivo sigue en curso: el informe llega hasta hoy." : "Una planta de colección no tiene final: el informe llega hasta hoy."} Al cerrarlo (en sus{" "}
               <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#cerrar`}>Ajustes</Link>) se pide el
               motivo y la valoración.
             </Aviso>
@@ -154,6 +157,7 @@ export default async function InformeCultivo({ params }: Props) {
           {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
         </Bloque>
 
+        {conCosecha ? (
         <Bloque clave="cosechas" titulo="Cosechas" className="bloque-informe" data-informe-bloque="cosechas">
           <ListaDatos className="datos-informe cifras-informe">
             <Dato termino="Cosechado" data-informe-total>
@@ -172,6 +176,7 @@ export default async function InformeCultivo({ params }: Props) {
             </div>
           )}
         </Bloque>
+        ) : null}
 
         <Bloque clave="clima" titulo="Clima por fase" className="bloque-informe" data-informe-bloque="clima">
           {!conClima ? (
@@ -250,7 +255,7 @@ export default async function InformeCultivo({ params }: Props) {
             {informe.cronologia.map((c, n) => (
               <li key={n} data-tipo={c.tipo}>
                 <time dateTime={new Date(c.ts * 1000).toISOString()}>{dia(c.ts)}</time>{" "}
-                <span className="tipo-cronologia">{TIPO_CRONOLOGIA[c.tipo]}</span> {c.texto}
+                <span className="tipo-cronologia">{c.hecho ?? TIPO_CRONOLOGIA[c.tipo]}</span> {c.texto}
               </li>
             ))}
           </ol>
@@ -352,7 +357,7 @@ export default async function InformeCultivo({ params }: Props) {
               {hayCoste(informe.coste) ? (
                 <>
                   <Dato termino="Coste" data-informe-coste>{textoCosteTotal(informe.coste)}</Dato>
-                  <Dato termino="Coste por kilo" data-informe-coste-kilo={informe.coste.por_kg ?? ""}>{textoCostePorKilo(informe.coste)}</Dato>
+                  {conCosecha ? <Dato termino="Coste por kilo" data-informe-coste-kilo={informe.coste.por_kg ?? ""}>{textoCostePorKilo(informe.coste)}</Dato> : null}
                 </>
               ) : null}
             </ListaDatos>
@@ -382,7 +387,7 @@ export default async function InformeCultivo({ params }: Props) {
             {informe.cerrado ? null : (
               <>
                 {" "}
-                · <Chip tono="aviso">provisional</Chip>
+                · <Chip tono="aviso">{conCosecha ? "provisional" : "hasta hoy"}</Chip>
               </>
             )}
           </p>

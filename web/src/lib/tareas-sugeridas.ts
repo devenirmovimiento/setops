@@ -1,6 +1,6 @@
 // Tareas que suelen hacerse en cada clase de fase, con las palabras de cada tipo de cultivo
 // (src/lib/tipo-cultivo.ts): en una seta se abre la bolsa y se miran los primordios; en una
-// planta, se riega y se miran las plagas. Las llevan las recetas predefinidas de setas
+// planta, se riega y se miran las plagas; en una de colección, se abona, se tutora la vara y se le da reposo. Las llevan las recetas predefinidas de setas
 // (src/lib/recetas.ts), se proponen al escribir una receta para una especie (/recetas) y son
 // el ejemplo de sus campos vacíos. Son un punto de partida: se cambian en la receta. Solo datos.
 
@@ -42,6 +42,14 @@ const SUGERIDAS: Record<TipoCultivo, Partial<Record<ClaseFase, PlantillaTarea[]>
     produccion: [tarea("Sacar los plantones enraizados", 0)],
     reposo: [tarea("Preparar los alvéolos para la tanda siguiente", 0)],
     final: [tarea("Lavar los alvéolos y cerrar el cultivo", 0)],
+  },
+  // Plantas de colección: sin cosecha ni final; se mantienen y se vigilan.
+  coleccion: {
+    arranque: [tarea("Revisar si se ha adaptado: hojas tersas y raíz nueva", 3, 7)],
+    crecimiento: [tarea("Revisar el riego y el estado de las raíces", 1, 7), tarea("Revisar si hay plagas", 7, 14), tarea("Abonar", 14, 14)],
+    produccion: [tarea("Tutorar la vara floral", 0), tarea("Retirar las flores marchitas", 7, 7)],
+    reposo: [tarea("Regar menos y dejar de abonar", 0), tarea("Revisar si rebrota", 14, 14)],
+    final: [tarea("Limpiar la maceta y cerrar el cultivo", 0)],
   },
 };
 

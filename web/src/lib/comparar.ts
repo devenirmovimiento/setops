@@ -14,6 +14,7 @@ import { textoOrigen } from "./etiquetas";
 import { ascendencia, linajes, type Linaje } from "./genealogia";
 import { inicioHora } from "./historico";
 import { formatoFecha } from "@/lib/fechas";
+import { seCosecha } from "./tipo-cultivo";
 
 export const MINIMO_COMPARAR = 2;
 export const MAXIMO_COMPARAR = 4;
@@ -224,7 +225,7 @@ export function compararCultivos(
       return {
         cultivo,
         duracion_dias: diasTranscurridos(cultivo.inicio, hasta, zona),
-        primera_cosecha_dias: diasHastaPrimeraCosecha(cultivo, zona, db),
+        primera_cosecha_dias: seCosecha(cultivo.tipo) ? diasHastaPrimeraCosecha(cultivo, zona, db) : null,
         clima: estadisticasCultivo(cultivo, cultivo.inicio, hasta, db),
         // La hora en la que cae el cierre cuenta entera, como en las estadísticas.
         medias: mediasDiarias(cultivo, hasta, zona, db),

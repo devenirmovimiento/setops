@@ -412,7 +412,7 @@ lista de estaciones y, dentro de cada una, primero el que manda. Vacío sin cult
 
 | Campo | Qué es |
 |---|---|
-| `tipo` | Tipo de cultivo: `seta`, `planta`, `brotes` o `propagacion`. Los cultivos anteriores a que hubiera tipos son `seta`. |
+| `tipo` | Tipo de cultivo: `seta`, `planta`, `brotes`, `propagacion` o `coleccion` (plantas que se mantienen años y no se cosechan: sus campos de cosecha van siempre a cero). Los cultivos anteriores a que hubiera tipos son `seta`. |
 | `dia` | Día del cultivo, contando desde 0 el día que empezó, en la zona de la web (`zona`). |
 | `cosechado_g` | Suma de las cosechas pesadas, en gramos. |
 | `cosechado_por_unidad` | Lo cosechado que se contó en vez de (o además de) pesarse, una entrada por unidad: `[{ "unidad": "manojos", "cantidad": 3 }]`. `unidad` es `unidades`, `manojos` o `bandejas`; no se suman entre sí ni con los gramos. `[]` si no se contó nada. |
