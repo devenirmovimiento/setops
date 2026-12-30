@@ -27,6 +27,7 @@ export const REGLAS_CALLABLES = {
   humedad: "Humedad fuera de consigna",
   temperatura: "Temperatura fuera de consigna",
   co2: "CO₂ por encima del máximo",
+  limite_cerca: "Se acerca al límite crítico de un cultivo",
   tiempo_maximo: "Actuador en tiempo máximo una y otra vez",
   reinicios_repetidos: "Reinicios repetidos",
   sensor_congelado: "Sensor congelado",

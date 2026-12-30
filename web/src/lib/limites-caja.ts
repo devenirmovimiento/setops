@@ -166,23 +166,29 @@ export function medidasConLimite(control: {
   };
 }
 
+/**
+ * Desde cuándo (segundos Unix) valen las lecturas de una caja para juzgar a esos cultivos: ni antes de
+ * la última pausa o fuera de servicio, ni antes de que llegaran a la caja o entraran en su fase.
+ */
+export function lecturasValenDesde(estacionId: number, cultivos: readonly { id: number }[], ahora_s: number, db: DatabaseSync = dbCompartida()): number {
+  const { t: corte } = db
+    .prepare("SELECT COALESCE(MAX(ts), 0) AS t FROM eventos WHERE estacion_id = ? AND tipo IN ('pausa', 'pausa_fin', 'fuera_de_servicio', 'en_servicio') AND ts <= ?")
+    .get(estacionId, ahora_s) as { t: number };
+  return Math.max(corte, enSuFaseDesde(cultivos, ahora_s, db));
+}
+
 /** Un hueco mayor que este entre dos lecturas guardadas corta la cuenta: no se sabe qué pasó. */
 const HUECO_MAXIMO_S = 10 * 60;
 
 /**
  * Desde cuándo (segundos Unix) lleva la caja pasada de ese límite según las lecturas guardadas, como
  * mucho `atras_s` hacia atrás; `ahora_s` si no se sabe. Es para que reiniciar la web no empiece de
- * cero una espera de horas o de días. No pasa de la última pausa o fuera de servicio, ni de cuando
- * los cultivos llegaron a la caja o entraron en su fase.
+ * cero una espera de horas o de días. No pasa de `lecturasValenDesde`.
  */
 export function fueraDesdeSegunLecturas(estacionId: number, l: CriticoDeCaja, ahora_s: number, atras_s: number, db: DatabaseSync = dbCompartida()): number {
-  const { t: corte } = db
-    .prepare("SELECT COALESCE(MAX(ts), 0) AS t FROM eventos WHERE estacion_id = ? AND tipo IN ('pausa', 'pausa_fin', 'fuera_de_servicio', 'en_servicio') AND ts <= ?")
-    .get(estacionId, ahora_s) as { t: number };
-  const llegada = enSuFaseDesde(l.cultivos, ahora_s, db);
   const lecturas = db
     .prepare("SELECT ts, temperatura_c, humedad_pct, co2_ppm FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts DESC")
-    .iterate(estacionId, Math.max(ahora_s - atras_s, corte, llegada), ahora_s) as Iterable<{
+    .iterate(estacionId, Math.max(ahora_s - atras_s, lecturasValenDesde(estacionId, l.cultivos, ahora_s, db)), ahora_s) as Iterable<{
     ts: number;
     temperatura_c: number | null;
     humedad_pct: number | null;

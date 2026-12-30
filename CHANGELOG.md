@@ -18,6 +18,16 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   lado a lado. Lo que falta sale como «Sin datos», nunca como bien, y si ya solo quedan los resúmenes por hora se dice
   que es aproximado. Además, al volver a ver una caja tras más de 30 minutos sin lecturas, la web anota en su registro
   cuánto duró el corte, lo que recuperó del historial de la placa y el valor peor.
+
+## Web 0.41.0 — 2026-12-30
+
+- (web) **Un aviso antes de llegar al límite crítico, no cuando ya se ha pasado.** Si la temperatura o la humedad llevan una
+  hora yéndose hacia el límite crítico de un cultivo de la caja y a ese ritmo lo pasan en menos de 90 minutos, la web lo
+  dice con el tiempo estimado: «Temperatura 27,8 °C y subiendo 1,5 °C por hora; a este ritmo llega al límite crítico de
+  «Orquídea 1» (30 °C en la fase «Crecimiento») en unos 1 h 25 min». Es un aviso, no una alerta grave. No salta por un
+  pico, por el vaivén de los actuadores, por lo que la caja hace a propósito para llegar a su consigna, ni si ya frena y
+  se quedaría antes del límite. Si acaba pasándolo, la alerta grave la sustituye. El plazo se cambia, o se apaga, con
+  `SETOPS_ALERTA_ANTICIPADO_MIN`, y se puede callar en una caja. Solo avisa: no enciende ni apaga nada.
 - (web) **Compañeros de caja: qué especies conviven y con qué consignas.** La web cruza los rangos de todos los cultivos
   de una caja, cada uno en su fase en curso: temperatura (también la de noche), humedad, VPD y CO₂. Al empezar un cultivo
   o trasladarlo dice «Conviven», «Conviven forzando…» (coinciden los límites críticos, no los ideales) o «No conviven»,
@@ -48,20 +58,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   3 de 7» con las consignas de hoy y las del final, y se puede saltar al final o parar; el calendario marca sus días y
   hay un evento por paso. Con la web parada la caja sigue regulando, segura, con el último paso que recibió. No toca el
   firmware. Migración 74, que se aplica sola.
-- (firmware 0.47.0 y web) **Regular la humedad por VPD, no solo por humedad relativa.** Modo opcional de la humedad
-  (`humedad.modo: "vpd"` con `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`): la placa traduce en cada ciclo el VPD
-  pedido a una humedad relativa con la temperatura del SHT45 y regula con ella y con la banda de siempre. Con 0,8 kPa,
-  un 61 % a 18 °C, un 70 % a 22 °C y un 78 % a 27 °C. Es solo otra forma de decir la humedad objetivo: se recorta a los
-  rangos de siempre (nunca más del 98 %) y a la banda muerta bajo la humedad máxima, va suavizada (5 minutos) para que
-  un salto de temperatura no haga conmutar la niebla, y no cambia ningún tiempo máximo, pausa ni salvaguarda; sin SHT45
-  la niebla se apaga. `GET /api/estado` dice en `humedad_objetivo` con qué humedad regula y por qué. Vale por separado
-  de noche. De fábrica, humedad relativa. Al volver a un firmware anterior la caja regula con la humedad relativa que
-  tenía guardada. En la web, la casilla «Regular por VPD» sale en Consignas y en los perfiles solo si la caja lo sabe
-  hacer; a una caja que no, un perfil por VPD le pone su humedad y la web lo dice. El campo avisa de que por debajo de
-  0,3 kPa el VPD no es fiable y enseña a qué humedad equivale; es el VPD del aire, no el de la hoja. La franja, las
-  alertas de consigna, el tiempo en consigna y el histórico usan la humedad con la que la caja regula de verdad. El
-  simulador hace lo mismo (`--sin-humedad-vpd` imita un firmware anterior). La base se actualiza sola al arrancar.
-  Tamaño: 1452640 bytes de 1966080 (73,9 %).
 - (web) **Fases por época del año: reposo invernal y ciclos que se repiten.** Una receta puede pasar de fase al llegar
   un día y un mes («el 1 de noviembre»), en la hora de la instalación, y con un bucle se repite cada año sin límite. Una
   fase puede marcarse «fuera de la caja»: el cultivo sigue en curso y la web dice hasta cuándo («en reposo, fuera de la
@@ -122,6 +118,23 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   entre cultivos por día de cultivo. Una regla puede crear una tarea cuando el peso baja de un valor, para saber si toca
   regar o hidratar; ninguna regla enciende nada. Las medidas borradas van a la papelera, salen en `anotaciones.csv` y se
   leen en `GET /api/v1/cultivos/<id>/medidas`. La base se actualiza sola al arrancar.
+
+## Firmware 0.47.0 — 2026-12-30
+
+- (firmware 0.47.0 y web) **Regular la humedad por VPD, no solo por humedad relativa.** Modo opcional de la humedad
+  (`humedad.modo: "vpd"` con `humedad.vpd_objetivo_kpa`, capacidad `humedad_vpd`): la placa traduce en cada ciclo el VPD
+  pedido a una humedad relativa con la temperatura del SHT45 y regula con ella y con la banda de siempre. Con 0,8 kPa,
+  un 61 % a 18 °C, un 70 % a 22 °C y un 78 % a 27 °C. Es solo otra forma de decir la humedad objetivo: se recorta a los
+  rangos de siempre (nunca más del 98 %) y a la banda muerta bajo la humedad máxima, va suavizada (5 minutos) para que
+  un salto de temperatura no haga conmutar la niebla, y no cambia ningún tiempo máximo, pausa ni salvaguarda; sin SHT45
+  la niebla se apaga. `GET /api/estado` dice en `humedad_objetivo` con qué humedad regula y por qué. Vale por separado
+  de noche. De fábrica, humedad relativa. Al volver a un firmware anterior la caja regula con la humedad relativa que
+  tenía guardada. En la web, la casilla «Regular por VPD» sale en Consignas y en los perfiles solo si la caja lo sabe
+  hacer; a una caja que no, un perfil por VPD le pone su humedad y la web lo dice. El campo avisa de que por debajo de
+  0,3 kPa el VPD no es fiable y enseña a qué humedad equivale; es el VPD del aire, no el de la hoja. La franja, las
+  alertas de consigna, el tiempo en consigna y el histórico usan la humedad con la que la caja regula de verdad. El
+  simulador hace lo mismo (`--sin-humedad-vpd` imita un firmware anterior). La base se actualiza sola al arrancar.
+  Tamaño: 1452640 bytes de 1966080 (73,9 %).
 
 ## Web 0.40.0 — 2026-12-30
 
