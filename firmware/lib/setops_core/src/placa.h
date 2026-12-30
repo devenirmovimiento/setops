@@ -226,6 +226,11 @@ struct FichaPlaca {
   // El sensor de luz (bh1750.h). Sin `bh1750.instalado` no sale: se detecta solo.
   SensorPlaca bh1750 = sensor_ausente();
   uint8_t bh1750_direccion = 0;
+  // El segundo sensor de temperatura y humedad (clima_2.h). Sin `clima_2.instalado` no sale.
+  SensorPlaca clima_2 = sensor_ausente();
+  ModeloClima clima_2_modelo = ModeloClima::Sht31;
+  SitioClima clima_2_sitio = SitioClima::Caja;
+  uint8_t clima_2_direccion = 0;
   // Las sondas de humedad del suelo (suelo.h). Sin `instalado` no salen.
   SensorPlaca suelo[MAX_SONDAS_SUELO] = {sensor_ausente(), sensor_ausente()};
   int suelo_pin[MAX_SONDAS_SUELO] = {-1, -1};

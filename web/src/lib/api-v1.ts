@@ -182,6 +182,7 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const s = estado?.sensores.sustrato;
   const d = estado?.sensores.deposito;
   const l = estado?.sensores.bh1750;
+  const c2 = estado?.sensores.clima_2;
   const r = estado?.riego;
   const c = estado?.co2;
   const b = estado?.sensores.bandeja;
@@ -234,6 +235,10 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
       : null,
     bandeja: b ? { ok: b.ok, con_agua: b.ok === false } : null,
     luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
+    // El segundo sensor de temperatura y humedad: solo informa, no regula nada.
+    clima_2: c2
+      ? { ok: c2.ok, modelo: c2.modelo, sitio: c2.sitio, temperatura_c: valoresEnVivo(estado).temperatura_2, humedad_pct: valoresEnVivo(estado).humedad_2 }
+      : null,
     ...(Object.fromEntries(IDS_SONDAS_SUELO.map((id) => [id, suelo(id)])) as Record<IdSondaSuelo, ReturnType<typeof suelo>>),
     ...(Object.fromEntries(IDS_SONDAS_AGUA.map((id) => [id, agua(id)])) as Record<IdSondaAgua, ReturnType<typeof agua>>),
   };

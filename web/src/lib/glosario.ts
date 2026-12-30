@@ -146,6 +146,18 @@ export const TERMINOS = [
     usos: [{ texto: "Diagnóstico de cada estación", href: "/estaciones" }],
   },
   {
+    clave: "segundo-sensor",
+    termino: "Segundo sensor de clima",
+    breve:
+      "Otro sensor de temperatura y humedad, opcional. Solo informa: la caja regula con el principal. Dentro de la caja sirve para ver que el principal miente; fuera, mide el aire de la habitación.",
+    explicacion:
+      "Un sensor de humedad no avisa cuando empieza a mentir: sigue dando cifras verosímiles. Por encima del 80 % se desvía con las horas (la hoja de datos del SHT45 admite hasta +3 % tras 60 h seguidas): lee de más, y la caja cree que hay más humedad de la que hay. Con dos sensores juntos eso se ve. La web avisa si se separan más de lo que admite la exactitud de los dos modelos sumada (SHT45 ±2, SHT31 ±2,5 y BME280 ±3 puntos de humedad; con los dos por encima del 80 % se suman los 3 puntos de ese desvío) durante casi toda la última media hora y siempre hacia el mismo lado: un momento de diferencia al nebulizar no cuenta. En temperatura, la exactitud de los dos (0,2, 0,3 y 1 °C) más medio grado por no estar en el mismo punto. El aviso dice que no coinciden, no cuál de los dos miente: eso lo dice la prueba de la sal, que conviene hacer cada seis meses también en las cajas con un solo sensor («Mantenimiento»).",
+    usos: [
+      { texto: "Panel de cada estación, «Ahora» e «Histórico»", href: "/estaciones" },
+      { texto: "Placa y composición, «Modelo de los sensores»", href: "/placas" },
+    ],
+  },
+  {
     clave: "tiempo-maximo",
     termino: "Tiempo máximo",
     breve:

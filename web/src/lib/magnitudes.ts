@@ -1,5 +1,5 @@
 // El registro de magnitudes: todo lo que la web mide o calcula de una caja (humedad,
-// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz, suelo, pH y EC del agua, luz diaria), una entrada cada una. De aquí
+// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz, suelo, pH y EC del agua, luz diaria, lo del segundo sensor de clima), una entrada cada una. De aquí
 // salen las listas del histórico, las gráficas, las tarjetas, las reglas, las alertas de
 // consigna, los CSV, las métricas de Prometheus, /api/v1 y las entidades de Home Assistant: no
 // se vuelven a escribir a mano en esos módulos (tests/magnitudes.test.ts). Cómo se añade una:
@@ -11,14 +11,14 @@
 //
 // Sin React, sin Node y sin base de datos: vale en el servidor y en el navegador.
 
-import { aguaMedida, humedadSueloMedida, luzMedida, temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
+import { aguaMedida, humedad2Medida, humedadSueloMedida, luzMedida, temperatura2Medida, temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
 import { maximoDe } from "./api-estacion/consignas";
 import type { NombreColor } from "./paleta";
 
 /** La pieza que mide una magnitud y que una caja puede no llevar. */
 export interface SensorMagnitud {
   /** Su grupo en `sensores` de `GET /api/estado`. */
-  id: "scd40" | "sustrato" | "bh1750" | "suelo_1" | "suelo_2" | "ph" | "ec";
+  id: "scd40" | "sustrato" | "bh1750" | "suelo_1" | "suelo_2" | "ph" | "ec" | "clima_2";
   /** Cómo se dice que falta: «no lleva sensor de CO₂». */
   nombre: string;
   /**
@@ -35,6 +35,8 @@ const SONDA_SUELO_1: SensorMagnitud = { id: "suelo_1", nombre: "sonda de humedad
 const SONDA_SUELO_2: SensorMagnitud = { id: "suelo_2", nombre: "segunda sonda de humedad del suelo", capacidad: "suelo" };
 const SONDA_PH: SensorMagnitud = { id: "ph", nombre: "sonda de pH", capacidad: "ph_ec" };
 const SONDA_EC: SensorMagnitud = { id: "ec", nombre: "sonda de conductividad", capacidad: "ph_ec" };
+
+const SENSOR_CLIMA_2: SensorMagnitud = { id: "clima_2", nombre: "segundo sensor de temperatura y humedad", capacidad: "clima_2" };
 
 /** La consigna de una magnitud, por sus columnas de `lecturas`. */
 export type ConsignaMagnitud =
@@ -72,7 +74,7 @@ export interface DefinicionMagnitud {
    */
   csv: { columna: string; alFinal: boolean };
   /** Su sitio en /api/v1 (`<grupo>.<campo>` del detalle), con los decimales a que se redondea y si va en el resumen de la lista. */
-  api: { grupo: "control" | "sustrato" | "luz" | "suelo_1" | "suelo_2" | "ph" | "ec"; campo: string; decimales?: number; enResumen: boolean } | null;
+  api: { grupo: "control" | "sustrato" | "luz" | "suelo_1" | "suelo_2" | "ph" | "ec" | "clima_2"; campo: string; decimales?: number; enResumen: boolean } | null;
   prometheus: { nombre: `setops_${string}`; ayuda: string } | null;
   /** Su entidad de Home Assistant (paquete REST y MQTT); su valor sale de `api`. `enTarjeta`: va en la tarjeta de ejemplo. */
   homeAssistant: { clave: string; nombre: string; clase: string; enTarjeta: boolean } | null;
@@ -328,6 +330,46 @@ export const REGISTRO_MAGNITUDES = {
     regla: null,
     tarjeta: null,
   },
+  // Lo que mide el segundo sensor de temperatura y humedad (`sensores.clima_2`), ya con su
+  // corrección: dentro de la caja contrasta al principal; fuera, es el aire de la habitación. Solo
+  // informa: la caja regula siempre con el principal.
+  temperatura_2: {
+    titulo: "Temperatura del segundo sensor",
+    corto: "Temperatura 2",
+    unidad: "°C",
+    decimales: 1,
+    minimoRango: 4,
+    color: null,
+    columna: "temperatura_2_c",
+    consigna: { tipo: "ninguna" },
+    // El rango de trabajo del BME280, el más estrecho de los dos modelos.
+    plausible: { minimo: -40, maximo: 85 },
+    sensor: SENSOR_CLIMA_2,
+    csv: { columna: "temperatura_2_c", alFinal: true },
+    api: { grupo: "clima_2", campo: "temperatura_c", enResumen: false },
+    prometheus: { nombre: "setops_temperatura_2_c", ayuda: "Temperatura del segundo sensor de clima, en grados Celsius." },
+    homeAssistant: { clave: "temperatura_2", nombre: "temperatura del segundo sensor", clase: "temperature", enTarjeta: false },
+    regla: { nombre: "Temperatura del segundo sensor", decimales: 1, margen: 0.5 },
+    tarjeta: null,
+  },
+  humedad_2: {
+    titulo: "Humedad del segundo sensor",
+    corto: "Humedad 2",
+    unidad: "%",
+    decimales: 1,
+    minimoRango: 10,
+    color: null,
+    columna: "humedad_2_pct",
+    consigna: { tipo: "ninguna" },
+    plausible: { minimo: 0, maximo: 100 },
+    sensor: SENSOR_CLIMA_2,
+    csv: { columna: "humedad_2_pct", alFinal: true },
+    api: { grupo: "clima_2", campo: "humedad_pct", enResumen: false },
+    prometheus: { nombre: "setops_humedad_2_pct", ayuda: "Humedad relativa del segundo sensor de clima, en %." },
+    homeAssistant: { clave: "humedad_2", nombre: "humedad del segundo sensor", clase: "humidity", enTarjeta: false },
+    regla: { nombre: "Humedad del segundo sensor", decimales: 0, margen: 2 },
+    tarjeta: null,
+  },
 } as const satisfies Record<string, DefinicionMagnitud>;
 
 // ------------------------------------------------------------ claves y columnas
@@ -481,6 +523,8 @@ export function medidasDe(estado: Pick<EstadoEstacion, "control" | "sensores">):
     suelo_2: humedadSueloMedida(estado, "suelo_2"),
     ph: aguaMedida(estado, "ph"),
     ec: aguaMedida(estado, "ec"),
+    temperatura_2: temperatura2Medida(estado),
+    humedad_2: humedad2Medida(estado),
   };
 }
 

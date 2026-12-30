@@ -1926,6 +1926,49 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especie_fases ADD COLUMN horas_luz_max REAL;
     `,
   },
+  {
+    id: 76,
+    nombre: "segundo sensor de clima y contraste del sensor de humedad",
+    sql: `
+      -- Lo que mide el segundo sensor de temperatura y humedad (sensores.clima_2, capacidad clima_2
+      -- del firmware 0.48.0), ya con su corrección, y su resumen por hora. NULL: la caja no lo
+      -- lleva o no respondía. Solo informa: lo que regula sigue en temperatura_c y humedad_pct.
+      ALTER TABLE lecturas ADD COLUMN temperatura_2_c REAL;
+      ALTER TABLE lecturas ADD COLUMN humedad_2_pct REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN temperatura_2_c_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN temperatura_2_c_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN temperatura_2_c_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN temperatura_2_c_n INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE lecturas_hora ADD COLUMN humedad_2_pct_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN humedad_2_pct_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN humedad_2_pct_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN humedad_2_pct_n INTEGER NOT NULL DEFAULT 0;
+      -- Contrastar el sensor de humedad (la prueba de la sal) es un mantenimiento más, con su
+      -- recordatorio, lleve la caja segundo sensor o no. SQLite no cambia un CHECK: como en la 65,
+      -- mantenimientos se rehace con las mismas columnas (nada la referencia) y en tareas se
+      -- cambia solo la columna.
+      CREATE TABLE mantenimientos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        tipo TEXT NOT NULL CHECK (tipo IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'contraste_humedad', 'limpieza')),
+        -- Segundos Unix en que se hizo.
+        fecha INTEGER NOT NULL,
+        nota TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO mantenimientos_nueva (id, estacion_id, tipo, fecha, nota)
+        SELECT id, estacion_id, tipo, fecha, nota FROM mantenimientos;
+      DROP TABLE mantenimientos;
+      ALTER TABLE mantenimientos_nueva RENAME TO mantenimientos;
+      CREATE INDEX mantenimientos_estacion ON mantenimientos (estacion_id, tipo, fecha DESC);
+      DROP INDEX tareas_mantenimiento;
+      ALTER TABLE tareas RENAME COLUMN mantenimiento TO mantenimiento_antes;
+      ALTER TABLE tareas ADD COLUMN mantenimiento TEXT
+        CHECK (mantenimiento IS NULL OR mantenimiento IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'contraste_humedad', 'limpieza'));
+      UPDATE tareas SET mantenimiento = mantenimiento_antes WHERE mantenimiento_antes IS NOT NULL;
+      ALTER TABLE tareas DROP COLUMN mantenimiento_antes;
+      CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
+    `,
+  },
 ];
 
 /**

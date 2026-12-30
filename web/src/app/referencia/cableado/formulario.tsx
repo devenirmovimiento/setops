@@ -5,10 +5,10 @@
 
 import { MAX_SALIDAS, PINES_LIBRES } from "@/lib/api-estacion/composicion";
 import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida, nombreSondaSuelo } from "@/lib/api-estacion/tipos";
-import { MODELOS_CLIMA, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
+import { MODELOS_CLIMA, MODELOS_CLIMA_2, NOMBRES_SITIO_CLIMA, SITIOS_CLIMA, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1 } from "@/lib/api-estacion/suelo";
 import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib/componentes/catalogo";
-import { CAMPO_MODELO_CLIMA, CAMPO_MODELO_CO2, CAMPO_SCD40, MODELOS_CO2_CONFIGURADOR, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
+import { CAMPO_CLIMA_2, CAMPO_MODELO_CLIMA, CAMPO_SITIO_CLIMA_2, CAMPO_MODELO_CO2, CAMPO_SCD40, MODELOS_CO2_CONFIGURADOR, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
 import { conScd40, pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
@@ -188,6 +188,33 @@ export function FormularioConfigurador({
             </select>
           </Campo>
         </div>
+        <div className="campos">
+          <Campo etiqueta="Segundo sensor de temperatura y humedad" error={errorDe(CAMPO_CLIMA_2)[0]?.mensaje}>
+            <select id={`cfg-${CAMPO_CLIMA_2}`} name={CAMPO_CLIMA_2} defaultValue={c.clima2?.modelo ?? ""}>
+              <option value="">No lo lleva</option>
+              {MODELOS_CLIMA_2.map((m) => (
+                <option key={m} value={m}>
+                  {nombreModelo(m, "sht45")}
+                  {m === "sht31" ? " (ADDR a 3V3, 0x45)" : ""}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo etiqueta="Dónde está">
+            <select id={`cfg-${CAMPO_SITIO_CLIMA_2}`} name={CAMPO_SITIO_CLIMA_2} defaultValue={c.clima2?.sitio ?? "caja"}>
+              {SITIOS_CLIMA.map((s) => (
+                <option key={s} value={s}>
+                  {NOMBRES_SITIO_CLIMA[s]}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+        <p className="ayuda">
+          El segundo sensor es opcional y solo informa: va en el mismo bus, en paralelo con el principal, y sirve para
+          ver que este miente. Pide el firmware 0.48.0 o posterior. No puede ser del mismo modelo que el principal si
+          los dos son SHT31 o los dos BME280: compartirían dirección.
+        </p>
         <p className="ayuda">
           El de temperatura y humedad va siempre, en el bus I²C. El SHT45 es el recomendado; el SHT31 y el BME280 piden el
           firmware 0.38.0 o posterior, y el BME280 no se recomienda para setas. El de CO₂, salvo en una caja que no lo

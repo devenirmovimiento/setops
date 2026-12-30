@@ -93,6 +93,9 @@ setops::DiagnosticoBus bus;
 // Sensor de luz opcional (bh1750.h): solo informa.
 setops::SensorBh1750 bh1750;
 
+// Segundo sensor de temperatura y humedad (clima_2.h): solo informa.
+setops::SensorClima2 segundo_clima;
+
 // Sondas opcionales de pH y de conductividad del agua (agua.h): solo informan.
 const setops::ProtocoloEzo protocolo_agua;
 setops::SondaAgua sondas_agua[setops::SONDAS_AGUA] = {
@@ -526,10 +529,26 @@ void atender_bh1750(uint32_t ahora_ms, uint32_t ahora_s) {
   }
 }
 
+// El segundo de temperatura y humedad mide cuando le toca. Sus fallos van solo a su seguimiento:
+// no pasan por fallo_de_bus() ni por bus.responde(), así que ni hace liberar el bus ni tapa un
+// fallo de los sensores del lazo. Con el bus diagnosticado como mal no se toca.
+void atender_clima_2(uint32_t ahora_ms, uint32_t ahora_s) {
+  if (!segundo_clima.instalado()) return;
+  const bool estaba_bien = segundo_clima.seguimiento().ok(ahora_s);
+  if (!segundo_clima.atender(bus_clima, !bus.hay_fallo(), ahora_ms, ahora_s)) return;
+  const bool esta_bien = segundo_clima.seguimiento().ok(ahora_s);
+  if (estaba_bien == esta_bien) return;
+  Serial.printf("[sensores] Segundo sensor de clima (%s): %s\n",
+                setops::nombre_modelo_clima(segundo_clima.modelo()),
+                esta_bien ? "da lecturas" : "ha dejado de dar lecturas");
+}
+
 }  // namespace
 
-void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40, setops::ModeloClima modelo) {
+void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40, setops::ModeloClima modelo,
+             const setops::SegundoClima& segundo) {
   clima = setops::LectorClima(modelo);
+  segundo_clima = setops::SensorClima2(segundo, ahora_s);
   hay_scd40 = con_scd40;
   pin_sda = sda;
   pin_scl = scl;
@@ -545,6 +564,7 @@ void atender(uint32_t ahora_ms, uint32_t ahora_s) {
   atender_sht45(ahora_ms, ahora_s);
   if (hay_scd40) atender_scd40(ahora_ms, ahora_s);
   atender_bh1750(ahora_ms, ahora_s);
+  atender_clima_2(ahora_ms, ahora_s);
 }
 
 void configurar_scd40(const setops::ConfigScd40& config) { scd40_config.desear(config); }
@@ -637,6 +657,7 @@ const setops::LectorClima& lector_clima() { return clima; }
 
 const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
 const setops::SensorBh1750& sensor_bh1750() { return bh1750; }
+const setops::SensorClima2& sensor_clima_2() { return segundo_clima; }
 
 void atender_agua(bool hay_temperatura, double temperatura_c, uint32_t ahora_ms, uint32_t ahora_s) {
   for (setops::SondaAgua& sonda : sondas_agua) {

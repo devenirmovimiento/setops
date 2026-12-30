@@ -10,19 +10,24 @@ import Link from "@/app/componentes/enlace";
 import { rutaPlaca } from "@/lib/secciones-estacion";
 import { MensajeResultado } from "@/app/componentes/compartidos";
 import { useBaseEditable } from "@/app/componentes/usar-base-editable";
-import { corregirSht45, type CampoCorreccion } from "@/lib/api-estacion/ajustes";
+import { corregirSht45, type CampoCorreccion, type CampoCorreccion2 } from "@/lib/api-estacion/ajustes";
+import { NOMBRES_SITIO_CLIMA } from "@/lib/api-estacion/modelos-sensor";
 import type { Ajustes } from "@/lib/api-estacion/tipos";
 import {
   TEXTO_RANGO_CORRECCION,
+  TEXTO_RANGO_CORRECCION_2,
   leerDecimal,
   mensajeDeDetalleAjustes,
   textoConSigno,
   validarFormularioCorreccion,
+  validarFormularioCorreccion2,
+  valoresCorreccion2Desde,
   valoresCorreccionDesde,
   type ValoresCorreccion,
+  type ValoresCorreccion2,
 } from "@/lib/ajustes-formulario";
-import type { AyudaComparacion, ParSht45 } from "@/lib/correccion-sht45";
-import { cambiarCorreccionSht45, type EstadoAccionCorreccion } from "./acciones";
+import type { AyudaComparacion, ParSht45, SegundoCorreccion } from "@/lib/correccion-sht45";
+import { cambiarCorreccionClima2, cambiarCorreccionSht45, type EstadoAccionCorreccion } from "./acciones";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
@@ -206,6 +211,136 @@ export function FormularioCorreccion({
       <div className="fila">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Aplicando…" : "Aplicar la corrección"}
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
+          Deshacer cambios
+        </Boton>
+        <span className="ayuda">
+          {modificado ? "Hay cambios sin aplicar." : "El formulario muestra la corrección en uso."}
+        </span>
+      </div>
+
+      <MensajeResultado resultado={resultado} />
+    </form>
+  );
+}
+
+const CAMPOS_2: { campo: CampoCorreccion2; clave: keyof ParSht45; nombre: string; unidad: string }[] = [
+  { campo: "correccion_humedad_2_pct", clave: "humedad_pct", nombre: "Humedad", unidad: "%" },
+  { campo: "correccion_temperatura_2_c", clave: "temperatura_c", nombre: "Temperatura", unidad: "°C" },
+];
+
+function iguales2(a: ValoresCorreccion2, b: ValoresCorreccion2): boolean {
+  return CAMPOS_2.every(({ campo }) => a[campo].trim() === b[campo].trim());
+}
+
+/**
+ * La corrección propia del segundo sensor de temperatura y humedad (`sensores.clima_2`), debajo
+ * de la del principal. Solo se pinta en una caja que lo lleva y con un firmware que la trae.
+ */
+export function FormularioCorreccion2({
+  estacionId,
+  nombre,
+  ajustes,
+  segundo,
+  principal = "SHT45",
+}: {
+  estacionId: number;
+  nombre: string;
+  ajustes: Ajustes;
+  segundo: SegundoCorreccion;
+  /** El modelo del sensor principal («SHT45»), para nombrarlo. */
+  principal?: string;
+}) {
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionCorreccion>(cambiarCorreccionClima2);
+  const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
+    ajustes,
+    resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.ajustes } : null,
+    { valoresDe: valoresCorreccion2Desde, iguales: iguales2 },
+  );
+  const validacion = validarFormularioCorreccion2(base, valores);
+  const erroresDe = (campo: CampoCorreccion2) =>
+    validacion.ok ? [] : validacion.detalles.filter((d) => d.campo === campo).map(mensajeDeDetalleAjustes);
+  const modelo = segundo.modelo.toUpperCase();
+  const enLaCaja = segundo.sitio === "caja";
+
+  return (
+    <form {...accion} className="formulario-consignas formulario-correccion" noValidate data-correccion-2>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <input type="hidden" name="original" value={JSON.stringify(base)} />
+      <fieldset>
+        <legend>Corrección del segundo sensor</legend>
+        <p className="ayuda">
+          Lo que se suma a cada lectura del segundo sensor de temperatura y humedad de {nombre} ({modelo},{" "}
+          {NOMBRES_SITIO_CLIMA[segundo.sitio].toLowerCase()}). Tiene su corrección propia, aparte de la del {principal}.
+          Este sensor solo informa: la caja no regula con él, así que cambiarla no enciende ni apaga nada.
+          {enLaCaja
+            ? " Sí cambia lo que la web compara con el principal para avisar de que los dos no coinciden."
+            : ""}
+        </p>
+        <div className="tabla-placa" tabIndex={0} role="region" aria-label="Lectura del segundo sensor, medida y corregida">
+          <table data-lectura-correccion-2>
+            <caption>Lo que mide ahora el segundo sensor y lo que publica la estación.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Variable</th>
+                <th scope="col">Medido</th>
+                <th scope="col">Corrección en uso</th>
+                <th scope="col">Corregido</th>
+              </tr>
+            </thead>
+            <tbody>
+              {CAMPOS_2.map(({ campo, clave, nombre: variable, unidad }) => (
+                <tr key={campo} data-variable={clave}>
+                  <th scope="row">{variable}</th>
+                  <td data-medido>{lectura(segundo.medido[clave], unidad)}</td>
+                  <td data-en-uso>
+                    {textoConSigno(base[campo] ?? 0)} {unidad}
+                  </td>
+                  <td data-corregido>{lectura(segundo.corregido[clave], unidad)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="campos">
+          {CAMPOS_2.map(({ campo, nombre: variable, unidad }) => {
+            const errores = erroresDe(campo);
+            const cambiado = valores[campo].trim() !== valoresBase[campo].trim();
+            return (
+              <Campo
+                key={campo}
+                etiqueta={`${variable} del segundo sensor: sumar`}
+                unidad={unidad}
+                estado={cambiado ? "cambiado" : undefined}
+                error={errores.length ? errores.join(" · ") : undefined}
+                ayuda={errores.length ? undefined : `${TEXTO_RANGO_CORRECCION_2[campo]}. Negativo si el sensor mide de más.`}
+              >
+                <input
+                  id={`placa-${campo}`}
+                  name={campo}
+                  inputMode="text"
+                  autoComplete="off"
+                  value={valores[campo]}
+                  onChange={(e) => setValores((v) => ({ ...v, [campo]: e.target.value }))}
+                />
+              </Campo>
+            );
+          })}
+        </div>
+
+        <p className="ayuda" data-ayuda-correccion-2>
+          Para elegirla, la prueba de la sal: una noche con el sensor en un recipiente cerrado junto a sal de mesa
+          húmeda, que deja el aire al 75,3 %, y la diferencia con lo que salga en «Medido» es su corrección (si mide
+          78,1 %, −2,8). Los pasos están en docs/hardware.md, «Contrastar el sensor de humedad». Sirve igual para el
+          principal, y es la manera de saber cuál de los dos miente cuando no coinciden.
+        </p>
+      </fieldset>
+
+      <div className="fila">
+        <Boton type="submit" disabled={enviando}>
+          {enviando ? "Aplicando…" : "Aplicar la corrección del segundo sensor"}
         </Boton>
         <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
           Deshacer cambios

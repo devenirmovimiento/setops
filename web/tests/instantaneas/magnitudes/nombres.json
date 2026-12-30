@@ -173,6 +173,32 @@
       }
     },
     {
+      "id": "temperatura_2",
+      "corto": "Temperatura 2",
+      "titulo": "Temperatura del segundo sensor",
+      "unidad": "°C",
+      "decimales": 1,
+      "minimoRango": 4,
+      "columna": "temperatura_2_c",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "temperatura_2_c"
+    },
+    {
+      "id": "humedad_2",
+      "corto": "Humedad 2",
+      "titulo": "Humedad del segundo sensor",
+      "unidad": "%",
+      "decimales": 1,
+      "minimoRango": 10,
+      "columna": "humedad_2_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "humedad_2_pct"
+    },
+    {
       "id": "atomizador_a",
       "corto": "Atomizador A",
       "titulo": "Actividad del atomizador A",
@@ -337,6 +363,26 @@
       "consigna": false,
       "minimo": 0,
       "maximo": 500000
+    },
+    {
+      "id": "temperatura_2",
+      "nombre": "Temperatura del segundo sensor",
+      "unidad": "°C",
+      "decimales": 1,
+      "margen": 0.5,
+      "consigna": false,
+      "minimo": -40,
+      "maximo": 85
+    },
+    {
+      "id": "humedad_2",
+      "nombre": "Humedad del segundo sensor",
+      "unidad": "%",
+      "decimales": 0,
+      "margen": 2,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 100
     }
   ]
 }

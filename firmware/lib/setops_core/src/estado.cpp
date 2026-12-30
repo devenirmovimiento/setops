@@ -156,6 +156,17 @@ void agua_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos
   }
 }
 
+// El segundo sensor de clima que falla va en `fallos` con `sensor: "clima_2"`. Es solo un aviso:
+// ningún actuador lo mira, y el principal sigue regulando igual.
+void clima_2_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  if (!estado.clima_2.instalado) return;
+  const std::string nombre =
+      std::string("segundo sensor de clima (") + nombre_modelo_clima(estado.clima_2.modelo) + ")";
+  const std::string direcciones = texto_direcciones_clima_2(estado.clima_2.modelo);
+  fallo_a_json({"clima_2", nombre.c_str(), direcciones.c_str()}, estado.seguimiento_clima_2,
+               ahora_s, fallos);
+}
+
 // Una composición guardada que no se entiende va en `fallos` con `sensor: "composicion"`:
 // la placa funciona con las cuatro salidas de siempre en sus pines de fábrica.
 void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
@@ -488,6 +499,34 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     medido["humedad_pct"] = nullptr;
   }
 
+  // El segundo de temperatura y humedad: el grupo solo sale si la caja lo lleva. Como el
+  // principal, con su corrección ya sumada y lo medido aparte.
+  if (estado.clima_2.instalado) {
+    JsonObject segundo = sensores["clima_2"].to<JsonObject>();
+    const bool segundo_ok = estado.seguimiento_clima_2.ok(ahora);
+    const LecturaSht45 segunda =
+        corregir_sht45(estado.lectura_clima_2, estado.correccion_clima_2);
+    segundo["modelo"] = id_modelo_clima(estado.clima_2.modelo);
+    segundo["sitio"] = id_sitio_clima(estado.clima_2.sitio);
+    segundo["ok"] = segundo_ok;
+    if (segundo_ok) {
+      segundo["temperatura_c"] = segunda.temperatura_c;
+      segundo["humedad_pct"] = segunda.humedad_pct;
+    } else {
+      segundo["temperatura_c"] = nullptr;
+      segundo["humedad_pct"] = nullptr;
+    }
+    edad_a_json(estado.seguimiento_clima_2, ahora, segundo);
+    JsonObject medido_2 = segundo["medido"].to<JsonObject>();
+    if (segundo_ok) {
+      medido_2["temperatura_c"] = estado.lectura_clima_2.temperatura_c;
+      medido_2["humedad_pct"] = estado.lectura_clima_2.humedad_pct;
+    } else {
+      medido_2["temperatura_c"] = nullptr;
+      medido_2["humedad_pct"] = nullptr;
+    }
+  }
+
   JsonObject scd40 = sensores["scd40"].to<JsonObject>();
   scd40["instalado"] = estado.scd40_instalado;
   scd40["ok"] = scd40_ok;
@@ -652,6 +691,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   deposito_a_json(estado, fallos);
   sustrato_a_json(estado, ahora, fallos);
   bh1750_a_fallos(estado, ahora, fallos);
+  clima_2_a_fallos(estado, ahora, fallos);
   suelo_a_fallos(estado, ahora, fallos);
   agua_a_fallos(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",

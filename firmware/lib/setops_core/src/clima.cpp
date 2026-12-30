@@ -61,6 +61,12 @@ void anotar(double temperatura, double humedad, LecturaSht45& lectura) {
   lectura.al_limite = lectura.humedad_pct >= 100.0;
 }
 
+std::string texto_direcciones(const DireccionesClima& direcciones) {
+  std::string texto = texto_direccion_i2c(direcciones.primera);
+  if (direcciones.segunda != 0) texto += " ni en " + texto_direccion_i2c(direcciones.segunda);
+  return texto;
+}
+
 }  // namespace
 
 const char* id_modelo_clima(ModeloClima modelo) {
@@ -100,10 +106,48 @@ DireccionesClima direcciones_clima(ModeloClima modelo) {
 }
 
 std::string texto_direcciones_clima(ModeloClima modelo) {
-  const DireccionesClima direcciones = direcciones_clima(modelo);
-  std::string texto = texto_direccion_i2c(direcciones.primera);
-  if (direcciones.segunda != 0) texto += " ni en " + texto_direccion_i2c(direcciones.segunda);
-  return texto;
+  return texto_direcciones(direcciones_clima(modelo));
+}
+
+const char* id_sitio_clima(SitioClima sitio) {
+  return sitio == SitioClima::Exterior ? "exterior" : "caja";
+}
+
+bool sitio_clima_desde_id(const std::string& id, SitioClima& sitio) {
+  for (SitioClima s : {SitioClima::Caja, SitioClima::Exterior}) {
+    if (id != id_sitio_clima(s)) continue;
+    sitio = s;
+    return true;
+  }
+  return false;
+}
+
+bool operator==(const SegundoClima& a, const SegundoClima& b) {
+  return a.instalado == b.instalado && a.modelo == b.modelo && a.sitio == b.sitio;
+}
+
+bool modelo_vale_de_segundo(ModeloClima modelo) {
+  return modelo == ModeloClima::Sht31 || modelo == ModeloClima::Bme280;
+}
+
+DireccionesClima direcciones_clima_2(ModeloClima modelo) {
+  if (modelo == ModeloClima::Sht31) return {sht31::DIRECCION_ALTA, 0};
+  return direcciones_clima(modelo);
+}
+
+std::string texto_direcciones_clima_2(ModeloClima modelo) {
+  return texto_direcciones(direcciones_clima_2(modelo));
+}
+
+bool comparten_direccion(ModeloClima principal, ModeloClima segundo) {
+  const DireccionesClima suyas = direcciones_clima(principal);
+  const DireccionesClima otras = direcciones_clima_2(segundo);
+  for (uint8_t a : {suyas.primera, suyas.segunda}) {
+    for (uint8_t b : {otras.primera, otras.segunda}) {
+      if (a != 0 && a == b) return true;
+    }
+  }
+  return false;
 }
 
 CodigoFallo interpretar_sht31(const uint8_t trama[6], LecturaSht45& lectura) {
@@ -190,8 +234,10 @@ CodigoFallo interpretar_bme280(const uint8_t trama[bme280::BYTES_MEDIDA],
   return CodigoFallo::Ninguno;
 }
 
-LectorClima::LectorClima(ModeloClima modelo)
-    : modelo_(modelo), direccion_(direcciones_clima(modelo).primera) {}
+LectorClima::LectorClima(ModeloClima modelo) : LectorClima(modelo, direcciones_clima(modelo)) {}
+
+LectorClima::LectorClima(ModeloClima modelo, DireccionesClima donde)
+    : modelo_(modelo), donde_(donde), direccion_(donde.primera) {}
 
 bool LectorClima::presion_hpa(double& hpa) const {
   if (!hay_presion_) return false;
@@ -214,8 +260,7 @@ CodigoFallo LectorClima::medir(BusI2c& bus, LecturaSht45& lectura) {
 }
 
 bool LectorClima::localizar(BusI2c& bus) {
-  const DireccionesClima direcciones = direcciones_clima(modelo_);
-  for (uint8_t direccion : {direcciones.primera, direcciones.segunda}) {
+  for (uint8_t direccion : {donde_.primera, donde_.segunda}) {
     if (direccion == 0 || !es_el_declarado(bus, direccion)) continue;
     direccion_ = direccion;
     localizado_ = true;

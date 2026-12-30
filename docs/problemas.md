@@ -21,6 +21,8 @@ curl http://setops-caja1.local/api/estado
 - [No aparece la red del portal](#no-aparece-la-red-del-portal)
 - [Un sensor sale en fallo](#un-sensor-sale-en-fallo)
 - [El SHT45 sale como saturado](#el-sht45-sale-como-saturado)
+- [El segundo sensor de clima no responde](#el-segundo-sensor-de-clima-no-responde)
+- [Los dos sensores no coinciden](#los-dos-sensores-no-coinciden)
 - [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
 - [El deshumidificador no baja la humedad](#el-deshumidificador-no-baja-la-humedad)
@@ -178,6 +180,68 @@ al aire si no baja. Si se repite, coloca el SHT45 lejos de la niebla y protegido
 Origen: [firmware/README.md](../firmware/README.md) («Qué hace con los sensores»),
 [hardware.md](hardware.md) («Lo que falta o hay que comprobar») y
 [web/README.md](../web/README.md) («Panel e histórico»).
+
+## El segundo sensor de clima no responde
+
+**Síntoma.** Aviso de fallo del segundo sensor de temperatura y humedad; en `/api/estado`,
+`sensores.clima_2` con `ok: false` y una entrada en `fallos` con `sensor: "clima_2"` («El segundo
+sensor de clima (SHT31) no responde en 0x45»).
+
+**Qué hace la caja mientras tanto.** Lo mismo que antes: el segundo sensor solo informa. La caja
+sigue regulando con el principal y no se apaga nada. Lo único que se pierde es la comparación
+entre los dos.
+
+**Qué mirar.**
+
+- Que el modelo declarado en «Placa y composición», «Modelo de los sensores», «Segundo sensor de
+  temperatura y humedad», sea el montado.
+- **Con un SHT31: su pin ADDR, unido a 3V3.** De segundo solo se busca en la 0x45. Con ADDR al
+  aire o a masa contesta en la 0x44, encima del principal: entonces suele fallar también el
+  principal, con `crc`.
+- Con un BME280: que sea un BME280 y no un BMP280, que no mide la humedad.
+- En la ficha de la placa (`/placas/<id>#sensores`), qué direcciones I²C contestan.
+- El cableado y las resistencias, como en [Un sensor sale en fallo](#un-sensor-sale-en-fallo).
+  Si los fallos `crc` han empezado al añadirlo, el bus tiene demasiado cable o demasiadas
+  resistencias de polarización juntas.
+- Con el código `saturado`: lleva 60 s al 100 %. No tiene calentador que lo seque; protégelo de
+  las gotas como al principal.
+
+**Qué hacer.** Corrige el cableado: el aviso se va solo. Si lo has quitado de la caja, quítalo
+también de la composición (pide la contraseña y reinicia la placa).
+
+Origen: [hardware.md](hardware.md) («Segundo sensor de temperatura y humedad») y
+[api.md](api.md) («`GET /api/estado`»).
+
+## Los dos sensores no coinciden
+
+**Síntoma.** La web avisa de que el sensor principal y el segundo, los dos dentro de la caja,
+llevan un tiempo diciendo cosas distintas.
+
+**Qué hace la caja mientras tanto.** Sigue regulando con el principal, como siempre. El aviso
+no cambia nada en la placa: si el que miente es el principal, la caja está regulando mal y no
+lo sabe.
+
+**Causa probable.** Por orden: los sensores no están juntos (en una caja húmeda, dos esquinas
+no miden lo mismo); a uno le llega la niebla o le ha caído una gota; el principal se ha
+desviado tras semanas por encima del 80 % (lee de más, hasta +3 %); el segundo es un BME280,
+que por encima del 80 % no es de fiar; una corrección de calibración mal puesta en uno de los dos.
+
+**Qué mirar.**
+
+- La gráfica de los dos en el histórico: una diferencia fija apunta a la calibración o al
+  sitio; una que crece con los días, al desvío por humedad alta; una que salta con la niebla, a
+  las gotas.
+- Que estén a pocos centímetros uno del otro, a la misma altura y con la misma protección.
+- Las correcciones de los dos en los ajustes.
+
+**Qué hacer.** El aviso dice que no coinciden, no cuál miente. Para saberlo, la prueba de la sal
+con cada uno ([hardware.md](hardware.md), «Contrastar el sensor de humedad») y, con lo que salga,
+su corrección de calibración. Mientras tanto, con un cultivo delicado, fíate del que marque
+**menos** humedad: el error habitual de estos sensores es leer de más.
+
+Origen: [hardware.md](hardware.md) («Segundo sensor de temperatura y humedad» y «Contrastar el
+sensor de humedad») y [especies-delicadas.md](especies-delicadas.md) («La precisión que se puede
+alcanzar»).
 
 ## Los atomizadores llegan a tiempo máximo una y otra vez
 
@@ -517,6 +581,7 @@ histórico») y [api.md](api.md) («`GET /api/placa`», «Caídas de la WiFi»).
 | Limpiar los discos de los atomizadores | Sin plazo fijado en los documentos | Con la caja en pausa. No los hagas funcionar en seco: se dañan |
 | Cambiar el filtro HEPA | Sin plazo fijado en los documentos | Hay un filtro de repuesto en la [lista de materiales](hardware.md#lista-de-materiales-para-dos-cajas) |
 | Calibrar el CO₂ | Unas **dos veces al año** o entre cultivos; además, al estrenar el sensor o la caja, al cambiar la altitud y si marca raro | Al aire libre (pasos en [hardware.md](hardware.md), «Calibrar») |
+| Contrastar el sensor de humedad | Cada **6 meses** o entre cultivos; además, si el segundo sensor y el principal dejan de coincidir | La prueba de la sal, una noche en un recipiente hermético (pasos en [hardware.md](hardware.md), «Contrastar el sensor de humedad») |
 | Calibrar las sondas de pH y de conductividad | Cada **60 días** como punto de partida; además, al estrenarlas y si no cuadran | «Mantenimiento» → «pH y conductividad del agua», con soluciones nuevas (pasos en [hardware.md](hardware.md#sondas-de-ph-y-de-conductividad-opcionales)) |
 
 La web lleva la cuenta de cada tarea en la subsección **«Mantenimiento»** de la

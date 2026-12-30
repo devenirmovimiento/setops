@@ -6,7 +6,8 @@
 // La corrección la aplica el firmware (docs/api.md, «/api/ajustes»): suma un valor fijo a
 // la humedad y a la temperatura que mide el SHT45, publica el resultado y regula con él.
 
-import { conCorreccionSht45 } from "@/lib/api-estacion/ajustes";
+import { conCorreccionClima2, conCorreccionSht45 } from "@/lib/api-estacion/ajustes";
+import type { ModeloClima2, SitioClima } from "@/lib/api-estacion/modelos-sensor";
 import { CAPACIDADES, type Ajustes, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import type { ComparacionCajas, VariableComparada } from "@/lib/salud";
@@ -35,6 +36,11 @@ export type CorreccionDisponible =
       /** Lo que publica ahora, ya corregido. */
       corregido: ParSht45 | null;
       ayudas: AyudaComparacion[];
+      /**
+       * El segundo sensor de clima, con su corrección propia: solo si la caja lo lleva (viene
+       * en su estado) y el firmware trae sus dos campos (capacidad `clima_2`). Sin él, falta.
+       */
+      segundo?: SegundoCorreccion;
     }
   | {
       disponible: false;
@@ -42,6 +48,15 @@ export type CorreccionDisponible =
       /** La explicación para la persona. */
       texto: string;
     };
+
+/** Lo que el formulario enseña del segundo sensor de clima. */
+export interface SegundoCorreccion {
+  modelo: ModeloClima2;
+  sitio: SitioClima;
+  /** Lo que mide ahora, sin corregir (`null` lo que no da), y lo que publica. */
+  medido: ParSht45;
+  corregido: ParSht45;
+}
 
 function ayudaDe(c: ComparacionCajas): AyudaComparacion {
   const de = (variable: VariableComparada) => {
@@ -89,11 +104,22 @@ export function datosCorreccion(
     };
   }
   const sht45 = estado?.sensores.sht45 ?? null;
+  const clima2 = tieneCapacidad(estacion, CAPACIDADES.clima_2) && conCorreccionClima2(leidos.ajustes) ? estado?.sensores.clima_2 : undefined;
   return {
     disponible: true,
     ajustes: leidos.ajustes,
     medido: sht45?.medido ? { humedad_pct: sht45.medido.humedad_pct, temperatura_c: sht45.medido.temperatura_c } : null,
     corregido: sht45 ? { humedad_pct: sht45.humedad_pct, temperatura_c: sht45.temperatura_c } : null,
     ayudas: comparaciones.map(ayudaDe),
+    ...(clima2
+      ? {
+          segundo: {
+            modelo: clima2.modelo,
+            sitio: clima2.sitio,
+            medido: { humedad_pct: clima2.medido.humedad_pct, temperatura_c: clima2.medido.temperatura_c },
+            corregido: { humedad_pct: clima2.humedad_pct, temperatura_c: clima2.temperatura_c },
+          },
+        }
+      : {}),
   };
 }

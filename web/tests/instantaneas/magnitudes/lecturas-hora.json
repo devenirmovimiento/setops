@@ -77,7 +77,15 @@
       "ec_us_cm_media": 1433.3,
       "ec_us_cm_min": 1413.3,
       "ec_us_cm_max": 1453.3,
-      "ec_us_cm_n": 5
+      "ec_us_cm_n": 5,
+      "temperatura_2_c_media": null,
+      "temperatura_2_c_min": null,
+      "temperatura_2_c_max": null,
+      "temperatura_2_c_n": 0,
+      "humedad_2_pct_media": null,
+      "humedad_2_pct_min": null,
+      "humedad_2_pct_max": null,
+      "humedad_2_pct_n": 0
     },
     {
       "estacion_id": 1,
@@ -156,7 +164,15 @@
       "ec_us_cm_media": 1433.3,
       "ec_us_cm_min": 1413.3,
       "ec_us_cm_max": 1453.3,
-      "ec_us_cm_n": 5
+      "ec_us_cm_n": 5,
+      "temperatura_2_c_media": null,
+      "temperatura_2_c_min": null,
+      "temperatura_2_c_max": null,
+      "temperatura_2_c_n": 0,
+      "humedad_2_pct_media": null,
+      "humedad_2_pct_min": null,
+      "humedad_2_pct_max": null,
+      "humedad_2_pct_n": 0
     }
   ],
   [
@@ -237,7 +253,15 @@
       "ec_us_cm_media": null,
       "ec_us_cm_min": null,
       "ec_us_cm_max": null,
-      "ec_us_cm_n": 0
+      "ec_us_cm_n": 0,
+      "temperatura_2_c_media": null,
+      "temperatura_2_c_min": null,
+      "temperatura_2_c_max": null,
+      "temperatura_2_c_n": 0,
+      "humedad_2_pct_media": null,
+      "humedad_2_pct_min": null,
+      "humedad_2_pct_max": null,
+      "humedad_2_pct_n": 0
     },
     {
       "estacion_id": 2,
@@ -316,7 +340,15 @@
       "ec_us_cm_media": null,
       "ec_us_cm_min": null,
       "ec_us_cm_max": null,
-      "ec_us_cm_n": 0
+      "ec_us_cm_n": 0,
+      "temperatura_2_c_media": null,
+      "temperatura_2_c_min": null,
+      "temperatura_2_c_max": null,
+      "temperatura_2_c_n": 0,
+      "humedad_2_pct_media": null,
+      "humedad_2_pct_min": null,
+      "humedad_2_pct_max": null,
+      "humedad_2_pct_n": 0
     }
   ]
 ]

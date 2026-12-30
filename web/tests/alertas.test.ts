@@ -621,6 +621,7 @@ describe("configuración", () => {
       topeHora: 20,
       congeladoMs: 45 * MIN,
       discrepanciaMs: 30 * MIN,
+      contrasteMs: 30 * MIN,
       co2NoBajaMs: 30 * MIN,
       wifiMs: 30 * MIN,
       atomizadoresVeces: 2,
@@ -1013,6 +1014,7 @@ describe("anomalías", () => {
     expect(config).toMatchObject({
       congeladoMs: 45 * MIN,
       discrepanciaMs: 30 * MIN,
+      contrasteMs: 30 * MIN,
       co2NoBajaMs: 30 * MIN,
       wifiMs: 30 * MIN,
       atomizadoresVeces: 2,

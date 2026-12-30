@@ -33,7 +33,19 @@ import {
   salidasConPwm,
   type AlcanceComposicion,
 } from "@/lib/api-estacion/composicion";
-import { AVISO_BME280, MODELOS_CLIMA, nombreModelo, textoDireccionesClima, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
+import {
+  AVISO_BME280,
+  CLIMA_2_DE_FABRICA,
+  MODELOS_CLIMA,
+  MODELOS_CLIMA_2,
+  NOMBRES_SITIO_CLIMA,
+  SITIOS_CLIMA,
+  nombreModelo,
+  textoDireccionesClima,
+  type ModeloClima,
+  type ModeloClima2,
+  type SitioClima,
+} from "@/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { cargasDeFuncion, piezaCarga, piezaConmutador, textoConsumo, TEXTO_PINES } from "@/lib/componentes/catalogo";
@@ -626,9 +638,11 @@ export function FormularioComposicion({
         </div>
       </fieldset>
 
-      {valores.modeloClima ? (
+      {valores.modeloClima || valores.clima2 ? (
         <fieldset data-modelos-sensor>
           <legend>Modelo de los sensores</legend>
+          {valores.modeloClima ? (
+          <>
           <div className="campos">
             <Campo
               etiqueta="Sensor de temperatura y humedad"
@@ -658,6 +672,66 @@ export function FormularioComposicion({
             <Aviso tono="aviso" como="p" role="note" data-aviso-bme280>
               {AVISO_BME280}
             </Aviso>
+          ) : null}
+          </>
+          ) : null}
+          {valores.clima2 ? (
+            <>
+              <div className="campos" data-clima-2>
+                <Campo
+                  etiqueta="Segundo sensor de temperatura y humedad"
+                  className={errorDe("sensores.clima_2").length ? "invalido" : undefined}
+                  error={errorDe("sensores.clima_2").length ? errorDe("sensores.clima_2").map((e) => e.motivo).join(" · ") : undefined}
+                >
+                  <select
+                    id="composicion-clima-2-modelo"
+                    name="clima_2_modelo"
+                    value={valores.clima2.instalado ? valores.clima2.modelo : ""}
+                    onChange={(e) =>
+                      setValores((v) => {
+                        const antes = v.clima2 ?? CLIMA_2_DE_FABRICA;
+                        return {
+                          ...v,
+                          clima2: e.target.value === "" ? { ...antes, instalado: false } : { ...antes, instalado: true, modelo: e.target.value as ModeloClima2 },
+                        };
+                      })
+                    }
+                    aria-invalid={errorDe("sensores.clima_2").length > 0 || undefined}
+                    aria-describedby={errorDe("sensores.clima_2").length ? undefined : "composicion-ayuda-clima-2"}
+                  >
+                    <option value="">No lleva</option>
+                    {MODELOS_CLIMA_2.map((m) => (
+                      <option key={m} value={m}>
+                        {m === "sht31" ? "SHT31 (0x45, ADDR a 3V3)" : "BME280 (0x76 o 0x77)"}
+                      </option>
+                    ))}
+                  </select>
+                </Campo>
+                {valores.clima2.instalado ? (
+                  <Campo etiqueta="Dónde está">
+                    <select
+                      id="composicion-clima-2-sitio"
+                      name="clima_2_sitio"
+                      value={valores.clima2.sitio}
+                      onChange={(e) => setValores((v) => (v.clima2 ? { ...v, clima2: { ...v.clima2, sitio: e.target.value as SitioClima } } : v))}
+                    >
+                      {SITIOS_CLIMA.map((s) => (
+                        <option key={s} value={s}>
+                          {NOMBRES_SITIO_CLIMA[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </Campo>
+                ) : null}
+              </div>
+              <p className="ayuda" id="composicion-ayuda-clima-2" data-ayuda-clima-2>
+                Opcional, y solo informa: la caja regula siempre con el sensor principal, y que el segundo falle o diga
+                otra cosa no enciende ni apaga nada. En la caja, junto al principal, sirve para contrastarlo: la web avisa
+                si los dos dejan de coincidir de forma sostenida. Fuera de la caja mide el aire de la habitación. El SHT31
+                de segundo lleva su pin ADDR unido a 3V3, para contestar en la 0x45; va en el mismo bus I²C, sin gastar
+                ningún pin.
+              </p>
+            </>
           ) : null}
         </fieldset>
       ) : null}

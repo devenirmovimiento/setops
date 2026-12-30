@@ -24,6 +24,16 @@ export const CAMPOS_HISTORIAL = [
   "calentador",
 ] as const;
 
+/**
+ * Las dos columnas del segundo sensor de clima (capacidad `clima_2`): van al final de `campos`,
+ * detrás de las de las salidas añadidas, y solo si la composición con la que arrancó la placa lo
+ * declara. Su nombre pasa de 16 caracteres a propósito: no vale de id de salida, y una web
+ * anterior las ignora en vez de tomarlas por una salida añadida.
+ */
+export const CAMPO_CLIMA_2_TEMPERATURA = "clima_2_temperatura_c";
+export const CAMPO_CLIMA_2_HUMEDAD = "clima_2_humedad_pct";
+export const CAMPOS_CLIMA_2 = [CAMPO_CLIMA_2_TEMPERATURA, CAMPO_CLIMA_2_HUMEDAD] as const;
+
 const UINT32_MAXIMO = 4_294_967_295;
 
 export type ConsultaHistorial =

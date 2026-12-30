@@ -68,6 +68,11 @@ struct Ajustes {
   // que se suma a cada lectura válida antes de publicarla. Con un decimal, dentro de
   // ±sustrato::CORRECCION_MAXIMA_C. De fábrica 0. Como la sonda, solo informa.
   double correccion_sustrato_c;
+  // Corrección de calibración del segundo sensor de temperatura y humedad (clima_2.h): lo que se
+  // suma a sus lecturas antes de publicarlas, con los mismos límites que la del principal. De
+  // fábrica 0. Como ese sensor, solo informa: no cambia lo que regula la caja.
+  double correccion_humedad_2_pct;
+  double correccion_temperatura_2_c;
   // Dónde está esa sonda (`sonda_sustrato_en`): en el sustrato, o en el depósito de un cultivo en
   // agua, y entonces compensa las sondas de pH y de EC (agua.h). De fábrica, en el sustrato.
   bool sonda_en_deposito;
@@ -107,10 +112,14 @@ bool migrar_rafaga(const RafagaAntigua& dia_antigua, const Consignas& dia, const
 // Recorta el reposo a reposo_maximo_s() si no cabe en las pausas. true si lo ha cambiado.
 bool ajustar_reposo_a_pausas(const Consignas& dia, const Consignas& noche, Ajustes& ajustes);
 
-// `con_polaridad` = false deja fuera `salidas_activas_bajo`: así se guardan en la NVS,
-// donde la polaridad tiene su propia clave (src/almacen.cpp).
-// La corrección del SHT45 que piden esos ajustes.
+// La corrección del SHT45 que piden esos ajustes, y la del segundo sensor.
 CorreccionSht45 correccion_sht45(const Ajustes& ajustes);
+CorreccionSht45 correccion_clima_2(const Ajustes& ajustes);
+
+// `con_polaridad` = false deja fuera `salidas_activas_bajo`: así se guardan en la NVS,
+// donde la polaridad tiene su propia clave (src/almacen.cpp). Ahí tampoco va la corrección del
+// segundo sensor mientras sea 0: un firmware anterior al 0.48.0 que vuelva tras una reversión no
+// conoce esos campos y, al verlos, tomaría todos los ajustes de fábrica.
 
 void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polaridad = true);
 std::string serializar_ajustes(const Ajustes& ajustes, bool con_polaridad = true);

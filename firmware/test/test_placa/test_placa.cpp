@@ -229,6 +229,26 @@ void test_el_sensor_de_luz_sale_solo_si_se_ha_encontrado() {
       d["sensores"]["bh1750"].as<std::string>().c_str());
 }
 
+void test_el_segundo_sensor_de_clima_sale_solo_si_esta_declarado() {
+  FichaPlaca f = ficha_base();
+  TEST_ASSERT_TRUE(json_de(f)["sensores"]["clima_2"].isUnbound());
+  f.clima_2.instalado = true;
+  f.clima_2.responde = true;
+  f.clima_2.fallos = 4;
+  f.clima_2.hay_fallos_por_tipo = true;
+  f.clima_2.fallos_sin_respuesta = 3;
+  f.clima_2.fallos_saturado = 1;
+  f.clima_2_modelo = ModeloClima::Sht31;
+  f.clima_2_sitio = SitioClima::Exterior;
+  f.clima_2_direccion = 0x45;
+  JsonDocument d = json_de(f);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"instalado\":true,\"modelo\":\"sht31\",\"detectado\":true,\"conexion\":\"i2c\","
+      "\"direccion\":\"0x45\",\"serie\":null,\"fallos\":4,\"fallos_por_tipo\":{\"sin_respuesta\":3,"
+      "\"crc\":0,\"fuera_de_rango\":0,\"saturado\":1},\"sitio\":\"exterior\"}",
+      d["sensores"]["clima_2"].as<std::string>().c_str());
+}
+
 void test_las_sondas_de_suelo_salen_solo_si_la_caja_las_lleva() {
   FichaPlaca f = ficha_base();
   TEST_ASSERT_TRUE(json_de(f)["sensores"]["suelo_1"].isUnbound());
@@ -561,6 +581,7 @@ int main() {
   RUN_TEST(test_con_el_escaneo_incompleto_lo_que_falta_es_null_y_no_false);
   RUN_TEST(test_sensores_opcionales_activados);
   RUN_TEST(test_el_sensor_de_luz_sale_solo_si_se_ha_encontrado);
+  RUN_TEST(test_el_segundo_sensor_de_clima_sale_solo_si_esta_declarado);
   RUN_TEST(test_las_sondas_del_agua_salen_solo_si_se_han_encontrado);
   RUN_TEST(test_las_sondas_de_suelo_salen_solo_si_la_caja_las_lleva);
   RUN_TEST(test_una_sonda_desactivada_no_cuenta_lo_que_quedara_de_antes);

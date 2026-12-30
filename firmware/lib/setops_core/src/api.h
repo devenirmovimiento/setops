@@ -180,6 +180,11 @@ constexpr const char* LUCES_A_MANO = "luces_a_mano";
 // (número o null) en /api/consignas y en `ciclo.noche`, y el grupo `humedad_objetivo` de GET
 // /api/estado
 constexpr const char* HUMEDAD_VPD = "humedad_vpd";
+// Segundo sensor de temperatura y humedad, opcional y solo informativo: `sensores.clima_2` en
+// /api/composicion (`instalado`, `modelo`, `sitio`), en GET /api/estado y en GET /api/placa (solo si
+// está declarado), el fallo `clima_2`, las columnas `clima_2_temperatura_c` y `clima_2_humedad_pct`
+// de GET /api/historial y `correccion_humedad_2_pct` y `correccion_temperatura_2_c` en /api/ajustes
+constexpr const char* CLIMA_2 = "clima_2";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -229,7 +234,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::LUZ_POR_CANAL,
                                              capacidad::RECUPERACION_RED,
                                              capacidad::LUCES_A_MANO,
-                                             capacidad::HUMEDAD_VPD};
+                                             capacidad::HUMEDAD_VPD,
+                                             capacidad::CLIMA_2};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -370,6 +376,8 @@ struct Entorno {
   // Los ids de las salidas añadidas de la composición del arranque, en su orden: las columnas
   // del historial detrás de las cuatro de siempre.
   std::vector<std::string> columnas_extra;
+  // La composición del arranque declara el segundo sensor de clima: sus dos columnas, al final.
+  bool historial_clima_2 = false;
   // Los últimos arranques de la placa (GET /api/registro); src/main.cpp lo carga de la
   // NVS y lo cierra al arrancar.
   const RegistroArranques* registro = nullptr;

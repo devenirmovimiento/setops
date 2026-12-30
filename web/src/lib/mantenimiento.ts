@@ -39,7 +39,7 @@ import type { PiezasCaja } from "./piezas-caja";
 import { piezasDeEstaciones } from "./piezas-estacion";
 import { HORA_S, estacionesConAnadidas, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora } from "./historico";
 
-export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "limpieza";
+export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "contraste_humedad" | "limpieza";
 
 export type UnidadUso = "h_atomizador" | "h_ventilador" | "dias";
 
@@ -60,6 +60,8 @@ export const TIPOS_MANTENIMIENTO: readonly DefinicionMantenimiento[] = [
   { tipo: "calibracion_co2", nombre: "Calibración del CO₂", accion: "calibrar el sensor de CO₂", unidad: "dias" },
   { tipo: "calibracion_ph", nombre: "Calibración del pH", accion: "calibrar la sonda de pH", unidad: "dias" },
   { tipo: "calibracion_ec", nombre: "Calibración de la conductividad", accion: "calibrar la sonda de conductividad", unidad: "dias" },
+  // Para todas las cajas, lleven segundo sensor o no: un sensor de humedad no avisa cuando miente.
+  { tipo: "contraste_humedad", nombre: "Contraste del sensor de humedad", accion: "contrastar el sensor de humedad con la prueba de la sal", unidad: "dias" },
   { tipo: "limpieza", nombre: "Limpieza de la caja", accion: "limpiar la caja", unidad: "dias" },
 ];
 
@@ -80,6 +82,8 @@ export interface UmbralesMantenimiento {
   calibracion_dias: number | null;
   /** Las dos sondas del agua, pH y conductividad. */
   sondas_agua_dias: number | null;
+  /** Contrastar el sensor de humedad (la prueba de la sal). */
+  contraste_humedad_dias: number | null;
   limpieza_dias: number | null;
 }
 
@@ -90,6 +94,9 @@ export const UMBRALES_POR_DEFECTO: UmbralesMantenimiento = {
   // El fabricante de las EZO dice que basta una vez al año; una sonda de pH siempre en agua con
   // sales deriva antes. Los 60 días son criterio nuestro.
   sondas_agua_dias: 60,
+  // Por encima del 80 % un sensor capacitivo se desvía (hasta +3 % tras 60 h, hoja de datos del
+  // SHT45): cada 6 meses, como dice docs/problemas.md («Mantenimiento periódico»).
+  contraste_humedad_dias: 180,
   limpieza_dias: 30,
 };
 
@@ -98,6 +105,7 @@ const VARIABLES: Record<keyof UmbralesMantenimiento, string> = {
   discos_h: "SETOPS_MANTENIMIENTO_DISCOS_H",
   calibracion_dias: "SETOPS_MANTENIMIENTO_CALIBRACION_DIAS",
   sondas_agua_dias: "SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS",
+  contraste_humedad_dias: "SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS",
   limpieza_dias: "SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS",
 };
 
@@ -180,6 +188,8 @@ export function umbralDe(tipo: TipoMantenimiento, umbrales: UmbralesMantenimient
     case "calibracion_ph":
     case "calibracion_ec":
       return umbrales.sondas_agua_dias;
+    case "contraste_humedad":
+      return umbrales.contraste_humedad_dias;
     case "limpieza":
       return umbrales.limpieza_dias;
   }
@@ -374,6 +384,7 @@ const PIEZA_DE: Record<TipoMantenimiento, keyof PiezasCaja | null> = {
   calibracion_co2: "co2",
   calibracion_ph: "ph",
   calibracion_ec: "ec",
+  contraste_humedad: null,
   limpieza: null,
 };
 

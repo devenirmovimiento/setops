@@ -27,6 +27,7 @@ import {
   type SalidaDeCaja,
   type Variante,
   sondasDeSuelo,
+  ID_CLIMA_2,
 } from "./datos";
 import type { IdSondaSuelo } from "../api-estacion/suelo";
 import { type NombreColor, valorEn } from "../paleta";
@@ -305,17 +306,24 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
   // La sonda del sustrato, las de humedad del suelo y el flotador de la bandeja van en filas propias, las últimas: no llevan
   // MOSFET ni tocan los 5 V.
-  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda"; sonda: SondaDibujada } | { tipo: "bandeja" };
+  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda"; sonda: SondaDibujada } | { tipo: "bandeja" } | { tipo: "clima2" };
   const filas: Fila[] = salidas.map((s) => ({ tipo: "salida", salida: s }));
   if (e.configuracion.sonda) filas.push({ tipo: "sonda", sonda: SONDA_SUSTRATO });
   for (const { id } of sondasDeSuelo(e.configuracion)) filas.push({ tipo: "sonda", sonda: sondaDeSuelo(id) });
   if (typeof e.configuracion.bandeja === "number") filas.push({ tipo: "bandeja" });
+  // El segundo sensor de clima, en su fila, la última: sus cuatro hilos van a los mismos pines
+  // del bus que los de arriba, que se repiten a su altura para no cruzar todo el dibujo.
+  const clima2 = e.componentes.find((c) => c.id === ID_CLIMA_2);
+  if (clima2) filas.push({ tipo: "clima2" });
+  const clima2ConAddr = clima2?.bornes.some((b) => b.id === "addr") ?? false;
+  const Y_CLIMA2 = clima2ConAddr ? 30 : 0; // con el puente de ADDR por encima, el sensor baja
   const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
   const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
   const Y_MOSFET_PULSO = 102; // con el contacto del botón encima, el MOSFET del atomizador baja
   const altoFila = (f: Fila) => {
     if (f.tipo === "sonda") return Y_SONDA + H_SONDA;
     if (f.tipo === "bandeja") return H_DOBLE;
+    if (f.tipo === "clima2") return Y_CLIMA2 + H_SENSOR;
     const s = f.salida;
     const conmutador = altoConmutador(s);
     if (plantillaDe(s) !== "atomizador") return conmutador;
@@ -476,6 +484,32 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
         cable(`esp32.${borneEsp}`, `flotador_bandeja.c${k + 1}`, [
           [X_SALIDA_ESP, yHilo],
           [X_CARGA, yHilo],
+        ]);
+      }
+      return;
+    }
+    if (f.tipo === "clima2") {
+      const ySuyo = top + Y_CLIMA2;
+      const xAddr = W_CAJA / 2;
+      caja(ID_CLIMA_2, X_CARGA, ySuyo, W_CAJA, H_SENSOR, { ...bornesSensor, ...(clima2ConAddr ? { addr: ["arr", xAddr, "der"] as DondeBorne } : {}) });
+      hilosSensor.forEach(([, borneSensor], k) => {
+        const borneEsp = `${["v3", "gnd", "sda", "scl"][k]}_clima_2`;
+        const yHilo = ySuyo + Y_BORNE + PASO_BORNE * k;
+        bornesEsp[borneEsp] = ["der", yHilo - Y_SENSORES];
+        cable(`esp32.${borneEsp}`, `${ID_CLIMA_2}.${borneSensor}`, [
+          [X_SALIDA_ESP, yHilo],
+          [X_CARGA, yHilo],
+        ]);
+      });
+      if (clima2ConAddr) {
+        // El puente de ADDR: sale del hilo de 3V3 y entra en el sensor por arriba.
+        const xNudo = X_CARGA - 60;
+        const yPuente = top + 8;
+        cable("esp32.v3_clima_2", `${ID_CLIMA_2}.addr`, [
+          [xNudo, ySuyo + Y_BORNE],
+          [xNudo, yPuente],
+          [X_CARGA + xAddr, yPuente],
+          [X_CARGA + xAddr, ySuyo],
         ]);
       }
       return;

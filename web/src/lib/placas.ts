@@ -81,6 +81,7 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
   deposito: { nombre: "Nivel del depósito", mide: "flotador: hay agua o no" },
   sustrato: { nombre: "Sonda del sustrato", mide: "DS18B20: temperatura del sustrato" },
   bh1750: { nombre: "BH1750", mide: "luz" },
+  clima_2: { nombre: "Segundo sensor de clima", mide: "temperatura y humedad, para contrastar" },
   suelo_1: { nombre: nombreSondaSuelo("suelo_1"), mide: "capacitiva: humedad de la tierra" },
   suelo_2: { nombre: nombreSondaSuelo("suelo_2"), mide: "capacitiva: humedad de la tierra" },
   bandeja: { nombre: "Bandeja del riego", mide: "flotador: seca o con agua" },
@@ -155,6 +156,13 @@ function lecturaDe(
     const l = estado.sensores.bh1750;
     if (!l) return { texto: null, edad_s: null, ok: null };
     return { texto: l.luz_lux === null ? null : `${numero(l.luz_lux, 0)} lx`, edad_s: l.edad_s, ok: l.ok };
+  }
+  if (id === "clima_2") {
+    const c = estado.sensores.clima_2;
+    if (!c) return { texto: null, edad_s: null, ok: null };
+    if (c.temperatura_c !== null) partes.push(`${numero(c.temperatura_c, 1)} °C`);
+    if (c.humedad_pct !== null) partes.push(`${numero(c.humedad_pct, 1)} %`);
+    return { texto: partes.join(" · ") || null, edad_s: c.edad_s, ok: c.ok };
   }
   if (id === "bandeja") {
     const b = estado.sensores.bandeja;
@@ -401,7 +409,7 @@ export function conComposicionVista(
   const pinBus =
     bus && typeof bus.sda === "number" && typeof bus.scl === "number" ? `I²C (GPIO ${bus.sda} y ${bus.scl})` : null;
   const conexionVista = (id: IdSensorPlaca): string | null => {
-    if (id === "sht45" || id === "scd40" || id === "bh1750" || esSondaAgua(id)) return pinBus;
+    if (id === "sht45" || id === "scd40" || id === "bh1750" || id === "clima_2" || esSondaAgua(id)) return pinBus;
     const pin = numero(foto[id]?.pin);
     if (pin === null) return null;
     return `GPIO ${pin} (${id === "deposito" ? "contacto" : id === "sustrato" ? "un hilo" : "analógica"})`;

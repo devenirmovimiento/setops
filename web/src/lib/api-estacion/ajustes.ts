@@ -37,6 +37,16 @@ export const CAMPOS_CORRECCION = {
 export type CampoCorreccion = keyof typeof CAMPOS_CORRECCION;
 
 /**
+ * Los dos campos de la corrección del segundo sensor de clima (capacidad `clima_2`), con los
+ * mismos límites que los del SHT45.
+ */
+export const CAMPOS_CORRECCION_2 = {
+  correccion_humedad_2_pct: CORRECCION_HUMEDAD_MAXIMA_PCT,
+  correccion_temperatura_2_c: CORRECCION_TEMPERATURA_MAXIMA_C,
+} as const;
+export type CampoCorreccion2 = keyof typeof CAMPOS_CORRECCION_2;
+
+/**
  * Límite de la corrección de calibración de la sonda del sustrato (`correccion_sustrato_c`):
  * de −10 a 10 °C. Más ancho que el del SHT45: hay DS18B20 no originales que se desvían varios
  * grados con una diferencia fija.
@@ -108,7 +118,7 @@ export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
 
 /**
  * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato`,
- * `ventilador_pwm`, `autoajuste_rafaga`, `correccion_sht45`, `correccion_sustrato` y
+ * `ventilador_pwm`, `autoajuste_rafaga`, `correccion_sht45`, `correccion_sustrato`, `clima_2` y
  * `polaridad`: con calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor de
  * nivel en el depósito, sin sonda en el sustrato, con el ventilador al 100 %, con el
  * autoajuste de la ráfaga, el SHT45 y la sonda sin corrección y todas las salidas activas a
@@ -126,6 +136,8 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   correccion_humedad_pct: 0,
   correccion_temperatura_c: 0,
   correccion_sustrato_c: 0,
+  correccion_humedad_2_pct: 0,
+  correccion_temperatura_2_c: 0,
   sonda_sustrato_en: "sustrato",
   salidas_activas_bajo: [],
 };
@@ -227,6 +239,21 @@ export function sinCorreccionSustrato(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen la corrección del segundo sensor de clima (firmware con la capacidad `clima_2`). */
+export function conCorreccionClima2(
+  a: Ajustes,
+): a is Ajustes & { correccion_humedad_2_pct: number; correccion_temperatura_2_c: number } {
+  return a.correccion_humedad_2_pct !== undefined && a.correccion_temperatura_2_c !== undefined;
+}
+
+/** Los mismos ajustes sin la corrección del segundo sensor de clima, como los da un firmware sin la capacidad `clima_2`. */
+export function sinCorreccionClima2(a: Ajustes): Ajustes {
+  const { correccion_humedad_2_pct: _h, correccion_temperatura_2_c: _t, ...resto } = a;
+  void _h;
+  void _t;
+  return resto;
+}
+
 /** Los mismos ajustes sin `sonda_sustrato_en`, como los da un firmware sin la capacidad `ph_ec`. */
 export function sinLugarSonda(a: Ajustes): Ajustes {
   const { sonda_sustrato_en: _sin, ...resto } = a;
@@ -250,7 +277,7 @@ export function sinPolaridad(a: Ajustes): Ajustes {
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
  * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45, sin
- * la de la sonda del sustrato, sin `sonda_sustrato_en` o sin `salidas_activas_bajo` si ese firmware no los conoce, y con
+ * la de la sonda del sustrato, sin la del segundo sensor de clima, sin `sonda_sustrato_en` o sin `salidas_activas_bajo` si ese firmware no los conoce, y con
  * la ráfaga y el reposo de la caja si los trae (capacidad `rafagas_caja`).
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
@@ -266,6 +293,9 @@ export function ajustesDeFabricaComo(visto: unknown): Ajustes {
     base = sinCorreccionSht45(base);
   }
   if (!esObjeto(visto) || !("correccion_sustrato_c" in visto)) base = sinCorreccionSustrato(base);
+  if (!esObjeto(visto) || !("correccion_humedad_2_pct" in visto) || !("correccion_temperatura_2_c" in visto)) {
+    base = sinCorreccionClima2(base);
+  }
   if (!esObjeto(visto) || !("sonda_sustrato_en" in visto)) base = sinLugarSonda(base);
   if (!esObjeto(visto) || !("salidas_activas_bajo" in visto)) base = sinPolaridad(base);
   return base;
@@ -366,6 +396,18 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
         const r = validarCorreccion(valor, CORRECCION_SUSTRATO_MAXIMA_C);
         if ("motivo" in r) detalles.push({ campo, motivo: r.motivo });
         else resultado.correccion_sustrato_c = r.valor;
+        break;
+      }
+      case "correccion_humedad_2_pct":
+      case "correccion_temperatura_2_c": {
+        // Y con la capacidad `clima_2`.
+        if (!conCorreccionClima2(actuales)) {
+          detalles.push({ campo, motivo: "campo desconocido" });
+          break;
+        }
+        const r = validarCorreccion(valor, CAMPOS_CORRECCION_2[campo]);
+        if ("motivo" in r) detalles.push({ campo, motivo: r.motivo });
+        else resultado[campo] = r.valor;
         break;
       }
       case "sonda_sustrato_en": {

@@ -2993,6 +2993,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Discos de los atomizadores (`discos`) | horas de atomizador desde el último cambio | 3 000 h (`SETOPS_MANTENIMIENTO_DISCOS_H`) |
   | Calibración del CO₂ (`calibracion_co2`) | días desde la última; cuenta también cada recalibración hecha desde «Instalación» (evento `calibracion_co2` de gravedad «info») | 180 días (`SETOPS_MANTENIMIENTO_CALIBRACION_DIAS`) |
   | Calibración del pH y de la conductividad (`calibracion_ph`, `calibracion_ec`) | días desde la última, hecha desde el asistente (evento `calibracion_agua`) o apuntada a mano; solo en las cajas que llevan esa sonda | 60 días para las dos (`SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS`); criterio nuestro |
+  | Contraste del sensor de humedad (`contraste_humedad`) | días desde el último contraste con la prueba de la sal ([`docs/hardware.md`](../docs/hardware.md), «Contrastar el sensor de humedad»); en todas las cajas, lleven segundo sensor o no: por encima del 80 % un sensor de humedad se desvía (hasta +3 % tras 60 h, según la hoja de datos del SHT45) y no avisa | 180 días (`SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS`) |
   | Limpieza de la caja (`limpieza`) | días desde la última | 30 días (`SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS`) |
 
   Las horas salen de la actividad guardada de cada minuto (`lecturas`, suma de las
@@ -4517,7 +4518,7 @@ cada mes, según lo largo del tramo.
 ### Cómo añadir una magnitud
 
 Todo lo que la web mide o calcula de una caja (humedad, temperatura, CO₂, VPD, punto de rocío,
-sustrato, micelio, luz, humedad del suelo, pH y conductividad del agua, luz diaria) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
+sustrato, micelio, luz, humedad del suelo, pH y conductividad del agua, luz diaria, temperatura y humedad del segundo sensor de clima) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
 unidad, decimales, color, columna de la base, consigna, rango plausible, sensor del que depende y
 cómo se llama en los CSV, en Prometheus, en `/api/v1` y en Home Assistant. De ahí salen el
 histórico y sus resúmenes por hora, el explorador, las tarjetas, las condiciones de las reglas,
@@ -4851,11 +4852,11 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   caja1», con confirmación (el modal con JavaScript; sin él, un desplegable con «Sí, no avisar
   más»). El formulario solo lleva el `id` de la alerta: la caja y la regla salen de la base.
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
-  `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
+  `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`, `clima_discrepa`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`, `limite_cerca`,
   `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `dli_fuera`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico` ni `reinicio` (graves),
-  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
+  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, el segundo sensor de clima, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
   la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
@@ -4889,6 +4890,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Reinicios repetidos (`reinicios_repetidos`) | hay más de 3 eventos `reinicio` en las últimas 24 h (del registro de arranques de la placa o, con un firmware sin él, de la bajada de `uptime_s`); gravedad «aviso», sin espera. Sale de los eventos: se evalúa aunque la estación no responda o esté fuera de servicio | quedan 3 o menos en las últimas 24 h | `SETOPS_ALERTA_REINICIOS_VECES` (3; entero, desde 1) |
 | Sensor congelado (`sensor_congelado`, clave `humedad` o `temperatura`) | la humedad o la temperatura de control repiten exactamente el mismo valor en todas las lecturas por minuto de los últimos 45 min y en ese tiempo ha estado encendido algún actuador de esa magnitud (un atomizador para la humedad, un calentador para la temperatura; también los añadidos de esa función) | una lectura distinta, o sin valor (eso ya es un fallo de sensor) | `SETOPS_ALERTA_CONGELADO_MIN` (45; mínimo 5) |
 | Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
+| Los dos sensores de clima no coinciden (`clima_discrepa`, clave `humedad` o `temperatura`) | la caja lleva segundo sensor de temperatura y humedad (`sensores.clima_2`, firmware 0.48.0) declarado **en la caja** y, en al menos el 90 % de las lecturas por minuto de los últimos 30 min, el segundo y el principal se llevan más de lo que admite la exactitud de los dos modelos juntos, siempre hacia el mismo lado (`src/lib/contraste-clima.ts`). Humedad: exactitud del principal + la del segundo (SHT45 2, SHT31 2,5, BME280 3 puntos), y 3 puntos más con los dos por encima del 80 %, que es el desvío que la hoja de datos del SHT45 admite tras 60 h en humedad alta; un SHT45 con un SHT31 discrepan a partir de 4,5 puntos, o de 7,5 en la zona húmeda. Temperatura: exactitud de los dos (0,2, 0,3 y 1 °C) + 0,5 °C por no estar en el mismo punto. Un pico (la niebla que le da a uno, la puerta abierta) no llena la ventana y no avisa. Gravedad «aviso»: la caja sigue regulando con el principal, y el aviso no dice cuál de los dos miente. Con un sensor caído o sin lecturas suficientes de los dos no hay veredicto (ni salta ni se resuelve). El segundo sensor declarado fuera de la caja (`exterior`) no se compara | menos del 90 % de la ventana se pasa del umbral; también si la caja deja de llevar el segundo sensor o pasa a estar fuera | `SETOPS_ALERTA_CONTRASTE_MIN` (30; mínimo 5) |
 | El CO₂ no baja (`co2_no_baja`) | el ventilador (el más encendido de cada minuto entre el de siempre y los de renovación añadidos) ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
 | Bomba de rellenado bloqueada (`bomba_bloqueada`) | el fallo `{"sensor": "rellenado", "codigo": "sin_efecto"}` de `/api/estado`: la bomba agotó su tiempo sin que el flotador dijera agua, pasó de sus llenados al día o se reinició llenando. Gravedad «grave», sin espera; el mensaje dice la causa y qué revisar. No sale además como fallo de sensor. Con la caja fuera de servicio no salta | se rearma (en «Configuración», «Luz, aire y bomba») | `SETOPS_ALERTA_BOMBA_MIN` (0) |
 | Riego bloqueado (`riego_bloqueado`) | el fallo `{"sensor": "riego", "codigo": "sin_efecto"}`: dos riegos seguidos sin que suba la humedad del suelo, o la placa no entiende lo que tenía guardado. Gravedad «grave», sin espera; el mensaje dice la causa y qué mirar. Con la caja fuera de servicio no salta | se quita el bloqueo (en «Mantenimiento», «Riego») | `SETOPS_ALERTA_RIEGO_MIN` (0; `no` apaga esta y la siguiente) |
@@ -4907,7 +4909,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Sonda del agua sin calibrar (`agua_sin_calibrar`, clave `ph` o `ec`) | la sonda dice que tiene 0 puntos de calibración durante 60 min. Gravedad «aviso» | se calibra, o la caja deja de llevarla | `SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN` (60) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
-| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
+| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec`, `contraste_humedad` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
 | *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla en
@@ -5288,7 +5290,19 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   y, con otras cajas, la diferencia media con cada una en los últimos 30 días (la de
   «Salud») como pista para elegirla. La estación regula con el valor corregido y el
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
-  que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, qué la
+  que explica un escalón en la gráfica. El **segundo sensor de temperatura y humedad**
+  (`sensores.clima_2`, firmware 0.48.0) se declara en «Modelo de los sensores» del formulario de
+  composición (modelo y «Dónde está»; el que compartiría dirección I²C con el principal da el
+  error junto al campo y no se manda) y, si la caja lo lleva, tiene debajo su propia corrección
+  («Corrección del segundo sensor», acción `cambiarCorreccionClima2`). Solo informa: «Ahora»
+  enseña lo que mide y, dentro de la caja, cuánto se separa del principal (`MedidaClima2`);
+  «Histórico» lo dibuja junto al principal en la humedad y en «Temperatura: los dos sensores»;
+  la regla `clima_discrepa` avisa si no coinciden de forma sostenida (tabla de «Alertas»;
+  umbrales en `src/lib/contraste-clima.ts`, explicados en el glosario, «Segundo sensor de
+  clima»), y el configurador de cableado lo dibuja (`mc2` y `sc2` en su URL). Una caja sin él,
+  o con un firmware anterior, se ve como antes. Tests en `tests/clima-2.test.ts`,
+  `tests/clima-2-formularios.test.ts`, `tests/contraste-clima.test.ts`,
+  `tests/cableado-clima-2.test.ts` y `tests/e2e/clima-2.e2e.ts`. **Salidas**: una fila por actuador con su pin, qué la
   conmuta (columna «Conmutador», solo con la capacidad `composicion`; «sin declarar» en ámbar),
   si está instalada, qué hace ahora y por qué, su polaridad y su PWM; su nombre despliega
   su menú (modo manual y prueba). **Consumo de las salidas** (`#consumo`): la potencia de cada salida
@@ -5531,6 +5545,8 @@ npm run simulador -- --sin-lazos-apagables # firmware anterior al 0.32.0: consig
 npm run simulador -- --sin-maximos-clima   # firmware anterior al 0.33.0: consignas sin «maxima_pct» ni «maxima_c»
 npm run simulador -- --sensor-luz --salida-extra luz_1:luz:13  # con sensor de luz BH1750: unos 12.000 lx con la luz al 100 %; «f foco» la funde, «f claridad» mete luz de fuera y «f luz» suelta el sensor
 npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no conoce el sensor de luz
+npm run simulador -- --clima-2 sht31:caja  # con segundo sensor de clima (sht31 o bme280; caja o exterior): «f clima2» lo suelta y «f desvio» lo hace leer 8 puntos de humedad de menos y 1,5 °C de más (alerta `clima_discrepa`)
+npm run simulador -- --sin-clima-2         # firmware anterior al 0.48.0: no conoce el segundo sensor de clima
 npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de humedad del suelo (GPIO del ADC1); la tierra se seca unos 10 puntos al día, más deprisa con luz y con calor
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
 npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra

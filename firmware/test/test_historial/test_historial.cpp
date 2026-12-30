@@ -12,7 +12,7 @@ using namespace setops;
 
 namespace {
 
-// Estático, como en el firmware: son 22,5 KiB.
+// Estático, como en el firmware: son 33,8 KiB.
 Historial historial;
 
 MuestraHistorial muestra_del_minuto(uint32_t minuto) {
@@ -455,6 +455,53 @@ void test_columnas_de_las_salidas_anadidas() {
   TEST_ASSERT_NULL(strstr(serializar_historial(historial, 61, 0, 240).c_str(), "0.5"));
 }
 
+// El segundo sensor de clima: su media del minuto, nula si no dio lecturas, y sus dos columnas al
+// final solo si la caja lo lleva.
+void test_columnas_del_segundo_sensor_de_clima() {
+  static Historial historial;
+  historial = Historial();
+  MinutoHistorial minuto;
+  MuestraHistorial cerrada;
+  for (uint64_t ms = 0; ms < 60000; ms += 250) {
+    ObservacionHistorial o = observacion();
+    o.clima_2_ok = ms >= 30000;  // medio minuto caído: cuentan solo las válidas
+    o.temperatura_2_c = ms < 45000 ? 18.0 : 19.0;
+    o.humedad_2_pct = ms < 45000 ? 60.0 : 61.0;
+    TEST_ASSERT_FALSE(minuto.observar(ms, o, cerrada));
+  }
+  // Y un minuto entero sin él.
+  for (uint64_t ms = 60000; ms < 120000; ms += 250) {
+    ObservacionHistorial o = observacion();
+    o.temperatura_2_c = 99;
+    o.humedad_2_pct = 99;
+    if (minuto.observar(ms, o, cerrada)) historial.anadir(cerrada);
+  }
+  TEST_ASSERT_TRUE(minuto.observar(120000, observacion(), cerrada));
+  historial.anadir(cerrada);
+  TEST_ASSERT_EQUAL(2, historial.tamano());
+  TEST_ASSERT_TRUE(historial.muestra(0).hay_clima_2);
+  TEST_ASSERT_EQUAL_DOUBLE(18.5, historial.muestra(0).temperatura_2_c);
+  TEST_ASSERT_EQUAL_DOUBLE(60.5, historial.muestra(0).humedad_2_pct);
+  TEST_ASSERT_FALSE(historial.muestra(1).hay_clima_2);
+  // Lo del principal no cambia por tener o no al segundo.
+  TEST_ASSERT_EQUAL_DOUBLE(21.0, historial.muestra(0).temperatura_c);
+  TEST_ASSERT_EQUAL_DOUBLE(90.0, historial.muestra(1).humedad_pct);
+
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"uptime_s\":121,\"periodo_s\":60,\"campos\":[\"uptime_s\",\"temperatura_c\",\"humedad_pct\","
+      "\"co2_ppm\",\"atomizador_a\",\"atomizador_b\",\"ventilador\",\"calentador\",\"luz\","
+      "\"clima_2_temperatura_c\",\"clima_2_humedad_pct\"],\"muestras\":["
+      "[60,21,90,800,0,0,0,0,0,18.5,60.5],[120,21,90,800,0,0,0,0,0,null,null]],"
+      "\"siguiente_s\":null}",
+      serializar_historial(historial, 121, 0, 240, {"luz"}, true).c_str());
+  // Una caja sin él da la respuesta de siempre, aunque el búfer guarde el hueco.
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"uptime_s\":121,\"periodo_s\":60,\"campos\":[\"uptime_s\",\"temperatura_c\",\"humedad_pct\","
+      "\"co2_ppm\",\"atomizador_a\",\"atomizador_b\",\"ventilador\",\"calentador\"],\"muestras\":["
+      "[60,21,90,800,0,0,0,0],[120,21,90,800,0,0,0,0]],\"siguiente_s\":null}",
+      serializar_historial(historial, 121, 0, 240).c_str());
+}
+
 // Con las seis añadidas y todo al máximo, la respuesta sigue cabiendo en lo previsto.
 void test_la_fila_mas_larga_con_todas_las_salidas_cabe() {
   static Historial historial;
@@ -470,12 +517,16 @@ void test_la_fila_mas_larga_con_todas_las_salidas_cabe() {
     m.co2_ppm = 40000;
     m.atomizador_a = m.atomizador_b = m.ventilador = m.calentador = 0.55;
     for (double& f : m.extras) f = 0.55;
+    m.hay_clima_2 = true;
+    m.temperatura_2_c = -12.34;
+    m.humedad_2_pct = 100.0;
     historial.anadir(m);
   }
   std::vector<std::string> ids;
   for (int i = 0; i < MAX_EXTRAS; i++) ids.push_back("abcdefghijklmno" + std::to_string(i));
-  std::string texto = serializar_historial(historial, 4294967295u, 0, LIMITE_HISTORIAL, ids);
+  std::string texto = serializar_historial(historial, 4294967295u, 0, LIMITE_HISTORIAL, ids, true);
   TEST_ASSERT_TRUE(texto.size() <= RESPUESTA_HISTORIAL_MAXIMA);
+  TEST_ASSERT_NOT_NULL(strstr(texto.c_str(), ",0.55,-12.3,100]"));
 }
 
 int main(int, char**) {
@@ -500,6 +551,7 @@ int main(int, char**) {
   RUN_TEST(test_el_reloj_no_se_desborda_a_los_49_dias);
   RUN_TEST(test_alimentado_minuto_a_minuto_llena_el_historial);
   RUN_TEST(test_columnas_de_las_salidas_anadidas);
+  RUN_TEST(test_columnas_del_segundo_sensor_de_clima);
   RUN_TEST(test_la_fila_mas_larga_con_todas_las_salidas_cabe);
   return UNITY_END();
 }

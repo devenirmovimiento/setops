@@ -37,18 +37,22 @@ constexpr const char* ID_BANDEJA = "bandeja";
 constexpr const char* CAMPO_MODELO = "modelo";
 // En la NVS, dentro de `sensores`.
 constexpr const char* CAMPO_CLIMA = "clima";
+// El segundo sensor de temperatura y humedad, en la API y en la NVS.
+constexpr const char* ID_CLIMA_2 = "clima_2";
+constexpr const char* CAMPO_SITIO_CLIMA = "sitio";
+constexpr const char* MOTIVO_MODELO_CLIMA_2 = "debe ser sht31 o bme280";
 constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o ssr";
 constexpr const char* MOTIVO_ID =
     "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
     "repetir el de otra salida ni usar un nombre de la API (sht45, scd40, bus, deposito, "
-    "sustrato, bh1750, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni las columnas del historial)";
+    "sustrato, bh1750, clima_2, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni las columnas del historial)";
 
 // Nombres que ya usa la API: sensores de `fallos` en /api/estado y columnas del historial.
 const char* const IDS_PROHIBIDOS[] = {"sht45",      "scd40",         "bus",        "deposito",
                                       "sustrato",   "composicion",   "hora",       "rellenado",
                                       "uptime_s",   "temperatura_c", "humedad_pct", "co2_ppm",
                                       "bh1750",     "suelo_1",       "suelo_2",    "bandeja",
-                                      "riego",      "ph",            "ec"};
+                                      "riego",      "ph",            "ec",         "clima_2"};
 
 // Un número entero de JSON (no un booleano ni un decimal).
 bool entero_json(JsonVariantConst valor, int& resultado) {
@@ -259,7 +263,7 @@ bool operator==(const Composicion& a, const Composicion& b) {
   if (a.cuantas != b.cuantas || a.pin_deposito != b.pin_deposito ||
       a.pin_sustrato != b.pin_sustrato || a.pin_sda != b.pin_sda || a.pin_scl != b.pin_scl ||
       a.scd40_instalado != b.scd40_instalado || a.pin_bandeja != b.pin_bandeja ||
-      a.modelo_clima != b.modelo_clima) {
+      a.modelo_clima != b.modelo_clima || a.clima_2 != b.clima_2) {
     return false;
   }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
@@ -419,6 +423,23 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
       errores.push_back({campo + "." + CAMPO_APARATO, "solo lo llevan las salidas de frio"});
     }
   }
+  // El segundo sensor de clima va en el bus del principal: en la misma dirección contestarían los
+  // dos a la vez y no valdría la lectura de ninguno, tampoco la que regula.
+  if (composicion.clima_2.instalado) {
+    const std::string campo = std::string(CAMPO_SENSORES) + "." + ID_CLIMA_2 + "." + CAMPO_MODELO;
+    const ModeloClima segundo = composicion.clima_2.modelo;
+    if (!modelo_vale_de_segundo(segundo)) {
+      errores.push_back({campo, MOTIVO_MODELO_CLIMA_2});
+    } else if (comparten_direccion(composicion.modelo_clima, segundo)) {
+      errores.push_back(
+          {campo, segundo == ModeloClima::Sht31
+                      ? "compartiría dirección I2C con el sensor principal: un SHT31 puede contestar "
+                        "en la 0x45, la del segundo. Pon de segundo un BME280"
+                      : "compartiría dirección I2C con el sensor principal: los dos BME280 "
+                        "contestan en la 0x76 o en la 0x77. Pon de segundo un SHT31 con ADDR a 3V3 "
+                        "(0x45)"});
+    }
+  }
   validar_usos_pin(usos_pin(composicion), errores);
   return errores.size() == antes;
 }
@@ -476,6 +497,11 @@ std::string serializar_composicion(const Composicion& composicion) {
   if (composicion.pin_bandeja >= 0) sensores[ID_BANDEJA] = composicion.pin_bandeja;
   if (composicion.modelo_clima != ModeloClima::Sht45) {
     sensores[CAMPO_CLIMA] = id_modelo_clima(composicion.modelo_clima);
+  }
+  if (composicion.clima_2.instalado) {
+    JsonObject segundo = sensores[ID_CLIMA_2].to<JsonObject>();
+    segundo[CAMPO_MODELO] = id_modelo_clima(composicion.clima_2.modelo);
+    segundo[CAMPO_SITIO_CLIMA] = id_sitio_clima(composicion.clima_2.sitio);
   }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     if (composicion.pin_suelo[i] >= 0) sensores[IDS_SONDAS_SUELO[i]] = composicion.pin_suelo[i];
@@ -592,6 +618,20 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
         (!clima.is<const char*>() ||
          !modelo_clima_desde_id(clima.as<const char*>(), leida.modelo_clima))) {
       return false;
+    }
+    // El segundo sensor: si no se entiende (un modelo de un firmware posterior), la caja sigue
+    // como si no lo llevara. Solo informa.
+    JsonObjectConst segundo = sensores[ID_CLIMA_2].as<JsonObjectConst>();
+    if (!segundo.isNull()) {
+      SegundoClima leido;
+      const char* modelo = segundo[CAMPO_MODELO].as<const char*>();
+      const char* sitio = segundo[CAMPO_SITIO_CLIMA].as<const char*>();
+      if (modelo != nullptr && sitio != nullptr && modelo_clima_desde_id(modelo, leido.modelo) &&
+          modelo_vale_de_segundo(leido.modelo) && sitio_clima_desde_id(sitio, leido.sitio) &&
+          !comparten_direccion(leida.modelo_clima, leido.modelo)) {
+        leido.instalado = true;
+        leida.clima_2 = leido;
+      }
     }
   }
   JsonVariantConst ausentes = documento[CAMPO_AUSENTES];
@@ -765,6 +805,34 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
       }
       continue;
     }
+    if (nombre == ID_CLIMA_2) {
+      // El segundo de temperatura y humedad: si la caja lo lleva, su modelo y dónde está. Que el
+      // modelo valga y no comparta dirección con el principal lo mira validar_composicion().
+      if (!par.value().is<JsonObjectConst>()) {
+        errores.push_back({campo, "debe ser un objeto"});
+        continue;
+      }
+      for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
+        const std::string clave = dato.key().c_str();
+        const std::string ruta = campo + "." + clave;
+        const char* texto = dato.value().as<const char*>();
+        if (clave == CAMPO_INSTALADO) {
+          leer_bool(dato.value(), ruta, c.clima_2.instalado, errores);
+        } else if (clave == CAMPO_MODELO) {
+          if (texto == nullptr || !modelo_clima_desde_id(texto, c.clima_2.modelo) ||
+              !modelo_vale_de_segundo(c.clima_2.modelo)) {
+            errores.push_back({ruta, MOTIVO_MODELO_CLIMA_2});
+          }
+        } else if (clave == CAMPO_SITIO_CLIMA) {
+          if (texto == nullptr || !sitio_clima_desde_id(texto, c.clima_2.sitio)) {
+            errores.push_back({ruta, "debe ser caja o exterior"});
+          }
+        } else {
+          errores.push_back({ruta, "campo desconocido"});
+        }
+      }
+      continue;
+    }
     // Las de humedad del suelo y el flotador de la bandeja no tienen ajuste: con pin, la caja lo
     // lleva; con null, no.
     const int suelo = indice_sonda_suelo(nombre);
@@ -774,7 +842,7 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
                : nombre == "sustrato" ? &c.pin_sustrato
                                       : nullptr;
     if (pin == nullptr) {
-      errores.push_back({campo, "sensor desconocido: deposito, sustrato, sht45, scd40, bandeja, suelo_1 o suelo_2"});
+      errores.push_back({campo, "sensor desconocido: deposito, sustrato, sht45, clima_2, scd40, bandeja, suelo_1 o suelo_2"});
       continue;
     }
     if (!par.value().is<JsonObjectConst>()) {
@@ -922,6 +990,10 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   sensores["sustrato"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_sustrato;
   sensores[ID_SHT45].to<JsonObject>()[CAMPO_MODELO] = id_modelo_clima(composicion.modelo_clima);
   sensores[ID_SCD40].to<JsonObject>()[CAMPO_INSTALADO] = composicion.scd40_instalado;
+  JsonObject segundo = sensores[ID_CLIMA_2].to<JsonObject>();
+  segundo[CAMPO_INSTALADO] = composicion.clima_2.instalado;
+  segundo[CAMPO_MODELO] = id_modelo_clima(composicion.clima_2.modelo);
+  segundo[CAMPO_SITIO_CLIMA] = id_sitio_clima(composicion.clima_2.sitio);
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     JsonObject sonda = sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>();
     if (composicion.pin_suelo[i] >= 0) {

@@ -155,9 +155,9 @@ export async function rellenarConHistorial(
   if (falta === null) return resultado;
 
   const insertar = db.prepare(
-    `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm,
+    `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm, temperatura_2_c, humedad_2_pct,
                            atomizador_a_on, atomizador_b_on, ventilador_on, calentador_on, uptime_s, origen)
-     SELECT :estacion, :ts, :temperatura_c, :humedad_pct, :co2_ppm,
+     SELECT :estacion, :ts, :temperatura_c, :humedad_pct, :co2_ppm, :temperatura_2_c, :humedad_2_pct,
             :atomizador_a, :atomizador_b, :ventilador, :calentador, :uptime_s, '${ORIGEN_PLACA}'
       WHERE EXISTS (SELECT 1 FROM estaciones WHERE id = :estacion)
         AND NOT EXISTS (SELECT 1 FROM lecturas
@@ -206,6 +206,9 @@ export async function rellenarConHistorial(
             temperatura_c: m.temperatura_c,
             humedad_pct: m.humedad_pct,
             co2_ppm: m.co2_ppm,
+            // Lo del segundo sensor de clima, si la placa lo lleva (capacidad `clima_2`).
+            temperatura_2_c: m.clima_2?.temperatura_c ?? null,
+            humedad_2_pct: m.clima_2?.humedad_pct ?? null,
             atomizador_a: fraccion(m, "atomizador_a"),
             atomizador_b: fraccion(m, "atomizador_b"),
             ventilador: fraccion(m, "ventilador"),

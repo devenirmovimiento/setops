@@ -1,4 +1,4 @@
-// Lectura del sensor de temperatura y humedad (SHT45, SHT31 o BME280), del SCD40 (o SCD41), del sensor de luz (BH1750) y de las sondas del agua (EZO) por I2C. La interpretación de las tramas y el
+// Lectura del sensor de temperatura y humedad (SHT45, SHT31 o BME280), del segundo (clima_2.h), del SCD40 (o SCD41), del sensor de luz (BH1750) y de las sondas del agua (EZO) por I2C. La interpretación de las tramas y el
 // seguimiento de fallos están en lib/setops_core (sensores.h), con tests nativos.
 #pragma once
 
@@ -10,15 +10,18 @@
 #include "bh1750.h"
 #include "bus.h"
 #include "clima.h"
+#include "clima_2.h"
 #include "sensores.h"
 
 namespace bus_sensores {
 
 // `sda` y `scl`: los pines del bus de la composición del arranque. Con `con_scd40` a false (la
 // caja no lo lleva) no se le habla nunca: no cuenta fallos, y el bus se libera cuando falla el
-// SHT45 solo. `modelo`: el de temperatura y humedad declarado en ella.
+// SHT45 solo. `modelo`: el de temperatura y humedad declarado en ella. `segundo`: el segundo
+// sensor de clima, si lo declara.
 void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40 = true,
-             setops::ModeloClima modelo = setops::ModeloClima::Sht45);
+             setops::ModeloClima modelo = setops::ModeloClima::Sht45,
+             const setops::SegundoClima& segundo = setops::SegundoClima());
 
 // Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~20 ms.
 void atender(uint32_t ahora_ms, uint32_t ahora_s);
@@ -53,6 +56,10 @@ const setops::LectorClima& lector_clima();
 // El sensor de luz opcional: se busca solo. Sus fallos no cuentan para liberar el bus ni
 // para el diagnóstico de las líneas, que son cosa de los sensores del lazo.
 const setops::SensorBh1750& sensor_bh1750();
+
+// El segundo sensor de temperatura y humedad, si la composición lo declara. Como el de luz: sus
+// fallos no cuentan para liberar el bus ni para el diagnóstico de las líneas, y el lazo no lo ve.
+const setops::SensorClima2& sensor_clima_2();
 
 // Las sondas opcionales de pH y de conductividad del agua: como el de luz, se buscan solas y sus
 // fallos no cuentan para el bus. `hay_temperatura` y `temperatura_c`: la del agua, si la caja lleva
