@@ -44,7 +44,7 @@ export function especieDeCultivo(c: Pick<Cultivo, "especie" | "tipo">, catalogo:
   return buscarEspecie(c.especie, catalogo.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, catalogo);
 }
 
-/** Los límites críticos de los cultivos en curso de una caja. `catalogo` solo se pide si hay alguno. */
+/** Los límites críticos de los cultivos que están dentro de una caja (no los que pasan una fase fuera). `catalogo` solo se pide si hay alguno. */
 export function criticosDeCaja(
   estacionId: number,
   ahora_s: number,
@@ -52,7 +52,7 @@ export function criticosDeCaja(
   db: DatabaseSync = dbCompartida(),
 ): CriticoDeCaja[] {
   const cultivos = db
-    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
+    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
     .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
   const porClave = new Map<string, CriticoDeCaja>();
   for (const c of cultivos) {

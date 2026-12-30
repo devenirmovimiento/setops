@@ -186,6 +186,18 @@ describe("todos los cultivos de la caja, no solo el que manda", () => {
     expect(criticas()).toEqual([]);
   });
 
+  it("el que pasa su fase fuera de la caja no cuenta: el clima de la caja no es el suyo", async () => {
+    especie("Orquídea", fase("Inducción", { temperatura: { min: 10, max: null, aguante_min: 5 } }));
+    const c = cultivo("Orquídea 1", "Orquídea");
+    const motor = motorCon();
+    db.prepare("UPDATE cultivos SET fuera_desde = ? WHERE id = ?").run(s(), c.id);
+    await durante(motor, 10, { temperatura_c: 8 });
+    expect(criticas()).toEqual([]);
+    db.prepare("UPDATE cultivos SET fuera_desde = NULL WHERE id = ?").run(c.id);
+    await durante(motor, 10, { temperatura_c: 8 });
+    expect(criticas()).toHaveLength(1);
+  });
+
   it("los límites son los de la fase en curso: al pasar a otra que aguanta el frío, se resuelve", async () => {
     especie("Orquídea", fase("Inducción", { temperatura: { min: 10, max: null, aguante_min: 5 } }), fase("Reposo", { temperatura: { min: 2, max: null, aguante_min: 5 } }));
     const c = cultivo("Orquídea 1", "Orquídea");

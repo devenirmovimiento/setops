@@ -4879,7 +4879,8 @@ que conviene saber:
 - La fase en curso de un cultivo se casa con las de su especie (`src/lib/limites-caja.ts`) por el
   nombre; si no coincide, por el perfil que lleva, si solo una fase lo sugiere; y si la especie
   tiene una sola fase, es esa. Si no se sabe en cuál está, su límite crítico **no se vigila**: pon
-  a las fases de la especie el mismo nombre que a las de la receta.
+  a las fases de la especie el mismo nombre que a las de la receta. Tampoco se vigila mientras el
+  cultivo pasa una fase fuera de la caja.
 - Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
   y de desconexión vuelven a contar. La del límite crítico, que puede ser de horas, se recupera de
   las lecturas guardadas (hasta la última pausa, el último cambio de fase o un hueco de más de
