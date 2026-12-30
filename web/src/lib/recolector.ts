@@ -41,6 +41,7 @@ import {
   type RegistroArranques,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { enPuntoDeGuardado, enSegundoPlano } from "./db/segundo-plano";
 import { avisarCambio } from "./en-vivo-servidor";
 import { actualizarIdentidad, avisoIncompatible, buscarEstacion, clienteDe, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import {
@@ -66,6 +67,7 @@ import {
   guardarLectura,
   muestrasVacias,
   ultimaLecturaGuardada,
+  type ActividadDelMinuto,
   type MuestrasActividad,
 } from "./historico";
 import { micelioAlCerrarHora } from "./micelio-datos";
@@ -344,6 +346,16 @@ export interface OpcionesRecolector {
   zona?: () => string;
 }
 
+/** Lo que un sondeo tiene que escribir en la base. */
+interface PorGuardar {
+  estacion: Estacion;
+  escribir: (db: DatabaseSync) => void;
+  /** Tras confirmarse en la base. */
+  hecho: () => void;
+  /** Si no se ha podido: que el siguiente sondeo lo intente otra vez. */
+  fallido: () => void;
+}
+
 /** Cómo se cuenta que un fallo de la válvula de CO₂ ha terminado. */
 function finDeFalloCo2(codigo: string): string {
   if (codigo === CODIGO_CO2_PELIGROSO) return "el CO₂ de la caja vuelve a un nivel normal";
@@ -395,6 +407,13 @@ export class Recolector {
   /** Cuándo se intentó poner la hora a cada estación y si fue bien. */
   private readonly horaIntentada = new Map<number, { en: number; ok: boolean }>();
   private readonly zona: () => string;
+  /**
+   * Lo que van dejando los sondeos de la vuelta en marcha, para escribirlo junto al acabarla: una
+   * transacción por vuelta y no una por caja. `null` fuera de una vuelta: se escribe al momento.
+   */
+  private lote: PorGuardar[] | null = null;
+  /** Estaciones con una lectura en el lote: hasta que se escriba no se les prepara otra. */
+  private readonly enLote = new Set<number>();
   private temporizador: NodeJS.Timeout | null = null;
   private readonly db: () => DatabaseSync;
   private readonly ahora: () => number;
@@ -691,23 +710,19 @@ export class Recolector {
         // Como las consignas: se quedan las últimas conocidas.
       }
     }
+    this.vivos.set(estacion.id, vivo);
     try {
-      const db = this.db();
-      // La estación puede haberse quitado de la lista mientras se le preguntaba.
-      if (db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacion.id)) {
-        if (info) actualizarIdentidad(estacion.id, info, db);
-        marcarVista(estacion.id, db);
-        if (this.escribe()) this.guardarSiToca(estacion.id, vivo, db);
+      // La identidad cambia pocas veces (un nombre, un firmware nuevo): va aparte y al momento.
+      if (info) actualizarIdentidad(estacion.id, info, this.db());
+      const porGuardar = this.escribe() ? this.lecturaSiToca(estacion, vivo) : null;
+      if (porGuardar) {
+        // El primer sondeo escribe ya: el relleno del histórico, que sale ahora, mira qué falta.
+        if (this.lote && this.rellenoIntentado.has(estacion.id)) this.lote.push(porGuardar);
+        else this.guardar([porGuardar]);
       }
     } catch (e) {
-      // Un fallo de la base de datos (disco lleno, bloqueo) no deja la estación en
-      // «comprobando…» ni rompe la página: se muestra como aviso.
-      const mensaje = `No se ha podido guardar la lectura: ${(e as Error).message}`;
-      console.error(`[setops] ${estacion.nombre}: ${mensaje}`);
-      vivo.error = mensaje;
-      vivo.avisoGrave = { tipo: "error_guardado", grave: true, mensaje };
+      this.avisarSinGuardar(estacion, e as Error);
     }
-    this.vivos.set(estacion.id, vivo);
     // Las pestañas con la actualización en vivo piden la página (src/lib/en-vivo-servidor.ts).
     avisarCambio({ tipo: "lectura", estacion: estacion.id });
     this.rellenarSiToca(estacion, info?.capacidades ?? estacion.capacidades, cliente, estado);
@@ -1134,29 +1149,106 @@ export class Recolector {
     return vivo;
   }
 
-  private guardarSiToca(estacionId: number, vivo: EstadoVivo, db: DatabaseSync): void {
-    if (!vivo.estado) return;
+  /** Un fallo de la base de datos (disco lleno, bloqueo) no rompe la página: se muestra como aviso. */
+  private avisarSinGuardar(estacion: Estacion, e: Error): void {
+    const mensaje = `No se ha podido guardar la lectura: ${e.message}`;
+    console.error(`[setops] ${estacion.nombre}: ${mensaje}`);
+    const vivo = this.vivos.get(estacion.id);
+    if (!vivo) return;
+    vivo.error = mensaje;
+    vivo.avisoGrave = { tipo: "error_guardado", grave: true, mensaje };
+  }
+
+  /**
+   * Escribe lo de varias estaciones en una sola transacción, que no espera al disco
+   * (src/lib/db/segundo-plano.ts). Si falla la de una, las demás se guardan igual.
+   */
+  private guardar(lote: PorGuardar[]): void {
+    if (lote.length === 0) return;
+    const fallos = new Map<PorGuardar, Error>();
+    try {
+      const db = this.db();
+      enSegundoPlano(db, () => {
+        for (const p of lote) {
+          try {
+            enPuntoDeGuardado(db, () => p.escribir(db));
+          } catch (e) {
+            fallos.set(p, e as Error);
+          }
+        }
+      });
+    } catch (e) {
+      for (const p of lote) if (!fallos.has(p)) fallos.set(p, e as Error);
+    }
+    for (const p of lote) {
+      const fallo = fallos.get(p);
+      if (!fallo) {
+        p.hecho();
+        continue;
+      }
+      p.fallido();
+      this.avisarSinGuardar(p.estacion, fallo);
+    }
+  }
+
+  /** Cuenta la muestra de este sondeo y, si ha empezado otro minuto, devuelve la lectura por guardar. */
+  private lecturaSiToca(estacion: Estacion, vivo: EstadoVivo): PorGuardar | null {
+    const estacionId = estacion.id;
+    const { estado, consignas } = vivo;
+    if (!estado) return null;
     let muestras = this.muestras.get(estacionId);
     if (!muestras) {
       muestras = muestrasVacias();
       this.muestras.set(estacionId, muestras);
     }
-    anotarMuestra(muestras, vivo.estado);
+    anotarMuestra(muestras, estado);
+    if (this.enLote.has(estacionId)) return null;
     const ahora_s = Math.floor(this.ahora() / 1000);
     if (!this.ultimaGuardada.has(estacionId)) {
       // Tras reiniciar la web no se repite el minuto que ya estaba guardado.
-      const previa = ultimaLecturaGuardada(estacionId, db);
+      const previa = ultimaLecturaGuardada(estacionId, this.db());
       if (previa !== null) this.ultimaGuardada.set(estacionId, previa);
     }
     const ultima = this.ultimaGuardada.get(estacionId);
     if (ultima !== undefined && Math.floor(ahora_s / PERIODO_GUARDADO_S) <= Math.floor(ultima / PERIODO_GUARDADO_S)) {
-      return;
+      return null;
     }
-    guardarLectura(estacionId, vivo.estado, vivo.consignas, ahora_s, actividadDe(muestras), db);
+    const actividad = actividadDe(muestras);
+    const delMinuto = muestras;
+    this.muestras.delete(estacionId);
+    this.enLote.add(estacionId);
+    return {
+      estacion,
+      escribir: (db) => this.escribirLectura(estacionId, estado, consignas, ahora_s, ultima, actividad, db),
+      hecho: () => {
+        this.enLote.delete(estacionId);
+        this.ultimaGuardada.set(estacionId, ahora_s);
+      },
+      fallido: () => {
+        this.enLote.delete(estacionId);
+        if (!this.muestras.has(estacionId)) this.muestras.set(estacionId, delMinuto);
+      },
+    };
+  }
+
+  private escribirLectura(
+    estacionId: number,
+    estado: EstadoEstacion,
+    consignas: Consignas | null,
+    ahora_s: number,
+    ultima: number | undefined,
+    actividad: ActividadDelMinuto,
+    db: DatabaseSync,
+  ): void {
+    // La estación puede haberse quitado de la lista mientras tanto.
+    if (!db.prepare("SELECT 1 FROM estaciones WHERE id = ?").get(estacionId)) return;
+    // Con la lectura y no en cada sondeo: es la misma transacción, una vez por minuto.
+    marcarVista(estacionId, db);
+    guardarLectura(estacionId, estado, consignas, ahora_s, actividad, db);
     // El equipo de la caja en el inventario: el flotador y la sonda solo los dice su estado
     // (src/lib/equipo.ts; sin cambios no escribe nada). No para el guardado si falla.
     try {
-      recalcularEquipo(estacionId, opcionalesDeEstado(vivo.estado), ahora_s, db);
+      recalcularEquipo(estacionId, opcionalesDeEstado(estado), ahora_s, db);
     } catch (e) {
       console.warn(`[setops] No se pudo poner al día el equipo de la estación ${estacionId}: ${(e as Error).message}`);
     }
@@ -1172,8 +1264,6 @@ export class Recolector {
         console.warn(`[setops] No se pudo calcular la actividad del micelio de la estación ${estacionId}: ${(e as Error).message}`);
       }
     }
-    this.ultimaGuardada.set(estacionId, ahora_s);
-    this.muestras.delete(estacionId);
   }
 
   /**
@@ -1202,12 +1292,25 @@ export class Recolector {
         this.horaIntentada.delete(id);
       }
     }
+    // Si la vuelta anterior aún espera a una caja lenta, lo suyo se escribe ya.
+    this.guardar(this.lote ?? []);
+    const lote: PorGuardar[] = [];
+    this.lote = lote;
     const esperas = esperasDeReparto(estaciones.length, reparto_ms);
     const sondeos = Promise.all(
       estaciones.map((e, i) => (esperas[i] > 0 && this.vivos.has(e.id) ? this.sondearMasTarde(e.id, esperas[i]) : this.sondearEstacion(e))),
     );
-    if (limite_ms === undefined) await sondeos;
-    else await comoMucho(sondeos, limite_ms);
+    try {
+      if (limite_ms === undefined) await sondeos;
+      else await comoMucho(sondeos, limite_ms);
+    } finally {
+      // Antes de las alertas y las reglas, que leen las lecturas. Lo que llegue ya más tarde se
+      // escribe al momento. Si otra vuelta ha empezado entre tanto, ya ha escrito este lote.
+      if (this.lote === lote) {
+        this.lote = null;
+        this.guardar(lote);
+      }
+    }
     this.vigilarAlertas(estaciones);
     // Las reglas leen las lecturas que se acaban de guardar; sus avisos salen sin esperarlos.
     if (this.reglas) {
@@ -1256,6 +1359,10 @@ export class Recolector {
   parar(): void {
     if (this.temporizador) clearInterval(this.temporizador);
     this.temporizador = null;
+    // Lo que quedara de una vuelta a medias.
+    const lote = this.lote ?? [];
+    this.lote = null;
+    this.guardar(lote);
     this.soltarLiderazgo();
   }
 }
@@ -1274,6 +1381,7 @@ export function iniciarRecolector(): void {
   const r = recolector();
   r.iniciar();
   // Al salir (parada del contenedor), suelta el cerrojo para que el otro proceso de un
-  // despliegue rodante tome el relevo en su siguiente vuelta y no al cabo de 30 s.
-  process.once("exit", () => r.soltarLiderazgo());
+  // despliegue rodante tome el relevo en su siguiente vuelta y no al cabo de 30 s. Antes
+  // escribe las lecturas de la vuelta que tuviera a medias.
+  process.once("exit", () => r.parar());
 }

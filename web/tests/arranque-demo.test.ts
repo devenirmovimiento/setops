@@ -20,6 +20,7 @@ vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
   db: () => void llamadas.push("db"),
 }));
+vi.mock("@/lib/disco", async (o) => apuntar(await o<typeof import("@/lib/disco")>()));
 vi.mock("@/lib/recolector", async (o) => apuntar(await o<typeof import("@/lib/recolector")>()));
 vi.mock("@/lib/programaciones", async (o) => apuntar(await o<typeof import("@/lib/programaciones")>()));
 vi.mock("@/lib/mantenimiento-historico", async (o) => apuntar(await o<typeof import("@/lib/mantenimiento-historico")>()));
@@ -44,6 +45,7 @@ afterEach(() => {
 
 const SIEMPRE = ["iniciarRecolector", "iniciarPlanificador", "iniciarMantenimientoHistorico"];
 const FUERA_DE_LA_DEMO = [
+  "iniciarDisco",
   "iniciarInformeSemanal",
   "iniciarResumenTareas",
   "iniciarCopiasProgramadas",

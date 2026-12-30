@@ -7,6 +7,7 @@
 import { format } from "node:util";
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { enSegundoPlano } from "./db/segundo-plano";
 
 const MAXIMO_ERRORES = 200;
 const LARGO_MENSAJE = 500;
@@ -24,13 +25,15 @@ export function anotarErrorWeb(e: NuevoErrorWeb, ts_s: number = Math.floor(Date.
   try {
     const base = db ?? dbCompartida();
     const mensaje = e.mensaje.slice(0, LARGO_MENSAJE);
-    base
-      .prepare(
-        `INSERT INTO errores_web (clave, origen, mensaje, pila, primera, ultima) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (clave) DO UPDATE SET mensaje = excluded.mensaje, pila = excluded.pila, ultima = excluded.ultima, veces = veces + 1`,
-      )
-      .run(`${e.origen}|${mensaje.replace(/\d+/g, "#")}`, e.origen, mensaje, e.pila?.slice(0, LARGO_PILA) ?? null, ts_s, ts_s);
-    base.prepare("DELETE FROM errores_web WHERE id NOT IN (SELECT id FROM errores_web ORDER BY ultima DESC, id DESC LIMIT ?)").run(MAXIMO_ERRORES);
+    enSegundoPlano(base, () => {
+      base
+        .prepare(
+          `INSERT INTO errores_web (clave, origen, mensaje, pila, primera, ultima) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (clave) DO UPDATE SET mensaje = excluded.mensaje, pila = excluded.pila, ultima = excluded.ultima, veces = veces + 1`,
+        )
+        .run(`${e.origen}|${mensaje.replace(/\d+/g, "#")}`, e.origen, mensaje, e.pila?.slice(0, LARGO_PILA) ?? null, ts_s, ts_s);
+      base.prepare("DELETE FROM errores_web WHERE id NOT IN (SELECT id FROM errores_web ORDER BY ultima DESC, id DESC LIMIT ?)").run(MAXIMO_ERRORES);
+    });
   } catch {
     // Sin base (o llena) no hay dónde apuntarlo; ya ha salido en la consola.
   }

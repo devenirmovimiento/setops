@@ -30,8 +30,13 @@ export async function register() {
   vigilarConsola();
   console.log(`[setops] Base de datos lista en ${rutaBaseDeDatos()}`);
 
-  // Sondeo de las estaciones y una lectura por minuto al histórico. No durante `next build`.
+  // No durante `next build`.
   if (process.env.NEXT_PHASE !== "phase-production-build") {
+    // Lo que tarda el disco en guardar y el volcado del WAL, en otro hilo (src/lib/disco.ts).
+    const { iniciarDisco } = await import("./lib/disco");
+    if (!demo) iniciarDisco();
+
+    // Sondeo de las estaciones y una lectura por minuto al histórico.
     const { iniciarRecolector, recolector } = await import("./lib/recolector");
     iniciarRecolector();
 

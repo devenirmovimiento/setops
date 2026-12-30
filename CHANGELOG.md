@@ -16,6 +16,14 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   minutos parado, sale un aviso por los canales («setops ha estado parado de 14:28 a 15:26») y queda en la actividad.
   Por MQTT, las entidades pasan a no disponibles también si se para solo el recolector, si la base no se deja escribir o
   si llevan 15 minutos sin datos, e Integraciones genera una automatización que avisa.
+- (web) **Escribe mucho menos en disco, para que no sufra la tarjeta SD.** Sincronizaciones con el disco por hora, sin
+  tocar la web: de 960 a 10 con una caja y de 12.720 a 96 con treinta (casi todas, sus alertas y eventos); lo que el
+  sistema lleva al disco baja de 52 a 6 MB y de 601 a 20 MB. Las lecturas de cada vuelta se guardan juntas y sin esperar
+  al disco, y no se reescribe lo que no cambia. Lo que guardas tú (consignas, cultivos, diario, tareas) se confirma en el
+  disco como siempre. A cambio, un corte de luz puede perder las últimas lecturas, normalmente medio minuto, que la web
+  recupera del historial de la caja; la base no se estropea. Las copias programadas y la descarga ya no paran la web
+  mientras se hacen. «Sistema» dice lo que tarda en guardar el disco y avisa si va muy lento. Se mide con
+  `npm run medir:escrituras`.
 
 ## Web 0.40.0 — 2026-12-30
 

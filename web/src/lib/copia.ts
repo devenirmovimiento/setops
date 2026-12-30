@@ -8,6 +8,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida, rutaBaseDeDatos } from "./db";
 import { modoDemo } from "./demo";
+import { copiarBaseEnHilo } from "./disco";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -36,8 +37,9 @@ export function carpetaCopiasRestablecer(): string {
 
 /**
  * Escribe en `ruta` una copia coherente de la base con `VACUUM INTO`. `ruta` no puede
- * existir (SQLite se niega a sobrescribir). Lo usan la descarga y las copias programadas
- * (src/lib/copias-programadas.ts).
+ * existir (SQLite se niega a sobrescribir). Para la web mientras dura: solo para las copias de
+ * antes de actualizar o de restablecer, que tienen que acabar antes de seguir. La descarga y las
+ * programadas van en otro hilo (`copiarBaseEnHilo`, src/lib/disco.ts).
  */
 export function volcarBase(db: DatabaseSync, ruta: string): void {
   db.prepare("VACUUM INTO ?").run(ruta);
@@ -95,7 +97,7 @@ export async function respuestaCopia(opciones: OpcionesCopia = {}): Promise<Resp
   let tamano: number;
   try {
     const ruta = path.join(carpeta, "setops.db");
-    volcarBase(db, ruta);
+    await copiarBaseEnHilo(db, ruta, false);
     archivo = await open(ruta, "r");
     // Después de volcar: la copia no lleva su propio apunte. Queda en la actividad (/actividad).
     anotarSucesoWeb(
