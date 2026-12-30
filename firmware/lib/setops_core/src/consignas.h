@@ -40,10 +40,27 @@ struct Consignas {
   // CO2 mínimo opcional (`co2.minimo_ppm`): por debajo, la válvula de CO2 dosifica (co2.h). 0 es
   // «sin enriquecer» (null en el JSON). Tampoco depende de `regular`.
   int co2_minimo_ppm = 0;
+  // Regular la humedad por VPD (`humedad.modo: "vpd"` y `humedad.vpd_objetivo_kpa`, vpd.h): la
+  // placa traduce el VPD a una humedad objetivo dentro de los rangos de siempre. De fábrica, por
+  // humedad relativa. `humedad_vpd_objetivo_kpa` a 0 es «sin poner» (null en el JSON); con el modo
+  // `vpd` hace falta. `humedad_objetivo_pct` se guarda y se valida igual: es con la que regula un
+  // firmware anterior.
+  bool humedad_por_vpd = false;
+  double humedad_vpd_objetivo_kpa = 0;
 
   bool hay_humedad_maxima() const { return humedad_maxima_pct > 0; }
   bool hay_temperatura_maxima() const { return temperatura_maxima_c > 0; }
 };
+
+// Rangos de `humedad.objetivo_pct` y de objetivo ± banda. Los mismos para la humedad equivalente a
+// un VPD (vpd.h): el modo `vpd` nunca pide una humedad que no se pudiera poner a mano.
+constexpr double HUMEDAD_OBJETIVO_MINIMA_PCT = 30;
+constexpr double HUMEDAD_OBJETIVO_MAXIMA_PCT = 98;
+constexpr double HUMEDAD_SUELO_BANDA_PCT = 20;
+constexpr double HUMEDAD_TECHO_BANDA_PCT = 99;
+// Rango de `humedad.vpd_objetivo_kpa`, de 0,05 en 0,05.
+constexpr double VPD_OBJETIVO_MINIMO_KPA = 0.1;
+constexpr double VPD_OBJETIVO_MAXIMO_KPA = 3.0;
 
 // Banda muerta entre lo más alto a lo que sube el lazo (objetivo + banda) y el máximo: el lazo que
 // sube y el que baja no se pelean. Se exige con el lazo que sube encendido (`regular`).
@@ -119,13 +136,16 @@ Consignas consignas_para_anterior(const Consignas& consignas);
 
 // El texto de la clave de siempre: consignas_para_anterior() sin los campos `regular`.
 std::string serializar_para_anterior(const Consignas& consignas);
-// Quita de unas consignas en JSON lo que ese firmware no conoce: `regular` y los máximos.
+// Quita de unas consignas en JSON lo que ese firmware no conoce: `regular`, los máximos, el CO2
+// mínimo y el modo `vpd` con su objetivo.
 void quitar_nuevos(JsonObject consignas);
 
 // El texto de la clave propia, o vacío si no hace falta (las de siempre ya lo dicen todo). Los
 // máximos de humedad y temperatura (0.33.0) van aparte, en `maximos`, y el CO2 mínimo (0.41.0), por lo
 // mismo, en `minimos`: el 0.32.0 lee `consignas` de
-// esta clave, rechazaría un campo desconocido en ellas y perdería los lazos apagados.
+// esta clave, rechazaría un campo desconocido en ellas y perdería los lazos apagados. El modo
+// `vpd` y su objetivo (0.47.0), en `vpd`: del 0.33.0 al 0.46.1 leen `maximos` y `minimos` enteros
+// y un campo que no conocen ahí dentro les haría perder los demás.
 std::string serializar_exactas(const Consignas& consignas);
 
 // `leidas` son las de la clave de siempre y `texto` el de la clave propia. Si se escribieron

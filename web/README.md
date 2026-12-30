@@ -5378,6 +5378,7 @@ npm run simulador -- --sin-luz-apagada     # firmware anterior al 0.43.0: «siem
 npm run simulador -- --sin-luz-por-canal   # firmware anterior al 0.44.0: todas las luces siguen el mismo horario
 npm run simulador -- --sin-recuperacion-red # firmware anterior al 0.45.0: la ficha no cuenta los reintentos de la WiFi
 npm run simulador -- --sin-luces-a-mano    # firmware anterior al 0.46.0: las luces solo siguen su horario
+npm run simulador -- --sin-humedad-vpd     # firmware anterior al 0.47.0: la humedad, solo por humedad relativa
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
@@ -5426,7 +5427,9 @@ enciende las salidas de un lazo con `regular: false` (`sin_regular`), y unas con
 que un firmware anterior no entendería las lee como las dejó el 0.32.0 para él
 (`simulador/lazos-apagables.ts`). Con `maximos_clima` (firmware 0.33.0; sin ella con
 `--sin-maximos-clima`) ventila por encima de los máximos y deja de insistir si no bajan
-(`simulador/maximos-clima.ts`). El aire de fuera es el de `--ambiente` o el que se diga con
+(`simulador/maximos-clima.ts`). Con `humedad_vpd` (firmware 0.47.0; sin ella con `--sin-humedad-vpd`)
+regula la humedad por VPD como la placa: la equivalente a la temperatura suavizada, recortada a los
+rangos de siempre, y `humedad_objetivo` en el estado. El aire de fuera es el de `--ambiente` o el que se diga con
 `--exterior HR,T`. Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
 `--sin-luz-regulable`) la luz va con su brillo y su rampa y se corta por temperatura, cada ventilador
 añadido gira a su potencia (`simulador/luz-regulable.ts`) y la luz encendida calienta la caja según su

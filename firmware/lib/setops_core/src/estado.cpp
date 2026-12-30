@@ -723,6 +723,25 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   ciclo["activo"] = estado.ciclo_activo;
   ciclo["tramo"] = estado.ciclo_activo && estado.ciclo_noche ? "noche" : "dia";
   ciclo["sin_hora"] = estado.ciclo_activo && !estado.hora.valida();
+  JsonObject objetivo = destino["humedad_objetivo"].to<JsonObject>();
+  const ObjetivoHumedad& humedad = estado.humedad_objetivo;
+  objetivo["modo"] = humedad.por_vpd ? "vpd" : "humedad";
+  if (humedad.hay) {
+    objetivo["objetivo_pct"] = std::round(humedad.objetivo_pct * 10.0) / 10.0;
+  } else {
+    objetivo["objetivo_pct"] = nullptr;
+  }
+  objetivo["motivo"] = humedad.motivo;
+  if (humedad.por_vpd) {
+    objetivo["vpd_objetivo_kpa"] = std::round(humedad.vpd_objetivo_kpa * 100.0) / 100.0;
+  } else {
+    objetivo["vpd_objetivo_kpa"] = nullptr;
+  }
+  if (humedad.por_vpd && humedad.hay_temperatura) {
+    objetivo["temperatura_c"] = std::round(humedad.temperatura_c * 10.0) / 10.0;
+  } else {
+    objetivo["temperatura_c"] = nullptr;
+  }
   manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
   JsonObject autoajuste = destino["autoajuste"].to<JsonObject>();
   autoajuste["activo"] = estado.autoajuste_activo;

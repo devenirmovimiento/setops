@@ -25,9 +25,12 @@ struct Campo {
 };
 
 const Campo CAMPOS[] = {
-    {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 30, 98, 0.5},
+    {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr,
+     HUMEDAD_OBJETIVO_MINIMA_PCT, HUMEDAD_OBJETIVO_MAXIMA_PCT, 0.5},
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
     {"humedad", "maxima_pct", &Consignas::humedad_maxima_pct, nullptr, 35, 99, 0.5, true},
+    {"humedad", "vpd_objetivo_kpa", &Consignas::humedad_vpd_objetivo_kpa, nullptr,
+     VPD_OBJETIVO_MINIMO_KPA, VPD_OBJETIVO_MAXIMO_KPA, 0.05, true},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
     {"co2", "minimo_ppm", nullptr, &Consignas::co2_minimo_ppm, CO2_MINIMO_MENOR_PPM,
      CO2_MINIMO_MAYOR_PPM, 1, true},
@@ -55,6 +58,17 @@ const Lazo LAZOS[] = {
     {"renovacion", &Consignas::regula_renovacion},
 };
 const char* const REGULAR = "regular";
+
+// `humedad.modo`: cómo se dice la humedad objetivo (vpd.h).
+const char* const GRUPO_HUMEDAD = "humedad";
+const char* const MODO = "modo";
+const char* const MODO_HUMEDAD = "humedad";
+const char* const MODO_VPD = "vpd";
+const char* const SECCION_VPD = "vpd";
+
+bool es_de_vpd(const Campo& campo) {
+  return campo.decimal == &Consignas::humedad_vpd_objetivo_kpa;
+}
 
 const Lazo* buscar_lazo(const char* grupo) {
   for (const Lazo& lazo : LAZOS) {
@@ -93,10 +107,12 @@ const Campo* buscar_campo(const char* grupo, const char* nombre) {
   return nullptr;
 }
 
-// Redondea al paso del campo y limpia el ruido binario (un decimal como mucho).
+// Redondea al paso del campo y limpia el ruido binario (un decimal como mucho; dos si el paso
+// es más fino que una décima).
 double redondear_al_paso(double valor, double paso) {
   double redondeado = std::round(valor / paso) * paso;
-  return std::round(redondeado * 10.0) / 10.0;
+  double escala = paso < 0.1 - EPSILON ? 100.0 : 10.0;
+  return std::round(redondeado * escala) / escala;
 }
 
 bool en_rango(const Campo& campo, double valor) {
@@ -168,11 +184,11 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
   if (!humedad_mal) {
     double alto = c.humedad_objetivo_pct + c.humedad_banda_pct;
     double bajo = c.humedad_objetivo_pct - c.humedad_banda_pct;
-    if (alto > 99 + EPSILON) {
+    if (alto > HUMEDAD_TECHO_BANDA_PCT + EPSILON) {
       errores.push_back({"humedad", "objetivo_pct + banda_pct debe ser como mucho 99 (es " +
                                         formatear_numero(alto) + ")"});
     }
-    if (bajo < 20 - EPSILON) {
+    if (bajo < HUMEDAD_SUELO_BANDA_PCT - EPSILON) {
       errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 20 (es " +
                                         formatear_numero(bajo) + ")"});
     }
@@ -181,6 +197,9 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
       errores.push_back({"humedad.maxima_pct",
                          "debe ser como mínimo objetivo_pct + banda_pct + 2 (" +
                              formatear_numero(minima) + ")"});
+    }
+    if (c.humedad_por_vpd && c.humedad_vpd_objetivo_kpa <= 0) {
+      errores.push_back({"humedad.vpd_objetivo_kpa", "hace falta con modo vpd"});
     }
   }
   if (!tiempos_mal && reposo_caja_s >= 0) {
@@ -303,6 +322,20 @@ bool combinar_consignas(const Consignas& actuales, JsonObjectConst cambios,
         }
         continue;
       }
+      if (std::strcmp(grupo, GRUPO_HUMEDAD) == 0 &&
+          std::strcmp(par_campo.key().c_str(), MODO) == 0) {
+        const char* modo = par_campo.value().is<const char*>()
+                               ? par_campo.value().as<const char*>()
+                               : nullptr;
+        if (modo != nullptr && std::strcmp(modo, MODO_VPD) == 0) {
+          candidatas.humedad_por_vpd = true;
+        } else if (modo != nullptr && std::strcmp(modo, MODO_HUMEDAD) == 0) {
+          candidatas.humedad_por_vpd = false;
+        } else {
+          errores.push_back({"humedad.modo", "debe ser \"humedad\" o \"vpd\""});
+        }
+        continue;
+      }
       const Campo* campo = buscar_campo(grupo, par_campo.key().c_str());
       if (campo == nullptr) {
         errores.push_back({std::string(grupo) + "." + par_campo.key().c_str(),
@@ -332,6 +365,9 @@ void consignas_a_json(const Consignas& consignas, JsonObject destino) {
         objeto[campo.nombre] = consignas.*(campo.entero);
       }
     }
+    if (std::strcmp(grupo, GRUPO_HUMEDAD) == 0) {
+      objeto[MODO] = consignas.humedad_por_vpd ? MODO_VPD : MODO_HUMEDAD;
+    }
     const Lazo* lazo = buscar_lazo(grupo);
     if (lazo != nullptr) objeto[REGULAR] = consignas.*(lazo->regula);
   }
@@ -352,6 +388,7 @@ bool mismas_consignas(const Consignas& a, const Consignas& b) {
   for (const Lazo& lazo : LAZOS) {
     if (a.*(lazo.regula) != b.*(lazo.regula)) return false;
   }
+  if (a.humedad_por_vpd != b.humedad_por_vpd) return false;
   return true;
 }
 
@@ -380,6 +417,9 @@ Consignas consignas_para_anterior(const Consignas& consignas) {
   }
   c.humedad_maxima_pct = c.temperatura_maxima_c = 0;
   c.co2_minimo_ppm = 0;
+  // Sin modo `vpd`: regula con `humedad.objetivo_pct`, que se guarda y se valida siempre.
+  c.humedad_por_vpd = false;
+  c.humedad_vpd_objetivo_kpa = 0;
   c.regula_humedad = c.regula_co2 = c.regula_temperatura = c.regula_renovacion = true;
   return c;
 }
@@ -399,6 +439,8 @@ static void quitar_opcionales(JsonObject consignas) {
     JsonObject grupo = consignas[campo.grupo];
     if (campo.opcional && !grupo.isNull()) grupo.remove(campo.nombre);
   }
+  JsonObject humedad = consignas[GRUPO_HUMEDAD];
+  if (!humedad.isNull()) humedad.remove(MODO);
 }
 
 void quitar_nuevos(JsonObject consignas) {
@@ -433,13 +475,21 @@ std::string serializar_exactas(const Consignas& consignas) {
   if (consignas.hay_humedad_maxima() || consignas.hay_temperatura_maxima()) {
     JsonObject maximos = documento["maximos"].to<JsonObject>();
     for (const Campo& campo : CAMPOS) {
-      if (campo.opcional && campo.decimal && valor_de(consignas, campo) > 0) {
+      if (campo.opcional && campo.decimal && !es_de_vpd(campo) &&
+          valor_de(consignas, campo) > 0) {
         maximos[campo.grupo][campo.nombre] = valor_de(consignas, campo);
       }
     }
   }
   if (consignas.co2_minimo_ppm > 0) {
     documento["minimos"]["co2"]["minimo_ppm"] = consignas.co2_minimo_ppm;
+  }
+  if (consignas.humedad_por_vpd || consignas.humedad_vpd_objetivo_kpa > 0) {
+    JsonObject humedad = documento[SECCION_VPD][GRUPO_HUMEDAD].to<JsonObject>();
+    humedad[MODO] = consignas.humedad_por_vpd ? MODO_VPD : MODO_HUMEDAD;
+    if (consignas.humedad_vpd_objetivo_kpa > 0) {
+      humedad["vpd_objetivo_kpa"] = consignas.humedad_vpd_objetivo_kpa;
+    }
   }
   std::string texto;
   serializeJson(documento, texto);
@@ -468,6 +518,11 @@ bool aplicar_exactas(const std::string& texto, Consignas& leidas) {
   Consignas con_minimos;
   if (!minimos.isNull() && combinar_consignas(exactas, minimos, con_minimos, errores)) {
     exactas = con_minimos;
+  }
+  JsonObjectConst vpd = documento[SECCION_VPD];
+  Consignas con_vpd;
+  if (!vpd.isNull() && combinar_consignas(exactas, vpd, con_vpd, errores)) {
+    exactas = con_vpd;
   }
   leidas = exactas;
   return true;

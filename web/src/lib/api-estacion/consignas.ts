@@ -3,7 +3,8 @@
 // antes de enviar. Si cambian los rangos, cambian en los tres sitios a la vez.
 
 import { CO2_MARGEN_PPM, CO2_MINIMO_PPM } from "./co2";
-import type { Consignas, ConsignasParciales, DetalleError } from "./tipos";
+import { humedadParaVpd_pct } from "../psicrometria";
+import { MODOS_HUMEDAD, type Consignas, type ConsignasParciales, type DetalleError, type EstadoEstacion, type EstadoHumedadObjetivo, type ModoHumedad } from "./tipos";
 
 export interface Rango {
   min: number;
@@ -14,11 +15,12 @@ export interface Rango {
   opcional?: boolean;
 }
 
-export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G], "regular">]-?: Rango } } = {
+export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G], "regular" | "modo">]-?: Rango } } = {
   humedad: {
     objetivo_pct: { min: 30, max: 98, paso: 0.5, entero: false },
     banda_pct: { min: 1, max: 10, paso: 0.5, entero: false },
     maxima_pct: { min: 35, max: 99, paso: 0.5, entero: false, opcional: true },
+    vpd_objetivo_kpa: { min: 0.1, max: 3, paso: 0.05, entero: false, opcional: true },
     rafaga_s: { min: 5, max: 600, paso: 1, entero: true },
     reposo_s: { min: 0, max: 600, paso: 1, entero: true },
   },
@@ -93,6 +95,94 @@ export function tieneMaximos(consignas: unknown): boolean {
   );
 }
 
+/** `true` si esas consignas son de un firmware con la capacidad `humedad_vpd`: traen `humedad.modo`. */
+export function tieneVpd(consignas: unknown): boolean {
+  return esObjeto(consignas) && esObjeto(consignas.humedad) && consignas.humedad.modo !== undefined;
+}
+
+/** Si esas consignas regulan la humedad por VPD. Sin `modo` (firmware anterior, o un perfil por humedad), no. */
+export function porVpd(consignas: { humedad?: { modo?: ModoHumedad } } | null | undefined): boolean {
+  return consignas?.humedad?.modo === "vpd";
+}
+
+/** Copia de `consignas` sin el modo ni el VPD objetivo, como las da un firmware anterior al 0.47.0. */
+export function sinVpd<C extends Pick<Consignas, "humedad">>(consignas: C): C {
+  const copia = structuredClone(consignas);
+  delete copia.humedad.modo;
+  delete copia.humedad.vpd_objetivo_kpa;
+  return copia;
+}
+
+/**
+ * Por debajo de este VPD el valor no es fiable: cerca de la saturación, el error del sensor de
+ * humedad (±1,5 puntos o más por encima del 80 %) mueve el VPD un 30 % (docs/especies-delicadas.md,
+ * apartado 3). Se avisa junto al campo; no se impide.
+ */
+export const VPD_POCO_FIABLE_KPA = 0.3;
+
+/** Rangos de la humedad objetivo y de objetivo ± banda: los mismos para la equivalente a un VPD. */
+const HUMEDAD_SUELO_BANDA_PCT = 20;
+const HUMEDAD_TECHO_BANDA_PCT = 99;
+
+/**
+ * La humedad objetivo que la caja saca de unas consignas en modo `vpd` a esa temperatura, con los
+ * mismos recortes que el firmware (firmware/lib/setops_core/src/vpd.cpp): el rango de
+ * `objetivo_pct`, objetivo ± banda entre 20 y 99 %, y máxima − banda − 2. La usan el simulador y
+ * los formularios, para decir a cuánto equivale. `null` si no es modo `vpd` o falta un dato.
+ */
+export function objetivoPorVpd(
+  consignas: Pick<Consignas, "humedad">,
+  temperatura_c: number | null | undefined,
+): { objetivo_pct: number; motivo: "vpd" | "limite_minimo" | "limite_maximo" | "humedad_maxima" } | null {
+  const h = consignas.humedad;
+  if (h.modo !== "vpd" || h.vpd_objetivo_kpa == null) return null;
+  const cruda = humedadParaVpd_pct(h.vpd_objetivo_kpa, temperatura_c);
+  if (cruda === null) return null;
+  const humedad = Math.round(cruda * 10) / 10;
+  const minimo = Math.max(RANGOS.humedad.objetivo_pct.min, HUMEDAD_SUELO_BANDA_PCT + h.banda_pct);
+  let maximo = Math.min(RANGOS.humedad.objetivo_pct.max, HUMEDAD_TECHO_BANDA_PCT - h.banda_pct);
+  let porMaxima = false;
+  if (h.maxima_pct != null && h.maxima_pct - h.banda_pct - HOLGURA_MAXIMO_HUMEDAD_PCT < maximo) {
+    maximo = h.maxima_pct - h.banda_pct - HOLGURA_MAXIMO_HUMEDAD_PCT;
+    porMaxima = true;
+  }
+  if (humedad > maximo) return { objetivo_pct: maximo, motivo: porMaxima ? "humedad_maxima" : "limite_maximo" };
+  if (humedad < Math.min(minimo, maximo)) return { objetivo_pct: Math.min(minimo, maximo), motivo: "limite_minimo" };
+  return { objetivo_pct: humedad, motivo: "vpd" };
+}
+
+/**
+ * Las consignas con las que la caja regula de verdad: en modo `vpd`, con la humedad objetivo que
+ * dice su estado (`humedad_objetivo.objetivo_pct`) en vez de la guardada. Es lo que usan la franja
+ * de las gráficas, las alertas de consigna, el tiempo en consigna y lo que se guarda con cada
+ * lectura. En modo `humedad`, sin ese grupo (firmware anterior) o sin objetivo (sensor caído),
+ * devuelve las mismas.
+ */
+export function consignasEfectivas<C extends Pick<Consignas, "humedad"> | null | undefined>(
+  consignas: C,
+  estado: Pick<EstadoEstacion, "humedad_objetivo"> | null | undefined,
+): C {
+  const objetivo = estado?.humedad_objetivo;
+  if (!consignas || !objetivo || objetivo.modo !== "vpd" || objetivo.objetivo_pct === null) return consignas;
+  if (consignas.humedad.objetivo_pct === objetivo.objetivo_pct) return consignas;
+  return { ...consignas, humedad: { ...consignas.humedad, objetivo_pct: objetivo.objetivo_pct } };
+}
+
+/** Cómo se dice por qué la humedad objetivo es la que es (`humedad_objetivo.motivo`), o `null` si no hay nada que decir. */
+export function textoMotivoObjetivo(objetivo: EstadoHumedadObjetivo | null | undefined): string | null {
+  if (!objetivo || objetivo.modo !== "vpd") return null;
+  const n = (v: number, decimales = 1) => v.toFixed(decimales).replace(/\.?0+$/, "").replace(".", ",");
+  const vpd = objetivo.vpd_objetivo_kpa === null ? "" : ` de ${n(objetivo.vpd_objetivo_kpa, 2)} kPa`;
+  if (objetivo.motivo === "fallo_sensor") return `Regula por VPD${vpd}, pero sin lecturas del sensor no hay humedad objetivo: la niebla está apagada`;
+  if (objetivo.motivo === "sin_regular" || objetivo.objetivo_pct === null) return null;
+  const a = objetivo.temperatura_c === null ? "" : ` a ${n(objetivo.temperatura_c)} °C`;
+  const base = `Regula por VPD${vpd}:${a} equivale a un ${n(objetivo.objetivo_pct)} % de humedad`;
+  if (objetivo.motivo === "limite_maximo") return `${base}, que es lo más que se puede pedir (el VPD pedido daría más)`;
+  if (objetivo.motivo === "limite_minimo") return `${base}, que es lo menos que se puede pedir (el VPD pedido daría menos)`;
+  if (objetivo.motivo === "humedad_maxima") return `${base}, recortada para no pelearse con la HR máxima`;
+  return base;
+}
+
 /** Las magnitudes con un máximo que ventila. */
 export type MagnitudConMaximo = "humedad" | "temperatura";
 
@@ -116,9 +206,9 @@ export function sinMinimoCo2<C extends Pick<Consignas, "co2">>(consignas: C): C 
   return copia;
 }
 
-/** Copia de `consignas` sin los máximos (ni el CO₂ mínimo, posterior), como las da un firmware anterior al 0.33.0. */
+/** Copia de `consignas` sin los máximos (ni el CO₂ mínimo ni el modo `vpd`, posteriores), como las da un firmware anterior al 0.33.0. */
 export function sinMaximos<C extends Pick<Consignas, "humedad" | "temperatura" | "co2">>(consignas: C): C {
-  const copia = sinMinimoCo2(consignas);
+  const copia = sinVpd(sinMinimoCo2(consignas));
   delete copia.humedad.maxima_pct;
   delete copia.temperatura.maxima_c;
   return copia;
@@ -168,6 +258,18 @@ export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): C
     if (maximos) copia.temperatura.maxima_c ??= null;
     else if (copia.temperatura.maxima_c == null) delete copia.temperatura.maxima_c;
   }
+  // El modo de la humedad, como `regular`: un grupo que no dice el suyo vuelve a la humedad
+  // relativa (un perfil por humedad deshace el VPD que puso otro). A una caja que no lo conoce
+  // (sin la capacidad `humedad_vpd`) no se le manda ni el modo ni el VPD: regula con la
+  // `objetivo_pct` del perfil, y quien lo aplica lo dice (`avisoSinVpd`).
+  if (copia.humedad) {
+    if (tieneVpd(actuales)) {
+      copia.humedad.modo = copia.humedad.modo === "vpd" ? "vpd" : "humedad";
+    } else {
+      delete copia.humedad.modo;
+      delete copia.humedad.vpd_objetivo_kpa;
+    }
+  }
   const minimo = minimoCo2(actuales as Partial<Consignas> | null);
   if (minimo !== null && copia.co2?.maximo_ppm !== undefined && copia.co2.minimo_ppm === undefined && minimo + CO2_MARGEN_PPM > copia.co2.maximo_ppm) {
     copia.co2.minimo_ppm = null;
@@ -176,12 +278,26 @@ export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): C
 }
 
 /**
+ * Lo que hay que decir al aplicar a una caja sin la capacidad `humedad_vpd` unas consignas (las de
+ * un perfil) que piden regular por VPD: la caja regula con la humedad relativa que traen. `null`
+ * si no pasa nada de eso.
+ */
+export function avisoSinVpd(actuales: unknown, cambio: { humedad?: { modo?: ModoHumedad; objetivo_pct?: number } } | null | undefined): string | null {
+  if (!cambio || cambio.humedad?.modo !== "vpd" || tieneVpd(actuales)) return null;
+  const hr = cambio.humedad.objetivo_pct;
+  return (
+    "El firmware de esta caja no regula por VPD (hace falta el 0.47.0 o posterior): " +
+    `regula por humedad relativa${hr === undefined ? "" : `, con el ${String(hr).replace(".", ",")} % del perfil`}.`
+  );
+}
+
+/**
  * Valores de fábrica (gírgola, *Pleurotus*) de un firmware con la capacidad `rafagas`.
  * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas. Sin
  * máximos de humedad ni de temperatura, y sin CO₂ mínimo.
  */
 export const CONSIGNAS_DE_FABRICA: Consignas = {
-  humedad: { objetivo_pct: 90, banda_pct: 5, maxima_pct: null, rafaga_s: 120, reposo_s: 0, regular: true },
+  humedad: { objetivo_pct: 90, banda_pct: 5, maxima_pct: null, modo: "humedad", vpd_objetivo_kpa: null, rafaga_s: 120, reposo_s: 0, regular: true },
   co2: { maximo_ppm: 800, minimo_ppm: null, regular: true },
   temperatura: { objetivo_c: 21, banda_c: 1.5, maxima_c: null, regular: true },
   renovacion: { periodo_s: 900, duracion_s: 60, regular: true },
@@ -250,6 +366,14 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
         else detalles.push({ campo: ruta, motivo: "debe ser true o false" });
         continue;
       }
+      if (campo === "modo" && grupo === "humedad" && tieneVpd(actuales)) {
+        if (typeof valor === "string" && (MODOS_HUMEDAD as readonly string[]).includes(valor)) {
+          (resultado.humedad as Record<string, unknown>).modo = valor;
+        } else {
+          detalles.push({ campo: ruta, motivo: 'debe ser "humedad" o "vpd"' });
+        }
+        continue;
+      }
       const rango = rangoEn(grupo, campo, lazos);
       if (!rango || resultado[grupo][campo] === undefined) {
         detalles.push({ campo: ruta, motivo: "campo desconocido" });
@@ -295,6 +419,9 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
       campo: "humedad.maxima_pct",
       motivo: `debe ser como mínimo objetivo_pct + banda_pct + ${HOLGURA_MAXIMO_HUMEDAD_PCT} (${minimaHr})`,
     });
+  }
+  if (porVpd(c) && c.humedad.vpd_objetivo_kpa == null && !detalles.some((d) => d.campo === "humedad.vpd_objetivo_kpa")) {
+    detalles.push({ campo: "humedad.vpd_objetivo_kpa", motivo: "hace falta con modo vpd" });
   }
   const minimo = minimoCo2(c);
   if (minimo !== null && minimo + CO2_MARGEN_PPM > c.co2.maximo_ppm) {
@@ -366,6 +493,7 @@ export function mismasConsignas(a: Consignas, b: Consignas): boolean {
       }
     }
   }
+  if (porVpd(a) !== porVpd(b)) return false;
   return LAZOS.every((lazo) => regula(a, lazo) === regula(b, lazo));
 }
 

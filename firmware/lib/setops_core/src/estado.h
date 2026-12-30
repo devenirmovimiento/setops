@@ -19,6 +19,7 @@
 #include "agua.h"
 #include "suelo.h"
 #include "sustrato.h"
+#include "vpd.h"
 
 namespace setops {
 
@@ -206,6 +207,8 @@ struct Instantanea {
 
   EstadoMaximo humedad_maxima;
   EstadoMaximo temperatura_maxima;
+  // La humedad objetivo en vigor y de dónde sale (vpd.h): el grupo `humedad_objetivo`.
+  ObjetivoHumedad humedad_objetivo;
 
   // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
   // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).

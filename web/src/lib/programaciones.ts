@@ -41,7 +41,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
-import { cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
+import { avisoSinVpd, cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, FuncionesEstacion } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
 import {
@@ -515,10 +515,12 @@ export class Planificador {
       }
       const momento = this.ahora();
       const { luz, riego } = extras;
-      // Lo que hay que saber de la luz y del riego: que no se han tocado y por qué.
+      // Lo que hay que saber de la luz, del riego y del VPD: que no se han tocado y por qué.
       const avisoExtras = [
         luz?.estado === "sin_luz" || luz?.estado === "rechazada" ? luz.texto : "",
         riego?.estado === "sin_riego" || riego?.estado === "rechazado" ? riego.texto : "",
+        // Un perfil por VPD en una caja que no lo sabe hacer: va su humedad, y se dice.
+        avisoSinVpd(actuales, delPerfil) ?? "",
       ]
         .filter(Boolean)
         .join(" ");

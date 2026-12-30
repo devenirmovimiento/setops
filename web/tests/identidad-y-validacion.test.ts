@@ -140,7 +140,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "9.0.0",
       version_api: 1,
-      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes", "lazos_apagables", "maximos_clima", "luz_regulable", "potencia_propia", "bh1750", "suelo", "riego", "modelos_sensor", "secado", "frio", "co2", "ph_ec", "luz_apagada", "luz_por_canal", "recuperacion_red", "luces_a_mano"],
+      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes", "lazos_apagables", "maximos_clima", "luz_regulable", "potencia_propia", "bh1750", "suelo", "riego", "modelos_sensor", "secado", "frio", "co2", "ph_ec", "luz_apagada", "luz_por_canal", "recuperacion_red", "luces_a_mano", "humedad_vpd"],
     });
   });
 
@@ -158,7 +158,7 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes", "lazos_apagables", "maximos_clima", "luz_regulable", "potencia_propia", "bh1750", "suelo", "riego", "modelos_sensor", "secado", "frio", "co2", "ph_ec", "luz_apagada", "luz_por_canal", "recuperacion_red", "luces_a_mano"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes", "lazos_apagables", "maximos_clima", "luz_regulable", "potencia_propia", "bh1750", "suelo", "riego", "modelos_sensor", "secado", "frio", "co2", "ph_ec", "luz_apagada", "luz_por_canal", "recuperacion_red", "luces_a_mano", "humedad_vpd"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
     expect(tieneCapacidad(fila, "ota")).toBe(true);
     expect(tieneCapacidad(fila, "inexistente")).toBe(false);
@@ -231,7 +231,7 @@ describe("validación de /api/estado", () => {
     const bien = fetchFalso({ "/api/consignas": consignas });
     const leidas = await new ClienteEstacion("10.0.0.9", { fetch: bien.f }).consignas();
     expect(leidas).not.toHaveProperty("nuevo_grupo");
-    expect(leidas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true, maxima_pct: null });
+    expect(leidas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true, maxima_pct: null, vpd_objetivo_kpa: null, modo: "humedad" });
 
     delete consignas.co2.maximo_ppm;
     const mal = fetchFalso({ "/api/consignas": consignas });

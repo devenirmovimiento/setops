@@ -269,7 +269,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 3 — Alertas graves por límite crítico de la especie, también con el lazo apagado
 - [x] Delicadas 4 — Cultivos permanentes: plantas de colección sin cosecha ni final
 - [x] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
-- [ ] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
+- [x] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
 - [ ] Delicadas 7 — Aclimatación: pasar de un perfil a otro poco a poco, en varios días
 - [ ] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita
 - [ ] Delicadas 9 — ¿Puede esta caja con esta especie? Comprobarlo con lo que la caja ha conseguido
@@ -336,6 +336,7 @@ cmy82uv655p091qoxq97pfdr3 de Incubar.
 - [ ] Comprobar en una placa el techo del calentador en manual y la hora restaurada tras un reinicio por software
 - [ ] Probar en banco el riego con agua: máximos, tope diario y bloqueo (Riego 3)
 - [ ] Probar en banco el enriquecimiento de CO₂ con gas (Clima 6)
+- [ ] Probar en banco el modo VPD: que la humedad objetivo siga a la temperatura sin que la niebla conmute de más (Delicadas 6)
 - [ ] Calibrar las sondas de humedad del suelo, de pH y de conductividad
 
 ## Despliegue
