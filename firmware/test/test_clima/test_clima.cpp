@@ -6,7 +6,10 @@
 
 #include <initializer_list>
 
+#include <string>
+
 #include "clima.h"
+#include "clima_2.h"
 #include "control.h"
 
 using namespace setops;
@@ -475,6 +478,346 @@ void test_presion_para_el_scd4x() {
   TEST_ASSERT_TRUE(presion.pendiente(951.6));
 }
 
+// --- El segundo sensor de clima (clima_2.h): solo informa ---
+
+namespace {
+
+// El bus con los dos chips, cada uno en su dirección, y la cuenta de a cuál se le habla.
+class BusDoble : public BusI2c {
+ public:
+  BusSimulado principal;
+  BusSimulado segundo;
+  int al_principal = 0;
+  int al_segundo = 0;
+  int a_nadie = 0;
+
+  bool escribir(uint8_t a, const uint8_t* datos, size_t cuantos) override {
+    BusSimulado* chip = de(a);
+    return chip != nullptr && chip->escribir(a, datos, cuantos);
+  }
+  bool leer(uint8_t a, uint8_t* destino, size_t cuantos) override {
+    BusSimulado* chip = de(a);
+    return chip != nullptr && chip->leer(a, destino, cuantos);
+  }
+  void esperar(uint32_t ms) override {
+    principal.esperar(ms);
+    segundo.esperar(ms);
+  }
+
+ private:
+  BusSimulado* de(uint8_t a) {
+    if (a == principal.direccion) {
+      al_principal++;
+      return &principal;
+    }
+    if (a == segundo.direccion) {
+      al_segundo++;
+      return &segundo;
+    }
+    a_nadie++;
+    return nullptr;
+  }
+};
+
+BusDoble con_dos(ModeloClima principal, ModeloClima segundo) {
+  BusDoble bus;
+  bus.principal = con_chip(principal);
+  bus.segundo.montado = segundo;
+  bus.segundo.direccion = direcciones_clima_2(segundo).primera;
+  return bus;
+}
+
+SegundoClima declarado(ModeloClima modelo, SitioClima sitio = SitioClima::Caja) {
+  SegundoClima segundo;
+  segundo.instalado = true;
+  segundo.modelo = modelo;
+  segundo.sitio = sitio;
+  return segundo;
+}
+
+// La placa entera con los dos sensores, como src/bus_sensores.cpp y src/main.cpp: el principal
+// cada 2 s, el segundo cuando dice su ritmo, y el lazo con lo único que recibe: el principal.
+struct PlacaDoble {
+  PlacaDoble(ModeloClima m, const SegundoClima& segundo)
+      : bus(con_dos(m, segundo.modelo)), lector(m), clima_2(segundo, 0) {
+    consignas = consignas_de_fabrica();
+  }
+  // Avanza hasta `hasta_s` y apunta en `traza` lo que decide el lazo en cada ciclo.
+  void hasta(uint32_t hasta_s) {
+    for (; ahora <= hasta_s; ahora += 2) {
+      LecturaSht45 leida;
+      const CodigoFallo codigo = lector.medir(bus, leida);
+      if (codigo != CodigoFallo::Ninguno) {
+        sensor.fallo(ahora, codigo);
+      } else if (saturacion.actualizar(leida.al_limite, ahora)) {
+        sensor.fallo(ahora, CodigoFallo::Saturado);
+      } else {
+        lectura = leida;
+        sensor.lectura_valida(ahora);
+      }
+      clima_2.atender(bus, bus_bien, ahora * 1000, ahora);
+      EntradasControl e;
+      e.ahora_s = ahora;
+      e.sht45_ok = sensor.ok(ahora);
+      e.temperatura_c = lectura.temperatura_c;
+      e.humedad_pct = lectura.humedad_pct;
+      e.scd40_ok = true;
+      e.co2_ppm = 600;
+      e.calentador_instalado = true;
+      const SalidasControl& s = lazo.actualizar(e, consignas);
+      for (const EstadoActuador* a :
+           {&s.atomizador_a, &s.atomizador_b, &s.ventilador, &s.calentador}) {
+        traza += a->encendido ? '1' : '0';
+        traza += a->motivo;
+        traza += ';';
+      }
+      traza += std::to_string(s.ventilador_potencia_pct) + (e.sht45_ok ? "|ok\n" : "|mal\n");
+    }
+  }
+  BusDoble bus;
+  bool bus_bien = true;
+  LectorClima lector;
+  SeguimientoSensor sensor;
+  DetectorSaturacion saturacion;
+  LecturaSht45 lectura;
+  SensorClima2 clima_2;
+  LazoControl lazo;
+  Consignas consignas;
+  uint32_t ahora = 0;
+  std::string traza;
+};
+
+// Media hora de caja en la que el principal pide de todo: niebla, luego ventilar por humedad,
+// frío, y al final se cae y vuelve. `en_cada_tramo` deja tocar el segundo sensor entre medias.
+template <typename Tocar>
+std::string media_hora(PlacaDoble& placa, Tocar en_cada_tramo) {
+  const struct {
+    uint32_t hasta_s;
+    double humedad;
+    double temperatura;
+    bool conectado;
+  } tramos[] = {{300, 78.0, 21.0, true},  {600, 99.0, 21.0, true}, {900, 90.0, 17.0, true},
+                {1200, 90.0, 26.0, true}, {1260, 90.0, 21.0, false}, {1800, 82.0, 20.0, true}};
+  int i = 0;
+  for (const auto& tramo : tramos) {
+    placa.bus.principal.humedad = tramo.humedad;
+    placa.bus.principal.temperatura = tramo.temperatura;
+    placa.bus.principal.conectado = tramo.conectado;
+    en_cada_tramo(placa, i++);
+    placa.hasta(tramo.hasta_s);
+  }
+  return placa.traza;
+}
+
+std::string sin_segundo() {
+  PlacaDoble placa(ModeloClima::Sht45, SegundoClima());
+  return media_hora(placa, [](PlacaDoble&, int) {});
+}
+
+}  // namespace
+
+void test_modelos_y_direcciones_del_segundo() {
+  TEST_ASSERT_FALSE(modelo_vale_de_segundo(ModeloClima::Sht45));
+  TEST_ASSERT_TRUE(modelo_vale_de_segundo(ModeloClima::Sht31));
+  TEST_ASSERT_TRUE(modelo_vale_de_segundo(ModeloClima::Bme280));
+  // El SHT31 de segundo, solo en la 0x45: en la 0x44 está el principal.
+  TEST_ASSERT_EQUAL_HEX8(0x45, direcciones_clima_2(ModeloClima::Sht31).primera);
+  TEST_ASSERT_EQUAL_HEX8(0, direcciones_clima_2(ModeloClima::Sht31).segunda);
+  TEST_ASSERT_EQUAL_HEX8(0x76, direcciones_clima_2(ModeloClima::Bme280).primera);
+  TEST_ASSERT_EQUAL_HEX8(0x77, direcciones_clima_2(ModeloClima::Bme280).segunda);
+  TEST_ASSERT_EQUAL_STRING("0x45", texto_direcciones_clima_2(ModeloClima::Sht31).c_str());
+  TEST_ASSERT_EQUAL_STRING("0x76 ni en 0x77",
+                           texto_direcciones_clima_2(ModeloClima::Bme280).c_str());
+
+  TEST_ASSERT_FALSE(comparten_direccion(ModeloClima::Sht45, ModeloClima::Sht31));
+  TEST_ASSERT_FALSE(comparten_direccion(ModeloClima::Sht45, ModeloClima::Bme280));
+  TEST_ASSERT_FALSE(comparten_direccion(ModeloClima::Sht31, ModeloClima::Bme280));
+  TEST_ASSERT_FALSE(comparten_direccion(ModeloClima::Bme280, ModeloClima::Sht31));
+  // Un SHT31 principal vale en la 0x44 y en la 0x45; dos BME280, en las mismas dos.
+  TEST_ASSERT_TRUE(comparten_direccion(ModeloClima::Sht31, ModeloClima::Sht31));
+  TEST_ASSERT_TRUE(comparten_direccion(ModeloClima::Bme280, ModeloClima::Bme280));
+
+  SitioClima sitio = SitioClima::Caja;
+  TEST_ASSERT_TRUE(sitio_clima_desde_id("exterior", sitio));
+  TEST_ASSERT_TRUE(sitio == SitioClima::Exterior);
+  TEST_ASSERT_EQUAL_STRING("exterior", id_sitio_clima(sitio));
+  TEST_ASSERT_EQUAL_STRING("caja", id_sitio_clima(SitioClima::Caja));
+  TEST_ASSERT_FALSE(sitio_clima_desde_id("fuera", sitio));
+}
+
+void test_el_segundo_mide_a_su_ritmo_con_los_dos_modelos() {
+  for (ModeloClima m : {ModeloClima::Sht31, ModeloClima::Bme280}) {
+    const char* nombre = nombre_modelo_clima(m);
+    BusDoble bus = con_dos(ModeloClima::Sht45, m);
+    bus.segundo.temperatura = 19.5;
+    bus.segundo.humedad = 88.0;
+    SensorClima2 segundo(declarado(m, SitioClima::Exterior), 0);
+    TEST_ASSERT_TRUE_MESSAGE(segundo.instalado(), nombre);
+    TEST_ASSERT_TRUE(segundo.sitio() == SitioClima::Exterior);
+    TEST_ASSERT_FALSE_MESSAGE(segundo.seguimiento().ok(0), nombre);
+
+    TEST_ASSERT_TRUE_MESSAGE(segundo.atender(bus, true, 1000, 1), nombre);
+    TEST_ASSERT_TRUE_MESSAGE(segundo.seguimiento().ok(1), nombre);
+    TEST_ASSERT_EQUAL_HEX8(direcciones_clima_2(m).primera, segundo.direccion());
+    if (m == ModeloClima::Sht31) {
+      TEST_ASSERT_EQUAL_DOUBLE(19.5, segundo.lectura().temperatura_c);
+      TEST_ASSERT_EQUAL_DOUBLE(88.0, segundo.lectura().humedad_pct);
+    } else {
+      TEST_ASSERT_DOUBLE_WITHIN(0.05, 25.1, segundo.lectura().temperatura_c);
+    }
+    // Hasta que pasa su periodo no vuelve a tocar el bus.
+    const int medidas = bus.segundo.medidas;
+    TEST_ASSERT_FALSE(segundo.atender(bus, true, 1000 + clima_2::PERIODO_MS - 1, 5));
+    TEST_ASSERT_EQUAL(medidas, bus.segundo.medidas);
+    TEST_ASSERT_TRUE(segundo.atender(bus, true, 1000 + clima_2::PERIODO_MS, 6));
+    TEST_ASSERT_EQUAL(medidas + 1, bus.segundo.medidas);
+    // Al principal, ni una palabra.
+    TEST_ASSERT_EQUAL_MESSAGE(0, bus.al_principal, nombre);
+    TEST_ASSERT_EQUAL_MESSAGE(0, bus.principal.calentador_sht45, nombre);
+  }
+}
+
+void test_el_segundo_sht31_no_le_habla_nunca_a_la_0x44() {
+  // No hay segundo montado y el principal es un SHT45: buscarlo en la 0x44 sería mandarle al
+  // principal una orden que no es suya (el 0x24 del SHT31 enciende su calentador).
+  BusDoble bus = con_dos(ModeloClima::Sht45, ModeloClima::Sht31);
+  bus.segundo.conectado = false;
+  SensorClima2 segundo(declarado(ModeloClima::Sht31), 0);
+  for (uint32_t t = 0; t < 600; t += 1) segundo.atender(bus, true, t * 1000, t);
+  TEST_ASSERT_EQUAL(0, bus.al_principal);
+  TEST_ASSERT_EQUAL(0, bus.principal.calentador_sht45);
+  TEST_ASSERT_EQUAL(0, bus.principal.medidas);
+  TEST_ASSERT_EQUAL(0, bus.a_nadie);
+  TEST_ASSERT_TRUE(bus.al_segundo > 0);
+  // Y sale como sensor que no responde.
+  CodigoFallo codigo = CodigoFallo::Ninguno;
+  uint32_t desde = 0;
+  TEST_ASSERT_TRUE(segundo.seguimiento().fallo_activo(600, codigo, desde));
+  espera_codigo(CodigoFallo::SinRespuesta, codigo, "SHT31");
+}
+
+void test_el_segundo_se_cae_se_satura_y_vuelve() {
+  BusDoble bus = con_dos(ModeloClima::Sht45, ModeloClima::Sht31);
+  SensorClima2 segundo(declarado(ModeloClima::Sht31), 0);
+  uint32_t t = 0;
+  const auto hasta = [&](uint32_t hasta_s) {
+    for (; t <= hasta_s; t++) segundo.atender(bus, true, t * 1000, t);
+  };
+  hasta(10);
+  TEST_ASSERT_TRUE(segundo.seguimiento().ok(10));
+  // Suelto: dos fallos no lo dan por caído; el tercero sí.
+  bus.segundo.conectado = false;
+  hasta(20);
+  TEST_ASSERT_TRUE(segundo.seguimiento().ok(20));
+  hasta(25);
+  TEST_ASSERT_FALSE(segundo.seguimiento().ok(25));
+  bus.segundo.conectado = true;
+  hasta(30);
+  TEST_ASSERT_TRUE(segundo.seguimiento().ok(30));
+  // Un minuto clavado en el 100 %: mojado, su lectura no vale.
+  bus.segundo.humedad = 100.0;
+  hasta(85);
+  TEST_ASSERT_TRUE(segundo.seguimiento().ok(85));
+  hasta(95);
+  CodigoFallo codigo = CodigoFallo::Ninguno;
+  uint32_t desde = 0;
+  TEST_ASSERT_TRUE(segundo.seguimiento().fallo_activo(95, codigo, desde));
+  espera_codigo(CodigoFallo::Saturado, codigo, "SHT31");
+  bus.segundo.humedad = 92.0;
+  hasta(100);
+  TEST_ASSERT_TRUE(segundo.seguimiento().ok(100));
+  TEST_ASSERT_EQUAL_DOUBLE(92.0, segundo.lectura().humedad_pct);
+}
+
+void test_el_segundo_no_toca_un_bus_averiado_ni_si_no_esta_declarado() {
+  BusDoble bus = con_dos(ModeloClima::Sht45, ModeloClima::Sht31);
+  SensorClima2 segundo(declarado(ModeloClima::Sht31), 0);
+  for (uint32_t t = 0; t < 60; t++) TEST_ASSERT_FALSE(segundo.atender(bus, false, t * 1000, t));
+  TEST_ASSERT_EQUAL(0, bus.al_segundo + bus.al_principal + bus.a_nadie);
+  // Sin lecturas, caduca solo.
+  TEST_ASSERT_FALSE(segundo.seguimiento().ok(60));
+
+  SensorClima2 ninguno;
+  TEST_ASSERT_FALSE(ninguno.instalado());
+  for (uint32_t t = 0; t < 60; t++) TEST_ASSERT_FALSE(ninguno.atender(bus, true, t * 1000, t));
+  TEST_ASSERT_EQUAL(0, bus.al_segundo + bus.al_principal + bus.a_nadie);
+}
+
+// Lo que pide la tarea: con el segundo sensor bien, caído, discrepante, saturado o corrupto, el
+// lazo decide en cada ciclo exactamente lo mismo que sin él.
+void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
+  const std::string base = sin_segundo();
+  // La media hora hace de todo: si no, comparar no probaría nada.
+  for (const char* motivo : {motivo::BAJO_CONSIGNA, motivo::FALLO_SENSOR, "1"}) {
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(base.c_str(), motivo), motivo);
+  }
+  TEST_ASSERT_NOT_NULL(strstr(base.c_str(), "|mal"));
+
+  for (ModeloClima m : {ModeloClima::Sht31, ModeloClima::Bme280}) {
+    const char* nombre = nombre_modelo_clima(m);
+    {
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      const std::string traza = media_hora(placa, [](PlacaDoble& p, int) {
+        // De acuerdo con el principal.
+        p.bus.segundo.humedad = p.bus.principal.humedad;
+        p.bus.segundo.temperatura = p.bus.principal.temperatura;
+      });
+      TEST_ASSERT_TRUE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
+      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+    }
+    {
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      placa.bus.segundo.conectado = false;
+      const std::string traza = media_hora(placa, [](PlacaDoble&, int) {});
+      TEST_ASSERT_FALSE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
+      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+    }
+    {
+      // Discrepante: dice lo contrario que el principal en humedad y en temperatura.
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      const std::string traza = media_hora(placa, [](PlacaDoble& p, int) {
+        p.bus.segundo.humedad = p.bus.principal.humedad > 90.0 ? 40.0 : 99.0;
+        p.bus.segundo.temperatura = p.bus.principal.temperatura > 21.0 ? 5.0 : 38.0;
+        p.bus.segundo.bruta_h = p.bus.principal.humedad > 90.0 ? 20000 : 36000;
+      });
+      TEST_ASSERT_TRUE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
+      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+    }
+    {
+      // Saturado, luego corrupto, luego se cae a medias y vuelve.
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      const std::string traza = media_hora(placa, [](PlacaDoble& p, int tramo) {
+        p.bus.segundo.humedad = tramo < 2 ? 100.0 : 90.0;
+        p.bus.segundo.bruta_h = tramo < 2 ? 39000 : 30000;
+        p.bus.segundo.corromper = tramo == 2;
+        p.bus.segundo.conectado = tramo != 3;
+        p.bus.segundo.sin_corriente = tramo == 4;
+      });
+      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+    }
+    {
+      // Con el bus dado por averiado para el segundo, tampoco.
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      placa.bus_bien = false;
+      TEST_ASSERT_TRUE_MESSAGE(base == media_hora(placa, [](PlacaDoble&, int) {}), nombre);
+    }
+  }
+}
+
+// Y con el principal de otro modelo: un BME280 principal con un SHT31 de segundo.
+void test_el_segundo_tampoco_cambia_nada_con_otro_principal() {
+  PlacaDoble sin(ModeloClima::Bme280, SegundoClima());
+  sin.hasta(600);
+  PlacaDoble con(ModeloClima::Bme280, declarado(ModeloClima::Sht31));
+  con.bus.segundo.humedad = 35.0;
+  con.bus.segundo.temperatura = 31.0;
+  con.hasta(300);
+  con.bus.segundo.conectado = false;
+  con.hasta(600);
+  TEST_ASSERT_TRUE(sin.traza == con.traza);
+  TEST_ASSERT_TRUE(sin.sensor.ok(600));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_ids_y_direcciones);
@@ -494,5 +837,12 @@ int main() {
   RUN_TEST(test_saturado_apaga_y_se_recupera);
   RUN_TEST(test_variante_del_scd4x);
   RUN_TEST(test_presion_para_el_scd4x);
+  RUN_TEST(test_modelos_y_direcciones_del_segundo);
+  RUN_TEST(test_el_segundo_mide_a_su_ritmo_con_los_dos_modelos);
+  RUN_TEST(test_el_segundo_sht31_no_le_habla_nunca_a_la_0x44);
+  RUN_TEST(test_el_segundo_se_cae_se_satura_y_vuelve);
+  RUN_TEST(test_el_segundo_no_toca_un_bus_averiado_ni_si_no_esta_declarado);
+  RUN_TEST(test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el);
+  RUN_TEST(test_el_segundo_tampoco_cambia_nada_con_otro_principal);
   return UNITY_END();
 }

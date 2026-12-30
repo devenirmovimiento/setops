@@ -160,6 +160,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "sustrato": null,
   "deposito": { "ok": true, "sin_agua": false },
   "luz": null,
+  "clima_2": null,
   "suelo_1": null,
   "suelo_2": null,
   "ph": null,
@@ -230,6 +231,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `sustrato` | Sonda de temperatura del sustrato: `ok` y `temperatura_c` (`null` si la sonda no está bien: nunca su último valor). `null` si la caja no la lleva o el firmware no la conoce. |
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |
 | `luz` | Sensor de luz BH1750: `ok` y `luz_lux` (lux, sin decimales; `null` si el sensor no está bien). `null` si la caja no lo lleva o el firmware no lo conoce. |
+| `clima_2` | Segundo sensor de temperatura y humedad (firmware 0.48.0): `ok`, `modelo` (`sht31` o `bme280`), `sitio` (`caja` o `exterior`), `temperatura_c` y `humedad_pct` (ya con su corrección; `null` si el sensor no está bien). Solo informa: la caja regula con el principal. `null` si la caja no lo lleva o el firmware no lo conoce. |
 | `suelo_1`, `suelo_2` | Cada sonda de humedad del suelo: `ok`, `calibrada` y `humedad_pct` (de 0 a 100, con un decimal; `null` si la sonda falla o está sin calibrar). `null` si la caja no la lleva o el firmware no la conoce. |
 | `ph`, `ec` | Sondas de pH y de conductividad del agua: `ok`, `puntos_calibracion` (`0`, sin calibrar; `null`, no se sabe), `compensacion_c` (temperatura del agua usada para compensar; `null`, 25 °C) y la lectura, `ph` o `ec_us_cm` (`null` si la sonda no está bien). `null` si la caja no la lleva o el firmware no la conoce. |
 | `riego` | El riego por bomba: `estado` (`reposo`, `regando` o `bloqueado`), `modo` (`apagado`, `humedad` u `horario`), `bloqueado`, `causa` del bloqueo (`sin_efecto` o `ilegible`; `null` sin él), `segundos_hoy` de bomba, `max_dia_s`, `tope_diario` (hoy no riega más) y `ultimo_hace_s` (`null` si no se sabe). `null` si la caja no lleva bomba de riego o el firmware no la conoce. |

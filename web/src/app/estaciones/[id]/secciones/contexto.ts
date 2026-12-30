@@ -74,6 +74,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     (salud ??= saludDeLaPlaca(estacion.id, {
       sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null,
       luzInstalado: datos.sensores.find((x) => x.id === "bh1750")?.instalado ?? null,
+      clima2Instalado: datos.sensores.find((x) => x.id === "clima_2")?.instalado ?? null,
       sueloInstaladas: IDS_SONDAS_SUELO.filter((id) => datos.sensores.some((x) => x.id === id && x.instalado)),
       aguaInstaladas: IDS_SONDAS_AGUA.filter((id) => datos.sensores.some((x) => x.id === id && x.instalado)),
       scd40Instalado: datos.sensores.find((x) => x.id === "scd40")?.instalado ?? null,

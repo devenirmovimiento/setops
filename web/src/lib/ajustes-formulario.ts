@@ -15,9 +15,12 @@ import {
   REPOSO_MAXIMO_S,
   REPOSO_MINIMO_S,
   combinarYValidarAjustes,
+  CAMPOS_CORRECCION_2,
+  conCorreccionClima2,
   conCorreccionSht45,
   mismoValorDeAjuste,
   type CampoCorreccion,
+  type CampoCorreccion2,
 } from "./api-estacion/ajustes";
 import {
   REFERENCIA_CO2_MAXIMA_PPM,
@@ -74,6 +77,8 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   correccion_sustrato_c: "Corrección de la sonda del sustrato",
+  correccion_humedad_2_pct: "Corrección de la humedad del segundo sensor",
+  correccion_temperatura_2_c: "Corrección de la temperatura del segundo sensor",
   sonda_sustrato_en: "Dónde está la sonda de temperatura",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
@@ -86,11 +91,13 @@ const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = {
   correccion_humedad_pct: "%",
   correccion_temperatura_c: "°C",
   correccion_sustrato_c: "°C",
+  correccion_humedad_2_pct: "%",
+  correccion_temperatura_2_c: "°C",
 };
 
-/** Las correcciones de calibración (las del SHT45 y la de la sonda del sustrato) llevan signo. */
-function esCorreccion(campo: string): campo is CampoCorreccion | "correccion_sustrato_c" {
-  return campo in CAMPOS_CORRECCION || campo === "correccion_sustrato_c";
+/** Las correcciones de calibración (las del SHT45, las del segundo sensor y la de la sonda del sustrato) llevan signo. */
+function esCorreccion(campo: string): campo is CampoCorreccion | CampoCorreccion2 | "correccion_sustrato_c" {
+  return campo in CAMPOS_CORRECCION || campo in CAMPOS_CORRECCION_2 || campo === "correccion_sustrato_c";
 }
 
 /** Una corrección o una diferencia con su signo: «+1,5», «−0,3», «0». */
@@ -424,6 +431,49 @@ export function validarFormularioCorreccion(base: Ajustes, valores: ValoresCorre
   const detalles: DetalleError[] = [];
   const cambio: AjustesParciales = {};
   for (const campo of Object.keys(CAMPOS_CORRECCION) as CampoCorreccion[]) {
+    const leido = leerDecimal(valores[campo]);
+    if (typeof leido !== "number") {
+      detalles.push({ campo, motivo: leido === "vacio" ? "falta el valor (0 es sin corrección)" : "no es un número" });
+    } else if (leido !== base[campo]) {
+      cambio[campo] = leido;
+    }
+  }
+  if (detalles.length > 0) return { ok: false, detalles };
+  const r = combinarYValidarAjustes(base, cambio);
+  if (!r.ok) return r;
+  return { ok: true, cambio, ajustes: r.ajustes };
+}
+
+/** Lo que llega del formulario de la corrección del segundo sensor de clima, como texto. */
+export interface ValoresCorreccion2 {
+  correccion_humedad_2_pct: string;
+  correccion_temperatura_2_c: string;
+}
+
+export const TEXTO_RANGO_CORRECCION_2: Record<CampoCorreccion2, string> = {
+  correccion_humedad_2_pct: `De −${CORRECCION_HUMEDAD_MAXIMA_PCT} a ${CORRECCION_HUMEDAD_MAXIMA_PCT} %, con un decimal`,
+  correccion_temperatura_2_c: `De −${CORRECCION_TEMPERATURA_MAXIMA_C} a ${CORRECCION_TEMPERATURA_MAXIMA_C} °C, con un decimal`,
+};
+
+/** La corrección en uso del segundo sensor, como texto; sin ella en los ajustes (firmware sin `clima_2`), «0». */
+export function valoresCorreccion2Desde(a: Ajustes): ValoresCorreccion2 {
+  return {
+    correccion_humedad_2_pct: textoDecimal(a.correccion_humedad_2_pct ?? 0),
+    correccion_temperatura_2_c: textoDecimal(a.correccion_temperatura_2_c ?? 0),
+  };
+}
+
+/**
+ * Como `validarFormularioCorreccion`, para la corrección propia del segundo sensor de clima
+ * (`correccion_humedad_2_pct` y `correccion_temperatura_2_c`, capacidad `clima_2`).
+ */
+export function validarFormularioCorreccion2(base: Ajustes, valores: ValoresCorreccion2): ResultadoFormularioAjustes {
+  if (!conCorreccionClima2(base)) {
+    return { ok: false, detalles: [{ campo: "correccion_humedad_2_pct", motivo: "campo desconocido" }] };
+  }
+  const detalles: DetalleError[] = [];
+  const cambio: AjustesParciales = {};
+  for (const campo of Object.keys(CAMPOS_CORRECCION_2) as CampoCorreccion2[]) {
     const leido = leerDecimal(valores[campo]);
     if (typeof leido !== "number") {
       detalles.push({ campo, motivo: leido === "vacio" ? "falta el valor (0 es sin corrección)" : "no es un número" });

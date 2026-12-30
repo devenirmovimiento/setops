@@ -21,6 +21,7 @@ import {
   sinSensorDeposito,
   sinCorreccionSht45,
   sinCorreccionSustrato,
+  sinCorreccionClima2,
   sinPolaridad,
   sinPotenciaVentilador,
   sinSondaSustrato,
@@ -132,7 +133,7 @@ describe("simulador: sonda del sustrato", () => {
     expect(e.info().capacidades).not.toContain(CAPACIDADES.sustrato);
     expect(e.info().capacidades).toContain(CAPACIDADES.deposito);
     // Un firmware sin la sonda tampoco regula el ventilador, que llegó después.
-    expect(e.ajustes).toEqual(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(AJUSTES_DE_FABRICA)))))));
+    expect(e.ajustes).toEqual(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(sinCorreccionClima2(AJUSTES_DE_FABRICA))))))));
     expect(e.estado().sensores).not.toHaveProperty("sustrato");
     expect(combinarYValidarAjustes(e.ajustes, { sonda_sustrato: true })).toEqual({
       ok: false,
@@ -163,7 +164,7 @@ describe("validación de sonda_sustrato y de sensores.sustrato", () => {
     const antiguo = { calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false };
     expect(ajustesDeFabricaComo(antiguo)).toEqual(antiguo);
     expect(ajustesDeFabricaComo(null)).toEqual(antiguo);
-    expect(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(sinSensorDeposito(AJUSTES_DE_FABRICA)))))))).toEqual(antiguo);
+    expect(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(sinSensorDeposito(sinCorreccionClima2(AJUSTES_DE_FABRICA))))))))).toEqual(antiguo);
   });
 
   it("comprobarAjustes acepta el ajuste y también su falta", () => {
@@ -365,7 +366,7 @@ describe("gráfica de temperatura con el sustrato", () => {
     humedad_pct: 90,
     co2_ppm: 700,
     sustrato_c,
-    luz_lux: null, suelo_1_pct: null, suelo_2_pct: null, ph: null, ec_us_cm: null,
+    luz_lux: null, suelo_1_pct: null, suelo_2_pct: null, ph: null, ec_us_cm: null, temperatura_2_c: null, humedad_2_pct: null,
     hr_objetivo_pct: 90,
     hr_banda_pct: 5,
     co2_maximo_ppm: 800,

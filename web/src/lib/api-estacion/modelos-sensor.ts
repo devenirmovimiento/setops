@@ -29,6 +29,68 @@ export function textoDireccionesClima(modelo: ModeloClima): string {
 }
 
 
+// --- El segundo sensor de temperatura y humedad (capacidad `clima_2`, firmware 0.48.0) ---------
+// Opcional y solo informativo: contrasta al principal (sitio `caja`) o mide el aire de fuera
+// (`exterior`). Va en el mismo bus, en una dirección que el principal no use nunca.
+
+/** Los modelos que valen de segundo sensor: el SHT45 solo tiene la 0x44. */
+export const MODELOS_CLIMA_2 = ["sht31", "bme280"] as const;
+export type ModeloClima2 = (typeof MODELOS_CLIMA_2)[number];
+
+export function esModeloClima2(v: unknown): v is ModeloClima2 {
+  return typeof v === "string" && (MODELOS_CLIMA_2 as readonly string[]).includes(v);
+}
+
+/** Dónde está el segundo sensor. */
+export const SITIOS_CLIMA = ["caja", "exterior"] as const;
+export type SitioClima = (typeof SITIOS_CLIMA)[number];
+
+export function esSitioClima(v: unknown): v is SitioClima {
+  return typeof v === "string" && (SITIOS_CLIMA as readonly string[]).includes(v);
+}
+
+export const NOMBRES_SITIO_CLIMA: Record<SitioClima, string> = {
+  caja: "En la caja",
+  exterior: "Fuera de la caja",
+};
+
+/** Lo de fábrica mientras no se declara: sin él, un SHT31 en la caja. */
+export const CLIMA_2_DE_FABRICA: { instalado: boolean; modelo: ModeloClima2; sitio: SitioClima } = {
+  instalado: false,
+  modelo: "sht31",
+  sitio: "caja",
+};
+
+/** Motivos del firmware (`composicion.cpp`). */
+export const MOTIVO_MODELO_CLIMA_2 = "debe ser sht31 o bme280";
+export const MOTIVO_SITIO_CLIMA = "debe ser caja o exterior";
+export const MOTIVO_CLIMA_2_SHT31 =
+  "compartiría dirección I2C con el sensor principal: un SHT31 puede contestar en la 0x45, la del segundo. Pon de segundo un BME280";
+export const MOTIVO_CLIMA_2_BME280 =
+  "compartiría dirección I2C con el sensor principal: los dos BME280 contestan en la 0x76 o en la 0x77. Pon de segundo un SHT31 con ADDR a 3V3 (0x45)";
+
+/**
+ * Donde se busca el segundo: el SHT31, solo en la 0x45 (ADDR a 3V3; en la 0x44 está, o puede
+ * estar, el principal); el BME280, en sus dos direcciones.
+ */
+export function direccionesClima2(modelo: ModeloClima2): readonly string[] {
+  return modelo === "sht31" ? ["0x45"] : DIRECCIONES_CLIMA[modelo];
+}
+
+/** «0x45», «0x76 ni en 0x77»: como lo dice el firmware en «no responde en …». */
+export function textoDireccionesClima2(modelo: ModeloClima2): string {
+  return direccionesClima2(modelo).join(" ni en ");
+}
+
+/**
+ * Si el segundo, de ese modelo, se buscaría en una dirección en la que puede contestar el
+ * principal: dos SHT31 (el principal vale en la 0x44 y en la 0x45) o dos BME280.
+ */
+export function compartenDireccion(principal: ModeloClima, segundo: ModeloClima2): boolean {
+  const suyas = direccionesClima2(segundo);
+  return DIRECCIONES_CLIMA[principal].some((d) => suyas.includes(d));
+}
+
 /**
  * El nombre de un modelo para la persona («SHT31»). Sin modelo (un firmware anterior, o el de
  * CO₂ sin identificar) es el del hueco; uno que esta web no conoce, su id en mayúsculas.

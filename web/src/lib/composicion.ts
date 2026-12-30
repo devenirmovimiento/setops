@@ -11,7 +11,7 @@
 // otro firmware).
 
 import type { DatabaseSync } from "node:sqlite";
-import { MODELO_CLIMA_DE_FABRICA, nombreModelo } from "./api-estacion/modelos-sensor";
+import { MODELO_CLIMA_DE_FABRICA, NOMBRES_SITIO_CLIMA, esSitioClima, nombreModelo } from "./api-estacion/modelos-sensor";
 import { NOMBRES_CONMUTADOR, llevaScd40, type ModeloComposicion } from "./api-estacion/composicion";
 import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type FuncionConocida } from "./api-estacion/tipos";
@@ -27,6 +27,8 @@ export const ELEMENTO_I2C = "i2c";
 export const ELEMENTO_SCD40 = "scd40";
 /** El sensor de temperatura y humedad en una foto: solo dice su modelo si no es el de fábrica. */
 export const ELEMENTO_CLIMA = "sht45";
+/** El segundo sensor de temperatura y humedad en una foto: solo está si la caja lo lleva. */
+export const ELEMENTO_CLIMA_2 = "clima_2";
 
 /** Lo que la web guarda de una pieza montada. */
 export interface PiezaMontada {
@@ -151,6 +153,8 @@ export function fotoDe(modelo: ModeloComposicion | null, piezas: readonly PiezaM
     if (typeof modelo.bandeja === "number") foto.bandeja = { pin: modelo.bandeja };
     // El modelo del sensor de temperatura y humedad, igual: solo si no es un SHT45.
     if (modelo.modeloClima && modelo.modeloClima !== MODELO_CLIMA_DE_FABRICA) foto[ELEMENTO_CLIMA] = { modelo: modelo.modeloClima };
+    // Y el segundo sensor de clima, solo si la caja lo lleva.
+    if (modelo.clima2?.instalado) foto[ELEMENTO_CLIMA_2] = { modelo: modelo.clima2.modelo, sitio: modelo.clima2.sitio };
     if (!llevaScd40(modelo)) foto[ELEMENTO_SCD40] = { instalado: false };
   }
   for (const p of piezas) {
@@ -189,6 +193,8 @@ export function nombreElemento(elemento: string): string {
       return "SHT45";
     case "scd40":
       return "SCD40";
+    case ELEMENTO_CLIMA_2:
+      return "Segundo sensor de temperatura y humedad";
     case "deposito":
       return "Flotador del depósito";
     case "sustrato":
@@ -255,6 +261,13 @@ export function describirDiferencia(d: Diferencia): string {
   if (d.elemento === ELEMENTO_CLIMA && (d.antes?.modelo ?? null) !== (d.despues?.modelo ?? null)) {
     const modelo = (f: FotoElemento | null) => nombreModelo(typeof f?.modelo === "string" ? f.modelo : null, "sht45");
     return `Sensor de temperatura y humedad: ${modelo(d.antes)} → ${modelo(d.despues)}`;
+  }
+  if (d.elemento === ELEMENTO_CLIMA_2) {
+    const texto = (f: FotoElemento) =>
+      `${String(f.modelo ?? "").toUpperCase()}, ${esSitioClima(f.sitio) ? NOMBRES_SITIO_CLIMA[f.sitio].toLowerCase() : String(f.sitio ?? "—")}`;
+    if (!d.antes && d.despues) return `${nombre}: añadido (${texto(d.despues)})`;
+    if (d.antes && !d.despues) return `${nombre}: la caja ya no lo lleva`;
+    if (d.antes && d.despues) return `${nombre}: ${texto(d.antes)} → ${texto(d.despues)}`;
   }
   if (!d.antes && d.despues) return `${nombre}: añadida (${resumenElemento(d.despues)})`;
   if (d.antes && !d.despues) return `${nombre}: quitada`;

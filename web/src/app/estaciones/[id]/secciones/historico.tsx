@@ -74,6 +74,13 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const conCo2 = estacionConCo2(estacion.id, puntos.some((p) => p.co2_ppm !== null) || (periodo?.co2.minutos ?? 0) > 0);
   // La luz medida, solo en las cajas con sensor de luz (o con datos de cuando lo llevaban).
   const conLuz = estacionConMagnitud(estacion.id, "luz", puntos.some((p) => p.luz_lux !== null));
+  // Lo del segundo sensor de clima, solo en las cajas que lo llevan (o con datos de cuando lo
+  // llevaban): en la gráfica de la humedad, junto al principal, y la temperatura en una suya.
+  const conClima2 = estacionConMagnitud(estacion.id, "humedad_2", puntos.some((p) => p.humedad_2_pct !== null || p.temperatura_2_c !== null));
+  const nombresClima2 = {
+    nombre: vivo.estado?.sensores.clima_2?.sitio === "exterior" ? "Fuera de la caja" : "Segundo sensor",
+    nombrePrincipal: "Sensor principal",
+  };
   // La luz diaria estimada (DLI): un valor por día, así que en 24 h no dice nada.
   const dli = rango === "24h" ? null : anadirDli(puntos, estacion.id, zona, hasta_s).map((p) => ({ t: p.t, v: p.dli_mol ?? null }));
   // La humedad del suelo, igual: la segunda sonda va en la misma gráfica.
@@ -184,6 +191,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         <Grafica
           {...propsGrafica("humedad")}
           campo="humedad_pct"
+          {...(conClima2 ? { segunda: { campo: "humedad_2_pct" as const, ...nombresClima2 } } : {})}
           // Sin gráfica de CO₂, la franja del ventilador va aquí: renovar el aire baja la humedad.
           actuadores={conCo2 ? franjas("atomizador_a", "atomizador_b") : franjas("atomizador_a", "atomizador_b", "ventilador")}
           {...comun}
@@ -201,6 +209,17 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           actuadores={franjas("calentador")}
           {...comun}
         />
+        {conClima2 ? (
+          <Grafica
+            {...propsGrafica("temperatura_2")}
+            id="temperatura-2"
+            titulo="Temperatura: los dos sensores"
+            serie={puntos.map((p) => ({ t: p.t, v: p.temperatura_c }))}
+            segunda={{ campo: "temperatura_2_c", ...nombresClima2 }}
+            nota="El segundo sensor solo informa: la caja regula con el principal. Si los dos están en la caja y sus líneas se separan de forma sostenida, uno de los dos miente."
+            {...comun}
+          />
+        ) : null}
         {conLuz ? (
           <Grafica
             {...propsGrafica("luz")}

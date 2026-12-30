@@ -4,7 +4,7 @@
 // src/lib/cableado/, el estado en vivo de cada componente y las discrepancias entre lo
 // configurado y lo detectado. Sin React y sin pedir nada a la placa.
 
-import { esModeloClima } from "@/lib/api-estacion/modelos-sensor";
+import { esModeloClima, esModeloClima2 } from "@/lib/api-estacion/modelos-sensor";
 import { esSondaAgua } from "@/lib/api-estacion/agua";
 import { esSondaSuelo } from "@/lib/api-estacion/suelo";
 import { esFalloDeBus, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
@@ -53,6 +53,7 @@ const COMPONENTE_DE_SENSOR: Partial<Record<FilaSensor["id"], string>> = {
   suelo_1: "suelo_1",
   suelo_2: "suelo_2",
   bandeja: "flotador_bandeja",
+  clima_2: "clima_2",
 };
 
 export interface ConfiguracionDePlaca {
@@ -138,8 +139,16 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
     ...(clima?.modelo && clima.direccion ? { direccionClima: Number(clima.direccion) } : {}),
     ...(ficha?.sensores.scd40.modelo ? { modeloCo2: ficha.sensores.scd40.modelo } : {}),
   };
+  // El segundo sensor de temperatura y humedad, con el modelo de la ficha o, sin ella, el del estado.
+  const segundo = ficha?.sensores.clima_2;
+  const modeloSegundo = segundo?.modelo ?? datos.vivo.estado?.sensores.clima_2?.modelo;
+  const sitioSegundo = segundo?.sitio ?? datos.vivo.estado?.sensores.clima_2?.sitio;
+  const clima2 =
+    instalado("clima_2") && esModeloClima2(modeloSegundo)
+      ? { clima2: { modelo: modeloSegundo, ...(sitioSegundo === "exterior" ? { sitio: "exterior" as const } : {}), ...(segundo?.direccion ? { direccion: Number(segundo.direccion) } : {}) } }
+      : {};
   return {
-    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), ...(bandeja !== null ? { bandeja } : {}), ...modelos, pines },
+    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), ...(bandeja !== null ? { bandeja } : {}), ...modelos, ...clima2, pines },
     supuestos,
   };
 }
@@ -267,6 +276,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
           ? hardware("sonda-de-temperatura-del-sustrato-opcional", "«Sonda de temperatura del sustrato» en docs/hardware.md")
           : s.id === "bh1750"
           ? hardware("sensor-de-luz-bh1750-opcional", "«Sensor de luz BH1750» en docs/hardware.md")
+          : s.id === "clima_2"
+          ? hardware("segundo-sensor-de-temperatura-y-humedad-opcional", "«Segundo sensor de temperatura y humedad» en docs/hardware.md")
           : s.id === "bandeja"
           ? hardware("riego-con-una-bomba-opcional", "«Riego con una bomba» en docs/hardware.md")
           : esSondaSuelo(s.id)

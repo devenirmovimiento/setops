@@ -8,6 +8,7 @@
 
 import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador, piezaDelHueco } from "@/lib/componentes/catalogo";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
+import { direccionesClima2 } from "@/lib/api-estacion/modelos-sensor";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { CABLES, cargaDe, conPulso, conScd40, esquemaDe, montajeDe, salidasInstaladas, sondasDeSuelo, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
 import { amperios, presupuestoDe, textoFuente, unidadesDeCarga, type Presupuesto } from "./corriente";
@@ -110,6 +111,22 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
       uso: p.resumen,
       pieza: p.id,
       ...(p.notas[0] ? { nota: p.notas[0] } : {}),
+    });
+  }
+  // El segundo sensor de temperatura y humedad: una pieza más, aunque sea del modelo del principal no puede serlo.
+  if (c.clima2) {
+    const p = piezaDelHueco("sht45", c.clima2.modelo);
+    const direcciones = direccionesClima2(c.clima2.modelo).join(" o ");
+    anadir({
+      clave: "clima-2",
+      grupo: "sensores",
+      nombre: `${p.nombre} (I²C ${direcciones}), segundo sensor de temperatura y humedad`,
+      cantidad: 1,
+      uso: `Contrasta al sensor principal${c.clima2.sitio === "exterior" ? ", desde fuera de la caja" : ""}: solo informa, la caja no regula con él`,
+      pieza: p.id,
+      nota: c.clima2.modelo === "sht31"
+        ? "Con su pin ADDR unido a 3V3 (muchas placas traen un puente de soldadura): así contesta en la 0x45 y no encima del principal."
+        : "Un BME280, no un BMP280, que no mide la humedad. Por encima del 80 % de humedad no es de fiar.",
     });
   }
   if (c.sonda) {

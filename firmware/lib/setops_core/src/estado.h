@@ -189,6 +189,15 @@ struct Instantanea {
   SeguimientoSensor bh1750;
   double luz_lux = 0;
 
+  // El segundo sensor de temperatura y humedad (clima_2.h), si la composición del arranque lo
+  // declara: su modelo y su sitio, donde contesta, su seguimiento, su última lectura válida sin
+  // corregir y su corrección de calibración. Solo informa: nada de esto llega al lazo.
+  SegundoClima clima_2;
+  uint8_t clima_2_direccion = 0;
+  SeguimientoSensor seguimiento_clima_2;
+  LecturaSht45 lectura_clima_2;
+  CorreccionSht45 correccion_clima_2;
+
   // Sondas de humedad del suelo (suelo.h), con su calibración. Solo informan.
   SondaSuelo suelo[MAX_SONDAS_SUELO];
 

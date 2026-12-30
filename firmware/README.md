@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, válvula opcional de CO₂ para plantas, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 hasta dos sondas opcionales de humedad del suelo y sondas opcionales de pH y de conductividad del agua (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, deshumidificador opcional, aparato de frío opcional, válvula opcional de CO₂ para plantas, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750, segundo sensor opcional de temperatura y humedad para contrastar el principal, hasta dos sondas opcionales de humedad del suelo y sondas opcionales de pH y de conductividad del agua (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -633,6 +633,19 @@ Salvaguardas, que no se pueden desactivar desde la API:
   H-Resolution») y se recoge 200 ms después, en otra vuelta de `loop()`. Sus fallos no cuentan
   para liberar el bus I²C, y con el bus averiado no se toca. Tests nativos: `test_bh1750`.
   Cableado y sitio: `docs/hardware.md`, «Sensor de luz BH1750».
+- El segundo sensor opcional de temperatura y humedad (`sensores.clima_2` de la composición: un
+  SHT31 en la 0x45 o un BME280, en el bus de los otros) también **solo informa**: no está en
+  `EntradasControl`, no sustituye al principal si este se cae y ninguna salida lo mira. Sirve
+  para ver que el principal miente (la web compara los dos) o, con `sitio: "exterior"`, para
+  medir el aire de fuera. `SensorClima2` (`lib/setops_core/src/clima_2.h`) lo mide cada 5 s con
+  el mismo `LectorClima` del principal, en las direcciones que este no usa
+  (`direcciones_clima_2()`; la composición rechaza el par que chocaría, `comparten_direccion()`).
+  Publica lo corregido con sus propios ajustes (`correccion_humedad_2_pct` y
+  `correccion_temperatura_2_c`) y, en `medido`, lo leído. Sus fallos no cuentan para liberar el
+  bus I²C, con el bus averiado no se toca, y la presión de un BME280 de segundo no compensa el
+  sensor de CO₂. Sin declarar no se le habla nunca. Tests nativos: `test_clima` (y
+  `test_composicion`, `test_ajustes`, `test_api`, `test_placa`, `test_historial`). Cableado y
+  sitio: `docs/hardware.md`, «Segundo sensor de temperatura y humedad».
 - Las sondas opcionales de humedad del suelo (`suelo_1` y `suelo_2`, capacitivas, en pines del
   ADC1) también **solo informan**: no están en `EntradasControl`. Las lleva la caja si la
   composición les da un pin; no tienen ajuste. `SondaSuelo` (`lib/setops_core/src/suelo.h`) toma
@@ -773,11 +786,16 @@ de su minuto, la media de las lecturas válidas de temperatura, humedad (SHT45) 
 (SCD40) —nulo lo que no se pudo medir en todo el minuto— y la fracción del minuto que
 estuvo encendido cada actuador.
 
-- **No lleva ni la temperatura del sustrato, ni la luz, ni la humedad del suelo, ni el pH y la conductividad del agua.** Con la luz, cada muestra pasaría de 20 a
-  24 bytes (se alinea a 4): 5 760 bytes más de memoria estática, 33,8 KiB en total, para una medida
+- **No lleva ni la temperatura del sustrato, ni la luz, ni la humedad del suelo, ni el pH y la conductividad del agua.** Cada una pediría otros
+  4 bytes por muestra (se alinea a 4): 5 760 bytes más de memoria estática para una medida
   que no regula nada, o cuatro horas menos de historial en la misma memoria.
-- Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 20 bytes
-  (28,1 KiB; una fracción por cada una de las diez salidas posibles) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
+- **Sí lleva el segundo sensor de clima** (desde el 0.48.0), en dos columnas al final,
+  `clima_2_temperatura_c` y `clima_2_humedad_pct`, que solo salen si la composición lo declara
+  (`entorno.historial_clima_2`) y valen `null` en el minuto sin lecturas válidas: contrastar los
+  dos sensores pide verlos en la misma gráfica. Sus 4 bytes los paga toda caja, lo lleve o no.
+- Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 24 bytes
+  (33,8 KiB; una fracción por cada una de las diez salidas posibles y los 4 bytes del segundo
+  sensor de clima; hasta el 0.47.0 eran 20 bytes y 28,1 KiB) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
   gasta ciclos de escritura de la flash.
 - `src/main.cpp` le pasa en cada ciclo del lazo lo que el lazo ha visto y decidido
   (`MinutoHistorial`) y guarda la muestra al acabar cada minuto (`Historial`); las dos
@@ -843,7 +861,7 @@ libres. Solo informa: nada del lazo de control la mira.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lector del sensor de temperatura y humedad en sus tres modelos (`clima.*`), lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), sondas de pH y de conductividad del agua (`agua.*`) y su protocolo (`ezo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lector del sensor de temperatura y humedad en sus tres modelos (`clima.*`), segundo sensor de clima, solo informativo (`clima_2.*`), lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), sondas de pH y de conductividad del agua (`agua.*`) y su protocolo (`ezo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `lib/setops_core/src/clima.*` | El sensor de temperatura y humedad en sus tres modelos (SHT45, SHT31, BME280): comandos, identidad, conversión y presión, sobre un bus abstracto |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |

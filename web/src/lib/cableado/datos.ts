@@ -14,7 +14,7 @@
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
 // alimentación»: si cambia una, cambia la otra.
 
-import { DIRECCIONES_CLIMA, nombreModelo, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
+import { DIRECCIONES_CLIMA, direccionesClima2, nombreModelo, type ModeloClima, type ModeloClima2, type SitioClima } from "@/lib/api-estacion/modelos-sensor";
 import type { PinesSuelo } from "@/lib/api-estacion/composicion";
 import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import { IDS_ACTUADOR, nombreSalida, type Conmutador, type FuncionConocida } from "@/lib/api-estacion/tipos";
@@ -230,8 +230,22 @@ export interface Configuracion {
   suelo?: PinesSuelo;
   /** GPIO del flotador de la bandeja del riego (`null` o sin él, no lo lleva). */
   bandeja?: number | null;
+  /** El segundo sensor de temperatura y humedad (firmware 0.48.0); si falta, la caja no lo lleva. */
+  clima2?: Clima2DeCaja;
   /** GPIO del bus y de los sensores opcionales cuando no son los de fábrica (`GPIO`). */
   pines?: Partial<Record<PinSensor, number>>;
+}
+
+/**
+ * El segundo sensor de temperatura y humedad de una caja: en el mismo bus I²C que el principal,
+ * en otra dirección. Solo informa (docs/hardware.md, «Segundo sensor de temperatura y humedad»).
+ */
+export interface Clima2DeCaja {
+  modelo: ModeloClima2;
+  /** Dónde está; si falta, en la caja. */
+  sitio?: SitioClima;
+  /** Su dirección I²C, si la placa la ha dicho; si falta, la primera en la que se busca. */
+  direccion?: number;
 }
 
 /** Una de las cuatro salidas de siempre en la forma de antes (la ficha de una placa). */
@@ -264,6 +278,8 @@ export interface ConfiguracionFija {
   modeloCo2?: string;
   /** GPIO de cada sonda de humedad del suelo; si falta, ninguna. */
   suelo?: PinesSuelo;
+  /** El segundo sensor de temperatura y humedad; si falta, la caja no lo lleva. */
+  clima2?: Clima2DeCaja;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
   pines?: Partial<Record<NombrePin, number>>;
 }
@@ -415,9 +431,13 @@ export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
     ...(c.direccionClima !== undefined ? { direccionClima: c.direccionClima } : {}),
     ...(c.modeloCo2 ? { modeloCo2: c.modeloCo2 } : {}),
     ...(c.suelo ? { suelo: c.suelo } : {}),
+    ...(c.clima2 ? { clima2: c.clima2 } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
 }
+
+/** El `id` del segundo sensor de temperatura y humedad en el esquema: el de la API (`sensores.clima_2`). */
+export const ID_CLIMA_2 = "clima_2";
 
 /** La caja lleva el sensor de CO₂ (SCD40): siempre, salvo que se declare sin él. */
 export function conScd40(c: Pick<Configuracion, "scd40">): boolean {
@@ -1271,6 +1291,70 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
         nota: "A un GND del ESP32. No tiene polaridad.",
       },
     );
+  }
+
+  // Segundo sensor opcional de temperatura y humedad: en el mismo bus que los otros dos, en
+  // paralelo (mismos 3V3, GND, SDA y SCL), en otra dirección. El SHT31 lleva además su pin ADDR
+  // unido a 3V3: así contesta en la 0x45 y no encima del principal.
+  const clima2 = configuracion.clima2;
+  if (clima2) {
+    const fuera = clima2.sitio === "exterior";
+    const conAddr = clima2.modelo === "sht31";
+    bornesEsp.push(
+      { id: "v3_clima_2", rotulo: "3V3" },
+      { id: "gnd_clima_2", rotulo: "GND" },
+      { id: "sda_clima_2", rotulo: `GPIO ${gpio("PIN_I2C_SDA")} · SDA`, gpio: gpio("PIN_I2C_SDA") },
+      { id: "scl_clima_2", rotulo: `GPIO ${gpio("PIN_I2C_SCL")} · SCL`, gpio: gpio("PIN_I2C_SCL") },
+    );
+    const direccion = clima2.direccion ?? Number(direccionesClima2(clima2.modelo)[0]);
+    componentes.push({
+      id: ID_CLIMA_2,
+      tipo: "sensor",
+      nombre: `${nombreModelo(clima2.modelo, "sht45")} (segundo)`,
+      detalle: `I²C ${hex(direccion)} · ${fuera ? "fuera de la caja" : "junto al principal"}`,
+      i2c: direccion,
+      bornes: [
+        { id: "vin", rotulo: "VIN (3,3 V)" },
+        { id: "gnd", rotulo: "GND" },
+        { id: "sda", rotulo: "SDA" },
+        { id: "scl", rotulo: "SCL" },
+        ...(conAddr ? [{ id: "addr", rotulo: "ADDR" }] : []),
+      ],
+    });
+    conexiones.push(
+      {
+        de: "esp32.v3_clima_2",
+        a: `${ID_CLIMA_2}.vin`,
+        red: "3v3",
+        cable: "naranja",
+        etiqueta: "3V3-C2",
+        nota: "A 3,3 V, nunca a 5 V. En paralelo con los otros sensores: al mismo pin 3V3.",
+      },
+      { de: "esp32.gnd_clima_2", a: `${ID_CLIMA_2}.gnd`, red: "gnd", cable: "negro", etiqueta: "GND-C2" },
+      {
+        de: "esp32.sda_clima_2",
+        a: `${ID_CLIMA_2}.sda`,
+        red: "sda",
+        cable: "azul",
+        etiqueta: "SDA-C2",
+        nota: fuera
+          ? "Al mismo GPIO que el SDA de los otros sensores: es el mismo bus, y su cable cuenta. Fuera de la caja lo alarga: lo más corto que puedas y lejos de los cables de las cargas."
+          : "Al mismo GPIO que el SDA de los otros sensores: es el mismo bus, y su cable cuenta (menos de 50 cm hasta el sensor más lejano).",
+      },
+      { de: "esp32.scl_clima_2", a: `${ID_CLIMA_2}.scl`, red: "scl", cable: "amarillo", etiqueta: "SCL-C2", nota: "Al mismo GPIO que el SCL de los otros sensores." },
+    );
+    if (conAddr) {
+      conexiones.push({
+        de: "esp32.v3_clima_2",
+        a: `${ID_CLIMA_2}.addr`,
+        red: "3v3",
+        cable: "naranja",
+        etiqueta: "ADDR",
+        nota:
+          "El pin ADDR del SHT31, unido a 3V3: así contesta en la 0x45. Al aire o a masa se queda en la 0x44, encima del " +
+          "sensor principal, y ninguno de los dos mediría bien. Muchas placas traen un puente de soldadura para esto.",
+      });
+    }
   }
 
   // Alimentación de las cargas: fuente, fusible, bornas de reparto y condensador.

@@ -59,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"correccion_humedad_2_pct\":0,\"correccion_temperatura_2_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -256,6 +256,44 @@ void test_la_correccion_de_la_sonda_del_sustrato() {
   // Volver a 0 no deja un «-0» en el JSON.
   TEST_ASSERT_TRUE(aplicar_sobre(a, "{\"correccion_sustrato_c\":-0.0}", r, errores));
   TEST_ASSERT_NOT_NULL(strstr(serializar_ajustes(r).c_str(), "\"correccion_sustrato_c\":0,"));
+}
+
+void test_la_correccion_del_segundo_sensor_de_clima() {
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, ajustes_de_fabrica().correccion_humedad_2_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, ajustes_de_fabrica().correccion_temperatura_2_c);
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(
+      ajustes_de_fabrica(), "{\"correccion_humedad_2_pct\":-3.5,\"correccion_temperatura_2_c\":0.4}",
+      r, errores));
+  TEST_ASSERT_EQUAL_DOUBLE(-3.5, correccion_clima_2(r).humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.4, correccion_clima_2(r).temperatura_c);
+  // Es la suya: la del principal, que es con la que regula la caja, no se mueve.
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, correccion_sht45(r).humedad_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, correccion_sht45(r).temperatura_c);
+  // Mismos límites que la del principal.
+  espera_error("{\"correccion_humedad_2_pct\":10.1}", "correccion_humedad_2_pct",
+               "debe estar entre -10 y 10");
+  espera_error("{\"correccion_temperatura_2_c\":-3.1}", "correccion_temperatura_2_c",
+               "debe estar entre -3 y 3");
+  espera_error("{\"correccion_humedad_2_pct\":1.25}", "correccion_humedad_2_pct",
+               "debe tener un decimal como mucho");
+
+  // En la NVS solo va si no es 0: un firmware anterior que vuelva tras una reversión no conoce el
+  // campo y, al verlo, tomaría todos los ajustes de fábrica.
+  TEST_ASSERT_NULL(strstr(serializar_ajustes(ajustes_de_fabrica(), false).c_str(), "_2_"));
+  const std::string texto = serializar_ajustes(r, false);
+  TEST_ASSERT_NOT_NULL(strstr(texto.c_str(), "\"correccion_humedad_2_pct\":-3.5"));
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(texto, ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(-3.5, leidos.correccion_humedad_2_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(0.4, leidos.correccion_temperatura_2_c);
+  // Con una sola distinta de 0 van las dos; GET /api/ajustes las cuenta siempre.
+  Ajustes una = ajustes_de_fabrica();
+  una.correccion_temperatura_2_c = -0.2;
+  TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(una, false), ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(-0.2, leidos.correccion_temperatura_2_c);
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_humedad_2_pct);
 }
 
 void test_campos_desconocidos() {
@@ -583,6 +621,7 @@ int main(int, char**) {
   RUN_TEST(test_limites_de_la_correccion_del_sht45);
   RUN_TEST(test_la_correccion_del_sht45_se_guarda_y_se_vuelve_a_leer);
   RUN_TEST(test_la_correccion_de_la_sonda_del_sustrato);
+  RUN_TEST(test_la_correccion_del_segundo_sensor_de_clima);
   RUN_TEST(test_campos_desconocidos);
   RUN_TEST(test_tipos_incorrectos);
   RUN_TEST(test_todo_o_nada_y_todos_los_errores);

@@ -8,7 +8,22 @@ import { IDS_SONDAS_AGUA } from "./agua";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
 import { PRUEBA_MAXIMA_CO2_S } from "./co2";
 import { esAparatoFrio, type AparatoFrio } from "./frio";
-import { MODELO_CLIMA_DE_FABRICA, MOTIVO_MODELO_CLIMA, esModeloClima, type ModeloClima } from "./modelos-sensor";
+import {
+  CLIMA_2_DE_FABRICA,
+  MODELO_CLIMA_DE_FABRICA,
+  MOTIVO_CLIMA_2_BME280,
+  MOTIVO_CLIMA_2_SHT31,
+  MOTIVO_MODELO_CLIMA,
+  MOTIVO_MODELO_CLIMA_2,
+  MOTIVO_SITIO_CLIMA,
+  compartenDireccion,
+  esModeloClima,
+  esModeloClima2,
+  esSitioClima,
+  type ModeloClima,
+  type ModeloClima2,
+  type SitioClima,
+} from "./modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1, esSondaSuelo, type IdSondaSuelo } from "./suelo";
 import {
   CAPACIDADES,
@@ -236,6 +251,7 @@ export const IDS_PROHIBIDOS = [
   "deposito",
   "sustrato",
   "bh1750",
+  "clima_2",
   ...IDS_SONDAS_SUELO,
   "composicion",
   "hora",
@@ -251,7 +267,7 @@ export const IDS_PROHIBIDOS = [
 
 export const MOTIVO_ID =
   "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
-  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, clima_2, suelo_1, suelo_2, bandeja, ph, ec, composicion, hora, rellenado, riego ni " +
   "las columnas del historial)";
 
 const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;
@@ -364,6 +380,36 @@ export interface ModeloComposicion {
    * ella falta, y es un SHT45.
    */
   modeloClima?: ModeloClima;
+  /**
+   * El segundo sensor de temperatura y humedad, que solo informa. Solo con la capacidad
+   * `clima_2`; sin ella falta. Sin instalar guarda igualmente su modelo y su sitio.
+   */
+  clima2?: SegundoClimaModelo;
+}
+
+/** `sensores.clima_2` de la composición: si la caja lo lleva, de qué modelo es y dónde está. */
+export interface SegundoClimaModelo {
+  instalado: boolean;
+  modelo: ModeloClima2;
+  sitio: SitioClima;
+}
+
+function mismoClima2(a: SegundoClimaModelo | undefined, b: SegundoClimaModelo | undefined): boolean {
+  const [x, y] = [a ?? CLIMA_2_DE_FABRICA, b ?? CLIMA_2_DE_FABRICA];
+  return x.instalado === y.instalado && x.modelo === y.modelo && x.sitio === y.sitio;
+}
+
+/**
+ * El error del firmware (`validar_composicion`) para un segundo sensor instalado que se buscaría
+ * en una dirección del principal, o `null` si conviven. Sin modelo del principal, un SHT45.
+ */
+export function errorClima2(m: Pick<ModeloComposicion, "modeloClima" | "clima2">): DetalleError | null {
+  if (!m.clima2?.instalado) return null;
+  if (!compartenDireccion(m.modeloClima ?? MODELO_CLIMA_DE_FABRICA, m.clima2.modelo)) return null;
+  return {
+    campo: "sensores.clima_2.modelo",
+    motivo: m.clima2.modelo === "sht31" ? MOTIVO_CLIMA_2_SHT31 : MOTIVO_CLIMA_2_BME280,
+  };
 }
 
 /** El pin de cada sonda de humedad del suelo, en el orden de `IDS_SONDAS_SUELO`. */
@@ -426,6 +472,7 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
     ...(c.sensores?.bandeja ? { bandeja: c.sensores.bandeja.pin } : {}),
     // Uno que esta web no conoce (de un firmware posterior) no se toca: como si no viniera.
     ...(esModeloClima(c.sensores?.sht45?.modelo) ? { modeloClima: c.sensores.sht45.modelo } : {}),
+    ...(c.sensores?.clima_2 ? { clima2: { ...c.sensores.clima_2 } } : {}),
     salidas: Object.entries(c.salidas).map(([id, s]) => ({
       id,
       funcion: funcionDe(id, s.funcion) ?? "humedad",
@@ -601,6 +648,10 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
       }
     }
   });
+  // El segundo sensor de clima va en el bus del principal: en la misma dirección contestarían
+  // los dos a la vez.
+  const clima2 = errorClima2(m);
+  if (clima2) errores.push(clima2);
   errores.push(...validarUsosPin(usosPin(m)));
   return errores;
 }
@@ -632,6 +683,8 @@ export interface AlcanceComposicion {
   riego?: boolean;
   /** Capacidad `modelos_sensor`: `sensores.sht45.modelo`. */
   modelos?: boolean;
+  /** Capacidad `clima_2`: `sensores.clima_2` (`instalado`, `modelo`, `sitio`). */
+  clima2?: boolean;
 }
 
 /** Motivo del firmware para una válvula de CO₂ en una caja sin ventilador de extracción. */
@@ -686,6 +739,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
   if (alcance.suelo) nueva.suelo = { ...(actual.suelo ?? SIN_SONDAS_SUELO) };
   if (alcance.riego) nueva.bandeja = actual.bandeja ?? null;
   if (alcance.modelos) nueva.modeloClima = actual.modeloClima ?? MODELO_CLIMA_DE_FABRICA;
+  if (alcance.clima2) nueva.clima2 = { ...(actual.clima2 ?? CLIMA_2_DE_FABRICA) };
   const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
   let hayAlgo = false;
   for (const clave of Object.keys(cuerpo)) {
@@ -816,12 +870,36 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           }
           continue;
         }
+        if (nombre === "clima_2" && alcance.clima2 && nueva.clima2) {
+          // El segundo de temperatura y humedad: si la caja lo lleva, su modelo y dónde está. Que
+          // no comparta dirección con el principal lo mira `validarModelo`.
+          if (!esObjetoPlano(datos)) {
+            errores.push({ campo, motivo: "debe ser un objeto" });
+            continue;
+          }
+          for (const [dato, valor] of Object.entries(datos)) {
+            const ruta = `${campo}.${dato}`;
+            if (dato === "instalado") {
+              if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+              else nueva.clima2.instalado = valor;
+            } else if (dato === "modelo") {
+              if (!esModeloClima2(valor)) errores.push({ campo: ruta, motivo: MOTIVO_MODELO_CLIMA_2 });
+              else nueva.clima2.modelo = valor;
+            } else if (dato === "sitio") {
+              if (!esSitioClima(valor)) errores.push({ campo: ruta, motivo: MOTIVO_SITIO_CLIMA });
+              else nueva.clima2.sitio = valor;
+            } else errores.push({ campo: ruta, motivo: "campo desconocido" });
+          }
+          continue;
+        }
         const sonda = alcance.suelo && esSondaSuelo(nombre) ? nombre : null;
         const bandeja = nombre === "bandeja" && alcance.riego === true;
         if (nombre !== "deposito" && nombre !== "sustrato" && !sonda && !bandeja) {
           errores.push({
             campo,
-            motivo: alcance.modelos
+            motivo: alcance.clima2
+              ? "sensor desconocido: deposito, sustrato, sht45, clima_2, scd40, bandeja, suelo_1 o suelo_2"
+              : alcance.modelos
               ? "sensor desconocido: deposito, sustrato, sht45, scd40, bandeja, suelo_1 o suelo_2"
               : alcance.riego
               ? "sensor desconocido: deposito, sustrato, scd40, bandeja, suelo_1 o suelo_2"
@@ -911,6 +989,7 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
     llevaScd40(a) === llevaScd40(b) &&
     (a.bandeja ?? null) === (b.bandeja ?? null) &&
     (a.modeloClima ?? MODELO_CLIMA_DE_FABRICA) === (b.modeloClima ?? MODELO_CLIMA_DE_FABRICA) &&
+    mismoClima2(a.clima2, b.clima2) &&
     IDS_SONDAS_SUELO.every((id) => (a.suelo?.[id] ?? null) === (b.suelo?.[id] ?? null))
   );
 }
@@ -964,6 +1043,14 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
   if (deseado.modeloClima && (actual.modeloClima ?? MODELO_CLIMA_DE_FABRICA) !== deseado.modeloClima) {
     sensores.sht45 = { modelo: deseado.modeloClima };
   }
+  if (deseado.clima2 && !mismoClima2(actual.clima2, deseado.clima2)) {
+    const antes = actual.clima2 ?? CLIMA_2_DE_FABRICA;
+    const cambio: NonNullable<typeof sensores.clima_2> = {};
+    if (antes.instalado !== deseado.clima2.instalado) cambio.instalado = deseado.clima2.instalado;
+    if (antes.modelo !== deseado.clima2.modelo) cambio.modelo = deseado.clima2.modelo;
+    if (antes.sitio !== deseado.clima2.sitio) cambio.sitio = deseado.clima2.sitio;
+    sensores.clima_2 = cambio;
+  }
   if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
   const i2c: NonNullable<CambioComposicion["i2c"]> = {};
   if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
@@ -1010,6 +1097,7 @@ export function modeloAJson(
       deposito: { pin: m.deposito },
       sustrato: { pin: m.sustrato },
       ...(m.modeloClima ? { sht45: { modelo: m.modeloClima } } : {}),
+      ...(m.clima2 ? { clima_2: { ...m.clima2 } } : {}),
       ...(m.piezasAusentes ? { scd40: { instalado: llevaScd40(m) } } : {}),
       ...(m.suelo ? { suelo_1: { pin: m.suelo.suelo_1 }, suelo_2: { pin: m.suelo.suelo_2 } } : {}),
       ...(m.bandeja !== undefined ? { bandeja: { pin: m.bandeja } } : {}),
@@ -1065,6 +1153,8 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       ...(typeof m.bandeja === "number" ? { bandeja: m.bandeja } : {}),
       // Solo si no es el de fábrica: así una caja con SHT45 se guarda igual que antes.
       ...(m.modeloClima && m.modeloClima !== MODELO_CLIMA_DE_FABRICA ? { clima: m.modeloClima } : {}),
+      // Solo si la caja lo lleva: sin él se guarda igual que antes del 0.48.0.
+      ...(m.clima2?.instalado ? { clima_2: { modelo: m.clima2.modelo, sitio: m.clima2.sitio } } : {}),
     },
     ...(ausentes.length > 0 ? { ausentes } : {}),
   };
@@ -1081,7 +1171,9 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado. Lo mismo con
  * `regulables` a `false` y `pide_pwm` y `calienta`. Con `conSuelo`, los pines de las sondas de suelo, y
  * con `conBandeja`, el del flotador de la bandeja; con `conModelos`, el modelo del sensor de
- * temperatura y humedad (`sensores.clima`).
+ * temperatura y humedad (`sensores.clima`); con `conClima2`, el segundo (`sensores.clima_2`), que
+ * si no se entiende o compartiría dirección con el principal se da por no instalado, sin
+ * invalidar lo demás.
  */
 export function leerModeloGuardado(
   v: unknown,
@@ -1092,6 +1184,7 @@ export function leerModeloGuardado(
   conSuelo = false,
   conBandeja = false,
   conModelos = false,
+  conClima2 = false,
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
@@ -1191,6 +1284,14 @@ export function leerModeloGuardado(
       m.modeloClima = clima;
     }
   }
+  if (conClima2) {
+    m.clima2 = { ...CLIMA_2_DE_FABRICA };
+    const segundo = esObjetoPlano(o.sensores) ? o.sensores.clima_2 : null;
+    if (esObjetoPlano(segundo) && esModeloClima2(segundo.modelo) && esSitioClima(segundo.sitio)) {
+      const leido = { instalado: true, modelo: segundo.modelo, sitio: segundo.sitio };
+      if (!errorClima2({ modeloClima: m.modeloClima, clima2: leido })) m.clima2 = leido;
+    }
+  }
   if (piezasAusentes && o.ausentes !== undefined && o.ausentes !== null) {
     if (!Array.isArray(o.ausentes)) return null;
     for (const id of o.ausentes) {
@@ -1205,3 +1306,4 @@ export function leerModeloGuardado(
   }
   return validarModelo(m, funciones).length === 0 ? m : null;
 }
+export { compartenDireccion, direccionesClima2 } from "./modelos-sensor";

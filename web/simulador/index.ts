@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sin-recuperacion-red] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sin-recuperacion-red] [--sensor-clima MODELO] [--clima-2 MODELO[:SITIO]] [--sin-clima-2] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sondas-agua] [--agua-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -13,7 +13,7 @@
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
 
-import { esModeloClima } from "../src/lib/api-estacion/modelos-sensor";
+import { compartenDireccion, esModeloClima, esModeloClima2, esSitioClima } from "../src/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1 } from "../src/lib/api-estacion/suelo";
 import type { DondeSonda } from "./suelo";
 import { rmSync } from "node:fs";
@@ -198,6 +198,14 @@ Uso: npm run simulador -- [opciones]
   --sensor-clima MODELO
                       El sensor de temperatura y humedad de la primera estación: sht45 (de
                       fábrica), sht31 o bme280, si no tiene otra composición guardada.
+  --clima-2 MODELO[:SITIO]
+                      La primera estación lleva un segundo sensor de temperatura y humedad, que
+                      solo informa: sht31 o bme280, en la caja (de fábrica) o en el exterior
+                      («--clima-2 bme280:exterior»), si no tiene otra composición guardada. No
+                      vale del mismo modelo que el principal. «f clima2» lo suelta y «f desvio»
+                      lo hace leer 8 % menos de humedad y 1,5 °C más que el principal.
+  --sin-clima-2       Imita un firmware anterior al 0.48.0: sin la capacidad «clima_2» (sin segundo
+                      sensor de clima). También lo hace --sin-humedad-vpd.
   --sensor-co2 MODELO El sensor de CO₂ de la primera estación: scd40 (de fábrica) o scd41.
   --bandeja PIN       La primera estación lleva el flotador de la bandeja del riego en ese GPIO
                       libre, si no tiene otra composición guardada. La bomba de riego se añade con
@@ -297,6 +305,8 @@ Mientras corre, escribe en la terminal:
   f sustrato / r sustrato  suelta o conecta la sonda del sustrato (con --sonda-sustrato)
   f calor / r calor   el sustrato se calienta 12 °C por encima del aire, o vuelve a 2,5 °C
   f luz / r luz       suelta o conecta el sensor de luz (con --sensor-luz)
+  f clima2 / r clima2 suelta o conecta el segundo sensor de clima (con --clima-2)
+  f desvio / r desvio el segundo sensor de clima lee 8 % menos y 1,5 °C más, o vuelve a coincidir
   f foco / r foco     funde los focos (su salida sigue encendida) o los cambia
   f suelo / r suelo   suelta o conecta las sondas de humedad del suelo (con --sonda-suelo)
   f ph / r ph         suelta o conecta la sonda de pH (con --sondas-agua)
@@ -369,6 +379,8 @@ const { values } = parseArgs({
     "agua-sin-calibrar": { type: "boolean", default: false },
     "sin-modelos-sensor": { type: "boolean", default: false },
     "sensor-clima": { type: "string" },
+    "clima-2": { type: "string" },
+    "sin-clima-2": { type: "boolean", default: false },
     "sensor-co2": { type: "string" },
     bandeja: { type: "string" },
     "sin-atomizadores": { type: "boolean", default: false },
@@ -505,6 +517,19 @@ if (sensorClima !== undefined && !esModeloClima(sensorClima)) {
   console.error("--sensor-clima tiene que ser sht45, sht31 o bme280");
   process.exit(1);
 }
+const [modeloClima2, sitioClima2 = "caja", ...sobraClima2] = (values["clima-2"] ?? "").split(":");
+if (values["clima-2"] !== undefined) {
+  if (!esModeloClima2(modeloClima2) || !esSitioClima(sitioClima2) || sobraClima2.length > 0) {
+    console.error("--clima-2 tiene que ser sht31 o bme280, y su sitio, caja o exterior: --clima-2 bme280:exterior");
+    process.exit(1);
+  }
+  if (compartenDireccion(sensorClima ?? "sht45", modeloClima2)) {
+    console.error(`--clima-2 ${modeloClima2} compartiría dirección I2C con el sensor principal: elige el otro modelo`);
+    process.exit(1);
+  }
+}
+const clima2 =
+  esModeloClima2(modeloClima2) && esSitioClima(sitioClima2) ? { modelo: modeloClima2, sitio: sitioClima2 } : undefined;
 const sensorCo2 = values["sensor-co2"];
 if (sensorCo2 !== undefined && sensorCo2 !== "scd40" && sensorCo2 !== "scd41") {
   console.error("--sensor-co2 tiene que ser scd40 o scd41");
@@ -634,9 +659,10 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinRecuperacionRed: values["sin-recuperacion-red"],
     sinLucesAMano: values["sin-luces-a-mano"],
     sinHumedadVpd: values["sin-humedad-vpd"],
+    sinClima2: values["sin-clima-2"],
     aguaSinCalibrar: values["agua-sin-calibrar"],
     sondasAgua: i === 0 && (values["sondas-agua"] || values["agua-sin-calibrar"]),
-    ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
+    ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(clima2 ? { clima2 } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
     sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
@@ -758,10 +784,10 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.suelo.poner(donde[1] as DondeSonda);
     return console.log(`sondas de suelo: ${donde[1]}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|ph|ec|riego|bandeja|secado|frio|botella|fuga)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|ph|ec|riego|bandeja|secado|frio|botella|fuga|clima2|desvio)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | f ph | r ph | f ec | r ec | f riego | r riego | f secado | r secado | f frio | r frio | f botella | r botella | f fuga | r fuga | f bandeja | r bandeja | regar | agua nueva | suelo aire|agua|tierra | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f clima2 | f desvio | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r clima2 | r desvio | r foco | r claridad | f suelo | r suelo | f ph | r ph | f ec | r ec | f riego | r riego | f secado | r secado | f frio | r frio | f botella | r botella | f fuga | r fuga | f bandeja | r bandeja | regar | agua nueva | suelo aire|agua|tierra | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -782,6 +808,14 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "luz") {
     for (const sim of enMarcha) sim.estacion.fallarLuz(m[1] === "f");
     return console.log(m[1] === "f" ? "sensor de luz suelto" : "sensor de luz conectado");
+  }
+  if (m[2] === "clima2") {
+    for (const sim of enMarcha) sim.estacion.soltarClima2(m[1] === "f");
+    return console.log(m[1] === "f" ? "segundo sensor de clima suelto" : "segundo sensor de clima conectado");
+  }
+  if (m[2] === "desvio") {
+    for (const sim of enMarcha) sim.estacion.desviarClima2(m[1] === "f" ? { humedad_pct: -8, temperatura_c: 1.5 } : { humedad_pct: 0, temperatura_c: 0 });
+    return console.log(m[1] === "f" ? "el segundo sensor de clima lee 8 % menos y 1,5 °C más" : "el segundo sensor de clima vuelve a coincidir");
   }
   if (m[2] === "suelo") {
     for (const sim of enMarcha) for (const id of IDS_SONDAS_SUELO) sim.estacion.suelo.averiar(id, m[1] === "f" ? "sin_respuesta" : null);

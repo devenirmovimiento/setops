@@ -3,6 +3,9 @@
 
 import { IDS_SONDAS_AGUA, esSondaAgua, nombreSondaAgua, type IdSondaAgua } from "./agua";
 import { IDS_SONDAS_SUELO, esSondaSuelo, type IdSondaSuelo } from "./suelo";
+import type { ModeloClima2, SitioClima } from "./modelos-sensor";
+
+export { MODELOS_CLIMA_2, NOMBRES_SITIO_CLIMA, SITIOS_CLIMA, type ModeloClima2, type SitioClima } from "./modelos-sensor";
 
 /** Versión más nueva del contrato que entiende esta web. */
 export const VERSION_API = 1;
@@ -269,6 +272,14 @@ export const CAPACIDADES = {
    * `/api/consignas` y en `ciclo.noche`, y el grupo `humedad_objetivo` de `/api/estado`.
    */
   humedad_vpd: "humedad_vpd",
+  /**
+   * Segundo sensor de temperatura y humedad, opcional y solo informativo (firmware 0.48.0):
+   * `sensores.clima_2` en `/api/composicion` (`instalado`, `modelo`, `sitio`), en `/api/estado` y
+   * en `/api/placa` (solo si está declarado), el fallo `clima_2`, las columnas
+   * `clima_2_temperatura_c` y `clima_2_humedad_pct` de `/api/historial` y
+   * `correccion_humedad_2_pct` y `correccion_temperatura_2_c` en `/api/ajustes`.
+   */
+  clima_2: "clima_2",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -607,6 +618,25 @@ export interface LecturaBh1750 {
 export const ORIGEN_BH1750 = "bh1750";
 
 /**
+ * `sensores.clima_2` de `/api/estado` (capacidad `clima_2`): el segundo sensor de temperatura y
+ * humedad. Solo informa: ninguna salida lo mira y no sustituye al principal. El grupo solo viene
+ * si la composición lo declara. Lo publicado lleva su corrección de calibración; `medido`, lo que
+ * mide. Con el sensor caído, todo `null`.
+ */
+export interface LecturaClima2 {
+  modelo: ModeloClima2;
+  sitio: SitioClima;
+  ok: boolean;
+  temperatura_c: number | null;
+  humedad_pct: number | null;
+  edad_s: number | null;
+  medido: { temperatura_c: number | null; humedad_pct: number | null };
+}
+
+/** `fallos[].sensor` del segundo sensor de clima, y su grupo en `sensores`. */
+export const ORIGEN_CLIMA_2 = "clima_2";
+
+/**
  * `sensores.suelo_1` y `suelo_2` de `/api/estado` (capacidad `suelo`): una sonda capacitiva de
  * humedad del suelo. Solo informa. Cada grupo solo viene si la caja la lleva. `humedad_pct` es
  * `null` con la sonda en fallo o sin calibrar (sin calibrar puede estar `ok`).
@@ -686,6 +716,23 @@ export function luzMedida(estado: Pick<EstadoEstacion, "sensores"> | null | unde
   return s?.ok ? s.luz_lux : null;
 }
 
+/** El segundo sensor de clima de la caja, o `undefined` si no lo declara (o el firmware no lo conoce). */
+export function segundoClima(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): LecturaClima2 | undefined {
+  return estado?.sensores.clima_2;
+}
+
+/** La temperatura del segundo sensor de clima: `null` si la caja no lo lleva o si no está bien. */
+export function temperatura2Medida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
+  const s = estado?.sensores.clima_2;
+  return s?.ok ? s.temperatura_c : null;
+}
+
+/** La humedad del segundo sensor de clima: `null` si la caja no lo lleva o si no está bien. */
+export function humedad2Medida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
+  const s = estado?.sensores.clima_2;
+  return s?.ok ? s.humedad_pct : null;
+}
+
 /** La humedad del suelo de una sonda, en %: `null` si la caja no la lleva, falla o está sin calibrar. */
 export function humedadSueloMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined, id: IdSondaSuelo): number | null {
   const s = estado?.sensores[id];
@@ -750,6 +797,7 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
   if (id === ORIGEN_BH1750) return "Sensor de luz";
+  if (id === ORIGEN_CLIMA_2) return "Segundo sensor de clima";
   if (esSondaSuelo(id)) return nombreSondaSuelo(id);
   if (esSondaAgua(id)) return nombreSondaAgua(id);
   if (id === ORIGEN_COMPOSICION) return "Composición";
@@ -1143,6 +1191,8 @@ export interface EstadoEstacion {
     sustrato?: LecturaSustrato;
     /** Solo con la capacidad `bh1750` y el sensor de luz encontrado en el bus. */
     bh1750?: LecturaBh1750;
+    /** Solo con la capacidad `clima_2` y el segundo sensor de clima declarado en la composición. */
+    clima_2?: LecturaClima2;
     /** Solo con la capacidad `suelo`, las que lleve la caja. */
     suelo_1?: LecturaSuelo;
     suelo_2?: LecturaSuelo;
@@ -1258,6 +1308,11 @@ export interface MuestraHistorial {
    * `campos` que no son de las de siempre. Falta si no hay ninguna.
    */
   extras?: Record<string, number>;
+  /**
+   * La media del segundo sensor de clima (capacidad `clima_2`), ya corregida: las columnas
+   * `clima_2_temperatura_c` y `clima_2_humedad_pct`. Falta si la respuesta no las trae.
+   */
+  clima_2?: { temperatura_c: number | null; humedad_pct: number | null };
 }
 
 /** Una página de `GET /api/historial`. Un reinicio de la estación vacía su historial. */
@@ -1432,13 +1487,15 @@ export interface SensorPlaca {
   modelo?: string | null;
   /** Presión del aire, solo con un BME280; `null` sin medida buena. */
   presion_hpa?: number | null;
+  /** Solo el segundo sensor de clima: `caja` o `exterior`. */
+  sitio?: string;
 }
 
 /** Los sensores que describe siempre `GET /api/placa`. */
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorFijo = (typeof IDS_SENSOR_PLACA)[number];
 /** Los que solo vienen si están: el de luz y las sondas del agua, si la placa los ha encontrado, y las sondas de suelo y el flotador de la bandeja que lleve la caja. */
-export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO, ORIGEN_BANDEJA, ...IDS_SONDAS_AGUA] as const;
+export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ORIGEN_CLIMA_2, ...IDS_SONDAS_SUELO, ORIGEN_BANDEJA, ...IDS_SONDAS_AGUA] as const;
 export type IdSensorOpcional = (typeof IDS_SENSOR_OPCIONAL)[number];
 export type IdSensorPlaca = IdSensorFijo | IdSensorOpcional;
 
@@ -1496,6 +1553,8 @@ export interface SensoresComposicion {
   sht45?: { modelo: string };
   /** Si la caja lleva el SCD40. Solo con la capacidad `piezas_ausentes`. */
   scd40?: { instalado: boolean };
+  /** El segundo sensor de temperatura y humedad. Solo con la capacidad `clima_2`. */
+  clima_2?: { instalado: boolean; modelo: ModeloClima2; sitio: SitioClima };
   /** Sondas de humedad del suelo, solo con la capacidad `suelo`: `null`, la caja no la lleva. */
   suelo_1?: { pin: number | null };
   suelo_2?: { pin: number | null };
@@ -1552,6 +1611,8 @@ export type CambioComposicion = {
     sustrato?: { pin: number };
     sht45?: { modelo: string };
     scd40?: { instalado: boolean };
+    /** Con la capacidad `clima_2`; parcial. */
+    clima_2?: { instalado?: boolean; modelo?: ModeloClima2; sitio?: SitioClima };
     bandeja?: { pin: number | null };
   } & {
     [K in IdSondaSuelo]?: { pin: number | null };
@@ -1786,6 +1847,14 @@ export interface Ajustes {
    * web entonces ni la muestra ni la envía.
    */
   correccion_sustrato_c?: number;
+  /**
+   * Corrección de calibración del segundo sensor de clima: lo que se suma a su humedad (de −10 a
+   * 10 %) y a su temperatura (de −3 a 3 °C) antes de publicarlas, con un decimal como mucho. De
+   * fábrica 0. Como ese sensor, solo informan. Faltan en los firmwares sin la capacidad
+   * `clima_2`: la web entonces ni las muestra ni las envía.
+   */
+  correccion_humedad_2_pct?: number;
+  correccion_temperatura_2_c?: number;
   /**
    * Dónde está la sonda de temperatura: en el sustrato o en el depósito, donde compensa además el
    * pH y la conductividad. De fábrica `sustrato`. Falta en los firmwares sin la capacidad `ph_ec`:

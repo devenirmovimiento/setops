@@ -20,7 +20,7 @@ import { avisarCambio } from "./en-vivo-servidor";
  * Las reglas que se pueden callar en una caja, con su nombre. Son las que `evaluarEstacion`
  * da siempre con gravedad «aviso». Fuera quedan, a propósito:
  * - `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico` y `reinicio` (perro guardián o caída de tensión): graves.
- * - `fallo_sensor`: grave salvo en la sonda del sustrato, el sensor de luz y las sondas de suelo y del agua, y la regla se calla entera.
+ * - `fallo_sensor`: grave salvo en la sonda del sustrato, el sensor de luz, el segundo sensor de clima y las sondas de suelo y del agua, y la regla se calla entera.
  * - `mantenimiento`: es un «aviso», pero se quita apuntándolo o con su recordatorio.
  */
 export const REGLAS_CALLABLES = {
@@ -32,6 +32,7 @@ export const REGLAS_CALLABLES = {
   reinicios_repetidos: "Reinicios repetidos",
   sensor_congelado: "Sensor congelado",
   sensores_discrepan: "Los dos sensores discrepan",
+  clima_discrepa: "Los dos sensores de clima no coinciden",
   co2_no_baja: "El CO₂ no baja",
   wifi_debil: "Señal WiFi débil",
   sustrato_caliente: "Sustrato demasiado caliente",
