@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Aprender del mejor cultivo: una receta con el clima que de verdad tuvo.** En un cultivo cerrado, o en uno en
+  curso con varias fases, «Crear receta de este cultivo» propone por fase lo que duró y las consignas que más tiempo
+  estuvieron puestas, con el clima medido al lado. Si lo medido se apartó de la consigna, se ven los dos y eliges; de
+  fábrica, la consigna. Una fase con pocos datos lo dice. Antes de guardar se ve qué cambia, y cuánto, respecto a la
+  receta de origen. Se guarda como una receta y unos perfiles propios nuevos: los de origen y los de serie no cambian.
+  La ficha de cada especie tiene «Tus resultados»: sus cultivos cerrados con duración, clima medio por fase, cosecha o
+  crecimiento y valoración, el mejor primero y con el orden dicho; no afirma que una variable cause el resultado.
 - (web) **Que alguien avise si es setops lo que se para.** Todo opcional. Con `SETOPS_LATIDO_URL` (en la app de Home
   Assistant, «Dirección del latido»), la web hace una petición sin datos cada 2 minutos a Uptime Kuma, healthchecks u
   otro, solo mientras el recolector funciona y guarda las lecturas; Sistema dice cómo va. Al volver tras más de 10
