@@ -735,7 +735,11 @@ si falla no se apaga ni se bloquea nada. Con el firmware 0.35.0 o posterior.
   se quedan sin contestar los tres («Los sensores no aparecen»).
 - **Los lux no son PAR**: miden la luz como la ve el ojo, no la que aprovecha la planta. Sirven
   para comparar la misma lámpara de un día a otro o de un sitio a otro de la caja, no lámparas de
-  distinto color.
+  distinto color. Para saber la luz diaria de la planta (DLI), pide prestado un medidor PAR, ponlo
+  junto al sensor y apunta en la web a cuántos µmol·m⁻²·s⁻¹ equivalen esos lux con cada lámpara
+  («Placa y composición», «Luz que da cada lámpara»). Sin medidor solo se puede elegir el tipo en
+  fluorescentes, halogenuros y sodio, que tienen un valor publicado; para LED blanco no lo hay, y con
+  luces rojas o azules hay que medir. Aun así es una estimación: el sensor tiene un ±20 %.
 - **Las alertas**: la web avisa si una luz lleva 15 min encendida y no se mide luz (foco fundido,
   cable, relé) y si se mide con todas apagadas (relé pegado, luz de fuera). «Hay luz» es a partir
   de 100 lx: si en tu caja entra más con todo apagado, sube `SETOPS_ALERTA_LUZ_LUX`

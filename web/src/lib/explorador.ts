@@ -64,7 +64,7 @@ export const ZOOM_MINIMO_S = 600;
 /** Marcas verticales que como mucho se dibujan. */
 export const MARCAS_MAXIMAS = 150;
 
-type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min" | "salidas" | `${CampoExtremos}_${"min" | "max"}`>;
+type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min" | "dli_mol" | "salidas" | `${CampoExtremos}_${"min" | "max"}`>;
 
 export interface Magnitud {
   titulo: string;
@@ -109,6 +109,8 @@ const CALCULADAS: Record<ClaveCalculada, (p: PuntoHistorico) => number | null> =
   rocio: (p) => puntoRocio_c(p.temperatura_c, p.humedad_pct),
   // No es una columna del histórico: la añade `cargarExplorador` de `micelio_hora`.
   micelio: (p) => p.micelio_ppm_min ?? null,
+  // Tampoco: la añade de los días que calcula src/lib/dli-datos.ts.
+  dli: (p) => p.dli_mol ?? null,
 };
 
 /** Una magnitud del registro (src/lib/magnitudes.ts) como serie del explorador. */

@@ -1,18 +1,20 @@
 // Los límites críticos que valen ahora en una caja: los de la fase en curso de cada cultivo que
 // tiene dentro, mande o no, según su especie (src/lib/limites-especie.ts). Los mira la alerta grave
-// `limite_critico` (src/lib/alertas.ts), que no depende de la consigna ni de que la caja regule.
+// `limite_critico` (src/lib/alertas.ts), que no depende de la consigna ni de que la caja regule. El que
+// está fuera de la caja (`fuera_desde`: un reposo en la ventana) no cuenta: su clima no es el de ella.
 //
 // La especie de un cultivo se busca por su texto, como en el resto de la web. Su fase en curso se
 // casa con una de las de la especie por el nombre (sin la vuelta: «Fructificación, 2.ª vuelta» es
 // «Fructificación»); si no coincide, por el perfil que lleva, si solo una fase lo sugiere; y si la
 // especie tiene una sola fase, es esa. Si no se sabe en cuál está, no se vigila nada: los límites
-// de otra fase darían una alarma falsa.
+// de otra fase darían una alarma falsa. Con el mismo criterio, la luz diaria que piden
+// (`luzPedidaEnCaja`), que mira el aviso `dli_fuera`.
 
 import type { DatabaseSync } from "node:sqlite";
 import { perfilActual } from "./asistente-cultivo";
 import type { Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
-import { buscarEspecie, normalizarEspecie, type Especie, type FaseEspecie } from "./especies";
+import { buscarEspecie, normalizarEspecie, type Especie, type FaseEspecie, type Rango } from "./especies";
 import { MAGNITUDES_LIMITE, topesDe, type Critico, type MagnitudLimite } from "./limites-especie";
 import { REGISTRO_MAGNITUDES } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
@@ -39,6 +41,37 @@ export function faseDeEspecie(fases: readonly Pick<FaseEspecie, "nombre" | "perf
   return fases.length === 1 ? 0 : null;
 }
 
+/** Un cultivo de la caja con la fase de su especie en la que está. */
+interface FaseEnCaja {
+  cultivo: { id: number; nombre: string };
+  /** `<especie>:<posición de la fase>`. */
+  clave: string;
+  fase: FaseEspecie;
+}
+
+/**
+ * Los cultivos en curso de una caja de los que se sabe la fase de su especie. Solo mira las especies
+ * con alguna fase que `interesa`; `catalogo` solo se pide si hay algún cultivo.
+ */
+function fasesEnCaja(
+  estacionId: number,
+  ahora_s: number,
+  catalogo: () => readonly Especie[],
+  interesa: (f: FaseEspecie) => boolean,
+  db: DatabaseSync,
+): FaseEnCaja[] {
+  const cultivos = db
+    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
+    .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
+  return cultivos.flatMap((c): FaseEnCaja[] => {
+    const especies = catalogo();
+    const especie = buscarEspecie(c.especie, especies.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, especies);
+    if (!especie?.fases.some(interesa)) return [];
+    const i = faseDeEspecie(especie.fases, faseDelCultivo(c, ahora_s, zonaHoraria(), db).nombre, perfilActual(c.id, ahora_s, db));
+    return i === null ? [] : [{ cultivo: { id: c.id, nombre: c.nombre }, clave: `${especie.clave}:${i}`, fase: especie.fases[i] }];
+  });
+}
+
 /** Los límites críticos de los cultivos en curso de una caja. `catalogo` solo se pide si hay alguno. */
 export function criticosDeCaja(
   estacionId: number,
@@ -46,27 +79,59 @@ export function criticosDeCaja(
   catalogo: () => readonly Especie[],
   db: DatabaseSync = dbCompartida(),
 ): CriticoDeCaja[] {
-  const cultivos = db
-    .prepare("SELECT id, nombre, especie, tipo, inicio, receta FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND especie <> '' ORDER BY manda DESC, inicio, id")
-    .all(estacionId) as unknown as Pick<Cultivo, "id" | "nombre" | "especie" | "tipo" | "inicio" | "receta">[];
   const porClave = new Map<string, CriticoDeCaja>();
-  for (const c of cultivos) {
-    const especies = catalogo();
-    const especie = buscarEspecie(c.especie, especies.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, especies);
-    if (!especie?.fases.some((f) => f.criticos)) continue;
-    const i = faseDeEspecie(especie.fases, faseDelCultivo(c, ahora_s, zonaHoraria(), db).nombre, perfilActual(c.id, ahora_s, db));
-    if (i === null) continue;
-    const fase = especie.fases[i];
+  for (const { cultivo, clave: suya, fase } of fasesEnCaja(estacionId, ahora_s, catalogo, (f) => f.criticos !== undefined, db)) {
     for (const magnitud of MAGNITUDES_LIMITE) {
       const critico = fase.criticos?.[magnitud];
       if (!critico || (critico.min === null && critico.max === null)) continue;
-      const clave = `${magnitud}:${especie.clave}:${i}`;
+      const clave = `${magnitud}:${suya}`;
       const ya = porClave.get(clave);
-      if (ya) ya.cultivos.push({ id: c.id, nombre: c.nombre });
-      else porClave.set(clave, { clave, magnitud, critico, fase: fase.nombre, cultivos: [{ id: c.id, nombre: c.nombre }] });
+      if (ya) ya.cultivos.push(cultivo);
+      else porClave.set(clave, { clave, magnitud, critico, fase: fase.nombre, cultivos: [cultivo] });
     }
   }
   return [...porClave.values()];
+}
+
+/** La luz que pide la fase de los cultivos de una caja que comparten especie y fase. */
+export interface LuzPedida {
+  /** `<especie>:<posición de la fase>`: la clave de su alerta. */
+  clave: string;
+  fase: string;
+  /** Luz diaria (DLI), en mol·m⁻²·día⁻¹. */
+  dli: Rango | null;
+  horas_luz: Rango | null;
+  cultivos: { id: number; nombre: string }[];
+}
+
+/** La luz diaria y las horas de luz que piden los cultivos en curso de una caja, de los que lo dicen. */
+export function luzPedidaEnCaja(
+  estacionId: number,
+  ahora_s: number,
+  catalogo: () => readonly Especie[],
+  db: DatabaseSync = dbCompartida(),
+): LuzPedida[] {
+  const porClave = new Map<string, LuzPedida>();
+  const pideLuz = (f: FaseEspecie) => Boolean(f.dli || f.horas_luz);
+  for (const { cultivo, clave, fase } of fasesEnCaja(estacionId, ahora_s, catalogo, pideLuz, db)) {
+    if (!pideLuz(fase)) continue;
+    const ya = porClave.get(clave);
+    if (ya) ya.cultivos.push(cultivo);
+    else porClave.set(clave, { clave, fase: fase.nombre, dli: fase.dli ?? null, horas_luz: fase.horas_luz ?? null, cultivos: [cultivo] });
+  }
+  return [...porClave.values()];
+}
+
+/** Desde cuándo (segundos Unix) está en la caja y en su fase el primero de esos cultivos; 0 si no se sabe. */
+export function enSuFaseDesde(cultivos: readonly { id: number }[], ahora_s: number, db: DatabaseSync = dbCompartida()): number {
+  const { t } = db
+    .prepare(
+      `SELECT MIN(MAX(COALESCE((SELECT MAX(e.desde) FROM estancias e WHERE e.cultivo_id = c.id), c.inicio),
+                      COALESCE((SELECT MAX(a.ts) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'fase' AND a.borrada_en IS NULL AND a.ts <= ?), 0))) AS t
+         FROM cultivos c WHERE c.id IN (SELECT value FROM json_each(?))`,
+    )
+    .get(ahora_s, JSON.stringify(cultivos.map((c) => c.id))) as { t: number | null };
+  return t ?? 0;
 }
 
 /**
@@ -110,16 +175,10 @@ export function fueraDesdeSegunLecturas(estacionId: number, l: CriticoDeCaja, ah
   const { t: corte } = db
     .prepare("SELECT COALESCE(MAX(ts), 0) AS t FROM eventos WHERE estacion_id = ? AND tipo IN ('pausa', 'pausa_fin', 'fuera_de_servicio', 'en_servicio') AND ts <= ?")
     .get(estacionId, ahora_s) as { t: number };
-  const { t: llegada } = db
-    .prepare(
-      `SELECT MIN(MAX(COALESCE((SELECT MAX(e.desde) FROM estancias e WHERE e.cultivo_id = c.id), c.inicio),
-                      COALESCE((SELECT MAX(a.ts) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'fase' AND a.borrada_en IS NULL AND a.ts <= ?), 0))) AS t
-         FROM cultivos c WHERE c.id IN (SELECT value FROM json_each(?))`,
-    )
-    .get(ahora_s, JSON.stringify(l.cultivos.map((c) => c.id))) as { t: number | null };
+  const llegada = enSuFaseDesde(l.cultivos, ahora_s, db);
   const lecturas = db
     .prepare("SELECT ts, temperatura_c, humedad_pct, co2_ppm FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts DESC")
-    .iterate(estacionId, Math.max(ahora_s - atras_s, corte, llegada ?? 0), ahora_s) as Iterable<{
+    .iterate(estacionId, Math.max(ahora_s - atras_s, corte, llegada), ahora_s) as Iterable<{
     ts: number;
     temperatura_c: number | null;
     humedad_pct: number | null;

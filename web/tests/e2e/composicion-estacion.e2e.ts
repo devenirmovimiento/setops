@@ -28,7 +28,7 @@ const BASE_DEMO = path.join(carpeta, "demo.db");
 let e: EntornoE2E;
 let estacion = 0;
 
-const PLEGADAS = ["esquema", "cambios", "correccion", "consumo"];
+const PLEGADAS = ["esquema", "cambios", "correccion", "consumo", "lamparas"];
 const SECCIONES = ["salidas", "sensores", "piezas", ...PLEGADAS];
 
 beforeAll(async () => {

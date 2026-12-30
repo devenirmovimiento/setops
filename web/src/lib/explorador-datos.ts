@@ -35,6 +35,7 @@ import {
 } from "./explorador";
 import { celda, isoConZona, nombreParaArchivo, rangoExportacion } from "./exportar";
 import { RANGOS_HISTORICO, leerHistoricoEntre, rangoRecortado, salidasGuardadas, type PuntoHistorico } from "./historico";
+import { anadirDli } from "./dli-datos";
 import { anadirMicelio } from "./micelio-datos";
 import { partirTextoFase } from "./nombre-fase";
 import { zonaHoraria } from "./zona-horaria";
@@ -405,6 +406,7 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   // En cubos de un minuto el mínimo y el máximo son la lectura: no hay banda que dibujar.
   const extremos = !detalle && !enRejilla && resolucion.cubo_s > 60;
 
+  const conDli = resuelto.estado.magnitudes.includes("dli");
   const conMicelio = resuelto.estado.magnitudes.includes("micelio");
   const series: SerieEstacion[] = cajas.map((c, indice) => {
     const vistos = new Set<number>();
@@ -414,7 +416,9 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
       .filter((p) => !vistos.has(p.t) && vistos.add(p.t))
       .sort((a, b) => a.t - b.t);
     // La actividad del micelio no es una columna del histórico: sale de `micelio_hora`.
-    const puntos = conMicelio ? anadirMicelio(leidos, c.id, resolucion.cubo_s, resolucion.fuente === "horas", zona, db) : leidos;
+    const conSuMicelio = conMicelio ? anadirMicelio(leidos, c.id, resolucion.cubo_s, resolucion.fuente === "horas", zona, db) : leidos;
+    // Ni la luz diaria: sale de los días enteros.
+    const puntos = conDli ? anadirDli(conSuMicelio, c.id, zona, resuelto.ahora_s, db) : conSuMicelio;
     return {
       estacion: estaciones.find((e) => e.id === c.id) ?? { id: c.id, nombre: `Estación ${c.id}` },
       indice,

@@ -4135,8 +4135,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **Exportar e importar** (`src/lib/especies-archivo.ts`): `GET /especies/especies.json` da las
   propias, o las de `?especie=<id>` (repetible), con sesión y como adjunto. Lleva
   `formato: "setops-especies"`, `version` y `especies`, sin ids; los perfiles predefinidos van
-  por id y los propios por nombre. La versión es la 2 si alguna fase lleva límites y la 1 si no
-  (la que lee también una web anterior); se importan las dos. «Importar especies» (`?panel=importar-especies`) admite hasta
+  por id y los propios por nombre. La versión es la 3 si alguna fase lleva luz diaria u horas de
+  luz, la 2 si lleva otros límites y la 1 si no lleva ninguno (así la lee también una web anterior);
+  se importan las tres. «Importar especies» (`?panel=importar-especies`) admite hasta
   512 KB y 200 especies y es todo o nada: las que ya están igual se omiten, las que chocan de
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
@@ -4146,7 +4147,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   temperatura y la humedad de cada fase son su rango ideal, y una fase puede llevar además la
   temperatura ideal de noche, el VPD y el CO₂ ideales y, para cada una de esas cuatro magnitudes
   (salen de `magnitudes.ts`), el crítico mínimo, el máximo y los minutos que aguanta fuera, más la
-  fuente de las cifras. Todo opcional: lo que no se sabe no se guarda (`NULL`, y la clave no está
+  fuente de las cifras. También la luz diaria (DLI, mol·m⁻²·día⁻¹) y las horas de luz que pide
+  (migración 75), solo con su rango ideal. Todo opcional: lo que no se sabe no se guarda (`NULL`, y la clave no está
   en `FaseEspecie`), y las de serie no llevan nada sin fuente citada. Se valida crítico mínimo ≤
   ideal ≤ crítico máximo, también con el ideal de noche, y el error sale en su campo
   (`EspecieInvalida.donde`). En el formulario van plegados en cada fase; la ficha los enseña en una
@@ -4452,7 +4454,7 @@ cada mes, según lo largo del tramo.
 ### Cómo añadir una magnitud
 
 Todo lo que la web mide o calcula de una caja (humedad, temperatura, CO₂, VPD, punto de rocío,
-sustrato, micelio, luz, humedad del suelo, pH y conductividad del agua) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
+sustrato, micelio, luz, humedad del suelo, pH y conductividad del agua, luz diaria) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
 unidad, decimales, color, columna de la base, consigna, rango plausible, sensor del que depende y
 cómo se llama en los CSV, en Prometheus, en `/api/v1` y en Home Assistant. De ahí salen el
 histórico y sus resúmenes por hora, el explorador, las tarjetas, las condiciones de las reglas,
@@ -4467,7 +4469,9 @@ las alertas de consigna, las exportaciones y las integraciones: no hay que tocar
    se apunta el motivo en `tests/magnitudes.test.ts`). `tarjeta` es solo para las que tienen consigna.
 3. **Migración** (`src/lib/db/migraciones.ts`): la columna en `lecturas` y `<columna>_media`,
    `_min`, `_max` y `_n` en `lecturas_hora`; con consigna, también las suyas (`_media` y `_n`).
-   Una magnitud calculada no lleva columna (`columna: null`) ni migración.
+   Una magnitud calculada no lleva columna (`columna: null`) ni migración. La que no sale de cada
+   lectura (el micelio, por horas; la luz diaria, por días) la añade su módulo a los puntos en
+   `src/lib/explorador-datos.ts`, y si la hay se mira aparte en `src/lib/magnitudes-disponibles.ts`.
 4. **Lo que es distinto en cada una**, que TypeScript pide por su clave: cómo se lee del estado
    (`medidasDe`, en el registro) o cómo se calcula (`CALCULADAS` en `src/lib/explorador.ts` y
    `valoresEnVivo` en `src/lib/api-v1.ts`; en las reglas, `clasificar` de `src/lib/reglas.ts`) y,
@@ -4786,7 +4790,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
-  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `dli_fuera`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico` ni `reinicio` (graves),
   `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
@@ -4833,6 +4837,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | Luz encendida que no se mide (`luz_no_medida`) | en una caja con sensor de luz (`sensores.bh1750`), alguna luz lleva 15 min seguidos encendida y se miden menos de 100 lx: foco fundido, cable, relé o el sensor tapado. Gravedad «aviso». Con todas las encendidas por debajo del 20 % de brillo (amanece o atardece), con el sensor caído o en pausa no hay veredicto. De noche tampoco: sigue activa hasta que se vuelva a medir luz, en vez de saltar otra vez cada día. Si la luz está apagada por falta de hora o por temperatura, avisan `sin_hora` y `luz_cortada` | se mide luz con ella encendida; también si la caja deja de llevar el sensor o la luz, o queda fuera de servicio | `SETOPS_ALERTA_LUZ_MEDIDA_MIN` (15; `no` apaga esta y la siguiente) y `SETOPS_ALERTA_LUZ_LUX` (100; también es el umbral de las horas de luz del día) |
 | Luz medida con la luz apagada (`luz_inesperada`) | la contraria: todas las luces de la caja llevan 15 min apagadas y se miden 100 lx o más: relé pegado o luz de fuera. Gravedad «aviso». En pausa de mantenimiento no cuenta (la caja está abierta). Si en la tuya entra luz de la habitación, sube el umbral o cállala en esa caja | se deja de medir luz con ellas apagadas, o por lo mismo que la anterior | las mismas |
+| Luz diaria fuera de lo que pide la fase (`dli_fuera`) | los 3 últimos días cerrados, seguidos, la luz diaria estimada (DLI, ver «Luz diaria (DLI)») quedó por debajo o por encima del rango que la especie de un cultivo de la caja dice para su fase. Gravedad «aviso»; una por especie y fase, con los tres valores, de dónde salen y el rango. Hoy no cuenta, ni los días de antes de que el cultivo llegara a la caja o a la fase, ni un día incompleto (salvo que ya pase del máximo). Se mira también sin conexión | un día entero queda dentro del rango, el cultivo cambia de fase o se va, o la caja queda fuera de servicio; con un día sin datos sigue como estaba | `SETOPS_ALERTA_DLI_DIAS` (3 días; `no` la apaga) |
 | Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano o, si la caja tiene el riego encendido, mirar por qué no ha regado. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
 | Agua fuera de su franja (`agua_fuera`, clave `ph` o `ec`) | el pH o la conductividad del agua lleva 30 min fuera de la franja del perfil de la fase en curso; dice hacia dónde y que la caja no la corrige. Gravedad «aviso». Sin franja, no salta; con la sonda en fallo o sin calibrar no hay veredicto | vuelve a entrar en la franja con 0,1 de pH o 50 µS/cm de margen; también si el perfil deja de tener franja, la caja deja de llevar la sonda o queda fuera de servicio | `SETOPS_ALERTA_AGUA_MIN` (30) |
 | Sonda del agua sin calibrar (`agua_sin_calibrar`, clave `ph` o `ec`) | la sonda dice que tiene 0 puntos de calibración durante 60 min. Gravedad «aviso» | se calibra, o la caja deja de llevarla | `SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN` (60) |
@@ -5182,8 +5187,31 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   de las salidas añadidas; caudal solo las de función `humedad`, y la de `riego`, en ml por minuto), que la
   web guarda (tabla `consumo_salidas`, migraciones 27, 39 y 64; la placa no los sabe) para estimar la
   energía y el agua en la actividad de la caja (ver «Actividad de las salidas» en el
-  explorador); vacío, sin estimar. **Esquema de conexión**: el cableado de esa estación, dibujado de
+  explorador); vacío, sin estimar. **Luz que da cada lámpara** (`#lamparas`, solo con alguna luz): lo
+  que hace falta para estimar la luz diaria (abajo). **Esquema de conexión**: el cableado de esa estación, dibujado de
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
+
+**Luz diaria (DLI)** (`src/lib/dli.ts`, `src/lib/dli-datos.ts`). Los moles de luz útil que recibe la
+planta en un día: el PPFD (µmol·m⁻²·s⁻¹) por el tiempo; 200 durante 12 h son 8,64 mol·m⁻²·día⁻¹. Es
+siempre una **estimación**, y cada día dice de dónde sale:
+
+- **Del sensor**: los lux del BH1750 (±20 %) por el factor de cada lámpara, que declara la persona
+  (tabla `luz_lamparas`, migración 75): lo que marca un medidor PAR a unos lux o, sin medidor, un tipo
+  con valor publicado (`FACTORES_PUBLICADOS`: fluorescente, halogenuros y sodio, de Apogee). Para LED
+  blanco no hay ninguno y no se propone; con una luz roja o azul solo se admite lo medido.
+- **Del horario**: lo que cada luz ha estado encendida de verdad, por su brillo, por el PPFD que la
+  persona dice que da al 100 %. Se usa sin sensor o si al del sensor le faltan ratos.
+
+Sin factor ni PPFD no hay cifra: se dice qué falta, con el enlace. **Varias lámparas y un sensor**: los
+lux son la suma. Vale el factor de las encendidas si es el mismo; si no, se reparten según el PPFD al
+100 % de cada una, y sin él ese rato no se calcula. Tampoco se calcula la luz medida con todas apagadas
+(la de fuera). Un día al que le faltan más de 30 min es **incompleto**. No se guarda ningún DLI: se
+calcula de las lecturas, así que cambiar el dato de una lámpara cambia también los días pasados; si la
+lámpara se mueve o se cambia, los de antes quedan mal. Se ve en «Ahora» y en «Cómo va» del cultivo
+(hoy, ayer y siete días), en el Histórico desde 7 días y en el explorador (`dli`), donde cada punto
+lleva el total de su día y los incompletos van sin línea. Si la fase de un cultivo de la caja dice qué
+DLI pide, se dice cuántas horas harían falta con la luz de ahora, 20 como mucho; el horario no se
+toca. El aviso es `dli_fuera` («Alertas»). Tests en `tests/dli.test.ts` y `tests/e2e/luz-diaria.e2e.ts`.
 
 **El esquema de cada estación** (`/estaciones/<id>/composicion#esquema`). Lo dibuja el mismo generador que
 `/referencia/cableado` (`src/lib/cableado/`), pero no de una variante sino de la configuración de la
@@ -5973,6 +6001,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/turnos-sondeo.ts` | Cuántas estaciones se sondean a la vez y su reparto por el periodo |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
 | `src/lib/magnitudes.ts` | Registro único de magnitudes: nombre, unidad, color, columnas, consigna, sensor y nombres en los CSV, Prometheus, `/api/v1` y Home Assistant (ver «Cómo añadir una magnitud») |
+| `src/lib/dli.ts`, `src/lib/dli-datos.ts`, `src/app/componentes/bloque-dli.tsx`, `src/app/componentes/formulario-lamparas.tsx`, `src/app/acciones-lamparas.ts` | Luz diaria (DLI) estimada: el cálculo, lo que da cada lámpara, el DLI de cada día y su serie, lo que se enseña y el formulario |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
 | `src/lib/clave-caja.ts`, `src/lib/api-estacion/clave.ts` | La contraseña de la caja: si la tiene (caché de un minuto de su `/api/info`), y cambiarla o quitarla con `PUT /api/clave` poniendo al día lo que la web guarda de ella |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día (en vivo o cada 5 s), en pausa o sin respuesta, con la hora de los datos |

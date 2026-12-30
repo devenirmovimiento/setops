@@ -129,6 +129,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     requiere: (e) => tieneCapacidad(e, CAPACIDADES.correccion_sht45),
   },
   {
+    seccion: "lamparas",
+    detalle: "lux y PPFD de cada luz, para la luz diaria (DLI)",
+    claves: "luz lampara dli ppfd par lux fotoperiodo moles factor intensidad plantas",
+  },
+  {
     seccion: "entregar",
     detalle: "preparar la caja para otra persona",
     claves: "entregar traspaso regalar vender dar otra persona",

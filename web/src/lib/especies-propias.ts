@@ -35,7 +35,9 @@ import {
   limitesAColumnas,
   limitesDeColumnas,
   topesDe,
+  topesDeIdeal,
   type Critico,
+  type IdealDeLimites,
 } from "./limites-especie";
 import { definicion, sufijoUnidad } from "./magnitudes";
 import { enTransaccion, listarPerfiles } from "./perfiles";
@@ -165,6 +167,13 @@ function validarRango(r: Rango | null | undefined, limites: Limites, fase: strin
 }
 
 const ARTICULO = { temperatura: "la temperatura", humedad: "la humedad", vpd: "el VPD", co2: "el CO₂" } as const;
+const NOMBRE_IDEAL: Record<IdealDeLimites["campo"], string> = {
+  temperatura_noche: "La temperatura de noche",
+  vpd: "El VPD ideal",
+  co2: "El CO₂ ideal",
+  dli: "La luz diaria (DLI)",
+  horas_luz: "Las horas de luz",
+};
 const numero = (v: number) => String(v).replace(".", ",");
 
 /**
@@ -245,12 +254,8 @@ export function validarEspecie(
       perfil: f.perfil,
     };
     for (const ideal of IDEALES_DE_LIMITES) {
-      // La temperatura de noche, como la de día; el VPD y el CO₂, lo que pueden valer.
-      const limites =
-        ideal.magnitud === "temperatura"
-          ? { ...RANGOS_ESPECIE.temperatura, nombre: "La temperatura de noche" }
-          : { ...topesDe(ideal.magnitud), nombre: `${ARTICULO[ideal.magnitud][0].toUpperCase()}${ARTICULO[ideal.magnitud].slice(1)} ideal` };
-      const r = validarRango(f[ideal.campo], limites, suyo, i, ideal.columna);
+      const { min, max } = topesDeIdeal(ideal);
+      const r = validarRango(f[ideal.campo], { min, max, nombre: NOMBRE_IDEAL[ideal.campo] }, suyo, i, ideal.columna);
       if (r) limpia[ideal.campo] = r;
     }
     const criticos = validarCriticos({ ...limpia, criticos: f.criticos }, i);

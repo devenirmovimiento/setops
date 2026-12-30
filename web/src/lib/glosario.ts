@@ -317,6 +317,14 @@ export const TERMINOS = [
     ],
   },
   {
+    clave: "dli",
+    termino: "Luz diaria (DLI)",
+    breve: "La luz útil para la planta que recibe en todo el día, en mol·m⁻²·día⁻¹. Junta la intensidad y las horas: la web la estima, no la mide.",
+    explicacion:
+      "El PPFD es la luz que llega en cada momento (µmol·m⁻²·s⁻¹) y la DLI, su suma del día: 200 µmol·m⁻²·s⁻¹ durante 12 horas dan 8,64 mol. La web la estima con los lux del sensor, si dices a cuánto equivalen con esa lámpara, o con las horas encendida y su brillo, si dices el PPFD que da al 100 %. Los lux miden la luz como la ve el ojo y no como la usa la planta: con luces rojas o azules engañan, y solo vale lo medido con un medidor PAR. Un día con huecos se marca como incompleto. Solo informa: no cambia el horario de la luz.",
+    usos: [{ texto: "Placa y composición de una estación, «Luz que da cada lámpara»", href: "/estaciones" }],
+  },
+  {
     clave: "endurecimiento",
     termino: "Endurecimiento",
     breve: "Acostumbrar poco a poco los esquejes o el plantel al aire de fuera antes de trasplantarlos: menos humedad, más aire y más fresco.",

@@ -76,7 +76,7 @@ const formulario = (campos: Record<string, string>) => {
 describe("guardar y leer", () => {
   it("las magnitudes son del registro y cada una tiene sus tres columnas de crítico", () => {
     for (const m of MAGNITUDES_LIMITE) expect(REGISTRO_MAGNITUDES[m].plausible).toBeTruthy();
-    expect(COLUMNAS_LIMITES).toHaveLength(6 + 3 * MAGNITUDES_LIMITE.length);
+    expect(COLUMNAS_LIMITES).toHaveLength(10 + 3 * MAGNITUDES_LIMITE.length);
     expect(new Set(COLUMNAS_LIMITES).size).toBe(COLUMNAS_LIMITES.length);
   });
 
@@ -228,7 +228,7 @@ describe("archivo", () => {
     expect(() => importarEspecies(con({ criticos: [] }), db)).toThrow(/«criticos»/);
     expect(() => importarEspecies(con({ vpd: { min: 1 } }), db)).toThrow(/«vpd».*mínimo y un máximo/);
     expect(() => importarEspecies(con({ criticos: { temperatura: { min: 22 } } }), db)).toThrow(/queda dentro/);
-    expect(() => importarEspecies(JSON.stringify({ ...archivo, version: 3 }), db)).toThrow(/otra versión/);
+    expect(() => importarEspecies(JSON.stringify({ ...archivo, version: 4 }), db)).toThrow(/otra versión/);
     expect(listarEspeciesPropias(db)).toEqual([]);
   });
 });

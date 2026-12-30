@@ -39,6 +39,7 @@ export const REGLAS_CALLABLES = {
   luz_cortada: "Luz apagada por temperatura alta",
   luz_no_medida: "Luz encendida que no se mide",
   luz_inesperada: "Luz medida con la luz apagada",
+  dli_fuera: "Luz diaria (DLI) fuera de lo que pide la fase",
   suelo_seco: "Suelo seco",
   agua_fuera: "pH o conductividad del agua fuera de su franja",
   agua_sin_calibrar: "Sonda de pH o de conductividad sin calibrar",

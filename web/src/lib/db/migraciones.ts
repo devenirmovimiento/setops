@@ -1901,6 +1901,31 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX aclimataciones_cultivo ON aclimataciones (cultivo_id, inicio);
     `,
   },
+  {
+    id: 75,
+    nombre: "luz diaria (DLI): lo que da cada lámpara y lo que pide cada fase",
+    sql: `
+      -- Lo que la persona dice de cada luz de una caja (src/lib/dli.ts), para pasar de lux o de horas
+      -- encendida a la luz que aprovecha la planta: lo medido con un medidor PAR (a esos lux, esos
+      -- µmol·m⁻²·s⁻¹), el tipo de lámpara con un factor publicado y su PPFD al 100 % de brillo.
+      -- NULL: no se sabe. Sin fila, no se estima nada con ella.
+      CREATE TABLE luz_lamparas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        salida TEXT NOT NULL CHECK (length(salida) BETWEEN 1 AND 32),
+        medida_lux REAL CHECK (medida_lux IS NULL OR medida_lux > 0),
+        medida_ppfd REAL CHECK (medida_ppfd IS NULL OR medida_ppfd > 0),
+        tipo TEXT,
+        ppfd_100 REAL CHECK (ppfd_100 IS NULL OR ppfd_100 > 0),
+        PRIMARY KEY (estacion_id, salida),
+        CHECK ((medida_lux IS NULL) = (medida_ppfd IS NULL))
+      );
+      -- El rango de luz diaria (mol·m⁻²·día⁻¹) y de horas de luz de cada fase de una especie propia.
+      ALTER TABLE especie_fases ADD COLUMN dli_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN dli_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN horas_luz_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN horas_luz_max REAL;
+    `,
+  },
 ];
 
 /**

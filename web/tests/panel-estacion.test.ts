@@ -59,7 +59,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   diagnostico: ["diagnostico", "placa"],
   mantenimiento: ["mantenimiento", "tareas", "riego", "co2", "suelo", "agua", "firmware"],
   configuracion: ["consignas", "funciones", "plazas", "instalacion", "conectar-camara", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
-  composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
+  composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo", "lamparas"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
 };
 
@@ -151,7 +151,7 @@ describe("lista de secciones", () => {
       { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
     ]);
     // En escritorio solo va plegado lo de consulta rara de «Placa y composición»; la instalación, no (escondía sus ajustes).
-    expect([...SECCIONES_PLEGADAS]).toEqual(["esquema", "cambios", "correccion", "consumo"]);
+    expect([...SECCIONES_PLEGADAS]).toEqual(["esquema", "cambios", "correccion", "consumo", "lamparas"]);
     expect(SECCIONES_PLEGADAS.has("instalacion")).toBe(false);
     expect(SECCIONES_PLEGADAS.has("salidas")).toBe(false);
   });
@@ -294,7 +294,7 @@ describe("panel contra el simulador", () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
     // «Riego», «CO₂» y las sondas del agua, solo en la caja que los lleva.
-    for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id].filter((s) => s !== "riego" && s !== "co2" && s !== "agua"));
+    for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id].filter((s) => s !== "riego" && s !== "co2" && s !== "agua" && s !== "lamparas"));
   });
 
   it("la cabecera dice el estado general de la caja en las siete subsecciones", async () => {
@@ -654,7 +654,7 @@ describe("panel contra el simulador", () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
     const html = await entero();
-    expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat().filter((id) => id !== "riego" && id !== "co2" && id !== "agua")); // Sin bomba de riego, válvula de CO₂ ni sondas del agua, sin sus secciones.
+    expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat().filter((id) => id !== "riego" && id !== "co2" && id !== "agua" && id !== "lamparas")); // Sin bomba de riego, válvula de CO₂, sondas del agua ni luces, sin sus secciones.
     // Las cinco del histórico (con la del suelo) y la de la señal WiFi de «Salud», en «Registro».
     expect(graficas(html)).toHaveLength(6);
     expect(html).toMatch(/<nav[^>]*aria-label="Periodo"[^>]*>/);
@@ -689,7 +689,7 @@ describe("panel contra el simulador", () => {
 
   it("sin token que pedir ni guardado, ni la sección ni un enlace a ella", async () => {
     const html = await entero();
-    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false, riego: false, co2: false, agua: false, camara: false })).sort());
+    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false, riego: false, co2: false, agua: false, camara: false, lamparas: false })).sort());
     expect(secciones(await panel({}, "configuracion"))).toEqual(DE_CADA_PAGINA.configuracion.filter((id) => id !== "token"));
     expect(html).not.toContain('href="#token"');
     expect(html).not.toContain('href="#anotar"');

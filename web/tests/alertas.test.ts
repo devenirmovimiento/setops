@@ -630,6 +630,7 @@ describe("configuración", () => {
       luzCortadaMs: 10 * MIN,
       luzMedidaMs: 15 * MIN,
       luzLux: 100,
+      dliDias: 3,
       sueloMs: 30 * MIN,
       sueloPct: 30,
       aguaMs: 30 * MIN,

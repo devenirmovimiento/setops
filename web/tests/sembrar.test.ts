@@ -15,6 +15,7 @@ import { macDeNombre } from "../simulador/estacion-simulada";
 import { idSalidaValido } from "../src/lib/api-estacion/composicion";
 import { abrirBaseDeDatos } from "../src/lib/db";
 import { buscarCultivo, crearCultivo, listarAnotaciones, listarCultivos } from "../src/lib/cultivos";
+import { ultimosDiasDli } from "../src/lib/dli-datos";
 import { guardarEstacion, listarEstaciones } from "../src/lib/estaciones";
 import { contarActividad, listarActividad } from "../src/lib/centro-actividad";
 import { centroAlertas, historialAlertas } from "../src/lib/centro-alertas";
@@ -333,6 +334,11 @@ describe("npm run sembrar", () => {
   it("con una semana, el depósito vencido de caja1 sale ya activo y sin ver, como lo daría el motor", () => {
     const db = abrirBaseDeDatos(":memory:");
     const r = sembrar(db, { dias: 7, ahora_s: AHORA, zona: ZONA });
+    // La albahaca enseña su luz diaria estimada (src/lib/dli.ts): el día de ayer, entero.
+    const ayer = ultimosDiasDli(r.estaciones[2].id, 2, AHORA, ZONA, db)[0].dli!;
+    expect(ayer).toMatchObject({ origen: "sensor", incompleto: false });
+    expect(ayer.mol).toBeGreaterThan(1);
+    expect(ayer.mol).toBeLessThan(20);
     const [caja1] = r.estaciones;
     const fin = Math.floor(AHORA / 60) * 60;
     const vencidos = estadoMantenimiento(caja1.id, { db, ahora: fin * 1000 }).filter((e) => e.vencido);

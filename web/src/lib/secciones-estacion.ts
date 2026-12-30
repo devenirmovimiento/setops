@@ -72,7 +72,7 @@ export const PAGINAS_ESTACION: readonly {
   { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
   { id: "configuracion", titulo: "Configuración", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
   // La placa y lo que lleva la caja: salidas y sensores con su pieza, pin, conmutador y
-  // estado; la composición, su esquema y sus cambios; la corrección del SHT45 y el consumo.
+  // estado; la composición, su esquema y sus cambios; la corrección del SHT45, el consumo y lo que da cada luz.
   // Antes eran «Composición» y la ficha de `/placas/<id>`; el chip y la red están en
   // «Diagnóstico» y la salud del último mes en «Registro».
   { id: "composicion", titulo: "Placa y composición", sufijo: "/composicion", grupos: ["composicion"] },
@@ -153,6 +153,8 @@ export const SECCIONES_ESTACION = [
   { id: "cambios", titulo: "Cambios", grupo: "composicion" },
   { id: "correccion", titulo: "Corrección de temperatura y humedad", grupo: "composicion" },
   { id: "consumo", titulo: "Consumo de las salidas", grupo: "composicion" },
+  // Lo que da cada luz, para estimar la luz diaria (src/lib/dli.ts), en las cajas que llevan alguna.
+  { id: "lamparas", titulo: "Luz que da cada lámpara", grupo: "composicion" },
   { id: "eventos", titulo: "Eventos", grupo: "registro" },
   { id: "arranques", titulo: "Arranques", grupo: "registro" },
   { id: "alertas", titulo: "Alertas", grupo: "registro" },
@@ -172,7 +174,7 @@ export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
  * las de consulta rara de «Placa y composición», que desplegada medía más de 8000 px. En
  * «Configuración» no hay ninguna: plegar un formulario esconde sus ajustes (ver arriba).
  */
-export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>(["esquema", "cambios", "correccion", "consumo"]);
+export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>(["esquema", "cambios", "correccion", "consumo", "lamparas"]);
 
 /** Eventos de la subpágina «Registro»; el registro completo está en `/estaciones/<id>/eventos`. */
 export const EVENTOS_EN_PANEL = 20;

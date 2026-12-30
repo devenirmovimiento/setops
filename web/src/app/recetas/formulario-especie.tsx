@@ -4,7 +4,7 @@
 // con rangos orientativos y perfil sugerido) y notas; e «Importar especies» desde un archivo.
 // Funcionan sin JavaScript: son formularios con una acción de servidor, el de la especie trae unas
 // filas de fase en blanco (con JavaScript se añaden más) y tras un error vuelve con lo escrito y
-// con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂ y críticos:
+// con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂, luz diaria y críticos:
 // src/lib/limites-especie.ts) van plegados: son opcionales.
 
 import { useActionState, useState } from "react";
@@ -16,7 +16,7 @@ import { guardar, importar, type EstadoEspecie } from "@/app/especies/acciones";
 import { conLimitesEscritos, type FaseEspecieEscrita, type ValoresEspecie } from "@/app/especies/valores";
 import { Plegable } from "@/app/componentes/plegable";
 import { DIFICULTADES, LONGITUD_ESPECIE, MAXIMO_FASES_ESPECIE, RANGOS_ESPECIE } from "@/lib/especies";
-import { AGUANTE_MAXIMO_MIN, COLUMNAS_LIMITES, IDEALES_DE_LIMITES, LONGITUD_FUENTE, MAGNITUDES_LIMITE, columnaCritico, topesDe } from "@/lib/limites-especie";
+import { AGUANTE_MAXIMO_MIN, COLUMNAS_LIMITES, IDEALES_DE_LIMITES, LONGITUD_FUENTE, MAGNITUDES_LIMITE, columnaCritico, topesDe, topesDeIdeal } from "@/lib/limites-especie";
 import { definicion } from "@/lib/magnitudes";
 import { conRutaBase } from "@/lib/ruta-base";
 import { NOMBRES_TIPO, TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
@@ -194,13 +194,13 @@ function Fase({
             La temperatura y la humedad de arriba son lo que la especie prefiere: su rango ideal. Aquí va lo demás que se sepa
             de ella, y lo que la daña (el límite crítico), que no es lo mismo que la consigna del perfil. Deja vacío lo que no
             sepas. El crítico no puede quedar dentro del ideal. Si un cultivo en curso pasa de él el tiempo que aguanta, salta
-            una alerta grave.
+            una alerta grave. La luz diaria (DLI) y las horas de luz solo tienen rango ideal: si la DLI estimada queda fuera tres
+            días seguidos, salta un aviso.
           </p>
           <div className="campos">
             {IDEALES_DE_LIMITES.flatMap((i) => {
-              const { unidad } = definicion(i.magnitud);
-              const limites = i.magnitud === "temperatura" ? RANGOS_ESPECIE.temperatura : topesDe(i.magnitud);
-              const que = i.magnitud === "temperatura" ? i.nombre : `${i.nombre} ideal`;
+              const { unidad, ...limites } = topesDeIdeal(i);
+              const que = i.campo === "vpd" || i.campo === "co2" ? `${i.nombre} ideal` : i.nombre;
               return (["min", "max"] as const).map((extremo) => cifra(`${i.columna}_${extremo}`, `${que}, ${extremo === "min" ? "de" : "a"}`, unidad, limites));
             })}
           </div>
