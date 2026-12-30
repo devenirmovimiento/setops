@@ -16,6 +16,7 @@ import {
   HISTERESIS_TECHO_MANUAL_C,
   MOTIVO_CALENTANDO,
   MOTIVO_CO2_BAJO,
+  MOTIVO_EXTERIOR_NO_AYUDA,
   MOTIVO_LECTURA_DUDOSA,
   MOTIVO_MINIMO_COMPRESOR,
   MOTIVO_SIN_EXTRACCION,
@@ -27,6 +28,7 @@ import {
   TEMPERATURA_TECHO_MANUAL_C,
   type Consignas,
   type EstadoActuador,
+  type EstadoAireExterior,
   type EstadoAutoajuste,
   type EstadoEstacion,
   type EstadoRellenado,
@@ -96,6 +98,16 @@ export interface ContextoExplicacion {
   /** Lo mismo con el aparato de frío (`frio.orden: "solo_enfriar"`) y la temperatura máxima. */
   soloEnfria?: boolean;
   /**
+   * Lo que la caja ha comparado con el aire de fuera (grupo `aire_exterior`, capacidad
+   * `aire_exterior`) y la temperatura que mide fuera, si vienen: con ellos la frase de
+   * `exterior_no_ayuda` cita las cifras.
+   */
+  aireExterior?: EstadoAireExterior;
+  temperaturaExterior_c?: number | null;
+  /** La caja lleva deshumidificador, o aparato de frío, montado: es quien baja ese máximo si ventilar no ayuda. */
+  conSecado?: boolean;
+  conFrio?: boolean;
+  /**
    * La ráfaga y el reposo de la niebla de los ajustes de la caja (capacidad `rafagas_caja`), si se
    * han leído. En un firmware anterior van en las consignas (`humedad.rafaga_s` y `reposo_s`).
    */
@@ -125,7 +137,8 @@ function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
-  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> & Partial<Pick<EstadoEstacion, "actuadores" | "luces_a_mano">>,
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> &
+    Partial<Pick<EstadoEstacion, "actuadores" | "luces_a_mano" | "aire_exterior">>,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -150,6 +163,11 @@ export function contextoDe(
     ...(funciones?.frio?.orden === "solo_enfriar" && Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "frio" && a.instalado)
       ? { soloEnfria: true }
       : {}),
+    ...(estado.aire_exterior
+      ? { aireExterior: estado.aire_exterior, temperaturaExterior_c: estado.sensores.clima_2?.ok ? estado.sensores.clima_2.temperatura_c : null }
+      : {}),
+    ...(Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "secado" && a.instalado) ? { conSecado: true } : {}),
+    ...(Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "frio" && a.instalado) ? { conFrio: true } : {}),
   };
 }
 
@@ -264,6 +282,52 @@ function ventilandoPorMaximo(m: MagnitudConMaximo, a: EstadoActuador, ctx: Conte
   if (v.maximo === null || v.para === null) return `${verbo}${desde(a)}: ${v.nombre} pasa del máximo`;
   if (v.valor !== null && v.valor <= v.maximo) return `${verbo}${desde(a)} hasta que ${v.nombre} baje a ${n(v.para)} ${v.unidad}`;
   return `${verbo}${desde(a)}: ${v.nombre} pasa del máximo de ${n(v.maximo)} ${v.unidad}; para al bajar a ${n(v.para)} ${v.unidad}`;
+}
+
+/**
+ * Parado porque solo ventilaría por un máximo y el aire de fuera no lo bajaría (`exterior_no_ayuda`,
+ * docs/api.md, «Aire de fuera»): con las cifras que comparó la caja, si vienen. La humedad se compara
+ * en gramos de agua por metro cúbico, no en humedad relativa.
+ */
+function fueraNoAyuda(ctx: ContextoExplicacion): Explicacion {
+  const aire = ctx.aireExterior;
+  const h = conMaximo("humedad", ctx);
+  const t = conMaximo("temperatura", ctx);
+  // Sigue pasada si aún no ha bajado a donde se deja de ventilar; sin cifras, no se sabe.
+  const pasada = (v: ReturnType<typeof conMaximo>) => v.maximo !== null && (v.valor === null || v.para === null || v.valor > v.para);
+  let porHumedad = aire?.ventilar_seca === false && !ctx.soloSeca && pasada(h);
+  let porTemperatura = aire?.ventilar_enfria === false && !ctx.soloEnfria && pasada(t);
+  if (!porHumedad && !porTemperatura) {
+    porHumedad = aire?.ventilar_seca === false;
+    porTemperatura = aire?.ventilar_enfria === false;
+  }
+  const partes: string[] = [];
+  if (porHumedad) {
+    const fuera = aire?.humedad_absoluta_g_m3 ?? null;
+    const dentro = aire?.interior_humedad_absoluta_g_m3 ?? null;
+    const maximo = h.maximo === null ? "" : `, que pasa de su máximo de ${n(h.maximo)} %`;
+    const cifras =
+      fuera === null || dentro === null
+        ? "el aire de fuera no lleva menos agua que el de dentro"
+        : `fuera hay ${n(fuera)} g/m³ de agua en el aire y dentro ${n(dentro)}${fuera < dentro ? ", no lo bastante menos para secarla" : ""}`;
+    partes.push(`por ${h.nombre}${maximo}: ${cifras}`);
+  }
+  if (porTemperatura) {
+    const fuera = ctx.temperaturaExterior_c ?? null;
+    const dentro = t.valor;
+    const maximo = t.maximo === null ? "" : `, que pasa de su máximo de ${n(t.maximo)} °C`;
+    const cifras =
+      fuera === null || dentro === null
+        ? "fuera no hace más fresco que dentro"
+        : `fuera hay ${n(fuera)} °C y dentro ${n(dentro)}${fuera < dentro ? ", no lo bastante menos para enfriarla" : ""}`;
+    partes.push(`por ${porHumedad ? "la temperatura" : t.nombre}${maximo}: ${cifras}`);
+  }
+  if (partes.length === 0) return { frase: "Sin ventilar por el máximo: el aire de fuera no lo bajaría", tono: "alerta" };
+  // Si hay un aparato que baje cada una, lo hace él; si no, nada la está bajando.
+  const atendida = (!porHumedad || ctx.conSecado === true) && (!porTemperatura || ctx.conFrio === true);
+  const quien = porHumedad && porTemperatura ? "el deshumidificador y el aparato de frío" : porHumedad ? "el deshumidificador" : "el aparato de frío";
+  const cola = atendida ? `. De bajarla se encarga ${quien}` : ". Ventilar no la bajaría, y la caja no tiene con qué más bajarla";
+  return { frase: `Sin ventilar ${partes.join("; ni ")}${cola}`, tono: atendida ? "normal" : "alerta" };
 }
 
 /** «; también ventila si pasa del 97 % o de 26 °C», o nada sin máximos. */
@@ -748,6 +812,8 @@ export function motivoBreve(
       return "humedad alta";
     case "temperatura_alta":
       return "temperatura alta";
+    case MOTIVO_EXTERIOR_NO_AYUDA:
+      return "el aire de fuera no ayuda";
     case "tiempo_maximo":
       return "tiempo máximo";
     case "sin_efecto":
@@ -880,6 +946,9 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       return { frase: ventilandoPorMaximo("humedad", a, ctx), tono: "activo" };
     case "temperatura_alta":
       return { frase: ventilandoPorMaximo("temperatura", a, ctx), tono: "activo" };
+
+    case MOTIVO_EXTERIOR_NO_AYUDA:
+      return fueraNoAyuda(ctx);
 
     case "tiempo_maximo": {
       const maximo = c === "secado" || c === "frio" ? (ctx.funciones?.[c]?.max_s ?? null) : maximoDe(c, ctx.consignas);

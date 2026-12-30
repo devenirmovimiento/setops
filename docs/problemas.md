@@ -23,6 +23,7 @@ curl http://setops-caja1.local/api/estado
 - [El SHT45 sale como saturado](#el-sht45-sale-como-saturado)
 - [El segundo sensor de clima no responde](#el-segundo-sensor-de-clima-no-responde)
 - [Los dos sensores no coinciden](#los-dos-sensores-no-coinciden)
+- [La caja no ventila aunque pasa de su máximo](#la-caja-no-ventila-aunque-pasa-de-su-máximo)
 - [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
 - [El deshumidificador no baja la humedad](#el-deshumidificador-no-baja-la-humedad)
@@ -187,9 +188,10 @@ Origen: [firmware/README.md](../firmware/README.md) («Qué hace con los sensore
 `sensores.clima_2` con `ok: false` y una entrada en `fallos` con `sensor: "clima_2"` («El segundo
 sensor de clima (SHT31) no responde en 0x45»).
 
-**Qué hace la caja mientras tanto.** Lo mismo que antes: el segundo sensor solo informa. La caja
-sigue regulando con el principal y no se apaga nada. Lo único que se pierde es la comparación
-entre los dos.
+**Qué hace la caja mientras tanto.** Lo mismo que antes: la caja sigue regulando con el principal y
+no se apaga nada. Dentro de la caja lo único que se pierde es la comparación entre los dos. Fuera de
+la caja, deja de saber cómo está el aire de la habitación y vuelve a ventilar por sus máximos a
+ciegas, como una caja sin ese sensor.
 
 **Qué mirar.**
 
@@ -242,6 +244,36 @@ su corrección de calibración. Mientras tanto, con un cultivo delicado, fíate 
 Origen: [hardware.md](hardware.md) («Segundo sensor de temperatura y humedad» y «Contrastar el
 sensor de humedad») y [especies-delicadas.md](especies-delicadas.md) («La precisión que se puede
 alcanzar»).
+
+## La caja no ventila aunque pasa de su máximo
+
+**Síntoma.** La humedad o la temperatura pasan de su máximo y el ventilador está parado con «el
+aire de fuera no ayuda» (`motivo: "exterior_no_ayuda"` en `/api/estado`).
+
+**Qué hace la caja mientras tanto.** Solo deja de ventilar por ese máximo. La renovación del aire y
+la extracción por CO₂ siguen a su hora, y si lleva deshumidificador o aparato de frío con «ventilar
+primero», pasa directamente a él. En cuanto el aire de fuera sea más seco o más fresco, ventila.
+
+**Causa probable.** Lo que dice: el sensor de fuera mide un aire que no bajaría la medida. En la
+humedad se compara el agua que lleva el aire (gramos por metro cúbico), no el tanto por ciento: un
+aire caliente al 55 % puede llevar más agua que el de la caja al 80 %. Si no cuadra con la
+habitación, el sensor está mal puesto: le da el sol o un foco, o le llega el aire que sale de la
+caja y mide el de dentro.
+
+**Qué mirar.**
+
+- En «Ahora», la humedad y la temperatura de fuera, y debajo el agua de cada lado: tienen que
+  parecerse a las de la habitación.
+- Dónde está el sensor: a la sombra, junto a la entrada de aire y lejos de la salida.
+- Su corrección de calibración en los ajustes.
+
+**Qué hacer.** Si el aire de fuera de verdad no ayuda, ventilar no lo iba a arreglar: hace falta
+un deshumidificador o un aparato de frío, o bajar la humedad o el calor de la habitación. Si el
+sensor está mal puesto, muévelo. Para que la caja vuelva a ventilar a ciegas, decláralo dentro de
+la caja o quítalo de la composición.
+
+Origen: [api.md](api.md) («Aire de fuera») y [hardware.md](hardware.md) («Segundo sensor de
+temperatura y humedad»).
 
 ## Los atomizadores llegan a tiempo máximo una y otra vez
 

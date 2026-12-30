@@ -216,7 +216,8 @@ para que la web no tenga que deducirlo de `version`:
 | `recuperacion_red` | Lo que hace la placa para volver a la WiFi (desde el 0.45.0): el grupo `red.recuperacion` de `GET /api/placa`, con los reintentos, los reinicios de la radio, el último error, los aparatos conectados al portal y la última caída larga, que sobrevive a un reinicio y a un corte de luz. Sin ella el grupo no sale |
 | `luces_a_mano` | Encender o apagar una luz a mano un tiempo (desde el 0.46.0): `GET` y `PUT /api/luces`, el grupo `luces_a_mano` de `GET /api/estado`, el motivo `manual` en las luces y el `409 manual` al probar una luz que está a mano |
 | `humedad_vpd` | Regular la humedad por VPD (desde el 0.47.0): `humedad.modo` y `humedad.vpd_objetivo_kpa` en `/api/consignas` y en `ciclo.noche` de `/api/funciones`, y el grupo `humedad_objetivo` de `GET /api/estado` (ver «Humedad por VPD») |
-| `clima_2` | Segundo sensor de temperatura y humedad, opcional y **solo informativo** (desde el 0.48.0): `sensores.clima_2` en `/api/composicion` (`instalado`, `modelo` y `sitio`), su grupo en `GET /api/estado` y su ficha en `GET /api/placa` (los dos, solo si está declarado), el fallo `{"sensor": "clima_2", …}`, las columnas `clima_2_temperatura_c` y `clima_2_humedad_pct` de `GET /api/historial` y su corrección de calibración en `/api/ajustes` (`correccion_humedad_2_pct` y `correccion_temperatura_2_c`). La capacidad dice que el firmware lo conoce, no que la caja lo lleve. No entra en `control.*`, no sustituye al sensor principal y no cambia la decisión de ninguna salida, esté bien, caído o diga otra cosa que el principal. Sin ella `sensores.clima_2` responde `422` |
+| `clima_2` | Segundo sensor de temperatura y humedad, opcional (desde el 0.48.0; dentro de la caja, **solo informativo**): `sensores.clima_2` en `/api/composicion` (`instalado`, `modelo` y `sitio`), su grupo en `GET /api/estado` y su ficha en `GET /api/placa` (los dos, solo si está declarado), el fallo `{"sensor": "clima_2", …}`, las columnas `clima_2_temperatura_c` y `clima_2_humedad_pct` de `GET /api/historial` y su corrección de calibración en `/api/ajustes` (`correccion_humedad_2_pct` y `correccion_temperatura_2_c`). La capacidad dice que el firmware lo conoce, no que la caja lo lleve. No entra en `control.*`, no sustituye al sensor principal y, por sí sola, no cambia la decisión de ninguna salida, esté bien, caído o diga otra cosa que el principal (con `aire_exterior`, el declarado fuera de la caja sí quita una ventilación: fila siguiente). Sin ella `sensores.clima_2` responde `422` |
+| `aire_exterior` | No ventilar por un máximo cuando el aire de fuera no lo bajaría (desde el 0.49.0): con `sensores.clima_2` declarado con `sitio: "exterior"` y dando lecturas, la extracción por `humedad_alta` o `temperatura_alta` no enciende si fuera el aire no es más seco (en humedad absoluta) o más fresco. El motivo `exterior_no_ayuda` en las salidas de extracción y el grupo `aire_exterior` de `GET /api/estado` (ver «Aire de fuera» en `GET /api/consignas`). **Solo quita encendidos por un máximo**: el CO₂, la renovación y todo lo demás siguen igual, y sin ese sensor, con él caído o con su lectura vieja la caja hace lo de siempre. Sin ella, el sensor de fuera solo informa |
 
 Reglas:
 
@@ -410,7 +411,7 @@ fallo:
 | `sensores.sustrato` | objeto | Sonda opcional de temperatura del sustrato (DS18B20 en el GPIO 4), al final de `sensores` (los ejemplos de arriba no lo muestran). **Solo sale con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado**: con el ajuste apagado el estado es el de antes, sin este grupo. Es solo informativa: no entra en `control.*` y ningún actuador la mira. `ok` y `edad_s` son como los de los otros sensores (se pide una medida cada 5 s; 3 lecturas malas seguidas o 30 s sin una válida la dan por caída); `temperatura_c` es la última lectura válida en °C, `null` si `ok` es `false`. Se descartan las lecturas imposibles: −127 °C (la sonda no contesta), los 85 °C con los que arranca sin haber medido y lo que quede fuera de −55 a 125 °C. Ejemplos: `{"ok": true, "temperatura_c": 24.5625, "edad_s": 2}`, `{"ok": false, "temperatura_c": null, "edad_s": null}`. Con la capacidad `correccion_sustrato`, `temperatura_c` lleva ya sumada la corrección `correccion_sustrato_c` de `/api/ajustes` (redondeada a cuatro decimales; con la corrección a 0, la lectura tal cual) |
 | `sensores.sustrato.medido` | objeto | Lo que mide la sonda **sin corregir**: `{"temperatura_c": 20.0625}`, detrás de `edad_s`. Con la corrección a 0 coincide con lo publicado; vale `null` si `ok` es `false`. Solo con la capacidad `correccion_sustrato` (desde el 0.28.0). Ejemplo con `correccion_sustrato_c: 4.3`: `{"ok": true, "temperatura_c": 24.3625, "edad_s": 2, "medido": {"temperatura_c": 20.0625}}` |
 | `sensores.bh1750` | objeto | Sensor opcional de luz BH1750, detrás de `sustrato` y al final de `sensores` (los ejemplos de arriba no lo muestran). No hay ajuste que lo active: la placa lo busca en 0x23 y en 0x5C al arrancar y cada minuto. **Solo sale si lo ha encontrado desde que arrancó** (capacidad `bh1750`); sin él no hay grupo ni fallo. Es solo informativo: no entra en `control.*` y ninguna salida lo mira. `ok` y `edad_s` son como los de los otros sensores (se mide cada 5 s; 3 lecturas sin respuesta seguidas o 30 s sin una válida lo dan por caído); `luz_lux` es la última lectura en lux, con un decimal, de 0 a 54612,5 (el tope del sensor: con más luz se queda ahí), y `null` si `ok` es `false`. Ejemplos: `{"ok": true, "luz_lux": 8240.8, "edad_s": 2}`, `{"ok": false, "luz_lux": null, "edad_s": 95}` |
-| `sensores.clima_2` | objeto | El segundo sensor de temperatura y humedad (un SHT31 en la 0x45 o un BME280), entre `sht45` y `scd40` (los ejemplos de arriba no lo muestran). **Solo sale si la composición con la que arrancó lo declara** (`sensores.clima_2.instalado` de `/api/composicion`, capacidad `clima_2`); sin él no hay grupo ni fallo y el estado es el de antes. **Solo informa**: no entra en `control.*`, no sustituye al principal si este se cae y ninguna salida lo mira; que se caiga, se sature o diga otra cosa que el principal no cambia ninguna decisión del lazo. `modelo` (`sht31` o `bme280`) y `sitio` (`caja` o `exterior`) son los declarados. `ok` y `edad_s`, como en los otros sensores; se mide cada 5 s, y una humedad clavada en el 100 % durante 60 s lo da por `saturado`. `temperatura_c` y `humedad_pct` llevan ya sumada su corrección de calibración (`correccion_temperatura_2_c` y `correccion_humedad_2_pct` de `/api/ajustes`) y `medido` trae lo que mide sin corregir; todo `null` si `ok` es `false`, nunca el último valor. Ejemplos: `{"modelo": "sht31", "sitio": "caja", "ok": true, "temperatura_c": 25.7, "humedad_pct": 77.7, "edad_s": 4, "medido": {"temperatura_c": 25.4, "humedad_pct": 79.2}}`, `{"modelo": "bme280", "sitio": "exterior", "ok": false, "temperatura_c": null, "humedad_pct": null, "edad_s": null, "medido": {"temperatura_c": null, "humedad_pct": null}}`. La presión de un BME280 de segundo no se publica ni compensa el sensor de CO₂ |
+| `sensores.clima_2` | objeto | El segundo sensor de temperatura y humedad (un SHT31 en la 0x45 o un BME280), entre `sht45` y `scd40` (los ejemplos de arriba no lo muestran). **Solo sale si la composición con la que arrancó lo declara** (`sensores.clima_2.instalado` de `/api/composicion`, capacidad `clima_2`); sin él no hay grupo ni fallo y el estado es el de antes. No entra en `control.*` y no sustituye al principal si este se cae. Dentro de la caja (`sitio: "caja"`) **solo informa**: ninguna salida lo mira, y que se caiga, se sature o diga otra cosa que el principal no cambia ninguna decisión del lazo. Fuera (`sitio: "exterior"`), con la capacidad `aire_exterior`, su lectura sirve para no ventilar por un máximo cuando no ayuda (grupo `aire_exterior`); caído, la caja ventila a ciegas como sin él. `modelo` (`sht31` o `bme280`) y `sitio` (`caja` o `exterior`) son los declarados. `ok` y `edad_s`, como en los otros sensores; se mide cada 5 s, y una humedad clavada en el 100 % durante 60 s lo da por `saturado`. `temperatura_c` y `humedad_pct` llevan ya sumada su corrección de calibración (`correccion_temperatura_2_c` y `correccion_humedad_2_pct` de `/api/ajustes`) y `medido` trae lo que mide sin corregir; todo `null` si `ok` es `false`, nunca el último valor. Ejemplos: `{"modelo": "sht31", "sitio": "caja", "ok": true, "temperatura_c": 25.7, "humedad_pct": 77.7, "edad_s": 4, "medido": {"temperatura_c": 25.4, "humedad_pct": 79.2}}`, `{"modelo": "bme280", "sitio": "exterior", "ok": false, "temperatura_c": null, "humedad_pct": null, "edad_s": null, "medido": {"temperatura_c": null, "humedad_pct": null}}`. La presión de un BME280 de segundo no se publica ni compensa el sensor de CO₂ |
 | `sensores.suelo_1`, `sensores.suelo_2` | objeto | Sondas opcionales de humedad del suelo, detrás de `bh1750` y al final de `sensores` (los ejemplos de arriba no las muestran). **Cada una solo sale si la caja la lleva**, es decir, si la composición con la que arrancó le da un pin (capacidad `suelo`). No entran en `control.*`; solo el riego mira la que tenga elegida (`riego.sonda` de `/api/funciones`). `humedad_pct` va de 0 (su punto seco, al aire) a 100 (el mojado, en agua), con un decimal, y es `null` si `ok` es `false` **o si está sin calibrar** (`calibrada: false`): sin calibrar puede estar `ok`. `lectura_mv` es lo último medido en milivoltios, valga o no: sirve para calibrar y para saber qué le pasa a una que falla; `null` hasta la primera medida. `ok` y `edad_s`, como en los otros sensores: se mide cada 5 s con la mediana de 15 muestras, y 3 medidas malas seguidas (15 s) la dan por caída. Ejemplos: `{"ok": true, "humedad_pct": 43.5, "edad_s": 2, "calibrada": true, "lectura_mv": 2119}`, `{"ok": false, "humedad_pct": null, "edad_s": 95, "calibrada": true, "lectura_mv": 142}` |
 | `sensores.ph`, `sensores.ec` | objeto | Sondas opcionales de pH y de conductividad (EC) del agua, detrás de `suelo_2` y al final de `sensores` (los ejemplos de arriba no las muestran). **Cada una solo sale si la placa la ha encontrado** en el bus I²C desde que arrancó (la busca al arrancar y cada 60 s); solo con la capacidad `ph_ec`. **Solo informan**: ninguna salida las mira. `ph` (dos decimales, de 0 a 14) y `ec_us_cm` (µS/cm, un decimal) son `null` si `ok` es `false`. `compensacion_c` es la temperatura del agua con la que se ha compensado la lectura, la de la DS18B20 con `sonda_sustrato_en: "deposito"`; `null`, no hay y se han usado 25 °C. `puntos_calibracion`, los que dice la sonda que tiene: `0`, sin calibrar (la lectura sale igual, pero no es de fiar); `null`, aún no lo ha dicho. Se mide cada 30 s; un fallo se reintenta a los 10 s, y 3 seguidos o 120 s sin lectura válida la dan por caída. Ejemplos: `"ph": {"ok": true, "ph": 6.02, "edad_s": 12, "puntos_calibracion": 3, "compensacion_c": 18.44}`, `"ec": {"ok": true, "ec_us_cm": 1413.3, "edad_s": 12, "puntos_calibracion": null, "compensacion_c": null}` |
 | `sensores.bandeja` | objeto | Flotador opcional de la bandeja del riego, el último de `sensores`. Solo sale si la composición con la que arrancó le da un pin (capacidad `riego`). `ok` es «seca», ya filtrado; `false`, con agua o con el flotador suelto (ver «Riego» en las salvaguardas). Ejemplo: `{"instalado": true, "ok": true}` |
@@ -489,6 +490,7 @@ fallo:
 | `ciclo.tramo` | string | Con qué consignas regula el lazo ahora: `noche` (las de `ciclo.noche` de `/api/funciones`) o `dia` (las de `/api/consignas`). Siempre `dia` con el ciclo apagado o sin hora de pared |
 | `ciclo.sin_hora` | booleano | El ciclo está activo pero la placa no tiene hora (`hora.valida` es `false`): regula con las de día hasta que la web se la ponga. `false` con el ciclo apagado |
 | `humedad_objetivo` | objeto | La humedad con la que regula el lazo ahora y por qué, detrás de `ciclo`. Solo con la capacidad `humedad_vpd` (desde el 0.47.0). Ejemplos: `{"modo": "humedad", "objetivo_pct": 90, "motivo": "consigna", "vpd_objetivo_kpa": null, "temperatura_c": null}`, `{"modo": "vpd", "objetivo_pct": 69.7, "motivo": "vpd", "vpd_objetivo_kpa": 0.8, "temperatura_c": 22}` |
+| `aire_exterior` | objeto | Lo que la caja ha comparado con el aire de fuera en su último ciclo, detrás de `humedad_objetivo`. **Solo sale con la capacidad `aire_exterior` (desde el 0.49.0) y con `sensores.clima_2` declarado con `sitio: "exterior"`**; sin él no hay grupo. `ok`: hay comparación (ese sensor y el principal dan lecturas válidas y recientes). `humedad_absoluta_g_m3` e `interior_humedad_absoluta_g_m3`: gramos de agua por metro cúbico de aire fuera y dentro, con un decimal, calculados con la temperatura y la humedad ya corregidas de cada sensor. `ventilar_seca` y `ventilar_enfria`: si ventilar bajaría la humedad o la temperatura de la caja (con margen e histéresis, ver «Aire de fuera»); se calculan siempre, pase o no la medida de su máximo. Sin comparación (`ok: false`) los cuatro van a `null` y la caja ventila por sus máximos como si no llevara el sensor. Las temperaturas de cada lado están en `sensores`. Ejemplos: `{"ok": true, "humedad_absoluta_g_m3": 14, "interior_humedad_absoluta_g_m3": 12, "ventilar_seca": false, "ventilar_enfria": true}`, `{"ok": false, "humedad_absoluta_g_m3": null, "interior_humedad_absoluta_g_m3": null, "ventilar_seca": null, "ventilar_enfria": null}` |
 | `humedad_objetivo.modo` | string | `humedad` o `vpd`: el `humedad.modo` de las consignas en vigor (las de noche en el tramo de noche) |
 | `humedad_objetivo.objetivo_pct` | número \| null | La humedad objetivo efectiva, con un decimal: la consigna en modo `humedad`, la equivalente al VPD (ya recortada) en modo `vpd`. `null` con el lazo de la humedad apagado y, en modo `vpd`, sin lectura del SHT45 |
 | `humedad_objetivo.motivo` | string | Por qué es esa: `consigna` (modo `humedad`), `vpd` (la equivalente, sin recortar), `limite_minimo` o `limite_maximo` (recortada a los rangos de la humedad objetivo), `humedad_maxima` (recortada para dejar la banda muerta bajo `humedad.maxima_pct`), `fallo_sensor` (modo `vpd` sin SHT45: no hay objetivo y la niebla está apagada) o `sin_regular` (lazo apagado). La web trata uno que no conozca como `vpd` |
@@ -540,6 +542,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `recirculacion` | encendido | Recirculación en su ciclo periódico (`recirculacion` de `/api/funciones`). Solo con la capacidad `recirculacion` |
 | `niebla` | encendido | Recirculación mientras nebuliza algún atomizador (`con_niebla`). Si coincide con el ciclo periódico, el motivo es `recirculacion` |
 | `rellenando` | encendido | Bomba de rellenado llenando el depósito. Solo con la capacidad `rellenado` |
+| `exterior_no_ayuda` | apagado | Ventilador (y los añadidos de `extraccion`): la humedad o la temperatura pasan de su máximo y solo se ventilaría por eso, pero el sensor de fuera dice que ese aire no la bajaría: no es más seco en humedad absoluta, o no es más fresco (ver «Aire de fuera»; las cifras, en el grupo `aire_exterior`). Sin `bloqueo_restante_s`: vuelve a ventilar en cuanto el aire de fuera ayude. Con el CO₂ alto o en una renovación el ventilador enciende igual, con su motivo. Por detrás de `pausa`, `fuera_de_servicio`, `sin_efecto`, `tiempo_maximo` y `prueba`. Solo con la capacidad `aire_exterior` |
 | `ventilando` | apagado | Deshumidificador: la humedad pasa de su máximo pero primero se ventila (`secado.orden: "ventilar_primero"`); secará si no baja. Lo mismo el aparato de frío con la temperatura y `frio.orden`. Solo con las capacidades `secado` o `frio`. El deshumidificador parado, usa además los de siempre: `sin_regular` (las consignas no tienen humedad máxima), `en_consigna`, `reposo` (los 3 min de descanso de su compresor), `niebla` (hay un atomizador encendido), `sobretemperatura`, `fallo_sensor`, `tiempo_maximo` y `sin_efecto` |
 | `minimo_compresor` | encendido | Aparato de frío con compresor: la temperatura ya ha vuelto, pero lleva menos de 2 min encendido. Solo con la capacidad `frio`, como los dos siguientes |
 | `calentando` | apagado | Aparato de frío: tendría que enfriar, pero hay un calentador encendido (a mano, en prueba o el del lazo): nunca van a la vez |
@@ -660,7 +663,10 @@ desactivar desde la API:
   - **Con quién** (`secado.orden`). `ventilar_primero`: la extracción de siempre, y solo si un ciclo
     entero (`tiempos_maximos.ventilador_s`) no baja 2 puntos, seca; mientras seca no se ventila por
     humedad, salvo que no pueda secar. Si la caja no tiene ventilador, o está en modo manual, seca
-    directamente. `solo_secar`: la extracción no mira la humedad (sigue con el CO₂, la renovación y la
+    directamente; también si el sensor de fuera dice que ventilar no la bajaría (capacidad
+    `aire_exterior`), y entonces tampoco se ventila por humedad cuando no puede secar. Entrar
+    directamente no cambia ninguna de sus protecciones: los mismos tiempos, el mismo reposo del
+    compresor y los mismos motivos para no encender. `solo_secar`: la extracción no mira la humedad (sigue con el CO₂, la renovación y la
     temperatura) y no sale el fallo `humedad_maxima`. `a_la_vez`: los dos desde el principio.
   - **Tiempos**: 60 min seguidos de fábrica y **120 como mucho**; al agotarlos, 10 min de pausa. Y
     **siempre 3 min apagado** antes de volver a arrancar, para el compresor: tras cada apagado, tras
@@ -682,7 +688,8 @@ desactivar desde la API:
   - **Con quién** (`frio.orden`). `ventilar_primero`: la extracción de siempre, y solo si un ciclo entero
     (`tiempos_maximos.ventilador_s`) no baja 0,5 °C, enfría; mientras enfría no se ventila por temperatura,
     salvo que no pueda enfriar. Si la caja no tiene ventilador, o está en modo manual, enfría
-    directamente. `solo_enfriar`: la extracción no mira la temperatura (sigue con el CO₂, la renovación y
+    directamente; también si el sensor de fuera dice que fuera no hace más fresco (capacidad
+    `aire_exterior`), con las mismas protecciones de siempre (tiempos, mínimos del compresor y suelo de 8 °C). `solo_enfriar`: la extracción no mira la temperatura (sigue con el CO₂, la renovación y
     la humedad) y no sale el fallo `temperatura_maxima`. `a_la_vez`: los dos desde el principio.
   - **Tiempos**: 60 min seguidos de fábrica y **120 como mucho**; al agotarlos, 10 min de pausa, nunca
     menos de 3. Los topes son constantes del firmware (`firmware/lib/setops_core/src/frio.h`) y se
@@ -1429,8 +1436,9 @@ antes. Con un número:
   La luz no se corta por calor.
 - No dependen de `regular`, que solo apaga lo que **sube** la variable: una caja sin niebla puede
   tener máximo de humedad. Con el lazo apagado no se exige la banda muerta.
-- **Ventilar solo baja la medida si el aire de fuera es más seco o más fresco**, y la caja no lo
-  mide. Si no la baja, deja de insistir 30 minutos y lo dice en `fallos` («Máximo que ventilar no
+- **Ventilar solo baja la medida si el aire de fuera es más seco o más fresco**. Con un sensor
+  fuera de la caja lo sabe antes de ventilar («Aire de fuera», aquí abajo). Sin él no lo mide: si
+  no la baja, deja de insistir 30 minutos y lo dice en `fallos` («Máximo que ventilar no
   baja», en las salvaguardas). El CO₂ y la renovación siguen ventilando igual.
 - Necesitan el SHT45: sin lectura no se ventila por un máximo.
 - Van también en `ciclo.noche`, por separado de los de día.
@@ -1438,6 +1446,42 @@ antes. Con un número:
 El fallo es de la variable y no del ventilador: el deshumidificador (capacidad `secado`, en las
 salvaguardas) seca por la misma `humedad.maxima_pct`, y el aparato de frío
 (capacidad `frio`) enfría por la misma `temperatura.maxima_c`.
+
+#### Aire de fuera
+
+Con la capacidad `aire_exterior` (desde el 0.49.0) y el segundo sensor de temperatura y humedad
+declarado **fuera de la caja** (`sensores.clima_2` con `sitio: "exterior"` en `/api/composicion`),
+la caja mira el aire que metería antes de ventilar por un máximo:
+
+- **Humedad**: compara la humedad **absoluta** de dentro y de fuera, en gramos de agua por metro
+  cúbico de aire (presión de saturación de Tetens y gas ideal), no la relativa: un aire a 30 °C y
+  55 % lleva 16,7 g/m³ y uno a 22 °C y 80 %, 15,5, así que meter el primero en la caja la moja más
+  aunque su tanto por ciento sea menor. Se calcula con la temperatura y la humedad de cada sensor,
+  ya con su corrección de calibración.
+- **Temperatura**: compara las dos temperaturas.
+- **Margen e histéresis**: ventilar ayuda si fuera hay al menos **0,5 g/m³ menos** de agua (o
+  **0,5 °C menos**); en cuanto deja de cumplirse, no ayuda, y para volver a ayudar tiene que haber
+  **1 g/m³ menos** (o **1 °C menos**). Son constantes del firmware
+  (`firmware/lib/setops_core/src/aire_exterior.h`), no ajustes.
+- Si ventilar no ayuda, **no se ventila por ese máximo**: el ventilador que solo encendería por él
+  queda apagado con el motivo `exterior_no_ayuda`. Cada máximo mira lo suyo: con fuera más caliente
+  pero más seco se sigue ventilando por la humedad. Esa espera no cuenta como ciclos sin efecto y
+  no saca el fallo `humedad_maxima` ni `temperatura_maxima`.
+- Con deshumidificador o aparato de frío y su orden en `ventilar_primero`, **pasa directamente a
+  él**, sin esperar al ciclo de ventilación que no iba a servir, y con todas sus protecciones
+  (tiempos máximos, pausas, reposo y mínimo del compresor, niebla, calentador, suelo de 8 °C).
+- **Solo quita encendidos por un máximo.** La extracción por CO₂ alto, la renovación periódica y
+  el techo de 1500 ppm del CO₂ para plantas no lo miran nunca y ventilan igual. No enciende nada,
+  no alarga ningún tiempo y no toca ninguna pausa.
+- **Sin sensor exterior, con él caído, saturado o con su lectura vieja (más de 30 s), o sin
+  lecturas del principal, no hay comparación** y la caja hace exactamente lo de antes: ventila a
+  ciegas y, si no baja, deja de insistir a los tres ciclos. Lo mismo con el segundo sensor
+  declarado dentro de la caja, que no dice nada del aire de fuera.
+- Lo comparado va en el grupo `aire_exterior` de `GET /api/estado`.
+
+El sensor tiene que medir el aire que entra: fuera de la caja, a la sombra y lejos del aire que
+sale de ella (`docs/hardware.md`, «Segundo sensor de temperatura y humedad»). Sin probar todavía
+con sensores de verdad.
 
 #### Humedad por VPD
 

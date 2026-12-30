@@ -743,6 +743,57 @@ void test_el_segundo_no_toca_un_bus_averiado_ni_si_no_esta_declarado() {
   TEST_ASSERT_EQUAL(0, bus.al_segundo + bus.al_principal + bus.a_nadie);
 }
 
+// El aire de fuera para el lazo (aire_exterior.h): solo el declarado como exterior, con lectura
+// válida y reciente, y ya corregida. Caído, saturado, viejo o dentro de la caja, no hay.
+void test_el_aire_de_fuera_solo_vale_con_lectura_valida_y_reciente() {
+  BusDoble bus = con_dos(ModeloClima::Sht45, ModeloClima::Sht31);
+  bus.segundo.temperatura = 30.0;
+  bus.segundo.humedad = 55.0;
+  CorreccionSht45 correccion;
+  correccion.humedad_pct = -2.0;
+  correccion.temperatura_c = 0.5;
+  LecturaSht45 aire;
+  aire.temperatura_c = -99;
+
+  SensorClima2 fuera(declarado(ModeloClima::Sht31, SitioClima::Exterior), 0);
+  uint32_t t = 0;
+  const auto hasta = [&](uint32_t hasta_s) {
+    for (; t <= hasta_s; t++) fuera.atender(bus, true, t * 1000, t);
+  };
+  // Antes de la primera lectura no hay nada, y `aire` no se toca.
+  TEST_ASSERT_FALSE(fuera.aire_exterior(correccion, 0, aire));
+  TEST_ASSERT_EQUAL_DOUBLE(-99, aire.temperatura_c);
+  hasta(10);
+  TEST_ASSERT_TRUE(fuera.aire_exterior(correccion, 10, aire));
+  TEST_ASSERT_EQUAL_DOUBLE(30.5, aire.temperatura_c);
+  TEST_ASSERT_EQUAL_DOUBLE(53.0, aire.humedad_pct);
+  // Caído.
+  bus.segundo.conectado = false;
+  hasta(30);
+  TEST_ASSERT_FALSE(fuera.aire_exterior(correccion, 30, aire));
+  bus.segundo.conectado = true;
+  hasta(40);
+  TEST_ASSERT_TRUE(fuera.aire_exterior(correccion, 40, aire));
+  // Saturado (un minuto clavado en el 100 %).
+  bus.segundo.humedad = 100.0;
+  hasta(110);
+  TEST_ASSERT_FALSE(fuera.aire_exterior(correccion, 110, aire));
+  bus.segundo.humedad = 55.0;
+  hasta(120);
+  TEST_ASSERT_TRUE(fuera.aire_exterior(correccion, 120, aire));
+  // Vieja: nadie lo atiende (el bus dado por averiado) y la lectura caduca sola.
+  TEST_ASSERT_TRUE(fuera.aire_exterior(correccion, 120 + EDAD_MAXIMA_S, aire));
+  TEST_ASSERT_FALSE(fuera.aire_exterior(correccion, 121 + EDAD_MAXIMA_S, aire));
+
+  // Dentro de la caja, o sin declarar, nunca: no es el aire de fuera.
+  SensorClima2 dentro(declarado(ModeloClima::Sht31, SitioClima::Caja), 0);
+  for (uint32_t i = 0; i <= 10; i++) dentro.atender(bus, true, i * 1000, i);
+  TEST_ASSERT_TRUE(dentro.seguimiento().ok(10));
+  TEST_ASSERT_FALSE(dentro.aire_exterior(correccion, 10, aire));
+  SensorClima2 ninguno;
+  TEST_ASSERT_FALSE(ninguno.aire_exterior(correccion, 10, aire));
+}
+
 // Lo que pide la tarea: con el segundo sensor bien, caído, discrepante, saturado o corrupto, el
 // lazo decide en cada ciclo exactamente lo mismo que sin él.
 void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
@@ -842,6 +893,7 @@ int main() {
   RUN_TEST(test_el_segundo_sht31_no_le_habla_nunca_a_la_0x44);
   RUN_TEST(test_el_segundo_se_cae_se_satura_y_vuelve);
   RUN_TEST(test_el_segundo_no_toca_un_bus_averiado_ni_si_no_esta_declarado);
+  RUN_TEST(test_el_aire_de_fuera_solo_vale_con_lectura_valida_y_reciente);
   RUN_TEST(test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el);
   RUN_TEST(test_el_segundo_tampoco_cambia_nada_con_otro_principal);
   return UNITY_END();

@@ -73,6 +73,7 @@ import {
   type IdActuador,
   type MuestraHistorial,
   type LecturaBh1750,
+  type EstadoAireExterior,
   type LecturaClima2,
   type ModeloClima2,
   type SitioClima,
@@ -675,6 +676,20 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo viene con la capacidad `aire_exterior` y el segundo sensor de clima fuera de la caja.
+    let aireExterior: EstadoAireExterior | undefined;
+    if ("aire_exterior" in v && v.aire_exterior !== null) {
+      const a = objeto(v, "aire_exterior");
+      const siONulo = (nombre: string) => (a[nombre] === null ? null : booleano(a, nombre, "aire_exterior."));
+      aireExterior = {
+        ok: booleano(a, "ok", "aire_exterior."),
+        humedad_absoluta_g_m3: numeroONulo(a, "humedad_absoluta_g_m3", "aire_exterior."),
+        interior_humedad_absoluta_g_m3: numeroONulo(a, "interior_humedad_absoluta_g_m3", "aire_exterior."),
+        ventilar_seca: siONulo("ventilar_seca"),
+        ventilar_enfria: siONulo("ventilar_enfria"),
+      };
+    }
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -736,6 +751,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(autoajuste ? { autoajuste } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(humedadObjetivo ? { humedad_objetivo: humedadObjetivo } : {}),
+      ...(aireExterior ? { aire_exterior: aireExterior } : {}),
     };
   });
 }

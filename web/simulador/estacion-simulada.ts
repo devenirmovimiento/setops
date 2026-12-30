@@ -69,6 +69,7 @@ import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, minimoCo2, objetivoPo
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirLuces, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
+import { AireExterior } from "./aire-exterior";
 
 /** Constante de tiempo del suavizado de la temperatura con la que se traduce el VPD (`VPD_SUAVIZADO_S` del firmware). */
 export const VPD_SUAVIZADO_S = 300;
@@ -134,6 +135,7 @@ import {
   MOTIVO_CO2_BAJO,
   MOTIVO_FUERA_DE_HORARIO,
   MOTIVO_HORARIO,
+  MOTIVO_EXTERIOR_NO_AYUDA,
   MOTIVO_HUMEDAD_ALTA,
   MOTIVO_NIEBLA,
   MOTIVO_MINIMO_COMPRESOR,
@@ -200,7 +202,16 @@ import {
 import { COMPOSICION_DE_FRIO, EXTERIOR_CALUROSO, FRIO_C_POR_S, MAXIMA_CALUROSO_C, motivoFrioApagado, repartirTemperatura } from "./frio";
 import { CAUDAL_DE_CO2_L_H, COMPOSICION_DE_CO2, CONSIGNA_CO2, GAS_PPM_S, LUZ_DE_CO2, fallosDeCo2, mensajeSinHora } from "./co2";
 import { CAUDAL_RIEGO_ML_S, COMPOSICION_DE_RIEGO, fallosDeRiego } from "./riego";
-import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, esEscenarioDeCo2, esEscenarioDeRiego, type NombreEscenario } from "./escenarios";
+import {
+  AIRE_FRESCO_Y_SECO,
+  DEPOSITO_ESCENARIO_ML,
+  MAXIMOS_DE_EXTERIOR,
+  aplicarEscenario,
+  esEscenarioDeCo2,
+  esEscenarioDeExterior,
+  esEscenarioDeRiego,
+  type NombreEscenario,
+} from "./escenarios";
 import {
   AMBIENTE_CONSTANTE,
   CRECIMIENTO_POR_DEFECTO,
@@ -499,10 +510,17 @@ export interface OpcionesSimulador {
   sinClima2?: boolean;
   /**
    * El segundo sensor de temperatura y humedad, declarado y montado (capacidad `clima_2`; solo
-   * sin nada válido en `archivoComposicion`). Solo informa: el lazo no lo mira. En la caja lee lo
-   * del principal más el desvío de `desviarClima2`; fuera, el aire de la habitación.
+   * sin nada válido en `archivoComposicion`). En la caja solo informa y lee lo del principal más el
+   * desvío de `desviarClima2`; fuera, el aire de la habitación (`ambiente` y `exterior`), y con la
+   * capacidad `aire_exterior` el lazo lo mira para no ventilar por un máximo cuando no ayuda.
    */
   clima2?: { modelo: ModeloClima2; sitio?: SitioClima };
+  /**
+   * Imita un firmware anterior al 0.49.0: sin la capacidad `aire_exterior`. Con el segundo sensor
+   * fuera de la caja ventila por sus máximos a ciegas, como siempre, y `/api/estado` no trae el
+   * grupo `aire_exterior`. También lo hacen `sinClima2` y los anteriores.
+   */
+  sinAireExterior?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1104,6 +1122,10 @@ export class EstacionSimulada {
   readonly conHumedadVpd: boolean;
   /** Conoce el segundo sensor de clima (capacidad `clima_2`, firmware 0.48.0; opción `sinClima2`). */
   readonly conClima2: boolean;
+  /** No ventila por un máximo si el aire de fuera no lo bajaría (capacidad `aire_exterior`, firmware 0.49.0; opción `sinAireExterior`). */
+  readonly conAireExterior: boolean;
+  /** Lo comparado con el aire de fuera en el último ciclo del lazo. */
+  private readonly aireExterior = new AireExterior();
   /** Lo que el segundo sensor de clima lee de más (o de menos) que el aire que mide (`desviarClima2`). */
   private desvioClima2 = { humedad_pct: 0, temperatura_c: 0 };
   /** Desde cuándo no contesta el segundo sensor de clima (`soltarClima2`); `null`, contesta. */
@@ -1350,6 +1372,7 @@ export class EstacionSimulada {
     this.conLucesAMano = this.conRecuperacionRed && !(opciones.sinLucesAMano ?? false);
     this.conHumedadVpd = this.conLucesAMano && !(opciones.sinHumedadVpd ?? false);
     this.conClima2 = this.conHumedadVpd && !(opciones.sinClima2 ?? false);
+    this.conAireExterior = this.conClima2 && !(opciones.sinAireExterior ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -1463,6 +1486,18 @@ export class EstacionSimulada {
         Object.assign(this.funciones.luz, LUZ_DE_CO2);
         this.funciones.co2!.caudal_l_h = CAUDAL_DE_CO2_L_H;
       }
+      // El del aire de fuera que cambia: los dos máximos y el segundo sensor fuera de la caja (de otro
+      // modelo que el principal, que no pueden compartir dirección).
+      const deExterior = this.conAireExterior && esEscenarioDeExterior(this.escenario);
+      if (deExterior) {
+        this.consignas.humedad.maxima_pct ??= MAXIMOS_DE_EXTERIOR.humedad_pct;
+        this.consignas.temperatura.maxima_c ??= MAXIMOS_DE_EXTERIOR.temperatura_c;
+        this.exterior = { ...AIRE_FRESCO_Y_SECO };
+      }
+      const conExterior: typeof opciones =
+        deExterior && !opciones.clima2
+          ? { ...opciones, clima2: { modelo: opciones.sensorClima === "bme280" ? "sht31" : "bme280", sitio: "exterior" } }
+          : opciones;
       const deEscenario = deRiego
         ? COMPOSICION_DE_RIEGO.salidasExtra
         : deSecado
@@ -1477,7 +1512,7 @@ export class EstacionSimulada {
         deEscenario && !opciones.salidasExtra?.length ? deEscenario : opciones.salidasExtra,
         deRiego && Object.keys(opciones.sondasSuelo ?? {}).length === 0
           ? { ...opciones, sondasSuelo: COMPOSICION_DE_RIEGO.sondasSuelo }
-          : opciones,
+          : conExterior,
       );
       this.modeloEnPines = this.conPiezasAusentes ? this.modeloGuardado() : structuredClone(this.modelo);
       this.suelo.reiniciar(this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO);
@@ -2379,6 +2414,7 @@ export class EstacionSimulada {
         ...(this.conLucesAMano ? [CAPACIDADES.luces_a_mano] : []),
         ...(this.conHumedadVpd ? [CAPACIDADES.humedad_vpd] : []),
         ...(this.conClima2 ? [CAPACIDADES.clima_2] : []),
+        ...(this.conAireExterior ? [CAPACIDADES.aire_exterior] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2419,6 +2455,16 @@ export class EstacionSimulada {
       temperatura_c: r1(aire.temperatura_c + this.desvioClima2.temperatura_c),
       humedad_pct: r1(Math.min(100, Math.max(0, aire.humedad_pct + this.desvioClima2.humedad_pct))),
     };
+  }
+
+  /**
+   * El aire de fuera para el lazo: la lectura corregida del segundo sensor si está declarado como
+   * exterior y contesta; `null` si no (o en un firmware sin la capacidad `aire_exterior`).
+   */
+  private aireDeFuera(): { temperatura_c: number; humedad_pct: number } | null {
+    if (!this.conAireExterior || this.clima2EnPines()?.sitio !== "exterior") return null;
+    const medido = this.clima2Medido();
+    return medido ? this.clima2Corregido(medido) : null;
   }
 
   /** Lo que publica: lo medido más su corrección de los ajustes. */
@@ -2538,6 +2584,7 @@ export class EstacionSimulada {
     this.aprendido = new AutoajusteRafaga();
     this.maximoHumedad.reiniciar();
     this.maximoTemperatura.reiniciar();
+    this.aireExterior.olvidar();
     this.pideNiebla = this.enRafaga = this.enReposo = false;
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
@@ -4067,6 +4114,11 @@ export class EstacionSimulada {
       this.extras.some((e) => e.funcion === "extraccion" && e.a.instalado);
     this.hayExtraccion = hayExtraccion;
     this.ventilando = false;
+    // El aire de fuera (capacidad `aire_exterior`): si ventilar bajaría cada medida. Solo lo miran
+    // los dos máximos; sin lectura de fuera o del principal, como siempre.
+    this.aireExterior.comparar(sht ? lectura : null, this.aireDeFuera());
+    const fueraNoSeca = this.aireExterior.noSeca;
+    const fueraNoEnfria = this.aireExterior.noEnfria;
     const secado = this.secadoMontado();
     const reparto = secado
       ? repartirHumedad({
@@ -4075,6 +4127,7 @@ export class EstacionSimulada {
           hayExtraccion,
           noBasta: this.maximoHumedad.noBasta,
           puede: !secado.a.bloqueoLargo && !this.maximoTemperatura.alta && !this.sobreTecho,
+          fueraNoAyuda: fueraNoSeca,
         })
       : { ventila: true, seca: false };
     this.secaHumedad = reparto.seca;
@@ -4275,7 +4328,9 @@ export class EstacionSimulada {
     const encendida = (a: Actuador, f: FuncionSalida) => a.encendido || deFuncion(f).some((x) => x.encendido);
     const atomizando = atomizador_a.encendido || encendida(atomizador_b, "humedad");
     const calentando = encendida(calentador, "calor");
-    const porHumedad = this.maximoHumedad.pide && reparto.ventila && !atomizando;
+    // Tampoco por un máximo que el aire de fuera no bajaría: solo quita esa extracción.
+    const quierePorHumedad = this.maximoHumedad.pide && reparto.ventila && !atomizando;
+    const porHumedad = quierePorHumedad && !fueraNoSeca;
     const frio = this.frioMontado();
     const repartoTemperatura = frio
       ? repartirTemperatura({
@@ -4284,10 +4339,13 @@ export class EstacionSimulada {
           hayExtraccion,
           noBasta: this.maximoTemperatura.noBasta,
           puede: !frio.a.bloqueoLargo && !calentando && !this.bajoSueloFrio,
+          fueraNoAyuda: fueraNoEnfria,
         })
       : { ventila: true, enfria: false };
     this.enfriaTemperatura = repartoTemperatura.enfria;
-    const porTemperatura = this.maximoTemperatura.pide && repartoTemperatura.ventila && !calentando;
+    const quierePorTemperatura = this.maximoTemperatura.pide && repartoTemperatura.ventila && !calentando;
+    const porTemperatura = quierePorTemperatura && !fueraNoEnfria;
+    const sinAyuda = (quierePorHumedad && fueraNoSeca) || (quierePorTemperatura && fueraNoEnfria);
     const hayMaximo = (maximoDe(c, "humedad") !== null && !this.soloSeca()) || (maximoDe(c, "temperatura") !== null && !this.soloEnfria());
     const renueva = regula(c, "renovacion");
     const parado =
@@ -4310,6 +4368,9 @@ export class EstacionSimulada {
       if (!pedido && desistidos.length > 0 && a.instalado) {
         a.motivo = CODIGO_SIN_EFECTO;
         this.desistido_s = Math.min(...desistidos.map((m) => m.bloqueoRestante_s(this.uptime_s)));
+      } else if (!pedido && sinAyuda && a.instalado && a.motivo === parado) {
+        // Solo se ventilaría por un máximo y el aire de fuera no lo bajaría.
+        a.motivo = MOTIVO_EXTERIOR_NO_AYUDA;
       }
       return a.encendido;
     };
@@ -4318,8 +4379,14 @@ export class EstacionSimulada {
       deFuncion("extraccion").filter((a) => !enPrueba(a, c.tiempos_maximos.ventilador_s) && extraer(a)).length > 0;
     /** Lo que ha hecho la extracción: lo mira el vigilante de los máximos y lo acompaña la recirculación. */
     const terminar = (extrayendo: boolean) => {
-      this.maximoHumedad.anotar(extrayendo && !atomizando && reparto.ventila, medidas[0], this.uptime_s, c.tiempos_maximos.ventilador_s);
-      this.maximoTemperatura.anotar(extrayendo && !calentando && repartoTemperatura.ventila, medidas[1], this.uptime_s, c.tiempos_maximos.ventilador_s);
+      // Ventilar con un aire de fuera que se sabe que no la baja no cuenta como un ciclo sin efecto.
+      this.maximoHumedad.anotar(extrayendo && !atomizando && reparto.ventila && !fueraNoSeca, medidas[0], this.uptime_s, c.tiempos_maximos.ventilador_s);
+      this.maximoTemperatura.anotar(
+        extrayendo && !calentando && repartoTemperatura.ventila && !fueraNoEnfria,
+        medidas[1],
+        this.uptime_s,
+        c.tiempos_maximos.ventilador_s,
+      );
       this.motivoMaximo = !extrayendo ? null : porHumedad ? MOTIVO_HUMEDAD_ALTA : porTemperatura ? MOTIVO_TEMPERATURA_ALTA : null;
       return null;
     };
@@ -4704,6 +4771,8 @@ export class EstacionSimulada {
       // Delante del modo manual, como en el firmware.
       ...(this.conCiclo ? { ciclo: this.cicloDelEstado() } : {}),
       ...(this.conHumedadVpd ? { humedad_objetivo: this.humedadObjetivo() } : {}),
+      // Solo con el segundo sensor declarado fuera de la caja, como el firmware.
+      ...(this.conAireExterior && segundo?.sitio === "exterior" ? { aire_exterior: this.aireExterior.json() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
       // Detrás del modo manual, como en el firmware.
       ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),

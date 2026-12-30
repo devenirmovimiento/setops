@@ -185,6 +185,10 @@ constexpr const char* HUMEDAD_VPD = "humedad_vpd";
 // está declarado), el fallo `clima_2`, las columnas `clima_2_temperatura_c` y `clima_2_humedad_pct`
 // de GET /api/historial y `correccion_humedad_2_pct` y `correccion_temperatura_2_c` en /api/ajustes
 constexpr const char* CLIMA_2 = "clima_2";
+// No ventilar por un máximo cuando el aire de fuera no lo bajaría (con `sensores.clima_2` de sitio
+// `exterior`): el motivo `exterior_no_ayuda` en las salidas de extracción y el grupo `aire_exterior`
+// de GET /api/estado
+constexpr const char* AIRE_EXTERIOR = "aire_exterior";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -235,7 +239,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::RECUPERACION_RED,
                                              capacidad::LUCES_A_MANO,
                                              capacidad::HUMEDAD_VPD,
-                                             capacidad::CLIMA_2};
+                                             capacidad::CLIMA_2,
+                                             capacidad::AIRE_EXTERIOR};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
