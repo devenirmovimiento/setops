@@ -129,6 +129,11 @@ export function anteriorFecha(f: FechaAnual, hasta_s: number, zona: string): num
   }
 }
 
+/** «fuera de la caja hasta el 1 de marzo», o «fuera de la caja» si no se sabe hasta cuándo. */
+export function textoFuera(fase: { hasta?: string | null }): string {
+  return fase.hasta && fase.hasta !== "hasta el cierre" ? `fuera de la caja ${fase.hasta}` : "fuera de la caja";
+}
+
 /** Si la salida se sigue sola al llegar su momento (por días o por fecha), sin esperar a nadie. */
 export function esAutomatica(t: Pick<TransicionReceta, "condicion">): boolean {
   return t.condicion === "dias" || t.condicion === "fecha";

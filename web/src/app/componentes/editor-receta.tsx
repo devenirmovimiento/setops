@@ -12,7 +12,7 @@
 // formulario (formulario-receta.tsx), que hace lo mismo.
 
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   anadirFase,
@@ -25,7 +25,16 @@ import {
   unirFases,
   type Borrador,
 } from "@/lib/editor-receta";
-import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
+import {
+  MESES,
+  aristasDeReceta,
+  colocarGrafo,
+  condicionPorDefectoTexto,
+  diasDelMes,
+  previsualizar,
+  problemasReceta,
+  type Problema,
+} from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
 import { extrasDePerfil, nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
 import { CLASES_FASE, opcionesClase, type ClaseFase } from "@/lib/clase-fase";
@@ -282,8 +291,8 @@ export function EditorReceta({
                   {uniendo !== null && uniendo !== i ? <span className="solo-lector"> (unir aquí)</span> : null}
                 </Boton>
                 <span className="meta">
-                  {f.dias === null ? "sin duración" : f.dias === 1 ? "1 día" : `${f.dias} días`} · perfil «
-                  {perfilDe(f.perfil)?.nombre ?? "elige uno"}»{extrasDe(f.perfil)}
+                  {f.dias === null ? "sin duración" : f.dias === 1 ? "1 día" : `${f.dias} días`} ·{" "}
+                  {f.fuera ? "fuera de la caja" : `perfil «${perfilDe(f.perfil)?.nombre ?? "elige uno"}»${extrasDe(f.perfil)}`}
                 </span>
                 {i === 0 ? <span className="meta">Empieza aquí</span> : null}
                 {suyos.map((p, j) => (
@@ -359,6 +368,18 @@ export function EditorReceta({
                 }
               />
             </Campo>
+            <CampoCasilla
+              etiqueta="Fuera de la caja"
+              ayuda="Para una fase que la planta pasa en otro sitio (un reposo en una ventana fría o en la nevera): no se aplica su perfil ni cuenta en la caja hasta que vuelva. La web avisa el día de sacarla y el de volver a meterla."
+              data-fase-fuera
+            >
+              <input
+                id={campo(`fase-${sel}-fuera`)}
+                type="checkbox"
+                checked={fases[sel].fuera === true}
+                onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { fuera: e.target.checked }))}
+              />
+            </CampoCasilla>
           </div>
           <p className="ayuda" id={campo("ayuda-clase")}>
             {seCosecha(tipoReceta)
@@ -454,8 +475,40 @@ export function EditorReceta({
                           <option value="dias">Al cumplir sus días</option>
                           <option value="manual">A mano</option>
                           <option value="hito">Al anotar</option>
+                          <option value="fecha">Por fecha, cada año</option>
                         </select>
                       </Campo>
+                      {t.condicion === "fecha" ? (
+                        <>
+                          <Campo etiqueta="Día">
+                            <input
+                              id={campo(`t-${k}-fecha-dia`)}
+                              type="number"
+                              min={1}
+                              max={diasDelMes(t.fecha?.mes ?? 1)}
+                              step={1}
+                              inputMode="numeric"
+                              value={Number.isFinite(t.fecha?.dia) ? t.fecha!.dia : ""}
+                              onChange={(e) =>
+                                cambiar(cambiarTransicion(borrador, k, { fecha: { dia: e.target.value === "" ? Number.NaN : Number(e.target.value) } }), `fecha-dia-${k}`)
+                              }
+                            />
+                          </Campo>
+                          <Campo etiqueta="Mes" ayuda="A las 09:00 de ese día, cada año. El 29 de febrero, los años que no lo tienen, es el 28.">
+                            <select
+                              id={campo(`t-${k}-fecha-mes`)}
+                              value={t.fecha?.mes ?? 1}
+                              onChange={(e) => cambiar(cambiarTransicion(borrador, k, { fecha: { mes: Number(e.target.value) } }))}
+                            >
+                              {MESES.map((m, i) => (
+                                <option key={m} value={i + 1}>
+                                  {m}
+                                </option>
+                              ))}
+                            </select>
+                          </Campo>
+                        </>
+                      ) : null}
                       {t.condicion === "hito" ? (
                         <>
                           <Campo etiqueta="Qué anotar">

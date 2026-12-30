@@ -2,6 +2,7 @@
 // (src/app/inicio/page.tsx) en modo demo, donde la portada es la promoción (src/lib/demo.ts).
 // Las dos páginas son `force-dynamic`: lee la base y el recolector en cada visita.
 
+import { textoFuera } from "@/lib/grafo-receta";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { VistaCamara } from "@/app/componentes/vista-camara";
@@ -343,7 +344,15 @@ function CultivoEnTesela({
           <>
             <strong>{fase.nombre}</strong>, día {fase.dia}
             {fase.de !== null ? ` de ${fase.de}` : ""}
-            {fase.estado === "pendiente" ? " (consignas aún sin aplicar)" : fase.estado === "fallida" ? " (sus consignas no se pudieron aplicar)" : ""}
+            {fase.fuera ? (
+              <span data-fuera-de-la-caja>{`, ${textoFuera(fase)}`}</span>
+            ) : fase.estado === "pendiente" ? (
+              " (consignas aún sin aplicar)"
+            ) : fase.estado === "fallida" ? (
+              " (sus consignas no se pudieron aplicar)"
+            ) : (
+              ""
+            )}
           </>
         ) : (
           <span data-sin-receta>Sin receta</span>
@@ -984,6 +993,7 @@ export async function PanelInicio({
       caja: p.estacion,
       fase: p.fase,
       aplica: p.aplica,
+      fuera: p.fuera,
     })),
     cosechas,
     tareas: tareasPendientes().filter((t) => t.vence !== null && t.vence >= manana && t.vence < hasta),
@@ -1109,7 +1119,7 @@ export async function PanelInicio({
                   {p.tipo === "fase" ? (
                     <span>
                       <Link href={`/cultivos/${p.cultivo.id}`}>{p.cultivo.nombre}</Link> pasa a <strong>{p.fase}</strong> en {p.caja}
-                      {p.aplica ? "" : " (solo se anota: en la caja manda otro cultivo)"}
+                      {p.fuera ? " (fuera de la caja: no cambia las consignas)" : p.aplica ? "" : " (solo se anota: en la caja manda otro cultivo)"}
                     </span>
                   ) : p.tipo === "cosecha" ? (
                     <span>

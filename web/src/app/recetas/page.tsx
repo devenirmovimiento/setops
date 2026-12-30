@@ -11,13 +11,14 @@ import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta, type PerfilesDeFlujo } from "@/lib/flujo";
 import { extrasDePerfil } from "@/lib/umbral-riego";
-import { previsualizar } from "@/lib/grafo-receta";
+import { previsualizar, sigueElAnio, textoFecha } from "@/lib/grafo-receta";
 import { listarPerfiles } from "@/lib/perfiles";
 import {
   DIAS_FASE,
   MAXIMO_FASES,
   MAXIMO_SALIDAS,
   MAXIMO_TAREAS_FASE,
+  DESFASE_MESES,
   RECETAS_PREDEFINIDAS,
   anclaReceta,
   esLineal,
@@ -50,7 +51,7 @@ import { BotonBorrar, MenuAcciones } from "../componentes/menu-acciones";
 import { BarraFiltros } from "../componentes/barra-filtros";
 import { Campo } from "../componentes/campo";
 import { Chip } from "../componentes/chip";
-import { borrar, duplicar, type ValoresReceta } from "./acciones";
+import { borrar, duplicar, moverCalendario, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
 import { FormularioEspecie, ImportarEspecies } from "./formulario-especie";
 import { ImportarReceta } from "./importar-receta";
@@ -93,8 +94,14 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo
         <li key={i}>
           <strong>{f.nombre}</strong>
           {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
-          {perfiles.get(f.perfil)?.nombre ?? <span className="error">perfil borrado: corrige la fase</span>}
-          {extrasDe(perfiles.get(f.perfil))}
+          {f.fuera ? (
+            <span data-fuera-de-la-caja>fuera de la caja: no se aplica ningún perfil</span>
+          ) : (
+            <>
+              {perfiles.get(f.perfil)?.nombre ?? <span className="error">perfil borrado: corrige la fase</span>}
+              {extrasDe(perfiles.get(f.perfil))}
+            </>
+          )}
           <span className="meta" data-clase={f.clase}>
             {" "}
             · clase «{nombreClase(receta.tipo, f.clase)}»
@@ -145,6 +152,7 @@ function valoresDe(r: Receta): ValoresReceta {
       clase: f.clase,
       perfil: f.perfil,
       dias: f.dias === null ? "" : String(f.dias),
+      fuera: f.fuera ? "si" : "",
       tareas: (f.tareas ?? []).map((t) => ({
         titulo: t.titulo,
         tipo: t.tipo,
@@ -162,6 +170,8 @@ function valoresDe(r: Receta): ValoresReceta {
           hito_marca: t.hito?.marca ?? "",
           vueltas: t.max_vueltas === null ? "" : String(t.max_vueltas),
           nombre: t.nombre,
+          fecha_dia: t.fecha ? String(t.fecha.dia) : "",
+          fecha_mes: t.fecha ? String(t.fecha.mes) : "",
         })),
   };
 }
@@ -184,6 +194,41 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
         </Boton>
       </form>
       <VistaPreviaReceta previa={previsualizar(receta, instanteLocal(a, m, d, 12, zona), zona)} zona={zona} />
+    </Plegable>
+  );
+}
+
+/**
+ * Mover unos meses el calendario de una receta que sigue el año (hemisferio sur, un ciclo
+ * adelantado): un formulario normal, sin JavaScript. Las que no tienen salidas por fecha no lo enseñan.
+ */
+function MoverCalendario({ receta }: { receta: Receta }) {
+  if (!sigueElAnio(receta)) return null;
+  const ancla = anclaReceta(receta.id);
+  const fechas = receta.transiciones.flatMap((t) => (t.condicion === "fecha" && t.fecha ? [textoFecha(t.fecha)] : []));
+  return (
+    <Plegable data-mover-calendario={receta.nombre} forma="titulo" resumen="Mover el calendario (hemisferio sur, ciclo adelantado)">
+      <p className="ayuda">
+        Esta receta cambia de fase por fecha: el {fechas.join(" y el ")}. Si tus estaciones van al revés (hemisferio sur) o tu
+        ciclo va adelantado o atrasado, mueve todas sus fechas unos meses.{" "}
+        {receta.propia
+          ? "Los cambios de fase que ya estén programados en un cultivo no se tocan."
+          : "Es una receta predefinida: se guarda una copia tuya con el calendario movido."}
+      </p>
+      <form action={moverCalendario} className="fila">
+        <input type="hidden" name="receta" value={receta.id} />
+        <label htmlFor={`${ancla}-meses`}>Mover todas las fechas</label>
+        <select id={`${ancla}-meses`} name="meses" defaultValue="6">
+          {Array.from({ length: DESFASE_MESES.max }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n} {n === 1 ? "mes" : "meses"} más tarde{n === 6 ? " (hemisferio sur)" : ""}
+            </option>
+          ))}
+        </select>
+        <Boton type="submit" variante="secundario" tamano="pequeno">
+          Mover
+        </Boton>
+      </form>
     </Plegable>
   );
 }
@@ -354,6 +399,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <Fases receta={r} perfiles={nombres} />
         </Plegable>
         <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
+        <MoverCalendario receta={r} />
         {id !== null && valores ? (
           <Plegable className="editar-receta" abierto={editar === String(id)} data-editar-receta={id} resumen="Editar">
             <EditorReceta

@@ -136,8 +136,15 @@ export function FlujoReceta({
                 <strong>{n.nombre}</strong>
               </div>
               <span className="meta">
-                {duracion(n.dias, n.hasta)} · perfil «{n.perfil_nombre}»
-                {extrasDePerfil(n) ? ` · ${extrasDePerfil(n)}` : ""}
+                {duracion(n.dias, n.hasta)}
+                {n.fuera ? (
+                  <span data-fuera-de-la-caja> · fuera de la caja</span>
+                ) : (
+                  <>
+                    {" "}
+                    · perfil «{n.perfil_nombre}»{extrasDePerfil(n) ? ` · ${extrasDePerfil(n)}` : ""}
+                  </>
+                )}
               </span>
               {n.salidas.length > 0 ? (
                 // Receta con ramas: sus salidas en texto (con el dibujo, solo para lectores de pantalla).

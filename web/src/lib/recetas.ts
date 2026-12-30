@@ -55,6 +55,7 @@ import {
   esAutomatica,
   esFechaAnual,
   esLineal,
+  faseQueToca,
   moverCalendario,
   sigueElAnio,
   textoFecha,
@@ -79,6 +80,7 @@ export {
   moverCalendario,
   sigueElAnio,
   textoFecha,
+  textoFuera,
   etiquetaFase,
   hastaCuando,
   salidasDe,
@@ -1185,8 +1187,8 @@ export function transicionDisponible(t: TransicionReceta, vueltas: Map<number, n
 /**
  * Empieza un cultivo con una receta: lo crea, apunta el nombre de la receta y programa sus
  * cambios de fase por el camino por días o por fecha desde la primera (`cadenaPorDias`), o
- * desde `faseInicial` si se dice (una receta que sigue el año empezada a mitad de temporada:
- * `faseQueToca`). La fase que toca
+ * desde `faseInicial` si se dice; sin decirla, una receta que sigue el año empezada a mitad de
+ * temporada arranca en la fase que toca por la fecha del inicio (`faseQueToca`). La fase que toca
  * ahora se programa para ya (el planificador la aplica en su siguiente vuelta) y las
  * posteriores, para su fecha. Si el inicio del cultivo es anterior a hoy, las fases que ya
  * habrían terminado no se programan. En una receta lineal es una programación por fase. O se
@@ -1219,7 +1221,8 @@ export function crearCultivoConReceta(
   try {
     const cultivo = crearCultivo(estacionId, datos, db);
     db.prepare("UPDATE cultivos SET receta = ? WHERE id = ?").run(receta.nombre, cultivo.id);
-    const cadena = cadenaPorDias(receta, faseInicial ?? 0, cultivo.inicio, zona);
+    // Sin decirla, la que toca por la fecha: en una receta que no sigue el año, la primera.
+    const cadena = cadenaPorDias(receta, faseInicial ?? faseQueToca(receta, cultivo.inicio, zona), cultivo.inicio, zona);
     // La fase en curso: la última que ya ha empezado (la primera, si el inicio aún no ha llegado).
     let actual = 0;
     cadena.forEach((f, i) => {
@@ -1384,10 +1387,6 @@ export interface FaseCultivo {
   fuera?: boolean;
 }
 
-/** «fuera de la caja hasta el 1 de marzo», o «fuera de la caja» si no se sabe hasta cuándo. */
-export function textoFuera(fase: Pick<FaseCultivo, "hasta">): string {
-  return fase.hasta && fase.hasta !== "hasta el cierre" ? `fuera de la caja ${fase.hasta}` : "fuera de la caja";
-}
 
 /**
  * Fase en la que está un cultivo: la de su receta si ya ha empezado alguna

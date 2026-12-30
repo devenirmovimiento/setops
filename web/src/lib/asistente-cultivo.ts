@@ -16,7 +16,7 @@ import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { ESPECIES, buscarEspecie, recetaDePartida, type Especie } from "./especies";
 import { listarEstaciones } from "./estaciones";
-import { etiquetaFase, previsualizar, type VistaPrevia } from "./grafo-receta";
+import { etiquetaFase, faseQueToca, previsualizar, sigueElAnio, type VistaPrevia } from "./grafo-receta";
 import { leerCantidad, textoCantidad, type UnidadInsumo } from "./inventario-formato";
 import type { ValoresOrigen } from "./origen-formulario";
 import type { HorarioLuz } from "./horario-luz";
@@ -66,6 +66,11 @@ export interface EstadoAsistente {
   inicio: string;
   /** Id de la receta; `""` = sin receta; `null` = aún no se ha elegido (se propone una). */
   receta: string | null;
+  /**
+   * La fase de la receta en la que empieza (su posición, desde 0), tal como se eligió en el
+   * resumen; vacía, la que toca por la fecha (`faseQueToca`). Elegir otra receta la olvida.
+   */
+  fase: string;
   estacion: number | null;
   sustrato: string;
   /** Tal como se escribió (vacío: sin peso). */
@@ -123,6 +128,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     nombre: uno(p, "nombre"),
     inicio: uno(p, "inicio") || inicioPorDefecto,
     receta: p.receta === undefined ? null : uno(p, "receta"),
+    fase: /^\d{1,2}$/.test(uno(p, "fase")) ? uno(p, "fase") : "",
     estacion: /^\d{1,9}$/.test(estacion) ? Number(estacion) : null,
     sustrato: uno(p, "sustrato"),
     // El peso solo se pregunta donde sirve para algo: la eficiencia biológica de las setas.
@@ -149,14 +155,16 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
 const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
   tipo: (c) => c === "tipo",
   que: (c) => c === "especie" || c === "marca_especie" || c === "guardar_especie" || c === "nombre" || c === "inicio",
-  como: (c) => c === "receta",
+  // Al elegir receta, la fase de inicio vuelve a ser la que toca por la fecha.
+  como: (c) => c === "receta" || c === "fase",
   donde: (c) => c === "estacion",
   "con-que": (c) =>
     ["sustrato", "sustrato_g", "ejemplares", "semilla_g", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
     c.startsWith("origen_") ||
     c.startsWith("lote_") ||
     c.startsWith("gasto-"),
-  resumen: () => false,
+  // La fase en la que empieza se cambia en el resumen, donde se ve el calendario que sale.
+  resumen: (c) => c === "fase",
 };
 
 /**
@@ -183,6 +191,7 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
   if (!e.guardar_especie) pares.push(["marca_especie", "1"]);
   // La receta se escribe también vacía: «sin receta» es una elección.
   if (e.receta !== null) pares.push(["receta", e.receta]);
+  if (e.receta) pares.push(["fase", e.fase]);
   if (e.origen.tipo === "cultivo") {
     pares.push(["origen_cultivo", e.origen.cultivo === null ? "" : String(e.origen.cultivo)], ["origen_relacion", e.origen.relacion]);
   } else if (e.origen.tipo === "lote") {
@@ -356,7 +365,10 @@ export function cajasAsistente(
   equipoDeCaja: (estacionId: number) => EquipoCaja | null = () => null,
 ): CajaAsistente[] {
   const perfiles = listarPerfiles(db);
-  const primera = receta && receta.fases.length > 0 ? consignasDePerfil(receta.fases[0].perfil, perfiles) : null;
+  // La fase en la que empezaría hoy: la primera o, si la receta sigue el año, la que toca por la
+  // fecha. Una que se pasa fuera de la caja no trae consignas que comparar.
+  const inicial = receta && receta.fases.length > 0 ? receta.fases[faseQueToca(receta, ahora_s, zona)] : null;
+  const primera = inicial && !inicial.fuera ? consignasDePerfil(inicial.perfil, perfiles) : null;
   return listarEstaciones(db).map((e) => {
     const enCurso: CultivoConTotales[] = cultivosEnCurso(e.id, db);
     const cultivos = enCurso.map((c) => {
@@ -538,6 +550,8 @@ export interface FaseResumen {
   agua: FranjaAgua | null;
   /** Lo que espera para salir, si no sale sola por días. */
   espera: string | null;
+  /** La fase se pasa fuera de la caja: su perfil no se aplica. */
+  fuera: boolean;
 }
 
 export interface TareaResumen {
@@ -560,6 +574,11 @@ export interface ResumenAsistente {
   consignas: { perfil: string; luz: HorarioLuz | null; riego_umbral_pct: number | null; cuando: number; ahora: boolean }[];
   /** Fases de la receta que ya habrían terminado (inicio en el pasado): no se programan. */
   saltadas: number;
+  /**
+   * En una receta que sigue el año: la fase en la que empieza (`primera`, su posición), la que
+   * toca por la fecha del inicio (`propuesta`) y las que se pueden elegir. `null` en las demás.
+   */
+  arranque: { primera: number; propuesta: number; fases: string[] } | null;
 }
 
 /**
@@ -574,11 +593,14 @@ export function resumenAsistente(
   ahora_s: number,
   zona: string,
   perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "luces" | "riego_umbral_pct" | "agua">>)[],
+  faseInicial: number | null = null,
 ): ResumenAsistente {
   if (!receta || receta.fases.length === 0) {
-    return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0 };
+    return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0, arranque: null };
   }
-  const previa: VistaPrevia = previsualizar(receta, inicio_s, zona);
+  const propuesta = faseQueToca(receta, inicio_s, zona);
+  const primera = faseInicial !== null && faseInicial >= 0 && faseInicial < receta.fases.length ? faseInicial : propuesta;
+  const previa: VistaPrevia = previsualizar(receta, inicio_s, zona, 12, primera);
   const nombrePerfil = (id: string) => perfiles.find((p) => p.id === id)?.nombre ?? "perfil que ya no existe";
   const fases = previa.pasos.map((p) => ({
     nombre: etiquetaFase(p.fase, p.vuelta),
@@ -591,6 +613,7 @@ export function resumenAsistente(
     riego_umbral_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.riego_umbral_pct ?? null,
     agua: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.agua ?? null,
     espera: p.espera && p.espera.tipo !== "cierre" ? p.espera.texto : null,
+    fuera: p.fuera,
   }));
   // Como crearCultivoConReceta: la fase en curso es la última que ya ha empezado.
   let actual = 0;
@@ -601,9 +624,22 @@ export function resumenAsistente(
   const plantillas: PlantillaTarea[] = receta.fases[paso.nodo].tareas ?? [];
   const tareas = plantillas.map((t) => ({ titulo: t.titulo, vence: sumarDias(paso.empieza, t.dia, zona), repetir_dias: t.repetir_dias }));
   const consignas = manda
-    ? fases.slice(actual).map((f, i) => ({ perfil: f.perfil, luz: f.luz, riego_umbral_pct: f.riego_umbral_pct, cuando: i === 0 ? ahora_s : f.empieza, ahora: i === 0 }))
+    ? fases
+        .slice(actual)
+        .map((f, i) => ({ perfil: f.perfil, luz: f.luz, riego_umbral_pct: f.riego_umbral_pct, cuando: i === 0 ? ahora_s : f.empieza, ahora: i === 0, fuera: f.fuera }))
+        // Una fase que se pasa fuera de la caja no le aplica nada.
+        .filter((c) => !c.fuera)
+        .map((c) => ({ perfil: c.perfil, luz: c.luz, riego_umbral_pct: c.riego_umbral_pct, cuando: c.cuando, ahora: c.ahora }))
     : [];
-  return { fases, cortada: previa.cortada, tareas, manda, consignas, saltadas: actual };
+  return {
+    fases,
+    cortada: previa.cortada,
+    tareas,
+    manda,
+    consignas,
+    saltadas: actual,
+    arranque: sigueElAnio(receta) ? { primera, propuesta, fases: receta.fases.map((f) => f.nombre) } : null,
+  };
 }
 
 /** «Incubación 14 días → Fructificación», para la lista de recetas del paso «Cómo». */

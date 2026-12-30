@@ -78,8 +78,10 @@ export interface NodoFlujo {
   nombre: string;
   /** Días que dura; `null` si no tiene duración (ver `hasta`). */
   dias: number | null;
-  /** Sin duración, hasta cuándo: «hasta el cierre», «hasta la cosecha»… */
+  /** Sin duración, hasta cuándo: «hasta el cierre», «hasta la cosecha», «hasta el 1 de marzo»… */
   hasta: string;
+  /** La fase se pasa fuera de la caja: su perfil no se aplica. */
+  fuera?: boolean;
   perfil: string;
   perfil_nombre: string;
   /** El horario de luz de su perfil, si lleva. */
@@ -103,6 +105,7 @@ export function nodosDeReceta(receta: Receta, perfiles: PerfilesDeFlujo): NodoFl
     nombre: f.nombre,
     dias: f.dias,
     hasta: hastaCuando(receta, indice),
+    ...(f.fuera ? { fuera: true } : {}),
     perfil: f.perfil,
     perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "perfil que ya no existe",
     luz: perfiles.get(f.perfil)?.luz ?? null,

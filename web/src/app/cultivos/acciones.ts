@@ -183,6 +183,9 @@ function altaDesdeFormulario(datos: FormData, conEspecie: boolean): Cultivo {
   if (!Number.isInteger(estacionId)) throw new CultivoInvalido("Elige la estación.");
   // Con receta, el alta deja además una programación por fase; las aplica el planificador.
   const receta = texto(datos, "receta").trim();
+  // La fase en la que empieza, si se eligió en el asistente; sin ella, la que toca por la fecha.
+  const faseEscrita = texto(datos, "fase").trim();
+  const faseInicial = /^\d{1,2}$/.test(faseEscrita) ? Number(faseEscrita) : null;
   // Lo que gasta del inventario: se comprueba antes de crear nada y se descuenta después.
   const gastos = gastosDelAlta(datos);
   const forzar = texto(datos, "forzar_gasto") === "1";
@@ -191,7 +194,7 @@ function altaDesdeFormulario(datos: FormData, conEspecie: boolean): Cultivo {
     if (faltan.length > 0) throw new ExistenciasInsuficientes(faltan);
   }
   const cultivo = receta
-    ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria()).cultivo
+    ? crearCultivoConReceta(estacionId, datosCultivo(datos), receta, zonaHoraria(), undefined, undefined, faseInicial).cultivo
     : crearCultivo(estacionId, datosCultivo(datos));
   if (gastos.length > 0) {
     gastar(gastos, {
