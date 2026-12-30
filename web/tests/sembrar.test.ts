@@ -118,10 +118,10 @@ describe("npm run sembrar", () => {
     // El shiitake es el que manda en caja2; caja1 se queda sin cultivo en curso.
     expect(enCurso.manda).toBe(1);
     expect(cultivos.filter((c) => c.fin === null).map((c) => c.estacion_id).sort()).toEqual([caja2.id, caja2.id, r.estaciones[2].id, r.estaciones[3].id]);
-    expect(new Set(listarAnotaciones(cerrado.id, db).map((a) => a.tipo))).toEqual(new Set(["nota", "fase", "cosecha", "incidencia"]));
-    expect(listarAnotaciones(cerrado.id, db)).toHaveLength(6);
+    expect(new Set(listarAnotaciones(cerrado.id, db).map((a) => a.tipo))).toEqual(new Set(["nota", "fase", "cosecha", "incidencia", "medida"]));
+    expect(listarAnotaciones(cerrado.id, db)).toHaveLength(11);
     expect(r.anotaciones).toBe(contar(db, "SELECT COUNT(*) AS n FROM anotaciones WHERE borrada_en IS NULL"));
-    expect(r.anotaciones).toBe(35);
+    expect(r.anotaciones).toBe(52);
 
     const tipos = (db.prepare("SELECT tipo FROM eventos ORDER BY ts, id").all() as { tipo: string }[]).map((e) => e.tipo);
     expect(tipos).toEqual(
@@ -321,7 +321,7 @@ describe("npm run sembrar", () => {
     expect(pleurotus).toMatchObject({ cultivos: 4, cerrados: 3 });
     const tiposActividad = new Set(listarActividad({}, { limite: 500 }, db).entradas.map((e) => e.tipo));
     expect(contarActividad({}, db).n).toBeGreaterThan(40);
-    expect(tiposActividad).toEqual(new Set(["cultivo_inicio", "cultivo_cierre", "anotacion", "fase", "cosecha", "incidencia", "tarea_creada", "tarea_hecha", "regla", "consignas", "desconexion", "reconexion", "evento", "alerta", "alerta_resuelta"]));
+    expect(tiposActividad).toEqual(new Set(["cultivo_inicio", "cultivo_cierre", "anotacion", "fase", "cosecha", "incidencia", "medida", "tarea_creada", "tarea_hecha", "regla", "consignas", "desconexion", "reconexion", "evento", "alerta", "alerta_resuelta"]));
     const calendario = eventosCalendario(AHORA - 30 * 86_400, AHORA + 30 * 86_400, { zona: ZONA, ahora_s: AHORA, db });
     expect(new Set(calendario.map((e) => e.tipo))).toEqual(new Set(["fase", "tarea", "cosecha", "mantenimiento", "cultivo"]));
     const vida = lineaDeVida({ ...segunda, estacion_nombre: "caja2" }, AHORA, ZONA, db);

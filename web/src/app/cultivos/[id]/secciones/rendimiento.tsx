@@ -1,11 +1,14 @@
 // «Rendimiento y clima» de un cultivo: su línea de vida, la actividad del micelio (solo en
-// setas), lo cosechado por oleada (o por corte: src/lib/tipo-cultivo.ts) y el clima por fases. Cada una se calcula solo si se pinta.
+// setas), lo cosechado por oleada (o por corte: src/lib/tipo-cultivo.ts), lo medido en la planta o el bloque y el clima por fases. Cada una se calcula solo si se pinta.
 
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { textoTotales } from "@/lib/cosecha";
 import { listarAnotaciones } from "@/lib/cultivos";
-import { climaCultivoEnCache } from "@/lib/estadisticas";
+import { MAXIMO_COMPARAR, enlaceComparar } from "@/lib/comparar";
+import { climaCultivoEnCache, fasesCultivo } from "@/lib/estadisticas";
+import { mismaEspecieConMedidas, seriesDeCultivo } from "@/lib/medidas-cultivo-datos";
+import { enlaceAnotar } from "@/lib/secciones-cultivo";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { marcasExplorador } from "@/lib/explorador-datos";
 import { lineaDeVida } from "@/lib/linea-de-vida";
@@ -15,6 +18,7 @@ import { laTanda, ultimaTanda, vocabulario } from "@/lib/tipo-cultivo";
 import { TablaClima } from "../../../componentes/clima-cultivo";
 import { Ayuda, Seccion } from "../../../componentes/compartidos";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
+import { GraficaMedida } from "../../../componentes/grafica-medida";
 import { ExplicacionMicelio, SeccionMicelio } from "../../../componentes/micelio";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
@@ -133,6 +137,48 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
   );
 }
 
+/** Lo medido en la planta o el bloque: una gráfica por medida, sobre las fases, con su ritmo. */
+export function SeccionMedidas({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, ahora_s, zona } = ctx;
+  const series = seriesDeCultivo(cultivo.id);
+  const fechas = series.flatMap((s) => s.lineas.flatMap((l) => l.puntos.map((p) => p.ts)));
+  // De su inicio a su cierre o a ahora; una medida apuntada con una fecha de fuera, también cabe.
+  const visible = {
+    desde_s: Math.min(cultivo.inicio, ...fechas),
+    hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600, ...fechas),
+  };
+  const fases = fasesCultivo(cultivo, listarAnotaciones(cultivo.id), ahora_s);
+  const parecidos = mismaEspecieConMedidas(cultivo, series.map((s) => s.clave), MAXIMO_COMPARAR - 1);
+  return (
+    <Seccion
+      id="medidas"
+      titulo="Medidas"
+      ayuda={
+        <Ayuda larga vista={ctx.vista}>
+          Lo que has medido en la planta o el bloque, con una gráfica por medida: una línea por ejemplar, sobre las fases
+          del cultivo. El ritmo es lo que ha cambiado desde la medida anterior, repartido por día o por semana. Para
+          corregir o borrar una medida, búscala en el diario.
+        </Ayuda>
+      }
+    >
+      <div className="graficas">
+        {series.map((s) => (
+          <GraficaMedida key={s.clave} id={`medida-${s.clave.replace(/[^a-z0-9]+/g, "-")}`} serie={s} fases={fases} visible={visible} zona={zona} cursor="medidas" />
+        ))}
+      </div>
+      <p className="meta enlaces-tarjeta" data-enlaces-medidas>
+        <Link href={enlaceAnotar(cultivo.id, "medida")}>Apuntar una medida</Link>
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id, medidas: true })}>Verlas junto al clima</Link>
+        {parecidos.length > 0 ? (
+          <Link href={enlaceComparar([cultivo.id, ...parecidos])} data-comparar-medidas>
+            {`Compararlas con ${parecidos.length === 1 ? "otro cultivo" : `otros ${parecidos.length} cultivos`} de ${cultivo.especie}`}
+          </Link>
+        ) : null}
+      </p>
+    </Seccion>
+  );
+}
+
 /** El clima por fases: consultas agregadas sobre sus lecturas, solo en su subpágina. */
 export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo } = ctx;
@@ -171,9 +217,10 @@ export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
   );
 }
 
-export const PINTORES_RENDIMIENTO: PintoresCultivo<"vida" | "micelio" | "rendimiento" | "clima"> = {
+export const PINTORES_RENDIMIENTO: PintoresCultivo<"vida" | "micelio" | "rendimiento" | "medidas" | "clima"> = {
   vida: (ctx) => <SeccionVida ctx={ctx} />,
   micelio: (ctx) => <SeccionMicelioCultivo ctx={ctx} />,
   rendimiento: (ctx) => <SeccionRendimiento ctx={ctx} />,
+  medidas: (ctx) => <SeccionMedidas ctx={ctx} />,
   clima: (ctx) => <SeccionClima ctx={ctx} />,
 };

@@ -2,6 +2,7 @@
 // (src/lib/reglas.ts), y de una regla a los valores iniciales del formulario. Sin base de
 // datos: lo prueban los tests sin servidor.
 
+import { nombreMedida } from "./medidas-cultivo";
 import type { DatosRegla } from "./reglas";
 import { ESPERA_POR_DEFECTO_MIN, MEDIDAS, type Accion, type Condicion, type TipoCondicion } from "./reglas-formato";
 
@@ -28,6 +29,11 @@ export interface ValoresFormularioRegla {
   fase: string;
   dias: string;
   desde: string;
+  /** Medida del cultivo: qué es, cómo se compara, con cuánto y en qué unidad. */
+  mc_medida: string;
+  mc_comparacion: string;
+  mc_valor: string;
+  mc_unidad: string;
   acc_tarea: boolean;
   tarea_titulo: string;
   tarea_tipo: string;
@@ -56,6 +62,10 @@ export const VALORES_VACIOS: ValoresFormularioRegla = {
   fase: "",
   dias: "3",
   desde: "fase",
+  mc_medida: "Peso",
+  mc_comparacion: "menor",
+  mc_valor: "",
+  mc_unidad: "g",
   acc_tarea: false,
   tarea_titulo: "",
   tarea_tipo: "cultivo",
@@ -103,6 +113,8 @@ export function valoresDeRegla(r: {
     Object.assign(v, { suceso: c.suceso, fase: c.fase });
   } else if (c.tipo === "dias_en_fase") {
     Object.assign(v, { fase: c.fase, dias: String(c.dias) });
+  } else if (c.tipo === "medida_cultivo") {
+    Object.assign(v, { mc_medida: nombreMedida(c.medida), mc_comparacion: c.comparacion, mc_valor: numeroATexto(c.valor), mc_unidad: c.unidad ?? "" });
   } else {
     Object.assign(v, { desde: c.desde, fase: c.fase, dias: String(c.dias) });
   }
@@ -156,6 +168,15 @@ export function datosDeFormulario(datos: FormData): DatosRegla {
       break;
     case "fecha":
       condicion = { tipo, desde: texto(datos, "desde"), fase: texto(datos, "fase"), dias: texto(datos, "dias") };
+      break;
+    case "medida_cultivo":
+      condicion = {
+        tipo,
+        medida: texto(datos, "mc_medida"),
+        comparacion: texto(datos, "mc_comparacion"),
+        valor: texto(datos, "mc_valor"),
+        unidad: texto(datos, "mc_unidad"),
+      };
       break;
     default:
       condicion = { tipo };

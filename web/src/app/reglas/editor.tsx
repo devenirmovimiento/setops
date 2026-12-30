@@ -12,6 +12,7 @@ import { useState } from "react";
 import {
   ACTUADORES_REGLA,
   COMPARACIONES,
+  COMPARACIONES_MEDIDA_CULTIVO,
   DESDE_FECHA,
   HUECOS_TEXTO,
   LIMITES_REGLA,
@@ -24,6 +25,7 @@ import {
   comparaConConsigna,
 } from "@/lib/reglas-formato";
 import type { ValoresFormularioRegla } from "@/lib/reglas-formulario";
+import { CLAVES_MEDIDA, LONGITUD_MEDIDA, nombreMedida } from "@/lib/medidas-cultivo";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { MensajeResultado } from "../componentes/compartidos";
 import { guardar, probar, type EstadoRegla } from "./acciones";
@@ -42,6 +44,7 @@ export function EditorRegla({
   inicial,
   cajas,
   cultivos,
+  medidasPropias = [],
   zona,
 }: {
   /** Sin él, es una regla nueva. */
@@ -49,6 +52,8 @@ export function EditorRegla({
   inicial: ValoresFormularioRegla;
   cajas: { id: number; nombre: string }[];
   cultivos: { id: number; nombre: string }[];
+  /** Las medidas del cultivo con nombre propio que ya hay, para proponerlas. */
+  medidasPropias?: string[];
   zona: string;
 }) {
   const [estado, accionGuardar, guardando] = useAccionFormulario<EstadoRegla>(guardar);
@@ -169,6 +174,29 @@ export function EditorRegla({
                   {opciones(DESDE_FECHA)}
                 </select>
               </Campo>
+            ) : null}
+            {tipo === "medida_cultivo" ? (
+              <>
+                <Campo etiqueta="Qué se mide" ayuda="Lo que apuntas en el diario como «Medida». Se mira cada vez que apuntas una.">
+                  <input id="regla-mc-medida" name="mc_medida" required list="regla-mc-medidas" maxLength={LONGITUD_MEDIDA.nombre} defaultValue={inicial.mc_medida} autoComplete="off" />
+                </Campo>
+                <datalist id="regla-mc-medidas">
+                  {[...CLAVES_MEDIDA.map(nombreMedida), ...medidasPropias].map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
+                <Campo etiqueta="Está">
+                  <select id="regla-mc-comparacion" name="mc_comparacion" defaultValue={inicial.mc_comparacion}>
+                    {opciones(COMPARACIONES_MEDIDA_CULTIVO)}
+                  </select>
+                </Campo>
+                <Campo etiqueta="Valor">
+                  <input id="regla-mc-valor" name="mc_valor" inputMode="decimal" required defaultValue={inicial.mc_valor} autoComplete="off" />
+                </Campo>
+                <Campo etiqueta="Unidad" ayuda="g, kg, cm… Vacía en el número de hojas.">
+                  <input id="regla-mc-unidad" name="mc_unidad" maxLength={LONGITUD_MEDIDA.unidad} defaultValue={inicial.mc_unidad} autoComplete="off" autoCapitalize="none" />
+                </Campo>
+              </>
             ) : null}
             {pideFase ? (
               <Campo

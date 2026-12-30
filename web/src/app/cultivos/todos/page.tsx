@@ -11,14 +11,16 @@ import {
   leerIdsComparar,
   type CultivoComparado,
 } from "@/lib/comparar";
-import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, diasTranscurridos, listarCultivos } from "@/lib/cultivos";
 import { gruposDeOrigen } from "@/lib/genealogia";
+import { medidasComparadas } from "@/lib/medidas-cultivo";
+import { seriesDeCultivo } from "@/lib/medidas-cultivo-datos";
 import { fasesDeCultivos } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
-import { BarrasOleadasComparar, GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
+import { BarrasOleadasComparar, GraficaComparar, GraficaCompararMedida, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { cargarVista } from "@/lib/vista-activa";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -203,12 +205,36 @@ function Comparacion({
               <GraficaComparar cultivos={comparados} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />
             ) : null}
           </div>
+          <MedidasComparadas comparados={comparados} />
           <p>
             <Link href={RUTA_COMPARAR}>Dejar de comparar</Link>
           </p>
         </>
       ) : null}
     </Seccion>
+  );
+}
+
+/** Lo que se ha medido en al menos dos de los cultivos (altura, peso…), por día de cultivo. */
+function MedidasComparadas({ comparados }: { comparados: CultivoComparado[] }) {
+  const zona = zonaHoraria();
+  const medidas = medidasComparadas(
+    comparados.map(({ cultivo: c }) => ({ series: seriesDeCultivo(c.id), dia: (ts) => diasTranscurridos(c.inicio, Math.max(c.inicio, ts), zona) })),
+  );
+  if (medidas.length === 0) return null;
+  return (
+    <>
+      <h3 id="comparar-medidas">Medidas por día de cultivo</h3>
+      <p className="ayuda-seccion" data-ayuda-seccion>
+        Lo que has medido en la planta o el bloque de al menos dos de estos cultivos. Con varios ejemplares, la media
+        de los medidos ese día.
+      </p>
+      <div className="graficas">
+        {medidas.map((m) => (
+          <GraficaCompararMedida key={m.clave} cultivos={comparados} medida={m} />
+        ))}
+      </div>
+    </>
   );
 }
 

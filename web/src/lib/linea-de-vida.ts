@@ -27,6 +27,7 @@ import {
 import { VARIABLES_CLIMA, estadisticasCultivo, type VariableClima } from "./estadisticas";
 import { enlaceAGraficas } from "./explorador";
 import { fotosDeCultivo } from "./fotos";
+import type { CamposMedida } from "./medidas-cultivo";
 import { partirTextoFase } from "./nombre-fase";
 import { listarProgramaciones, type Programacion } from "./programaciones";
 import { etiquetaFase, lineaDeTiempo } from "./recetas";
@@ -202,7 +203,7 @@ export interface EntradaLineaDeVida {
   cultivo: Pick<Cultivo, "id" | "nombre" | "inicio" | "fin" | "manda" | "estacion_id"> & { estacion_nombre?: string; tipo?: TipoCultivo };
   programaciones: Programacion[];
   /** Del diario, en cualquier orden y sin las de la papelera. */
-  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada">[];
+  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida>[];
   estancias: (Pick<EstanciaConNombre, "estacion_id" | "estacion_nombre" | "desde" | "hasta"> & { id?: number })[];
   /**
    * Si mandaba en cada estancia y desde cuándo (`mandosDe`). Sin ellos, solo se sabe de la
@@ -408,7 +409,7 @@ export function cajasDeVida(
   });
 }
 
-function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada">, fotos: number, tanda: Termino): string {
+function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada" | keyof CamposMedida>, fotos: number, tanda: Termino): string {
   const conFotos = fotos > 0 ? ` con ${plural(fotos, "foto", "fotos")}` : "";
   const texto = corto(a.texto);
   if (a.tipo === "cosecha") {
@@ -416,6 +417,7 @@ function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad
     const oleada = nombreTanda(tanda, a.oleada).toLowerCase();
     return `Cosecha, ${oleada}${medida ? `: ${medida}` : ", sin pesar"}${conFotos}${texto ? ` (${texto})` : ""}`;
   }
+  if (a.tipo === "medida") return `${textoMedida(a)}${conFotos}${texto ? ` (${texto})` : ""}`;
   return `${a.tipo === "incidencia" ? "Incidencia" : "Nota"}${conFotos}${texto ? `: ${texto}` : ""}`;
 }
 
@@ -493,7 +495,8 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
   const techoHitos = fin_s + MARGEN_HITOS_DIAS * DIA_S;
   const techoFuturo = fin_s + MARGEN_FUTURO_DIAS * DIA_S;
 
-  const candidatos = entrada.anotaciones.filter((a) => a.tipo !== "fase");
+  // Las medidas tienen su propia gráfica: aquí solo salen las que llevan foto, como una nota.
+  const candidatos = entrada.anotaciones.filter((a) => a.tipo !== "fase" && (a.tipo !== "medida" || (entrada.fotos?.get(a.id)?.length ?? 0) > 0));
   const hitos: HitoVida[] = candidatos
     .filter((a) => a.ts >= suelo && a.ts <= techoHitos)
     .sort((a, b) => a.ts - b.ts || a.id - b.id)
@@ -504,7 +507,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
       return {
         id: a.id,
         ts: a.ts,
-        tipo: a.tipo as TipoHito,
+        tipo: a.tipo === "medida" ? "nota" : (a.tipo as TipoHito),
         texto: a.texto,
         peso_g: a.peso_g,
         cantidad: a.cantidad,

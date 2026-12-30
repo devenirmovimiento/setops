@@ -5,6 +5,8 @@
 //
 // Sin dependencias de la base ni de React: lo usan el servidor, los formularios y los tests.
 
+import { textoMedidaCultivo, type CamposMedida } from "./medidas-cultivo";
+
 /** En qué se cuenta una cosecha, además de en gramos. */
 export type UnidadCosecha = "unidades" | "manojos" | "bandejas";
 
@@ -47,8 +49,13 @@ export function textoCantidadCosecha(cantidad: number, unidad: UnidadCosecha): s
   return `${cantidad.toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${cantidad === 1 ? nombre.singular : nombre.plural}`;
 }
 
-/** Lo que fue una cosecha, «350 g», «12 unidades» o «350 g, 3 manojos»; `null` si no se midió. */
-export function textoMedida(m: MedidaCosecha, peso: (g: number) => string = gramos): string | null {
+/**
+ * Lo que fue una cosecha, «350 g», «12 unidades» o «350 g, 3 manojos»; de una medida del cultivo
+ * (src/lib/medidas-cultivo.ts), «Altura: 12,5 cm». `null` si no se midió.
+ */
+export function textoMedida(m: MedidaCosecha & CamposMedida, peso: (g: number) => string = gramos): string | null {
+  const delCultivo = textoMedidaCultivo(m);
+  if (delCultivo) return delCultivo;
   const partes = [
     m.peso_g === null ? null : peso(Number(m.peso_g)),
     m.cantidad === null || m.unidad === null ? null : textoCantidadCosecha(Number(m.cantidad), m.unidad),

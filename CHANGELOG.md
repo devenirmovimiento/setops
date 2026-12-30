@@ -24,6 +24,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   recupera del historial de la caja; la base no se estropea. Las copias programadas y la descarga ya no paran la web
   mientras se hacen. «Sistema» dice lo que tarda en guardar el disco y avisa si va muy lento. Se mide con
   `npm run medir:escrituras`.
+- (web) **Medir la planta o la seta, no solo el aire.** El diario tiene un tipo nuevo, «Medida»: altura, número de
+  hojas, diámetro, peso de la maceta o del bloque, u otra con el nombre que quieras, y de qué ejemplar. En el móvil, con
+  el «+», basta el número: lo demás viene puesto de la última vez. En «Rendimiento y clima» cada medida tiene su gráfica
+  sobre las fases del cultivo, con lo que cambia al día o a la semana; se puede ver junto al clima en Gráficas y comparar
+  entre cultivos por día de cultivo. Una regla puede crear una tarea cuando el peso baja de un valor, para saber si toca
+  regar o hidratar; ninguna regla enciende nada. Las medidas borradas van a la papelera, salen en `anotaciones.csv` y se
+  leen en `GET /api/v1/cultivos/<id>/medidas`. La base se actualiza sola al arrancar.
 
 ## Web 0.40.0 — 2026-12-30
 

@@ -1732,6 +1732,50 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE estaciones ADD COLUMN camara_luz_fallo TEXT;
     `,
   },
+  {
+    id: 70,
+    nombre: "medidas del cultivo en el diario",
+    // Rehace anotaciones, a la que apuntan fotos y anotacion_etiquetas.
+    sinClavesForaneas: true,
+    sql: `
+      -- SQLite no cambia un CHECK: se rehace anotaciones, con los mismos ids, para admitir el tipo
+      -- 'medida' (altura, hojas, diámetro, peso u otra: src/lib/medidas-cultivo.ts) y sus columnas:
+      -- qué se mide, cuánto, en qué unidad (NULL si no lleva) y de qué ejemplar (NULL si no se dice).
+      CREATE TABLE anotaciones_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        ts INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('nota', 'fase', 'cosecha', 'incidencia', 'medida')),
+        texto TEXT NOT NULL DEFAULT '',
+        peso_g REAL CHECK (peso_g IS NULL OR peso_g > 0),
+        oleada INTEGER CHECK (oleada IS NULL OR oleada >= 1),
+        borrada_en INTEGER,
+        cantidad REAL CHECK (cantidad IS NULL OR cantidad > 0),
+        unidad TEXT CHECK (unidad IS NULL OR unidad IN ('unidades', 'manojos', 'bandejas')),
+        medida TEXT,
+        valor REAL CHECK (valor IS NULL OR valor >= 0),
+        unidad_medida TEXT,
+        ejemplar TEXT,
+        CHECK ((unidad IS NULL) = (cantidad IS NULL)),
+        CHECK ((tipo = 'medida') = (medida IS NOT NULL)),
+        CHECK ((tipo = 'medida') = (valor IS NOT NULL)),
+        CHECK (tipo = 'medida' OR (unidad_medida IS NULL AND ejemplar IS NULL))
+      );
+      INSERT INTO anotaciones_nueva (id, cultivo_id, ts, tipo, texto, peso_g, oleada, borrada_en, cantidad, unidad)
+        SELECT id, cultivo_id, ts, tipo, texto, peso_g, oleada, borrada_en, cantidad, unidad FROM anotaciones;
+      -- El contador de ids sigue donde iba: el de una anotación purgada no se vuelve a dar.
+      DELETE FROM sqlite_sequence WHERE name = 'anotaciones_nueva';
+      INSERT INTO sqlite_sequence (name, seq) SELECT 'anotaciones_nueva', seq FROM sqlite_sequence WHERE name = 'anotaciones';
+      DROP TABLE anotaciones;
+      ALTER TABLE anotaciones_nueva RENAME TO anotaciones;
+      -- Los índices se van con la tabla: los mismos que tenía, y el de las medidas.
+      CREATE INDEX anotaciones_cultivo_ts ON anotaciones (cultivo_id, ts DESC, id DESC);
+      CREATE INDEX anotaciones_borradas ON anotaciones (borrada_en) WHERE borrada_en IS NOT NULL;
+      CREATE INDEX anotaciones_ts ON anotaciones (ts);
+      CREATE INDEX anotaciones_cosecha ON anotaciones (cultivo_id, borrada_en) WHERE tipo = 'cosecha';
+      CREATE INDEX anotaciones_medida ON anotaciones (cultivo_id, ts) WHERE tipo = 'medida';
+    `,
+  },
 ];
 
 /**

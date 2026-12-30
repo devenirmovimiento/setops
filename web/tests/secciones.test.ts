@@ -153,12 +153,13 @@ describe("pintado de las subsecciones", () => {
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
     // Con cámara salen también la suya y el timelapse del cultivo.
     guardarCamara(estacion.id, { url: "http://127.0.0.1:9/foto", periodo_min: null, desde_min: 720, hasta_min: null }, db);
-    // Un cultivo en curso con una cosecha y un cambio de fase pendiente: así salen todas
+    // Un cultivo en curso con una cosecha, una medida y un cambio de fase pendiente: así salen todas
     // las secciones que pueden salir (rendimiento, programadas, traslado).
     const ahora = Math.floor(Date.now() / 1000);
     const cultivo = crearCultivo(estacion.id, { nombre: "Gírgola de prueba", inicio: ahora - 86_400 }, db);
     cultivoId = cultivo.id;
     anotar(cultivo.id, { tipo: "cosecha", peso_g: 120, texto: "Primera oleada", ts: ahora - 3600 }, db);
+    anotar(cultivo.id, { tipo: "medida", medida: "peso", valor: 900, ts: ahora - 3600 }, db);
     programar(cultivo.id, { perfil: "predefinido:girgola", cuando: ahora + 86_400 }, ahora, db);
   });
   afterEach(async () => {

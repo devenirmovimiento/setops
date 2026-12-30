@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { enMinuscula } from "@/lib/api-estacion/tipos";
 import { estacionConMagnitud } from "@/lib/co2-historico";
 import { esClaveMagnitud } from "@/lib/magnitudes";
-import { listarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, listarAnotaciones, listarCultivos } from "@/lib/cultivos";
+import { fasesCultivo } from "@/lib/estadisticas";
+import { seriesDeCultivo, tieneMedidas } from "@/lib/medidas-cultivo-datos";
 import {
   COOKIE_CAJAS_GRAFICAS,
   ESTILOS_SERIE,
@@ -48,6 +50,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
+import { GraficaMedida } from "../componentes/grafica-medida";
 import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones, SinSensor } from "./patrones";
@@ -173,6 +176,11 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
         )
       : datos.marcas.filter((m) => m.estacion_id === estacionId);
   const marcasJuntas = marcasDe();
+  // Lo medido en el propio cultivo, debajo del clima y con su mismo eje.
+  const medidas =
+    estado.medidas && datos.cultivo && !enRejilla
+      ? { series: seriesDeCultivo(datos.cultivo.id), fases: fasesCultivo(datos.cultivo, listarAnotaciones(datos.cultivo.id), ahoraSegundos()) }
+      : null;
 
   return (
     <>
@@ -286,7 +294,24 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                     />
                   )),
             )}
+            {medidas?.series.map((s) => (
+              <GraficaMedida
+                key={s.clave}
+                id={`medida-${s.clave.replace(/[^a-z0-9]+/g, "-")}`}
+                serie={s}
+                fases={medidas.fases}
+                visible={visible}
+                zona={zona}
+                cursor="explorador"
+                hrefZoom={hrefSinZoom}
+              />
+            ))}
           </div>}
+          {medidas && medidas.series.length === 0 ? (
+            <p className="meta" data-sin-medidas>
+              En este cultivo no hay ninguna medida apuntada.
+            </p>
+          ) : null}
 
           {estado.marcas && !enRejilla ? (
             <div className="marcas-explorador" id="marcas">
@@ -634,6 +659,12 @@ function Cabecera({
                 <label>
                   <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
                 </label>
+                {cultivos.length > 0 ? (
+                  <label data-solo-lineas>
+                    <input type="checkbox" name="medidas" value="si" defaultChecked={estado.medidas} /> Las medidas del cultivo
+                    elegido (altura, peso…), debajo del clima
+                  </label>
+                ) : null}
                 <label data-solo-lineas>
                   <input type="checkbox" name="detalle" value="si" defaultChecked={estado.detalle} /> Minuto a minuto: todas
                   las lecturas que caben, solo con líneas (sin la banda del mínimo al máximo)
@@ -866,6 +897,14 @@ function AjustesRapidos({
             <Link href={ir({ cultivo: null, rango: estado.rango === "cultivo" ? null : estado.rango })} scroll={false}>
               Ver las cajas
             </Link>
+            {estado.tipo === "lineas" && (estado.medidas || tieneMedidas(estado.cultivo)) ? (
+              <>
+                {" · "}
+                <Link href={ir({ medidas: !estado.medidas })} scroll={false} data-alternar-medidas>
+                  {estado.medidas ? "Quitar sus medidas" : "Añadir sus medidas (altura, peso…)"}
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         {reparto.magnitudes.length > 0 ? fila("Magnitudes", selectorDeSeries("Magnitudes", reparto.magnitudes)) : null}

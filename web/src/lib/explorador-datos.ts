@@ -143,7 +143,8 @@ function corto(texto: string, maximo = 160): string {
 
 /**
  * Las marcas de las cajas en sus tramos: las anotaciones del diario de los cultivos que
- * estaban en cada caja en ese momento (las de la papelera no cuentan), los traslados que
+ * estaban en cada caja en ese momento (las de la papelera no cuentan, y las medidas tampoco: van
+ * en su propia gráfica), los traslados que
  * salen de ella o llegan a ella y las alertas que saltaron. Con `cultivoId`, solo lo de ese
  * cultivo (las alertas, las de la caja mientras estuvo en ella). Sin acotar ni ordenar.
  */
@@ -172,7 +173,7 @@ export function marcasExplorador(
   const anotaciones = db.prepare(
     `SELECT a.cultivo_id, a.ts, a.tipo, a.texto, a.peso_g, a.cantidad, a.unidad, c.nombre AS cultivo
        FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
-      WHERE a.borrada_en IS NULL AND a.ts BETWEEN ? AND ? AND (? IS NULL OR c.id = ?)
+      WHERE a.borrada_en IS NULL AND a.tipo <> 'medida' AND a.ts BETWEEN ? AND ? AND (? IS NULL OR c.id = ?)
         AND EXISTS (SELECT 1 FROM estancias s
                      WHERE s.cultivo_id = c.id AND s.estacion_id = ?
                        AND a.ts >= s.desde AND (s.hasta IS NULL OR a.ts < s.hasta OR (a.ts = s.hasta AND c.fin = s.hasta)))

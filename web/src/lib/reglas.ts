@@ -36,6 +36,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { textoMedida, type MedidaCosecha } from "./cosecha";
+import { claveTexto, convertir, textoMedidaCultivo } from "./medidas-cultivo";
+import { medidasDeCultivo } from "./medidas-cultivo-datos";
 import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
@@ -554,7 +556,11 @@ interface Ocurrencia {
   /** Lo identifica, para no dispararlo dos veces. */
   marca: string;
   valor: string;
+  /** Dónde se cuenta el tiempo mínimo entre disparos, si no es en el sujeto entero. */
+  claveEstado?: string;
 }
+
+const claveDe = (o: Ocurrencia) => o.claveEstado ?? o.sujeto.clave;
 
 interface Cursor {
   eventos: number;
@@ -619,6 +625,39 @@ function sucesos(
         // Con cursor, la hora es la del momento en que se ve (la anotación puede ir fechada atrás).
         salida.push({ ts: f.ts, sujeto: s, marca: `an:${f.id}`, valor });
       }
+    }
+  }
+  return salida.sort((a, b) => a.ts - b.ts);
+}
+
+/**
+ * Medidas del cultivo que cumplen la condición, con el mismo filtro que `sucesos`. Con cursor
+ * solo cuenta la más reciente de cada ejemplar: apuntar hoy el peso del lunes no manda regar si
+ * ya hay otro posterior. Cada ejemplar lleva su propio tiempo mínimo entre disparos.
+ */
+function medidasQueCumplen(
+  c: Extract<Condicion, { tipo: "medida_cultivo" }>,
+  sujetos: Sujeto[],
+  filtro: { cursor: Cursor } | { desde: number; hasta: number },
+  db: DatabaseSync,
+): Ocurrencia[] {
+  const salida: Ocurrencia[] = [];
+  if ("cursor" in filtro) {
+    const nueva = db.prepare("SELECT 1 FROM anotaciones WHERE id > ? AND tipo = 'medida' AND borrada_en IS NULL LIMIT 1").get(filtro.cursor.anotaciones);
+    if (!nueva) return salida;
+  }
+  for (const s of sujetos) {
+    if (s.cultivo_id === null) continue;
+    const suyas = medidasDeCultivo(s.cultivo_id, db).filter(
+      (m) => claveTexto(m.medida) === claveTexto(c.medida) && convertir(m.valor, m.unidad_medida, c.unidad) !== null,
+    );
+    const ultima = new Map(suyas.map((m) => [claveTexto(m.ejemplar ?? ""), m.id]));
+    for (const m of suyas) {
+      const ejemplar = claveTexto(m.ejemplar ?? "");
+      if ("cursor" in filtro ? m.id <= filtro.cursor.anotaciones || ultima.get(ejemplar) !== m.id : m.ts < filtro.desde || m.ts > filtro.hasta) continue;
+      const v = convertir(m.valor, m.unidad_medida, c.unidad)!;
+      if (c.comparacion === "menor" ? v >= c.valor : v <= c.valor) continue;
+      salida.push({ ts: m.ts, sujeto: s, marca: `an:${m.id}`, valor: textoMedidaCultivo(m) ?? "", claveEstado: ejemplar ? `${s.clave}#${ejemplar}` : s.clave });
     }
   }
   return salida.sort((a, b) => a.ts - b.ts);
@@ -709,11 +748,13 @@ export function ensayarRegla(
       }
     }
   } else {
-    const ocurrencias = c.tipo === "suceso" ? sucesos(c, sujetos, { desde, hasta: ahora_s }, db) : fechas(c, sujetos, desde, ahora_s, db);
+    const periodo = { desde, hasta: ahora_s };
+    const ocurrencias =
+      c.tipo === "suceso" ? sucesos(c, sujetos, periodo, db) : c.tipo === "medida_cultivo" ? medidasQueCumplen(c, sujetos, periodo, db) : fechas(c, sujetos, desde, ahora_s, db);
     const estados = new Map<string, EstadoSujeto>();
     for (const o of ocurrencias) {
-      const e = estados.get(o.sujeto.clave) ?? estadoNuevo();
-      estados.set(o.sujeto.clave, e);
+      const e = estados.get(claveDe(o)) ?? estadoNuevo();
+      estados.set(claveDe(o), e);
       if (!fueraDeEspera(e, o.ts, espera_s)) continue;
       e.ultimo_disparo = o.ts;
       disparos.push({ ts: o.ts, sujeto: nombreSujeto(o.sujeto), valor: o.valor });
@@ -845,12 +886,13 @@ export class MotorReglas {
       return avisos;
     }
 
-    if (condicion.tipo === "suceso") {
+    if (condicion.tipo === "suceso" || condicion.tipo === "medida_cultivo") {
       const global = estados.get("*") ?? estadoNuevo();
       const cursor = leerCursor(global.marca);
       const max = (tabla: "eventos" | "anotaciones") => (db.prepare(`SELECT COALESCE(MAX(id), 0) AS m FROM ${tabla}`).get() as { m: number }).m;
       const nuevo: Cursor = { eventos: max("eventos"), anotaciones: max("anotaciones") };
-      const ocurrencias = sucesos(condicion, sujetos, { cursor }, db).filter((o) => {
+      const vistas = condicion.tipo === "suceso" ? sucesos(condicion, sujetos, { cursor }, db) : medidasQueCumplen(condicion, sujetos, { cursor }, db);
+      const ocurrencias = vistas.filter((o) => {
         const id = Number(o.marca.split(":")[1]);
         return o.marca.startsWith("ev:") ? id <= nuevo.eventos : id <= nuevo.anotaciones;
       });
@@ -861,12 +903,12 @@ export class MotorReglas {
         persistir("*", global);
       }
       for (const o of ocurrencias) {
-        const e = estados.get(o.sujeto.clave) ?? estadoNuevo();
-        estados.set(o.sujeto.clave, e);
+        const e = estados.get(claveDe(o)) ?? estadoNuevo();
+        estados.set(claveDe(o), e);
         if (!fueraDeEspera(e, ahora_s, espera_s)) continue;
         e.ultimo_disparo = ahora_s;
         e.marca = o.marca;
-        persistir(o.sujeto.clave, e);
+        persistir(claveDe(o), e);
         disparar(o.sujeto, o.valor);
       }
       return avisos;

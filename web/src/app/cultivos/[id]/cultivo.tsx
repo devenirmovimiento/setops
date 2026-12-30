@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { cultivoConTotales } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import { medidasPropias, tieneMedidas, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
 import {
   PAGINAS_CULTIVO,
@@ -86,6 +87,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     // La actividad del micelio solo existe en los cultivos de setas (src/lib/tipo-cultivo.ts).
     micelio: aplicaModulo(cultivo.tipo, "micelio"),
     traslado: enCurso,
+    medidas: tieneMedidas(cultivo.id),
     // Con cámara en su caja, o con fotos que le hizo.
     timelapse: (enCurso && buscarEstacion(cultivo.estacion_id)?.tiene_camara === true) || resumenDeCultivo(cultivo.id).fotos > 0 || timelapsesDeCultivo(cultivo.id).length > 0,
   };
@@ -187,8 +189,10 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             cultivoId={cultivo.id}
             ultimaOleada={cosecha.ultima_oleada}
             tipoCultivo={cultivo.tipo}
-            tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
+            tipoInicial={anotarPedido === "cosecha" || anotarPedido === "medida" ? anotarPedido : "nota"}
             etiquetasUsadas={usadas}
+            ultimasMedidas={ultimasMedidas(cultivo.id)}
+            medidasPropias={medidasPropias()}
           />
         </PanelDerecho>
       ) : null}

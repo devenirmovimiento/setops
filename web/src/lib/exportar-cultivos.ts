@@ -57,6 +57,11 @@ export const CABECERA_ANOTACIONES_CSV = [
   "oleada",
   "cantidad",
   "unidad",
+  // Solo en las de tipo «medida» (src/lib/medidas-cultivo.ts).
+  "medida",
+  "valor",
+  "unidad_medida",
+  "ejemplar",
 ].join(",");
 
 export const CABECERA_RENDIMIENTO_CSV = [
@@ -143,6 +148,10 @@ interface FilaAnotacion {
   oleada: number | null;
   cantidad: number | null;
   unidad: string | null;
+  medida: string | null;
+  valor: number | null;
+  unidad_medida: string | null;
+  ejemplar: string | null;
 }
 
 /** Diario de todos los cultivos (de una estación o de todas), cultivo a cultivo y por fecha. */
@@ -151,7 +160,8 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
   const donde = `WHERE a.borrada_en IS NULL${estacionId === undefined ? "" : " AND c.estacion_id = ?"}`;
   const filas = db
     .prepare(
-      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada, a.cantidad, a.unidad
+      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada, a.cantidad, a.unidad,
+              a.medida, a.valor, a.unidad_medida, a.ejemplar
          FROM anotaciones a
          JOIN cultivos c ON c.id = a.cultivo_id
          JOIN estaciones e ON e.id = c.estacion_id
@@ -160,7 +170,7 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
     )
     .all(...(estacionId === undefined ? [] : [estacionId])) as unknown as FilaAnotacion[];
   const lineas = filas.map((f) =>
-    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada, f.cantidad, f.unidad]),
+    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada, f.cantidad, f.unidad, f.medida, f.valor, f.unidad_medida, f.ejemplar]),
   );
   return [CABECERA_ANOTACIONES_CSV, ...lineas].join("\n") + "\n";
 }

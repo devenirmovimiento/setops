@@ -96,3 +96,8 @@
 .hecho-un-toque form {
   margin: 0;
 }
+
+/* El nombre propio de una medida (campos-medida.tsx), solo con «Otra…» elegida. */
+.campos-medida:not(:has(option[value="_otra"]:checked)) .campo-otra-medida {
+  display: none;
+}

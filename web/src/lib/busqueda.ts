@@ -26,6 +26,7 @@ import {
   type TipoResultado,
 } from "./busqueda-formato";
 import { TIPOS_ANOTACION, type TipoAnotacion } from "./cultivos";
+import { textoMedidaCultivo, type CamposMedida } from "./medidas-cultivo";
 import { db as dbCompartida } from "./db";
 import { AJUSTES_ESTACION, AJUSTES_SISTEMA } from "./busqueda-ajustes";
 import { catalogoEspecies } from "./especies-propias";
@@ -171,7 +172,7 @@ interface FilaTarea {
   estacion: string | null;
 }
 
-interface FilaAnotacion {
+interface FilaAnotacion extends CamposMedida {
   id: number;
   cultivo_id: number;
   ts: number;
@@ -417,9 +418,9 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
     const anotaciones = filasDe<FilaAnotacion>(
       db,
       {
-        columnas: "a.id, a.cultivo_id, a.ts, a.tipo, a.texto, c.nombre AS cultivo",
+        columnas: "a.id, a.cultivo_id, a.ts, a.tipo, a.texto, a.medida, a.valor, a.unidad_medida, a.ejemplar, c.nombre AS cultivo",
         desde: "anotaciones a JOIN cultivos c ON c.id = a.cultivo_id",
-        campos: "a.texto",
+        campos: "a.texto || ' ' || COALESCE(a.medida, '') || ' ' || COALESCE(a.ejemplar, '')",
         solo: "a.borrada_en IS NULL",
         orden: "a.ts DESC, a.id DESC",
       },
@@ -430,7 +431,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       "anotacion",
       anotaciones.filas.map((a) => ({
         id: `anotacion-${a.id}`,
-        titulo: extracto(a.texto, terminos),
+        titulo: [textoMedidaCultivo(a), a.texto && extracto(a.texto, terminos)].filter(Boolean).join(" · "),
         detalle: unir(TIPOS_ANOTACION[a.tipo], a.cultivo, fecha.format(new Date(a.ts * 1000))),
         href: enlaceAnotacion(a.cultivo_id, a.id),
       })),

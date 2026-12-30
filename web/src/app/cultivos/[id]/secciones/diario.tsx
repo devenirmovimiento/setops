@@ -24,6 +24,7 @@ import {
 } from "@/lib/cultivos";
 import { buscarAnotaciones, etiquetasDe, fotosDeAnotaciones } from "@/lib/diario";
 import type { Foto } from "@/lib/fotos";
+import { medidasPropias } from "@/lib/medidas-cultivo-datos";
 import {
   describirFiltro,
   hayFiltro,
@@ -128,7 +129,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
       {enElDiario === 0 ? (
         <EstadoVacio
           dibujo={ilustracionDeEspecie(cultivo.especie)}
-          para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
+          para="El diario guarda las notas, las cosechas, las incidencias, las medidas y los cambios de fase de este cultivo."
           accion={
             enCurso ? (
               <BotonEnlace href={enlaceAnotar(cultivo.id)} variante="secundario">
@@ -253,6 +254,7 @@ export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; pan
         ultimaOleada={cosecha.ultima_oleada}
         tipoCultivo={cultivo.tipo}
         etiquetasUsadas={usadas}
+        medidasPropias={a.tipo === "medida" ? medidasPropias() : []}
         anotacion={{
           id: a.id,
           tipo: a.tipo,
@@ -261,6 +263,10 @@ export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; pan
           cantidad: a.cantidad,
           unidad: a.unidad,
           oleada: a.oleada,
+          medida: a.medida,
+          valor: a.valor,
+          unidad_medida: a.unidad_medida,
+          ejemplar: a.ejemplar,
           ts: fechaHoraFormulario(a.ts, zona),
           etiquetas: etiquetasDe([a.id]).get(a.id) ?? [],
           fotos: fotosDeAnotaciones([a.id]).get(a.id)?.length ?? 0,

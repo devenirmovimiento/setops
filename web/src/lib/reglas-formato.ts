@@ -7,6 +7,7 @@
 // actuadores ni cambia consignas: el control vive en la placa y sus salvaguardas no se
 // rodean desde la web (AGENTS.md). No añadas acciones de control aquí.
 
+import { MedidaInvalida, VALOR_MAXIMO, nombreMedida, normalizarMedida, normalizarUnidad, valorConUnidad } from "./medidas-cultivo";
 import { CLAVES_MAGNITUD, definicion, type ClaveConRegla, sufijoUnidad } from "./magnitudes";
 import { TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
@@ -106,6 +107,7 @@ export const TIPOS_CONDICION = {
   suceso: "Un suceso",
   dias_en_fase: "Días en una fase",
   fecha: "Una fecha relativa",
+  medida_cultivo: "Una medida del cultivo (peso, altura…)",
 } as const;
 export type TipoCondicion = keyof typeof TIPOS_CONDICION;
 
@@ -125,7 +127,12 @@ export type Condicion =
   /** `fase`: texto que tiene que contener la fase (sin distinguir tildes ni mayúsculas); vacío = cualquiera. */
   | { tipo: "suceso"; suceso: Suceso; fase: string }
   | { tipo: "dias_en_fase"; fase: string; dias: number }
-  | { tipo: "fecha"; desde: DesdeFecha; fase: string; dias: number };
+  | { tipo: "fecha"; desde: DesdeFecha; fase: string; dias: number }
+  /** Lo que se mide a mano en la planta o el bloque (src/lib/medidas-cultivo.ts): se mira cada vez que se apunta. */
+  | { tipo: "medida_cultivo"; medida: string; comparacion: ComparacionMedidaCultivo; valor: number; unidad: string | null };
+
+export const COMPARACIONES_MEDIDA_CULTIVO = { menor: "por debajo de", mayor: "por encima de" } as const;
+export type ComparacionMedidaCultivo = keyof typeof COMPARACIONES_MEDIDA_CULTIVO;
 
 /** ¿La condición mira una caja (lecturas, eventos) o un cultivo (diario, fases, fechas)? */
 export function condicionDeCaja(c: Condicion): boolean {
@@ -134,7 +141,7 @@ export function condicionDeCaja(c: Condicion): boolean {
 
 /**
  * ¿Se cumple durante un rato y se rearma al dejar de cumplirse (medida, salida)? Las demás
- * se disparan una vez por cada cosa que pasa (un suceso, una fase, una fecha).
+ * se disparan una vez por cada cosa que pasa (un suceso, una fase, una fecha, una medida apuntada).
  */
 export function condicionDeNivel(c: Condicion): boolean {
   return c.tipo === "medida" || c.tipo === "actuador";
@@ -255,6 +262,22 @@ export function validarCondicion(c: unknown): Condicion {
         dias: entero(o.dias, LIMITES_REGLA.dias, "Los días"),
       };
     }
+    case "medida_cultivo": {
+      if (!esClave(COMPARACIONES_MEDIDA_CULTIVO, o.comparacion)) throw new ReglaInvalida("Elige si es por encima o por debajo.");
+      try {
+        const medida = normalizarMedida(typeof o.medida === "string" ? o.medida : "");
+        return {
+          tipo: "medida_cultivo",
+          medida,
+          comparacion: o.comparacion,
+          valor: numero(o.valor, 0, VALOR_MAXIMO, "El valor de la medida"),
+          unidad: normalizarUnidad(medida, typeof o.unidad === "string" ? o.unidad : null),
+        };
+      } catch (e) {
+        if (e instanceof MedidaInvalida) throw new ReglaInvalida(e.message);
+        throw e;
+      }
+    }
     default:
       throw new ReglaInvalida("Elige qué tiene que pasar.");
   }
@@ -324,6 +347,8 @@ export function describirCondicion(c: Condicion): string {
       return c.desde === "cultivo"
         ? `${dias(c.dias)} después del inicio del cultivo`
         : `${dias(c.dias)} después de entrar en ${fase(c.fase)}`;
+    case "medida_cultivo":
+      return `Se apunta en el cultivo ${nombreMedida(c.medida)} ${COMPARACIONES_MEDIDA_CULTIVO[c.comparacion]} ${valorConUnidad(c.valor, c.unidad)}`;
   }
 }
 
@@ -399,6 +424,14 @@ export const PLANTILLAS_REGLA: readonly PlantillaRegla[] = [
     condicion: { tipo: "suceso", suceso: "cosecha", fase: "" },
     acciones: [{ tipo: "tarea", titulo: "Rehidratar {cultivo}", tipo_tarea: "cultivo", plazo_dias: 2 }],
     espera_min: ESPERA_POR_DEFECTO_MIN,
+  },
+  {
+    id: "peso-bajo",
+    titulo: "La maceta o el bloque pesa poco → tarea de regar o hidratar",
+    nombre: "Regar o hidratar por peso",
+    condicion: { tipo: "medida_cultivo", medida: "peso", comparacion: "menor", valor: 800, unidad: "g" },
+    acciones: [{ tipo: "tarea", titulo: "Regar o hidratar {cultivo} ({valor})", tipo_tarea: "cultivo", plazo_dias: 0 }],
+    espera_min: 720,
   },
 ];
 

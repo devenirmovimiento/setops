@@ -43,6 +43,7 @@ export const SECCIONES_CATALOGO = [
   { id: "minigrafica", titulo: "Minigráfica" },
   { id: "grafica", titulo: "Gráfica" },
   { id: "grafica-explorador", titulo: "Gráfica de varias cajas" },
+  { id: "grafica-medida", titulo: "Gráfica de una medida del cultivo" },
   { id: "mapa-calor", titulo: "Mapa de calor por día y hora" },
   { id: "distribucion", titulo: "Distribución (histograma)" },
   { id: "oleadas-comparar", titulo: "Oleadas de varios cultivos" },

@@ -1,6 +1,6 @@
 // API de lectura de la web para integraciones (docs/api-web.md): `GET /api/v1/estaciones`,
 // `GET /api/v1/estaciones/<id>`, `GET /api/v1/estaciones/<id>/historico`, `GET /api/v1/tareas`,
-// `GET /api/v1/cultivos`, `GET /api/v1/alertas` y `GET /api/v1/resumen` (las métricas de
+// `GET /api/v1/cultivos`, `GET /api/v1/cultivos/<id>/medidas`, `GET /api/v1/alertas` y `GET /api/v1/resumen` (las métricas de
 // Prometheus, en metricas.ts). Solo lee: el
 // estado en vivo sale de la memoria del recolector (src/lib/recolector.ts) y lo demás de
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
@@ -11,12 +11,14 @@ import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
 import { CODIGO_SIN_EFECTO, co2Bloqueado, riegoBloqueado, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
-import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
+import { buscarCultivo, cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
 import { listarZonas, type Zona } from "./zonas";
 import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
 import { CLAVES_INTEGRACION, definicion, medidasDe, type CampoControl, type CampoResumen, type ClaveCalculada, type ClaveEnVivo } from "./magnitudes";
+import { nombreMedida } from "./medidas-cultivo";
+import { medidasDeCultivo } from "./medidas-cultivo-datos";
 import { listarProgramaciones } from "./programaciones";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { etiquetaFase, faseDelCultivo } from "./recetas";
@@ -406,6 +408,27 @@ export function listaCultivos(ahora = Date.now(), db: DatabaseSync = dbCompartid
     cultivos: listarEstaciones(db).flatMap((e) =>
       cultivosEnCurso(e.id, db).map((c) => ({ ...cultivoApi(c, ahora, db, zona), estacion: { id: e.id, nombre: e.nombre } })),
     ),
+  };
+}
+
+/** `GET /api/v1/cultivos/<id>/medidas`: lo medido en la planta o el bloque, o `null` si no existe el cultivo. */
+export function medidasCultivo(id: number, ahora = Date.now(), db: DatabaseSync = dbCompartida(), zona: string = zonaHoraria()) {
+  const c = buscarCultivo(id, db);
+  if (!c) return null;
+  return {
+    generado_en: iso(ahora),
+    zona,
+    cultivo: { id: c.id, nombre: c.nombre, especie: c.especie, inicio: iso(c.inicio * 1000), fin: iso(c.fin === null ? null : c.fin * 1000) },
+    medidas: medidasDeCultivo(id, db).map((m) => ({
+      id: m.id,
+      cuando: iso(m.ts * 1000),
+      dia: diasTranscurridos(c.inicio, m.ts, zona),
+      medida: m.medida,
+      nombre: nombreMedida(m.medida),
+      valor: m.valor,
+      unidad: m.unidad_medida,
+      ejemplar: m.ejemplar,
+    })),
   };
 }
 

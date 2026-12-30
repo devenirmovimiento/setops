@@ -296,7 +296,8 @@ En Docker, descomenta `SETOPS_CLAVE` en `docker-compose.yml` (mejor desde un arc
 **API de lectura para integraciones.** `GET /api/v1/estaciones`, `/api/v1/estaciones/<id>`
 y `/api/v1/estaciones/<id>/historico` dan en JSON la lista de estaciones, el estado en vivo
 de cada una y su histórico, para Home Assistant o un script; `/api/v1/cultivos` (los
-cultivos en curso con su fase y el próximo cambio), `/api/v1/alertas` (las activas),
+cultivos en curso con su fase y el próximo cambio), `/api/v1/cultivos/<id>/medidas` (lo
+medido en la planta o el bloque), `/api/v1/alertas` (las activas),
 `/api/v1/tareas` (las pendientes con su urgencia) y `/api/v1/resumen` (cajas conectadas,
 alertas, tareas que tocan y próximo cambio de fase, para un panel); y `GET /api/v1/metricas` da lo
 que hay en vivo en el formato de texto de Prometheus. Salen de la memoria del
@@ -1564,6 +1565,7 @@ tapaba campos, textos y botones:
 | Anotar | un cultivo | Nota o incidencia en el diario (`anotarEnDiario`) |
 | Foto | un cultivo | Abre la cámara directamente (`capture="environment"` en `CampoFotos`) y guarda la foto en una nota del diario (`anotarEnDiario`), reducida en el navegador como siempre |
 | Cosecha | un cultivo | Peso (teclado decimal), en lo que no son setas también cantidad y unidad, y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
+| Medida | un cultivo | Lo que mide la planta o el bloque (`anotarEnDiario`): el número, con la última medida, su unidad y su ejemplar ya puestos; lo demás, plegado en «Cambiar qué se mide». Si ya se miden varias cosas en él, las otras son botones (`?como=<id de la medida>`) |
 | Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
 | Lista de la compra | — | Lo que está bajo su mínimo, marcable «en el carro», con «Comprado» por insumo (`comprar`) y compartir o copiar la lista |
 | Encender la luz | una caja | 15 minutos, todas o una por su nombre, y «Volver a su horario»: las luces a mano de «Ahora» (`cambiarLucesAMano`), con su contraseña, que se pide al pulsar si la web no la recuerda. Dice cuánto le queda a la que ya está a mano y, con alguna encendida y un cultivo en la caja, ofrece «Hacer una foto». Solo se ofrece si alguna caja lleva luces; se elige entre las que llevan, y con un firmware sin `luces_a_mano` dice que hay que actualizarlo |
@@ -2422,8 +2424,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   algún gasto no tenía precio) y `coste_por_kg` (vacío sin coste o sin cosechas pesadas),
   con la misma cuenta que el resumen del cultivo (`src/lib/coste-cultivo.ts`). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
   y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
-  `cosecha` o `incidencia`), `texto`, `peso_g`, `oleada` (vacía salvo en las cosechas con
-  oleada), `cantidad` y `unidad` (`unidades`, `manojos` o `bandejas`; vacías si no se contó); `cultivo_id` lo une al otro archivo.
+  `cosecha`, `incidencia` o `medida`), `texto`, `peso_g`, `oleada` (vacía salvo en las cosechas con
+  oleada), `cantidad` y `unidad` (`unidades`, `manojos` o `bandejas`; vacías si no se contó) y, al final, `medida` (`altura`, `hojas`,
+  `diametro`, `peso` o el nombre propio), `valor`, `unidad_medida` y `ejemplar`, solo en las medidas; `cultivo_id` lo une al otro archivo.
   Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
   CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
   si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
@@ -3358,7 +3361,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`/cultivos/<id>`: su cabecera, cómo va, sus tareas, su ficha y su caja), Diario (`/diario`), Fotos
   (`/fotos`: la galería, la comparación, la portada y «Hacer una foto»), Fases
   (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
-  línea de vida, lo cosechado por oleada y el clima por fases) y Ajustes (`/ajustes`:
+  línea de vida, lo cosechado por oleada, sus medidas y el clima por fases) y Ajustes (`/ajustes`:
   caja y traslado, cerrar, editar y borrar). Todas llevan la misma cabecera con el nombre,
   «Anotar» y las mismas pestañas; cada una solo calcula lo suyo (el clima, solo en la suya). Un enlace antiguo con ancla a la primera
   (`/cultivos/<id>#diario`) se redirige en el navegador a su subpágina.
@@ -3396,7 +3399,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   al de la placa. La API de lectura da los dos (`nombre` y `nombre_red`).
 - **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
-  **diario** de notas, cambios de fase, cosechas (con su peso, lo contado o las dos cosas) e incidencias, en las
+  **diario** de notas, cambios de fase, cosechas (con su peso, lo contado o las dos cosas), incidencias y medidas, en las
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
   **Tipo de cultivo** (`src/lib/tipo-cultivo.ts`, migración 52): cada cultivo y cada receta es
   `seta`, `planta`, `brotes` (brotes y microverdes) o `propagacion` (esquejes y plantel);
@@ -3464,6 +3467,17 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   apuntada (1 si es la primera) y la siguiente para empezar otra; no se puede saltar
   números. Sin JavaScript el campo no sale y la cosecha va a la última oleada. Las cosechas
   apuntadas antes de la migración se quedan **sin oleada** y no se reasignan solas.
+  Una **medida** es lo que mide la planta o el bloque, no el aire (`src/lib/medidas-cultivo.ts`,
+  migración 70): qué se mide (altura, número de hojas, diámetro, peso de la maceta o del bloque, u
+  otra con nombre propio), cuánto, en qué unidad y, si se quiere, de qué ejemplar. Las fijas solo
+  admiten sus unidades (`cm`, `mm` o `m` la altura; `cm` o `mm` el diámetro; `g` o `kg` el peso;
+  ninguna las hojas) y se guarda lo escrito; al dibujar, lo que se convierte entre sí va a la unidad
+  de la última. Es una anotación más: se corrige, se filtra, lleva fotos y va a la papelera.
+  En «Rendimiento y clima», la sección **Medidas** (solo si hay alguna) dibuja una gráfica por
+  medida (`GraficaMedida`), una línea por ejemplar sobre las fases del cultivo, y dice el ritmo desde
+  la anterior y desde la primera, por día si es de 1 o más y si no por semana. Entre dos medidas a
+  menos de 18 h no hay ritmo: sería casi todo error de medir. De ahí se va al explorador con ellas
+  puestas y a compararlas con otros cultivos de la misma especie.
   Una anotación puede llevar hasta **cuatro fotos** (campo «Fotos» del formulario; JPEG, PNG
   o WebP). El navegador reduce cada una con un `<canvas>` a 1600 px de lado mayor y JPEG de
   calidad 0,8 antes de enviarla (`src/app/componentes/campo-fotos.tsx`), ya derecha según
@@ -3662,6 +3676,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
     raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
     cultivo y una tabla desplegable con la media de cada día.
+  - **Medidas por día de cultivo** (`medidasComparadas`): una gráfica igual por cada cosa medida en
+    al menos dos de ellos (altura, peso…), en una sola unidad y con la media de los ejemplares
+    medidos ese día. Entre dos medidas la línea sigue: no se mide cada día.
   - Debajo de la tabla, **barras por oleada** (`BarrasOleadasComparar`): agrupadas por
     oleada, una barra por cultivo con su color y, en el borde, el trazo de su línea; con
     leyenda y resumen en texto, la tabla desplegable y el dibujo estrecho del móvil. No sale
@@ -4172,8 +4189,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
   `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `tipo`
   (`cajas`, `calor`, `distribucion` o `actividad`; sin él, líneas, o `cajas` si lleva más de seis) y `color` (`consigna`, en el mapa de calor), `z`
-  (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no`,
-  `consigna=no` y `detalle=si` (minuto a minuto). Con un rango rápido la dirección dice «las últimas 24 h», no un día
+  (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no`, `medidas=si`
+  (con un cultivo, sus medidas bajo las del clima, en el mismo tiempo), `consigna=no` y `detalle=si` (minuto a minuto). Con un rango rápido la dirección dice «las últimas 24 h», no un día
   concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
   en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
   que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la
@@ -4823,7 +4840,11 @@ formulario (cuándo, dónde y qué hace), sin lenguaje de programación.
   deja de responder, se reinicia o se queda sin agua, que salen del registro de eventos; el
   cultivo entra en una fase, o se anota una cosecha o una incidencia, que salen del diario);
   un cultivo que lleva N días en una fase; o N días después del inicio del cultivo o de entrar
-  en una fase. La fase se busca por parte de su nombre, sin tildes ni mayúsculas.
+  en una fase. La fase se busca por parte de su nombre, sin tildes ni mayúsculas. O una **medida del
+  cultivo** (peso, altura…) por debajo o por encima de un valor: el peso de la maceta o del bloque
+  dice si toca regar o hidratar. Se mira al apuntarla, en su unidad o en otra que se convierta, y
+  solo cuenta si es la más reciente de su ejemplar; cada ejemplar lleva su propio tiempo mínimo.
+  Corregir una medida ya apuntada no vuelve a evaluarla.
 - **Dónde**: una caja, un cultivo o todos. Una condición de caja con un cultivo de ámbito
   mira la caja en la que está; una de cultivo con una caja, sus cultivos en curso.
 - **Qué hace** (una o varias): crear una tarea (con un texto, un tipo y un plazo en días),
@@ -4859,7 +4880,9 @@ formulario (cuándo, dónde y qué hace), sin lenguaje de programación.
   guardarla). Borrar una regla se lleva su registro y pide confirmación; lo que ya creó se
   queda.
 - Plantillas de partida en `/reglas`: «CO₂ alto media hora → aviso», «tercer día de
-  incubación → tarea de revisar» y «cosecha anotada → tarea de rehidratar a los 2 días».
+  incubación → tarea de revisar», «tercer día de germinación → tarea de revisar»,
+  «cosecha anotada → tarea de rehidratar a los 2 días» y «la maceta o el bloque pesa poco →
+  tarea de regar o hidratar».
 
 ### Informe semanal
 
@@ -5873,6 +5896,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
+| `src/lib/medidas-cultivo.ts`, `src/lib/medidas-cultivo-datos.ts`, `src/app/componentes/campos-medida.tsx`, `src/app/componentes/grafica-medida.tsx` | Medidas de la planta o el bloque: unidades, series por ejemplar, ritmo y comparación por día de cultivo; sus consultas, sus campos y su gráfica |
 | `src/lib/cosecha.ts` | Cuánto fue una cosecha: gramos y lo contado (unidades, manojos o bandejas), sus sumas por unidad y sus textos |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |

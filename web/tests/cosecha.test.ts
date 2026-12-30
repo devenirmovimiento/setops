@@ -155,7 +155,7 @@ describe("cosechas contadas", () => {
       expect.arrayContaining(["id", "nombre", "tipo", "especie", "receta", "inicio", "dia", "cosechado_g", "manda", "fase", "siguiente_fase", "estacion"]),
     );
     expect(csvCultivos("UTC", undefined, db).trim()).toMatch(/,planta,6,0,0,2,$/);
-    expect(csvAnotaciones("UTC", undefined, db).trim()).toMatch(/,cosecha,,50,1,2,bandejas$/);
+    expect(csvAnotaciones("UTC", undefined, db).trim()).toMatch(/,cosecha,,50,1,2,bandejas,,,,$/);
   });
 });
 
@@ -232,7 +232,7 @@ describe("migración 57 sobre una base sembrada", () => {
       paso.mockRestore();
     }
     // Lo que solo existe desde la 57 o después (la siembra lo usa en las cajas de plantas) no cabe en la vieja.
-    db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL");
+    db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL; DELETE FROM anotaciones WHERE tipo = 'medida'");
     const vieja = new DatabaseSync(":memory:");
     aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 57));
     vieja.exec("PRAGMA foreign_keys = OFF");

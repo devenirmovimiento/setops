@@ -105,7 +105,7 @@ export function EtiquetasAnotacion({ etiquetas, enlace }: { etiquetas: string[];
   );
 }
 
-const TONO_ANOTACION: Record<TipoAnotacion, TonoChip> = { nota: "neutro", fase: "info", cosecha: "exito", incidencia: "peligro" };
+const TONO_ANOTACION: Record<TipoAnotacion, TonoChip> = { nota: "neutro", fase: "info", cosecha: "exito", incidencia: "peligro", medida: "info" };
 
 /** El tipo de una anotación del diario, como la gravedad de un evento: un `Chip` con su tono. */
 export function InsigniaAnotacion({ tipo }: { tipo: TipoAnotacion }) {

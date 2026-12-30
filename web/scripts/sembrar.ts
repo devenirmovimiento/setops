@@ -704,8 +704,16 @@ const PLANTAS_DEMOSTRACION: Record<"caja3" | "caja4", CultivoDePlantas> = {
       { dia: 0, hora: 10, tipo: "nota", texto: "Sembradas seis semillas en cuatro macetas, tapadas con film.", etiquetas: ["siembra"] },
       { dia: 6, hora: 19, tipo: "nota", texto: "Han nacido todas: fuera el film." },
       { dia: 20, hora: 19, tipo: "nota", texto: "Segundo par de hojas. Se deja una planta por maceta.", etiquetas: ["aclareo"], foto: 1 },
+      { dia: 21, hora: 19, tipo: "medida", medida: "altura", valor: 6, ejemplar: "Maceta 1" },
+      { dia: 21, hora: 19, tipo: "medida", medida: "altura", valor: 5, ejemplar: "Maceta 2" },
+      { dia: 28, hora: 19, tipo: "medida", medida: "altura", valor: 9.5, ejemplar: "Maceta 1" },
+      { dia: 28, hora: 19, tipo: "medida", medida: "altura", valor: 7.5, ejemplar: "Maceta 2" },
       { dia: 33, hora: 20, tipo: "incidencia", texto: "Mosquitas negras en la tierra de dos macetas: trampa amarilla y menos riego." },
+      { dia: 36, hora: 19, tipo: "medida", medida: "altura", valor: 15, ejemplar: "Maceta 1" },
+      { dia: 36, hora: 19, tipo: "medida", medida: "altura", valor: 12, ejemplar: "Maceta 2" },
       { dia: 41, hora: 19, tipo: "nota", texto: "Despuntadas por encima del tercer nudo.", etiquetas: ["poda"], foto: 2 },
+      { dia: 48, hora: 19, tipo: "medida", medida: "altura", valor: 22.5, ejemplar: "Maceta 1" },
+      { dia: 48, hora: 19, tipo: "medida", medida: "altura", valor: 18, ejemplar: "Maceta 2" },
       { dia: 50, hora: 19, tipo: "cosecha", texto: "Primer corte: las puntas de las cuatro.", peso_g: 85, cantidad: 3, unidad: "manojos", foto: 4 },
     ],
   },
@@ -1149,6 +1157,8 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       { tipo: "incidencia" as const, ts: enCaja1(0.6), texto: "Algo de moho verde en un bloque: retirado." },
       { tipo: "cosecha" as const, ts: enCaja1(0.75), texto: "Segunda oleada", peso_g: 540, oleada: 2 },
       { tipo: "cosecha" as const, ts: enCaja1(0.95), texto: "Tercera oleada", peso_g: 210, oleada: 3 },
+      // Lo que pesa el bloque, que baja con cada oleada: se compara con el de su mismo lote, abajo.
+      ...[5000, 4650, 3500, 2700, 2300].map((valor, i) => ({ tipo: "medida" as const, ts: enCaja1(0.05 + i * 0.22), medida: "peso", valor, unidad_medida: "g" })),
     ];
     for (const a of diarioCerrado) anotar(cerrado.id, a, db);
     cerrarCultivo(cerrado.id, inicio + mitad * DIA_S, db, {
@@ -1177,6 +1187,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       { tipo: "nota" as const, ts: antesDelShiitake(0.02), texto: "Bloques del segundo lote colocados." },
       { tipo: "cosecha" as const, ts: antesDelShiitake(0.25), texto: "Primera oleada", peso_g: 700, oleada: 1 },
       { tipo: "cosecha" as const, ts: antesDelShiitake(0.4), texto: "Segunda oleada", peso_g: 380, oleada: 2 },
+      ...[4000, 3700, 2750, 2200].map((valor, i) => ({ tipo: "medida" as const, ts: antesDelShiitake(0.03 + i * 0.13), medida: "peso", valor, unidad_medida: "g" })),
     ]) {
       anotar(deLote.id, a, db);
     }

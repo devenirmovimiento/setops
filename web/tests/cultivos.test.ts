@@ -355,6 +355,7 @@ describe("secciones y subsecciones de un cultivo", () => {
       "vida",
       "micelio",
       "rendimiento",
+      "medidas",
       "clima",
       "traslado",
       "cerrar",
@@ -378,7 +379,7 @@ describe("secciones y subsecciones de un cultivo", () => {
       diario: ["diario"],
       fotos: ["galeria", "timelapse"],
       fases: ["programadas"],
-      rendimiento: ["vida", "micelio", "rendimiento", "clima"],
+      rendimiento: ["vida", "micelio", "rendimiento", "medidas", "clima"],
       ajustes: ["traslado", "cerrar", "editar", "borrar"],
     });
     expect(PAGINAS_CULTIVO.map((p) => [p.id, nivelDePaginaCultivo(p.id)])).toEqual([
