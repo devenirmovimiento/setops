@@ -38,6 +38,7 @@ Luego da de alta las estaciones en **Estaciones** (las encuentra solas en la red
 | Acceso de los usuarios que no son administradores | `ninguno` | Qué pueden hacer los demás usuarios de Home Assistant: `ninguno`, `ver` o `todo` (abajo) |
 | Contraseña propia de setops | vacía | Para entrar sin Home Assistant (abajo). Dentro de Home Assistant no se pide: ya vale su sesión |
 | Carpeta de las copias automáticas | vacía | Una carpeta dentro de `/share` (`/share/setops/copias`) en la que setops deja una copia de su base cada día y guarda las 14 últimas |
+| Dirección del latido | vacía | Una dirección a la que setops hace una petición cada 2 minutos mientras funciona, para que avise otro programa si se para (abajo, «Si es setops lo que se para») |
 | Entidades por MQTT | encendido | Con el add-on Mosquitto, las cajas y los cultivos salen como dispositivos y entidades de Home Assistant (abajo). Apagado, sin MQTT |
 | Puerto para entrar sin Home Assistant | `0` (cerrado) | Abre la web también en `http://<ip-de-home-assistant>:<puerto>`, sin la sesión de Home Assistant (abajo). Pon entonces una contraseña propia |
 | Otras variables de setops | ninguna | Una por línea, `SETOPS_NOMBRE=valor`, para lo que no tiene opción: los avisos por ntfy, Telegram o webhook (`SETOPS_NTFY_URL`, `SETOPS_TELEGRAM_TOKEN`…), la hora de las copias, el informe semanal… Están en el [README de la web](https://github.com/devenirmovimiento/setops/blob/main/web/README.md) |
@@ -96,7 +97,7 @@ configurada, setops publica sus entidades solo (MQTT discovery), sin nada que co
 de rocío, sustrato y depósito si los lleva, cada salida, la conexión, el cultivo, su fase, el
 día y el próximo cambio de fase) y uno **SetOps** con lo general (cajas conectadas, cultivos en
 curso, tareas, alertas y el próximo cambio de fase). Se ponen al día cada 10 s, y quedan como
-no disponibles con la app parada. Al quitar una caja en setops, su dispositivo desaparece.
+no disponibles con la app parada, o si setops deja de vigilar las cajas. Al quitar una caja en setops, su dispositivo desaparece.
 
 La app pide el broker a Home Assistant al arrancar: no hay que poner usuario ni contraseña.
 Para usar otro broker, ponlo en **Otras variables** (`SETOPS_MQTT_URL=mqtt://192.168.1.10:1883`,
@@ -116,6 +117,22 @@ ese paquete sigue valiendo. Si lo tenías, pásate así:
    reiniciarla.)
 
 Usa una cosa o la otra, no las dos, y una sola instalación de setops con MQTT por broker.
+
+## Si es setops lo que se para
+
+Las alertas las manda setops: si se para él, no avisa nadie. Dos formas de enterarse, que se pueden
+usar a la vez:
+
+- **Desde Home Assistant**: **Sistema › Integraciones** genera la automatización
+  `setops_parado.yaml`, que avisa cuando las entidades de setops llevan 10 minutos sin estar
+  disponibles. No sirve si se para el equipo entero, porque Home Assistant va en él.
+- **Desde otro equipo**: pon en **Dirección del latido** la de un monitor *push* de Uptime Kuma
+  (con un intervalo de 300 segundos) o la de healthchecks (periodo de 5 minutos). setops la visita cada
+  2 minutos mientras funciona, sin mandar datos, y el monitor avisa si deja de hacerlo. Trátala
+  como una contraseña. **Sistema**, en las alertas, dice cómo va.
+
+Además, si tienes un canal de aviso, al volver tras más de 10 minutos parado setops lo cuenta: «setops ha
+estado parado de 14:28 a 15:26».
 
 ## Pasar una instalación de Docker a la app
 

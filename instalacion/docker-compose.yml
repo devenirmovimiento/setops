@@ -27,6 +27,8 @@ services:
       SETOPS_API_TOKEN: ${SETOPS_API_TOKEN:-}
       SETOPS_RETENCION_DIAS: ${SETOPS_RETENCION_DIAS:-}
       SETOPS_BUSCAR_VERSIONES: ${SETOPS_BUSCAR_VERSIONES:-si}
+      # Latido saliente, para que otro programa avise si es setops lo que se para (opcional).
+      SETOPS_LATIDO_URL: ${SETOPS_LATIDO_URL:-}
       # Las cajas como entidades de Home Assistant, con un broker MQTT de la red (opcional).
       SETOPS_MQTT_URL: ${SETOPS_MQTT_URL:-}
       SETOPS_MQTT_USUARIO: ${SETOPS_MQTT_USUARIO:-}

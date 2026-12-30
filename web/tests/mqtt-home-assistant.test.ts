@@ -8,12 +8,14 @@ import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { Aedes } from "aedes";
+import { connect, type MqttClient } from "mqtt";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { eliminarEstacion, guardarEstacion } from "@/lib/estaciones";
 import { entityIdDe, gruposDeEntidades, paqueteHomeAssistant, slugHomeAssistant, type EquipoEstacion } from "@/lib/home-assistant";
 import {
+  CADUCIDAD_ESTADO_S,
   TEMA_DISPONIBLE,
   configDeEntidad,
   huellaEstado,
@@ -23,7 +25,7 @@ import {
   temaConfig,
   temaEstado,
 } from "@/lib/mqtt-home-assistant";
-import { PublicadorMqtt, configMqtt, urlSinCredenciales } from "@/lib/mqtt-publicador";
+import { PublicadorMqtt, REFRESCO_ESTADO_MS, SIN_VUELTAS_MS, configMqtt, urlSinCredenciales } from "@/lib/mqtt-publicador";
 import type { EstadoVivo } from "@/lib/recolector";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
 
@@ -98,6 +100,11 @@ describe("mensajes de descubrimiento", () => {
       },
     ]);
     expect(new Set(mensajes.map((m) => m.tema)).size).toBe(mensajes.length);
+  });
+
+  it("todas caducan sin mensajes de estado, con margen sobre el refresco", () => {
+    for (const m of mensajes) expect(leer(m.carga).expire_after).toBe(CADUCIDAD_ESTADO_S);
+    expect(CADUCIDAD_ESTADO_S * 1000).toBeGreaterThanOrEqual(2 * REFRESCO_ESTADO_MS);
   });
 
   it("los binarios dicen True/False, como la plantilla; los generales van al dispositivo SetOps", () => {
@@ -350,6 +357,76 @@ describe("publicación de verdad (broker en memoria)", () => {
     await hasta(async () => {
       p.trasVuelta(true);
       return !(await retenido()).has(viejo.tema);
+    });
+  });
+
+  describe("disponibilidad cuando algo se para", () => {
+    let reloj = Date.now();
+    let cliente: MqttClient;
+    let otro = false;
+    const abierto = async () => {
+      alta("Estación 1", "24:6F:28:AA:BB:01");
+      const p = new PublicadorMqtt({
+        config: { url, prefijo: "homeassistant" },
+        fuente,
+        db: () => db,
+        zona: () => "Europe/Madrid",
+        ahora: () => reloj,
+        esperaRetenidosMs: 0,
+        intervaloMinimoMs: 0,
+        otroSondea: () => otro,
+        conectar: (u, o) => (cliente = connect(u, o)),
+      });
+      publicadores.push(p);
+      p.trasVuelta(true);
+      await hasta(async () => (await disponible()) === "online");
+      return p;
+    };
+    const disponible = async () => (await retenido()).get(TEMA_DISPONIBLE);
+    beforeEach(() => {
+      reloj = Date.now();
+      otro = false;
+    });
+
+    it("si el proceso muere, el broker dice offline (LWT)", async () => {
+      await abierto();
+      cliente.stream.destroy();
+      await hasta(() => !cliente.connected);
+      await hasta(async () => (await disponible()) === "offline");
+    });
+
+    it("con el recolector parado y la web viva, dice offline; al volver, online", async () => {
+      const p = await abierto();
+      reloj += SIN_VUELTAS_MS;
+      p.vigilar();
+      expect(await disponible()).toBe("online");
+      reloj += 1;
+      p.vigilar();
+      await hasta(async () => (await disponible()) === "offline");
+      expect(p.estado().conectado).toBe(true);
+      p.trasVuelta(true);
+      await hasta(async () => (await disponible()) === "online");
+    });
+
+    it("al dejar de sondear dice offline si no lo hace nadie, y nada si sondea otro proceso", async () => {
+      const p = await abierto();
+      p.trasVuelta(false);
+      await hasta(async () => (await disponible()) === "offline");
+      p.trasVuelta(true);
+      await hasta(async () => (await disponible()) === "online");
+      otro = true;
+      p.trasVuelta(false);
+      await hasta(() => broker.connectedClients === 0);
+      expect(await disponible()).toBe("online");
+    });
+
+    it("un offline tardío del proceso anterior no deja las entidades caídas", async () => {
+      const p = await abierto();
+      await hasta(() => p.estado().ultimaPublicacion !== null);
+      const viejo = connect(url);
+      await viejo.publishAsync(TEMA_DISPONIBLE, "offline", { qos: 1, retain: true });
+      await viejo.endAsync();
+      await hasta(async () => (await disponible()) === "online");
     });
   });
 

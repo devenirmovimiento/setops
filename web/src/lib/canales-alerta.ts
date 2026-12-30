@@ -1,7 +1,7 @@
 // Canales por los que salen las alertas (src/lib/alertas.ts), el informe semanal
 // (src/lib/informes.ts), el resumen de la mañana (src/lib/resumen-tareas.ts) y los avisos
 // de las reglas de la persona (src/lib/reglas.ts) y los de las copias de seguridad programadas
-// (src/lib/copias-programadas.ts). Todos son opcionales y están apagados si
+// (src/lib/copias-programadas.ts) y el de una parada de la web (src/lib/parada.ts). Todos son opcionales y están apagados si
 // falta su variable:
 //   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
 //   SETOPS_WEBHOOK_URL                            POST JSON genérico
@@ -11,7 +11,7 @@
 
 import { modoDemo } from "./demo";
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla" | "copia" | "tope";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla" | "copia" | "tope" | "parada";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -60,6 +60,8 @@ export interface Notificacion {
    * `recuperada` (la primera copia buena después, con su archivo), y la ruta de /sistema.
    */
   copia?: { estado: "fallida" | "recuperada"; error: string | null; archivo: string | null; ruta: string };
+  /** Solo en `tipo: "parada"` (src/lib/parada.ts): entre qué horas (ISO 8601) ha estado parado setops. */
+  parada?: { desde: string; hasta: string };
 }
 
 export interface ContextoEnvio {
@@ -111,7 +113,7 @@ function cabeceraNtfy(texto: string): string {
 }
 
 /** Dirección http(s) válida o `null`. */
-function leerUrl(texto: string): URL | null {
+export function leerUrl(texto: string): URL | null {
   try {
     const url = new URL(texto);
     return url.protocol === "http:" || url.protocol === "https:" ? url : null;
@@ -124,7 +126,7 @@ function leerUrl(texto: string): URL | null {
  * `fetch` no admite credenciales en la dirección (`https://usuario:clave@host/tema`):
  * se quitan de ella y se mandan en la cabecera `Authorization`.
  */
-function separarCredenciales(url: URL): { direccion: string; autorizacion: Record<string, string> } {
+export function separarCredenciales(url: URL): { direccion: string; autorizacion: Record<string, string> } {
   if (!url.username && !url.password) return { direccion: url.toString(), autorizacion: {} };
   const credenciales = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
   const limpia = new URL(url);

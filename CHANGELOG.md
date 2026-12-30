@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Que alguien avise si es setops lo que se para.** Todo opcional. Con `SETOPS_LATIDO_URL` (en la app de Home
+  Assistant, «Dirección del latido»), la web hace una petición sin datos cada 2 minutos a Uptime Kuma, healthchecks u
+  otro, solo mientras el recolector funciona y guarda las lecturas; Sistema dice cómo va. Al volver tras más de 10
+  minutos parado, sale un aviso por los canales («setops ha estado parado de 14:28 a 15:26») y queda en la actividad.
+  Por MQTT, las entidades pasan a no disponibles también si se para solo el recolector, si la base no se deja escribir o
+  si llevan 15 minutos sin datos, e Integraciones genera una automatización que avisa.
+
 ## Web 0.40.0 — 2026-12-30
 
 - (web) **Una caja con un mantenimiento vencido cuenta como aviso en todas partes.** El inicio y Estaciones la daban por

@@ -116,6 +116,8 @@ export function entornoDeOpciones(opciones, entorno = {}) {
 
   if (typeof opciones.clave === "string" && opciones.clave !== "") variables.SETOPS_CLAVE = opciones.clave;
 
+  if (typeof opciones.latido_url === "string" && opciones.latido_url.trim() !== "") variables.SETOPS_LATIDO_URL = opciones.latido_url.trim();
+
   const copias = typeof opciones.carpeta_copias === "string" ? opciones.carpeta_copias.trim() : "";
   if (copias) {
     if (/^\/(share|data)\/[^\0]+$/.test(copias) && !copias.split("/").includes("..")) variables.SETOPS_COPIAS_DIR = copias;

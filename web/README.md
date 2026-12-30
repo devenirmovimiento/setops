@@ -288,7 +288,7 @@ de respuesta, un sensor `rest` de Home Assistant y un `scrape_config` de Prometh
 `SETOPS_API_TOKEN` está definido (sin enseñarlo) y genera, con la dirección base editable,
 el paquete de Home Assistant con sensores `rest` de cada estación dada de alta (sus medidas,
 cada salida instalada, la conexión, el cultivo y su fase, y en general alertas y tareas), el
-`scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo, con «Copiar» y
+`scrape_config` de Prometheus, una tarjeta de Lovelace y una automatización de ejemplo que avisa si setops se para, con «Copiar» y
 «Descargar». Solo genera texto (`src/lib/home-assistant.ts`, que corre también en el
 navegador): no llama a Home Assistant ni a nada. El token va como `!secret setops_api`; los
 `unique_id` salen de la MAC de cada estación, así que renombrarla no crea entidades nuevas.
@@ -303,7 +303,7 @@ Mismos `unique_id` y, con `default_entity_id`, mismos `entity_id` que el paquete
 lista (`gruposDeEntidades` en `src/lib/home-assistant.ts`); su estado es el JSON de la ruta de
 `/api/v1` de cada grupo, que cada entidad lee con la misma plantilla que en el paquete. Lo
 publica el proceso que sondea, al acabar cada vuelta del recolector (configuración retenida
-solo si cambia, estado si cambia o cada 5 min, disponibilidad con LWT), y al quitar una caja
+solo si cambia, estado si cambia o cada 5 min, disponibilidad con LWT y `offline` también si se para el recolector), y al quitar una caja
 borra lo suyo, aunque se quitara con la web parada. Sin broker reintenta cada 15 s y no tumba
 nada; `/sistema/integraciones` dice si está conectado y cuántas entidades publica. Temas y
 mensajes: «Home Assistant por MQTT» en [`docs/api-web.md`](../docs/api-web.md). Código en
@@ -490,8 +490,8 @@ de arrancar; con dos procesos sobre la misma base pregunta solo uno. Lo que sabe
 y dirección de GitHub) se anota y se reintenta al día siguiente. `SETOPS_REPO=dueño/repo`
 mira otro repositorio (una copia propia).
 Lo demás que sale de la web es lo que se configura: las estaciones de la LAN, los canales de
-aviso que pongas y, con `SETOPS_MQTT_URL`, un broker MQTT de la LAN («Home Assistant por
-MQTT»).
+aviso que pongas, con `SETOPS_MQTT_URL`, un broker MQTT de la LAN («Home Assistant por
+MQTT») y, con `SETOPS_LATIDO_URL`, el latido («Si es setops lo que se para»).
 
 Con una versión de la web mayor que la instalada, arriba sale «Hay una versión nueva de
 setops (X.Y.Z)» con «Ver» y «Ahora no» (no vuelve a salir hasta la siguiente), y la sección
@@ -4689,7 +4689,7 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 | Variable | Canal | Qué se envía |
 |---|---|---|
 | `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de la mañana) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla`, `copia` o `tope`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601. Un aviso de varias cajas lleva `alerta` y `estacion` a `null` y `grupo` (`regla`, `cajas`, `alertas`, cada una con los campos de `alerta` más su `estacion`, y `ruta`, la del centro de alertas); el de `tipo: "tope"`, los dos a `null` y `tope` (`avisos`, `por_hora` y `ruta`). `alerta` y `estacion` van también a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen de la mañana (`tipo: "tareas"`) lleva `alerta` y `estacion` a `null`, `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) y, opcional, `resumen` con las cuentas de sus otras secciones (`fases`, cambios de fase próximos; `cajas_fuera`, cajas fuera de consigna; `depositos`, agotados o para dos días o menos; `oleadas`, que pueden llegar o se retrasan; y `alertas`, las activas); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla`, `copia`, `tope` o `parada`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601. Un aviso de varias cajas lleva `alerta` y `estacion` a `null` y `grupo` (`regla`, `cajas`, `alertas`, cada una con los campos de `alerta` más su `estacion`, y `ruta`, la del centro de alertas); el de `tipo: "tope"`, los dos a `null` y `tope` (`avisos`, `por_hora` y `ruta`). `alerta` y `estacion` van también a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen de la mañana (`tipo: "tareas"`) lleva `alerta` y `estacion` a `null`, `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) y, opcional, `resumen` con las cuentas de sus otras secciones (`fases`, cambios de fase próximos; `cajas_fuera`, cajas fuera de consigna; `depositos`, agotados o para dos días o menos; `oleadas`, que pueden llegar o se retrasan; y `alertas`, las activas); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`); y el de una parada de la web (`tipo: "parada"`), los dos a `null` y `parada` (`desde` y `hasta`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -4745,6 +4745,42 @@ las estaciones, el único que envía: tras reiniciar empieza en «sin envíos to
 proceso que pinta la página no es el que sondea (un despliegue rodante, o
 `SETOPS_RECOLECTOR=no`) lo dice en vez de enseñarlo. La notificación de prueba no cuenta en él. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
+
+### Si es setops lo que se para
+
+Las alertas las manda la web. Si se para ella, la Raspberry o el disco, no avisa nadie. Todo esto es
+opcional y sin configurar nada no sale ninguna petición:
+
+**Latido** (`src/lib/latido.ts`). Con `SETOPS_LATIDO_URL` (sin definir de fábrica), la web hace un `GET` a
+esa dirección cada 2 minutos, y el programa que la recibe avisa cuando deja de llegar. Vale un
+monitor *push* de [Uptime Kuma](https://github.com/louislam/uptime-kuma) en otro equipo de la LAN (con un
+intervalo de 300 s), healthchecks (periodo de 5 min, propio o en internet) u otro. Ponlo en otro
+equipo: en el mismo, se para a la vez.
+
+- **Cuándo late.** Al acabar una vuelta del recolector, solo en el proceso que sondea, y si toda caja
+  que responde tiene una lectura guardada en los últimos 3 minutos. Con el recolector parado, el disco
+  lleno o la base rota deja de salir aunque la web responda. Una caja apagada no lo para: de eso ya
+  avisa la web.
+- **No manda datos**: ni cuerpo, ni parámetros, ni nada de la instalación. Con usuario y contraseña en
+  la dirección, van en la cabecera `Authorization`.
+- **La dirección es un secreto**: no sale en el registro del servidor, en el registro de errores ni en
+  ninguna página. Si falla se reintenta cada 30 s, y «Alertas e informe» de Sistema dice el último envío
+  bueno, si falla y por qué (`src/app/sistema/estado-latido.tsx`).
+- En modo demo no se envía.
+
+**Aviso al volver** (`src/lib/parada.ts`). Tras más de 10 minutos sin sondear, sale por los canales de
+aviso «setops ha estado parado de 14:28 a 15:26 (58 min)», y queda en la actividad aunque no haya
+canales. La hora de inicio es la última renovación del cerrojo del recolector o, si se paró en orden,
+la de la parada. Se mira en cada vuelta: vale también para un equipo suspendido y para una
+Raspberry sin reloj que corrige la hora después de arrancar. Sale al minuto de volver y, si la red
+aún no está, se reintenta durante 24 h. Al restaurar una copia de la base, cuenta como parada el
+tiempo desde que se hizo la copia.
+
+**Home Assistant.** Por MQTT las entidades pasan a no disponibles, y **Integraciones** genera una
+automatización que avisa: [docs/home-assistant.md](../docs/home-assistant.md), «Si es setops lo que se para».
+
+Tests: `tests/latido.test.ts`, `tests/parada.test.ts`, `tests/mqtt-home-assistant.test.ts` y, de extremo a
+extremo, `tests/e2e/parada-y-latido.e2e.ts`.
 
 ### Reglas
 
@@ -5773,6 +5809,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
+| `src/lib/latido.ts`, `src/app/sistema/estado-latido.tsx`, `src/lib/parada.ts` | Si es setops lo que se para: el latido saliente y su estado en Sistema, y el aviso al volver tras una parada |
 | `src/lib/centro-actividad.ts`, `src/lib/grupos-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
 | `src/lib/lo-ultimo-visto.ts`, `src/app/acciones-actividad.ts` | Lo visto de «Lo último» del panel: el corte y las entradas sueltas en `ajustes_web`, su compactación y las acciones de marcar |
 | `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, las dos densidades (columnas y mosaico), el enlace para una pantalla, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
@@ -5784,7 +5821,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
 | `src/lib/resumen-tareas.ts` | Resumen de la mañana por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay algo que contar (tareas, cambios de fase, cajas fuera de consigna, depósitos, oleadas) |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
-| `src/lib/envios-pendientes.ts` | Lo que el informe semanal y el resumen diario no han entregado por un canal: se apunta en `ajustes_web`, se reintenta con espera creciente dentro de su plazo y, al acabarse, se abandona con un suceso en la actividad |
+| `src/lib/envios-pendientes.ts` | Lo que el informe semanal, el resumen diario y el aviso de parada no han entregado por un canal: se apunta en `ajustes_web`, se reintenta con espera creciente dentro de su plazo y, al acabarse, se abandona con un suceso en la actividad |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/lib/magnitudes-disponibles.ts`, `src/lib/graficas-guardadas.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), la lectura de cajas, cultivos y marcas (`explorador-datos.ts`), qué magnitudes tienen datos (`magnitudes-disponibles.ts`), y las gráficas guardadas con sus acciones (`graficas-guardadas.ts`, `acciones.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |

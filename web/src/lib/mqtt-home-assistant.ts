@@ -25,6 +25,12 @@ export const TEMA_BASE = "setops";
 export const TEMA_DISPONIBLE = `${TEMA_BASE}/disponible`;
 /** El `node_id` de los temas de configuración: separa los de setops de los demás. */
 export const NODO = "setops";
+/**
+ * Sin ningún mensaje de estado en este tiempo, Home Assistant da la entidad por no disponible
+ * (`expire_after`). El estado se repite cada 5 min aunque no cambie. Cubre lo que `setops/disponible`
+ * no puede: un broker que se cae a la vez que la web vuelve con su `online` retenido.
+ */
+export const CADUCIDAD_ESTADO_S = 15 * 60;
 export const PREFIJO_POR_DEFECTO = "homeassistant";
 
 /** Un mensaje que se publica retenido. Carga vacía: borrar lo retenido. */
@@ -81,6 +87,7 @@ export function configDeEntidad(d: DefinicionEntidad, g: GrupoEntidades, o: Opci
       ...(d.disponible ? [{ topic: estado, value_template: `{{ 'online' if (${d.disponible}) else 'offline' }}` }] : []),
     ],
     availability_mode: "all",
+    expire_after: CADUCIDAD_ESTADO_S,
   };
   if (d.dominio === "binary_sensor") Object.assign(c, { payload_on: "True", payload_off: "False" });
   if (d.unidad) c.unit_of_measurement = d.unidad;

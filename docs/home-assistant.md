@@ -222,6 +222,21 @@ distinto de `ok`), sigue sin MQTT. Con `mqtt` apagado se quitan las `SETOPS_MQTT
 Lo demás lo hace la web, igual que en Docker: [«Home Assistant por MQTT» en
 docs/api-web.md](api-web.md#home-assistant-por-mqtt).
 
+## Si es setops lo que se para
+
+Las alertas las manda la web: parada ella, el silencio parece normalidad. Lo cubren tres cosas (los
+detalles, en [web/README.md](../web/README.md), «Si es setops lo que se para»):
+
+- **Las entidades pasan a no disponibles.** Con la app parada o caída, por la última voluntad (LWT)
+  de `setops/disponible`; con la web viva y el recolector parado, a los 90 s; y, pase lo que pase con el
+  broker, a los 15 min sin mensajes (`expire_after`). «Integraciones» genera la automatización
+  `packages/setops_parado.yaml`, que avisa a los 10 min de no estar disponible
+  `sensor.setops_cajas_conectadas`; vale también con el paquete `rest`. De fábrica crea una
+  notificación en Home Assistant: para el móvil, cambia su acción por `notify.mobile_app_<móvil>`.
+- **El latido** (`latido_url`), para que avise un programa de otro equipo si se para la Raspberry
+  entera: Home Assistant se para con ella y no puede avisar.
+- **El aviso al volver**, por los canales, con las horas de la parada.
+
 ## Red
 
 `host_network: true` porque el descubrimiento por mDNS no cruza la red interna de Home
@@ -242,6 +257,7 @@ pasa a las variables de la web (`entornoDeOpciones`):
 | `acceso_usuarios` | La usa el arranque, no pasa a variable (arriba, «Usuarios que no son administradores») |
 | `clave` | `SETOPS_CLAVE` |
 | `carpeta_copias` | `SETOPS_COPIAS_DIR`, solo dentro de `/share` o `/data` |
+| `latido_url` | `SETOPS_LATIDO_URL` (vacía: sin latido). De tipo `password`: es un secreto |
 | `mqtt` | Pedir el broker al Supervisor (`SETOPS_MQTT_*`); apagada, sin MQTT |
 | `puerto_web` | El puerto directo, que abre el propio arranque (0: cerrado) |
 | `variables` | `SETOPS_NOMBRE=valor`, salvo las que pone la app (`SETOPS_RUTA_BASE`, `SETOPS_HOME_ASSISTANT`, `SETOPS_DB`, `SETOPS_DEMO_DB`) |

@@ -2,7 +2,7 @@
 // copias de seguridad de la base, programadas (src/lib/copias-programadas.ts) o descargadas
 // desde /sistema (src/lib/copia.ts), y la salud de los canales de aviso de las alertas
 // (src/lib/alertas.ts): el primer fallo de una racha, la recuperación y el aviso abandonado,
-// y el informe semanal o el resumen diario que se dejan sin entregar (src/lib/envios-pendientes.ts). Sin esto no quedaba rastro de ellas en
+// y el informe semanal o el resumen diario que se dejan sin entregar (src/lib/envios-pendientes.ts). También las paradas de la propia web (src/lib/parada.ts). Sin esto no quedaba rastro de ellas en
 // ninguna tabla y el centro de actividad (src/lib/centro-actividad.ts) no podía enseñarlas.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -17,7 +17,8 @@ export type TipoSucesoWeb =
   | "canal_recuperado"
   | "aviso_abandonado"
   | "envio_abandonado"
-  | "restablecida";
+  | "restablecida"
+  | "parada";
 
 export interface NuevoSucesoWeb {
   tipo: TipoSucesoWeb;

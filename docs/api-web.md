@@ -641,7 +641,7 @@ rutas: no hace ninguna petición más. Todo va retenido.
 | `<prefijo>/sensor/setops/<unique_id>/config`, `<prefijo>/binary_sensor/setops/<unique_id>/config` | La configuración de cada entidad. Se manda solo si cambia; carga vacía para quitarla |
 | `setops/estaciones/<id estable>` | El JSON de `GET /api/v1/estaciones/<id>` de esa caja (`<id estable>`: `setops_` y su MAC sin separadores) |
 | `setops/general/resumen`, `setops/general/alertas`, `setops/general/tareas` | El JSON de `GET /api/v1/resumen`, `/alertas` y `/tareas` |
-| `setops/disponible` | `online` al conectar; `offline` al parar o como última voluntad (LWT) si se cae |
+| `setops/disponible` | `online` al conectar; `offline` como última voluntad (LWT) si la web se para o se cae, si el recolector lleva 90 s sin acabar una vuelta, y si deja de sondear sin que lo haga otro proceso |
 
 Un estado se vuelve a mandar si cambia algo más que `generado_en` y `edad_dato_s`, o cada 5 min.
 Al arrancar Home Assistant (`<prefijo>/status` = `online`) se manda todo otra vez.
@@ -661,6 +661,11 @@ Al arrancar Home Assistant (`<prefijo>/status` = `online`) se manda todo otra ve
   segunda disponibilidad sobre ese tema (con `availability_mode: all`, junto a
   `setops/disponible`), y en la plantilla del valor (`'None'`, desconocido, si no se cumple).
   Los binarios usan `payload_on: "True"` y `payload_off: "False"`, que es lo que da la plantilla.
+- **Si setops se para.** Además de `setops/disponible`, cada entidad lleva `expire_after: 900`: sin
+  mensajes de estado en 15 min (se repiten cada 5) pasa a no disponible. Cubre un broker que se cae a
+  la vez que la web y vuelve con su `online` retenido. «Integraciones» genera una automatización de
+  ejemplo (`setops_parado.yaml`) que avisa a los 10 min de no estar disponible
+  `sensor.setops_cajas_conectadas`.
 - **Quitar.** Al quitar una caja (o cambiar su MAC), se borran su configuración y su estado.
   La web se suscribe a sus propios temas de configuración para saber qué hay retenido: lo
   borra aunque la caja se quitara con la web parada. Una caja que no ha respondido desde que

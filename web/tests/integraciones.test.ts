@@ -9,6 +9,9 @@ import { parse, type Tags } from "yaml";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion } from "@/lib/estaciones";
 import {
+  automatizacionParada,
+  entityIdDe,
+  gruposDeEntidades,
   idEstable,
   normalizarBase,
   paqueteHomeAssistant,
@@ -296,6 +299,16 @@ describe("equipo de las estaciones y página", () => {
     }
     return e;
   }
+
+  it("la automatización que avisa si setops se para mira una entidad que existe en el paquete y en MQTT", () => {
+    const { automation } = parse(automatizacionParada()) as { automation: { triggers: Record<string, unknown>[]; actions: Record<string, unknown>[] }[] };
+    expect(automation).toHaveLength(1);
+    const [estado, arranque] = automation[0].triggers;
+    expect(estado).toMatchObject({ trigger: "state", to: ["unavailable", "unknown"], for: "00:10:00" });
+    expect(gruposDeEntidades([]).flatMap((g) => g.entidades.map(entityIdDe))).toContain(estado.entity_id);
+    expect(arranque).toMatchObject({ trigger: "homeassistant", event: "start" });
+    expect(automation[0].actions.at(-1)).toMatchObject({ action: "persistent_notification.create" });
+  });
 
   it("equiposDeEstaciones lee salidas instaladas y sensores opcionales del último estado", () => {
     const a = alta("caja1", "24:6F:28:AA:BB:01", (s) => {

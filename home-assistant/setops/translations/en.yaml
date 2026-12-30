@@ -32,6 +32,12 @@ configuration:
       Opcional. Una carpeta dentro de /share (por ejemplo /share/setops/copias) donde setops deja
       una copia diaria de su base de datos. Vacía: sin copias propias (las de Home Assistant
       siguen incluyendo la app).
+  latido_url:
+    name: Dirección del latido
+    description: >-
+      Opcional. Una dirección (de Uptime Kuma, healthchecks u otro) a la que setops hace una
+      petición cada 2 minutos mientras funciona, para que avise otro programa si se para. No
+      manda datos. Vacía: sin latido.
   mqtt:
     name: Entidades por MQTT
     description: >-

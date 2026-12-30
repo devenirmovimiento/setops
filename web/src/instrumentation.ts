@@ -3,7 +3,7 @@
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
 // el informe semanal, el resumen de la mañana, las copias programadas (si están configuradas), las
 // fotos automáticas de las cámaras, las
-// entidades de Home Assistant por MQTT (si hay broker) y el descubrimiento
+// entidades de Home Assistant por MQTT (si hay broker), el latido (si hay dirección) y el descubrimiento
 // por mDNS. En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) antes siembra su propia base y
 // arranca dos estaciones simuladas (src/lib/demo-arranque.ts), y no arranca lo que escribe
 // fuera o avisa: copias, fotos de las cámaras, actualizador de firmware, informe, resumen de tareas, MQTT ni mDNS.
@@ -39,6 +39,20 @@ export async function register() {
     // proceso que sondea, al acabar cada vuelta del recolector (src/lib/mqtt-publicador.ts).
     const { iniciarMqttHomeAssistant } = await import("./lib/mqtt-publicador");
     if (!demo) iniciarMqttHomeAssistant(recolector());
+
+    // Latido saliente, solo con SETOPS_LATIDO_URL: tras una vuelta del recolector y si las
+    // lecturas se guardan (src/lib/latido.ts).
+    const { iniciarLatido } = await import("./lib/latido");
+    if (!demo) iniciarLatido(recolector());
+
+    // Aviso de que setops ha estado parado, por los canales de notificación: lo detecta el
+    // recolector al volver y aquí se entrega (src/lib/parada.ts).
+    const { entregarAvisoParada } = await import("./lib/parada");
+    if (!demo) {
+      recolector().alTerminarVuelta((sondea) => {
+        if (sondea) void entregarAvisoParada().catch((e: unknown) => console.warn(`[setops] Fallo en el aviso de parada: ${(e as Error).message}`));
+      });
+    }
 
     // Cambios de fase programados: una vuelta por minuto (y otra nada más arrancar, que
     // aplica lo vencido hace menos de 24 h y marca fallido lo más antiguo).

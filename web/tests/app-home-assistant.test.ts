@@ -124,6 +124,7 @@ describe("opciones de la app", () => {
         descubrir_estaciones: true,
         clave: "frase larga",
         carpeta_copias: "/share/setops/copias",
+        latido_url: " http://kuma.lan/api/push/x ",
         variables: ["SETOPS_NTFY_URL=http://ntfy.lan/setops?a=b=c", "SETOPS_BUSCAR_VERSIONES=si"],
       },
       { TZ: "UTC" },
@@ -135,6 +136,7 @@ describe("opciones de la app", () => {
       SETOPS_MDNS: "si",
       SETOPS_CLAVE: "frase larga",
       SETOPS_COPIAS_DIR: "/share/setops/copias",
+      SETOPS_LATIDO_URL: "http://kuma.lan/api/push/x",
       SETOPS_NTFY_URL: "http://ntfy.lan/setops?a=b=c",
       SETOPS_BUSCAR_VERSIONES: "si",
       SETOPS_FIRMWARE_DIR: "/data/firmware",
@@ -732,6 +734,7 @@ describe("config.yaml de la app", () => {
       descubrir_estaciones: !config.options.descubrir_estaciones,
       clave: "x",
       carpeta_copias: "/share/c",
+      latido_url: "http://kuma.lan/x",
       variables: ["SETOPS_NTFY_URL=http://n"],
     };
     expect(Object.keys(puestas).sort()).toEqual(opciones.filter((o) => !OPCIONES_DEL_ARRANQUE.includes(o)).sort());
