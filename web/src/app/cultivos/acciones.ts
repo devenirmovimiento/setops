@@ -18,6 +18,7 @@ import {
   cambiarPlazas,
   cerrarCultivo,
   crearCultivo,
+  dividirCultivo,
   editarCultivo,
   eliminarCultivo,
   esMotivoCierre,
@@ -27,6 +28,7 @@ import {
   moverCultivo,
   eliminarAnotacion,
   esTipoAnotacion,
+  fechaFormulario,
   leerFecha,
   leerFechaHora,
   leerGramos,
@@ -60,6 +62,7 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
 import { TIPO_POR_DEFECTO, deTermino, esTipoCultivo, leerTipoCultivo, vocabulario } from "@/lib/tipo-cultivo";
 import { esUnidadCosecha, type MedidaCosecha } from "@/lib/cosecha";
+import { esHechoPlanta, notaDeHecho, tieneHechos } from "@/lib/hechos-planta";
 import { MEDIDA_OTRA, type CamposMedida } from "@/lib/medidas-cultivo";
 
 export interface EstadoCultivo {
@@ -242,6 +245,35 @@ export async function crearConAsistente(datos: FormData): Promise<void> {
     destino = `/cultivos/nuevo?${q}`;
   }
   redirect(destino);
+}
+
+/**
+ * Divide una planta de colección (src/lib/cultivos.ts, `dividirCultivo`): crea la planta que
+ * sale, enlazada con su madre, lo apunta en el diario de esta y lleva a la nueva.
+ */
+export async function dividir(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  let id: number;
+  try {
+    const madre = buscarCultivo(entero(datos, "id"));
+    if (!madre) return mal("Ese cultivo no existe.");
+    if (!tieneHechos(madre.tipo)) return mal("Solo se dividen las plantas de colección: para sacar otro cultivo de este, empieza uno que salga de él.");
+    const estacionId = entero(datos, "estacion");
+    if (!Number.isInteger(estacionId)) return mal("Elige la caja de la planta nueva.");
+    const zona = zonaHoraria();
+    const escrita = texto(datos, "cuando").trim();
+    const ahora = Math.floor(Date.now() / 1000);
+    const cuando = leerFecha(escrita || fechaFormulario(ahora, zona), zona);
+    if (Number.isNaN(cuando)) return mal("La fecha de la división no es válida.");
+    if (cuando > ahora) return mal("La división no puede ser de un día que aún no ha llegado.");
+    const { hija } = dividirCultivo(madre.id, { nombre: texto(datos, "nombre"), estacionId, cuando: Math.max(cuando, madre.inicio), notas: texto(datos, "notas") });
+    id = hija.id;
+    revalidar(madre.id, madre.estacion_id);
+    revalidar(hija.id, hija.estacion_id);
+  } catch (e) {
+    return error(e, "No se pudo dividir la planta.");
+  }
+  redirect(`/cultivos/${id}`);
 }
 
 export async function editar(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
@@ -501,7 +533,10 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
   await exigirSesion();
   try {
     const cultivoId = entero(datos, "cultivo");
-    const tipo = texto(datos, "tipo");
+    // Un hecho de una planta de colección (floración, trasplante, poda) es una nota con su etiqueta.
+    const elegido = texto(datos, "tipo");
+    const hecho = esHechoPlanta(elegido) ? elegido : null;
+    const tipo = hecho ? "nota" : elegido;
     if (!esTipoAnotacion(tipo)) return mal("Elige el tipo de anotación.");
     const medida = medidaDelFormulario(datos);
     const cuando = texto(datos, "ts").trim();
@@ -518,12 +553,23 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
       if (e instanceof EtiquetaInvalida) return mal(e.message);
       throw e;
     }
+    const nota = hecho ? notaDeHecho(hecho, texto(datos, "texto"), etiquetas) : null;
+    if (nota) etiquetas = nota.etiquetas;
     const fotos = await fotosDelFormulario(datos);
     // Las miniaturas que ha hecho el navegador (campo-fotos.tsx); sin JavaScript no hay.
     const miniaturas = await fotosDelFormulario(datos, "miniaturas");
     const anotacion = anotarConFotos(
       cultivoId,
-      { tipo, texto: texto(datos, "texto"), ...medida, ...(tipo === "medida" ? medidaCultivoDelFormulario(datos) : {}), oleada, ts, etiquetas },
+      {
+        tipo,
+        texto: texto(datos, "texto"),
+        ...medida,
+        ...(tipo === "medida" ? medidaCultivoDelFormulario(datos) : {}),
+        oleada,
+        ts,
+        etiquetas,
+        ...(nota ?? {}),
+      },
       fotos,
       undefined,
       miniaturas,

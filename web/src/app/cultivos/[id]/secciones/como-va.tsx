@@ -14,7 +14,7 @@ import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenMicelio } from "@/lib/micelio-datos";
-import { aplicaModulo, vocabulario } from "@/lib/tipo-cultivo";
+import { aplicaModulo, seCosecha, vocabulario } from "@/lib/tipo-cultivo";
 import { progresoFase } from "@/lib/panel-cultivos";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
@@ -22,7 +22,7 @@ import { perfilActual } from "@/lib/asistente-cultivo";
 import { textoHorarioLuz } from "@/lib/horario-luz";
 import { textoLuzDeCaja, tieneLuz } from "@/lib/luz-caja";
 import { buscarPerfil } from "@/lib/perfiles";
-import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { rutaInformeCultivo, rutaPaginaCultivo, tituloPaginaCultivo } from "@/lib/secciones-cultivo";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { AutoRefresco } from "../../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../../componentes/avisos";
@@ -79,8 +79,8 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
     >
       {!enCurso ? (
         <p className="meta">
-          Cultivo cerrado. Su clima por fases y lo cosechado por {vocabulario(cultivo.tipo).tanda.singular} están en{" "}
-          <Link href={rutaPaginaCultivo(cultivo.id, "rendimiento")}>Rendimiento y clima</Link>{" "}
+          Cultivo cerrado. Su clima por fases{seCosecha(cultivo.tipo) ? ` y lo cosechado por ${vocabulario(cultivo.tipo).tanda.singular} están` : " está"} en{" "}
+          <Link href={rutaPaginaCultivo(cultivo.id, "rendimiento")}>{tituloPaginaCultivo("rendimiento", cultivo.tipo)}</Link>{" "}
           y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
         </p>
       ) : (

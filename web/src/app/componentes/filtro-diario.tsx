@@ -17,7 +17,10 @@ export function FiltroDiarioFormulario({
   cultivos,
   ocultos = {},
   ancla,
+  sinCosecha = false,
 }: {
+  /** En el diario de un cultivo que no se cosecha (una planta de colección): sin la casilla «Cosecha», salvo que ya se filtre por ella. */
+  sinCosecha?: boolean;
   filtro: FiltroDiario;
   /** Ruta a la que va el formulario (la misma página). */
   accion: string;
@@ -80,7 +83,7 @@ export function FiltroDiarioFormulario({
       </Campo>
       <fieldset>
         <legend>Tipo</legend>
-        {(Object.keys(TIPOS_ANOTACION) as TipoAnotacion[]).map((t) => (
+        {(Object.keys(TIPOS_ANOTACION) as TipoAnotacion[]).filter((t) => t !== "cosecha" || !sinCosecha || filtro.tipos.includes("cosecha")).map((t) => (
           <CampoCasilla key={t} etiqueta={TIPOS_ANOTACION[t]}>
             <input type="checkbox" name="tipo" value={t} defaultChecked={filtro.tipos.includes(t)} />
           </CampoCasilla>

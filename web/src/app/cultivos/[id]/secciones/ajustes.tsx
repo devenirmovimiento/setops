@@ -7,6 +7,7 @@ import { Plegable } from "@/app/componentes/plegable";
 import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario } from "@/lib/cultivos";
 import { textoTotales } from "@/lib/cosecha";
 import { listarEstaciones } from "@/lib/estaciones";
+import { seCosecha } from "@/lib/tipo-cultivo";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { valoresOrigen } from "@/lib/origen-formulario";
 import { borrar } from "../../acciones";
@@ -42,7 +43,7 @@ export function SeccionTraslado({ ctx }: { ctx: ContextoCultivo }) {
       ) : (
         <>
           <p className="ayuda-seccion" data-ayuda-seccion>
-            Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que tuvo
+            Por ejemplo, si esta caja se avería. El cultivo conserva su diario{seCosecha(cultivo.tipo) ? ", sus cosechas" : ""} y el clima que tuvo
             aquí; desde el traslado, su clima es el de la caja nueva.
           </p>
           <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />

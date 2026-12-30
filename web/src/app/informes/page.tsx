@@ -163,14 +163,16 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
       valor: cultivo ? (
         <>
           <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>:{" "}
-          {cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`},{" "}
-          {cultivo.cosechas === 0
-            ? "sin cosechas esa semana"
-            : `${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
-                cultivo.cosechado_g > 0 || cultivo.cosechado_por_unidad.length > 0
-                  ? ` (${textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)})`
-                  : ""
-              }`}
+          {cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`}
+          {cultivo.sin_cosecha
+            ? null
+            : cultivo.cosechas === 0
+              ? ", sin cosechas esa semana"
+              : `, ${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
+                  cultivo.cosechado_g > 0 || cultivo.cosechado_por_unidad.length > 0
+                    ? ` (${textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)})`
+                    : ""
+                }`}
         </>
       ) : (
         "sin cultivo en curso"

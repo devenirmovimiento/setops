@@ -17,6 +17,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   volver dentro con un margen. Mientras dura, la de consigna de esa variable no manda mensajes. La pausa de
   mantenimiento no cuenta, y fuera de servicio no avisa. Sin límites en la especie, todo sigue igual. Solo avisa: no
   enciende ni apaga nada.
+- (web) **Colección: plantas que se mantienen años, sin cosecha ni final.** Tipo de cultivo nuevo para orquídeas,
+  carnívoras, helechos y terrarios. Sus fases son adaptación, crecimiento, floración y reposo, y su receta puede acabar
+  en una fase sin fecha de fin. No se le apuntan cosechas, y ninguna pantalla le enseña cosecha, tandas, rendimiento,
+  eficiencia, coste por kilo ni próxima cosecha: su pestaña es «Evolución y clima», con sus medidas. En el diario se
+  anotan la floración, el trasplante y la poda (notas con su etiqueta, con carril propio en la línea de vida), y
+  «Dividir la planta» crea la planta nueva enlazada en el linaje de las dos. Se cierra con sus motivos (sale de la
+  caja, regalada, muerta…) y trae sus tareas sugeridas por fase. Sin migración; los otros cuatro tipos no cambian.
 - (web) **Lo que la especie prefiere y lo que la daña, por fase.** Una especie propia puede decir, en cada fase, su rango
   ideal y su límite crítico (mínimo y máximo) de temperatura, humedad, VPD y CO₂, los minutos que aguanta fuera del
   crítico, una temperatura ideal de noche distinta de la de día y de dónde salen las cifras. Todo es opcional y va

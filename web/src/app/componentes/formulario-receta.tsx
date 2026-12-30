@@ -11,13 +11,13 @@ import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { useActionState, useState } from "react";
 import { nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
-import { CLASES_FASE, OPCIONES_CLASE } from "@/lib/clase-fase";
+import { CLASES_FASE, opcionesClase } from "@/lib/clase-fase";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
-import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, leerTipoCultivo, otraTanda, segundaTanda, vocabulario, type Termino, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, leerTipoCultivo, otraTanda, seCosecha, segundaTanda, vocabulario, type Termino, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
@@ -138,9 +138,9 @@ export function FormularioReceta({
         (dura hasta que se cierre el cultivo).
       </p>
       <p className="ayuda" id={campo("ayuda-clase")}>
-        La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta
-        de la próxima cosecha. Sin elegirla, la primera fase es de arranque y las demás, de producción; en plantas y
-        brotes, las de en medio son de crecimiento, y en propagación, todas menos la primera.
+        {seCosecha(tipo)
+          ? "La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta de la próxima cosecha. Sin elegirla, la primera fase es de arranque y las demás, de producción; en plantas y brotes, las de en medio son de crecimiento, y en propagación, todas menos la primera."
+          : "La clase dice qué papel tiene la fase, se llame como se llame: de ella sale su columna en el tablero. Sin elegirla, la primera fase es de adaptación, la segunda de crecimiento, la tercera de floración y las demás, de reposo."}
       </p>
       {Array.from({ length: filas }, (_, i) => {
         const f = v.fases[i] ?? { nombre: "", clase: "", perfil: "", dias: "" };
@@ -169,7 +169,7 @@ export function FormularioReceta({
                   <option value="">Según su posición y el tipo</option>
                   {CLASES_FASE.map((c) => (
                     <option key={c} value={c}>
-                      {OPCIONES_CLASE[c]}
+                      {opcionesClase(tipo)[c]}
                     </option>
                   ))}
                 </select>
@@ -216,7 +216,7 @@ export function FormularioReceta({
         );
       })}
       <Transiciones
-        tanda={voc.tanda}
+        tanda={seCosecha(tipo) ? voc.tanda : null}
         valores={v.transiciones ?? []}
         filas={filasTransiciones}
         fases={Array.from({ length: filas }, (_, i) => v.fases[i]?.nombre.trim() || `Fase ${i + 1}`)}
@@ -340,8 +340,8 @@ function Transiciones({
 }: {
   valores: TransicionEscrita[];
   filas: number;
-  /** Cómo se llama cada cosecha en el tipo elegido («oleada», «corte»). */
-  tanda: Termino;
+  /** Cómo se llama cada cosecha en el tipo elegido («oleada», «corte»); `null` en los que no se cosechan. */
+  tanda: Termino | null;
   /** Nombre de cada fila de fase, para los desplegables. */
   fases: string[];
   campo: (nombre: string) => string;
@@ -360,7 +360,7 @@ function Transiciones({
         Para una receta que no es una lista: cada fila une dos fases. «Por días» pasa al acabar la fase de la que sale
         (que necesita duración); «A mano», cuando alguien la pase (un botón en el cultivo); «Al anotar», al anotar en el
         diario algo del tipo elegido o con esa palabra. Una fase puede tener varias salidas: se prueban en el orden de
-        las filas. Para volver a una anterior ({segundaTanda(tanda)}), pon un límite de vueltas. Deja en blanco las que sobren;
+        las filas. Para volver a una anterior ({tanda ? segundaTanda(tanda) : "otro ciclo de crecimiento, floración y reposo"}), pon un límite de vueltas. Deja en blanco las que sobren;
         si las dejas todas, cada fase pasa a la siguiente por días.
       </p>
       {Array.from({ length: filas }, (_, k) => {
@@ -396,7 +396,7 @@ function Transiciones({
             <Campo etiqueta="Qué anotar">
               <select id={id("hito-tipo")} name={nombre("hito_tipo")} defaultValue={t.hito_tipo}>
                 <option value="">Cualquier anotación</option>
-                <option value="cosecha">Una cosecha</option>
+                {tanda || t.hito_tipo === "cosecha" ? <option value="cosecha">Una cosecha</option> : null}
                 <option value="nota">Una nota</option>
                 <option value="incidencia">Una incidencia</option>
               </select>
@@ -429,7 +429,7 @@ function Transiciones({
                 name={nombre("nombre")}
                 defaultValue={t.nombre}
                 maxLength={40}
-                placeholder={k === 0 ? otraTanda(tanda) : undefined}
+                placeholder={k === 0 ? (tanda ? otraTanda(tanda) : "Otro ciclo") : undefined}
                 autoComplete="off"
               />
             </Campo>

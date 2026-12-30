@@ -16,6 +16,7 @@ import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
 import { celda, isoConZona, nombreParaArchivo } from "./exportar";
 import { filtrarFichas, fichasRendimiento, leerPeticionRendimiento, type FichaRendimiento } from "./tablero-rendimiento";
+import { seCosecha } from "./tipo-cultivo";
 import { zonaHoraria } from "./zona-horaria";
 
 export const CABECERA_CULTIVOS_CSV = [
@@ -120,8 +121,9 @@ export function csvCultivos(
       isoConZona(c.inicio, zona),
       c.fin === null ? null : isoConZona(c.fin, zona),
       c.notas,
-      c.cosechas,
-      dosDecimales(c.cosechado_g),
+      // En un tipo que no se cosecha (una planta de colección), vacías: no es que haya cosechado cero.
+      seCosecha(c.tipo) ? c.cosechas : null,
+      seCosecha(c.tipo) ? dosDecimales(c.cosechado_g) : null,
       dosDecimales(c.eficiencia_pct),
       dosDecimales(coste.insumos),
       dosDecimales(coste.energia),
@@ -130,7 +132,7 @@ export function csvCultivos(
       coste.por_kg,
       c.tipo,
       c.ejemplares,
-      ...LISTA_UNIDADES_COSECHA.map((u) => totalDe(c.cosechado_por_unidad, u)),
+      ...LISTA_UNIDADES_COSECHA.map((u) => (seCosecha(c.tipo) ? totalDe(c.cosechado_por_unidad, u) : null)),
       c.semilla_g,
     ]);
   });

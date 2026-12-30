@@ -5,6 +5,7 @@
 // cada subpágina: «Resumen» es la del día a día; las demás añaden profundidad. Sin
 // dependencias de React ni de Next: la usan las páginas y los tests.
 
+import { seCosecha, type TipoCultivo } from "./tipo-cultivo";
 import { enlaceCon, type Vista } from "./vista";
 
 /**
@@ -27,6 +28,16 @@ export const PAGINAS_CULTIVO: readonly { id: PaginaCultivo; titulo: string; sufi
   { id: "rendimiento", titulo: "Rendimiento y clima", sufijo: "/rendimiento" },
   { id: "ajustes", titulo: "Ajustes", sufijo: "/ajustes" },
 ];
+
+/**
+ * El título de una subpágina en un cultivo de ese tipo. «Rendimiento y clima» es «Evolución y
+ * clima» en los que no se cosechan (una planta de colección): allí están su línea de vida, sus
+ * medidas y su clima, y no hay rendimiento que enseñar.
+ */
+export function tituloPaginaCultivo(pagina: PaginaCultivo, tipo?: TipoCultivo): string {
+  if (pagina === "rendimiento" && tipo !== undefined && !seCosecha(tipo)) return "Evolución y clima";
+  return PAGINAS_CULTIVO.find((p) => p.id === pagina)!.titulo;
+}
 
 /**
  * Nivel de detalle con el que se pintan los componentes de una subpágina: la primera es la
@@ -116,10 +127,10 @@ export function rutaSeccionCultivo(cultivoId: number, id: IdSeccionCultivo): str
 }
 
 /** Las pestañas de la cabecera de un cultivo, en su orden; no sale la subpágina que se quedaría vacía. */
-export function pestanasCultivo(cultivoId: number, presentes: Marcas = {}): { id: PaginaCultivo; titulo: string; href: string }[] {
+export function pestanasCultivo(cultivoId: number, presentes: Marcas = {}, tipo?: TipoCultivo): { id: PaginaCultivo; titulo: string; href: string }[] {
   return PAGINAS_CULTIVO.filter((p) => seccionesCultivo(presentes, p.id).length > 0).map((p) => ({
     id: p.id,
-    titulo: p.titulo,
+    titulo: tituloPaginaCultivo(p.id, tipo),
     href: rutaPaginaCultivo(cultivoId, p.id),
   }));
 }

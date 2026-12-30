@@ -9,6 +9,7 @@ const NOMBRES: Record<string, string> = {
   "tipo-planta": "Planta (tipo de cultivo)",
   "tipo-brotes": "Brotes (tipo de cultivo)",
   "tipo-propagacion": "Propagación (tipo de cultivo)",
+  "tipo-coleccion": "Colección (tipo de cultivo)",
   "sin-cultivos": "Sin cultivos",
   "sin-datos": "Sin datos",
   "en-orden": "Todo en orden",

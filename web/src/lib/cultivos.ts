@@ -16,6 +16,7 @@
 // quitar una caja por la que solo pasó, pierde las lecturas de esa estancia.
 
 import type { DatabaseSync } from "node:sqlite";
+import { notaDeHecho } from "./hechos-planta";
 import { db as dbCompartida } from "./db";
 import { partirTextoFase } from "./nombre-fase";
 import { encolarAlCerrar, olvidarCapturasDe } from "./capturas-cultivo";
@@ -26,7 +27,7 @@ import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cu
 import { MedidaInvalida, normalizarEjemplar, normalizarMedida, normalizarUnidad, normalizarValor, type CamposMedida } from "./medidas-cultivo";
 import { medidaYaEscrita } from "./medidas-cultivo-datos";
 import { esUnidadCosecha, sumarUnidades, textoMedida, type MedidaCosecha, type TotalUnidad, type UnidadCosecha } from "./cosecha";
-import { TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, conArticulo, deTermino, erroresTanda, esTipoCultivo, mayuscula, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
+import { NOMBRES_TIPO, TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, conArticulo, deTermino, erroresTanda, esTipoCultivo, mayuscula, seCosecha, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export { gramos } from "./cosecha";
 export { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
@@ -515,6 +516,46 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
   return nuevo;
 }
 
+/** Lo que se dice al dividir una planta: cómo se llama la que sale, en qué caja va y cuándo. */
+export interface DatosDivision {
+  nombre: string;
+  estacionId: number;
+  /** Segundos Unix: el inicio de la planta nueva y la fecha de la nota en el diario de la madre. */
+  cuando: number;
+  notas?: string;
+}
+
+/**
+ * Divide una planta en curso: crea otro cultivo del mismo tipo, especie y sustrato, que sale de
+ * ella por división (así queda en su genealogía, src/lib/genealogia.ts), y lo apunta en el diario
+ * de la madre como una nota con la etiqueta «división» (src/lib/hechos-planta.ts). La planta nueva
+ * empieza sin receta, en la caja que se diga, que tiene que tener una plaza libre. Todo o nada.
+ */
+export function dividirCultivo(madreId: number, datos: DatosDivision, db: DatabaseSync = dbCompartida()): { madre: Cultivo; hija: Cultivo; anotacion: Anotacion } {
+  const madre = buscarCultivo(madreId, db);
+  if (!madre) throw new CultivoInvalido("Ese cultivo no existe.");
+  if (madre.fin !== null) throw new CultivoInvalido("El cultivo está cerrado: ya no se puede dividir.");
+  const cuando = instante(datos.cuando, "la fecha de la división");
+  if (cuando < madre.inicio) throw new CultivoInvalido("La división no puede ser anterior al inicio del cultivo.");
+  return atomico(db, () => {
+    const hija = crearCultivo(
+      datos.estacionId,
+      {
+        nombre: datos.nombre,
+        tipo: madre.tipo,
+        especie: madre.especie,
+        sustrato: madre.sustrato,
+        inicio: cuando,
+        notas: datos.notas,
+        origen: { tipo: "cultivo", cultivo_id: madre.id, relacion: "division" },
+      },
+      db,
+    );
+    const anotacion = anotar(madre.id, { ...notaDeHecho("division", `División: sale «${hija.nombre}»`), ts: cuando }, db);
+    return { madre, hija, anotacion };
+  });
+}
+
 /** Cambia los datos de un cultivo (no su estación ni su cierre). */
 export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync = dbCompartida()): Cultivo {
   const actual = buscarCultivo(id, db);
@@ -798,6 +839,9 @@ const SELECT_CON_TOTALES = `
 type FilaConTotales = Omit<CultivoConTotales, "eficiencia_pct" | "cosechado_por_unidad"> & { contado: string };
 
 function conEficiencia({ contado, ...f }: FilaConTotales): CultivoConTotales {
+  // Una planta de colección no se cosecha: si se le apuntó alguna cuando era de otro tipo, sigue en
+  // su diario, pero no cuenta.
+  if (!seCosecha(f.tipo)) return { ...f, cosechas: 0, cosechado_g: 0, cosechado_por_unidad: [], eficiencia_pct: null };
   return {
     ...f,
     cosechas: Number(f.cosechas),
@@ -928,7 +972,12 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   if (medida.cantidad !== null && a.tipo !== "cosecha") throw new CultivoInvalido("La cantidad solo se apunta en las cosechas.");
   if (a.tipo === "cosecha" && peso_g === null && medida.cantidad === null) throw new CultivoInvalido(SIN_MEDIR);
   const ts = a.ts === undefined ? Math.floor(Date.now() / 1000) : instante(a.ts, "la fecha");
-  if (!buscarCultivo(cultivoId, db)) throw new CultivoInvalido("Ese cultivo no existe.");
+  const cultivo = buscarCultivo(cultivoId, db);
+  if (!cultivo) throw new CultivoInvalido("Ese cultivo no existe.");
+  // Una planta de colección no se cosecha (src/lib/tipo-cultivo.ts): su formulario no lo ofrece.
+  if (a.tipo === "cosecha" && !seCosecha(cultivo.tipo)) {
+    throw new CultivoInvalido(`En un cultivo de tipo ${NOMBRES_TIPO[cultivo.tipo].nombre.toLowerCase()} no se apuntan cosechas.`);
+  }
   const oleada = oleadaDeAnotacion(cultivoId, a, db);
   const m = medidaDelCultivo(a.tipo, a, db);
   const r = db
@@ -1179,7 +1228,8 @@ export function rendimientos(
 
 /** El rendimiento de un cultivo con sus cosechas y cambios de fase, por orden de fecha. */
 function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimiento[], zona: string, ahora_s: number): Rendimiento {
-  const cosechas = filas.filter((f) => f.tipo === "cosecha");
+  // En un tipo que no se cosecha (una planta de colección), ninguna cuenta: ver `conEficiencia`.
+  const cosechas = seCosecha(cultivo.tipo) ? filas.filter((f) => f.tipo === "cosecha") : [];
   const grupos = new Map<number | null, OleadaRendimiento>();
   for (const c of cosechas) {
     const clave = c.oleada === null ? null : Number(c.oleada);

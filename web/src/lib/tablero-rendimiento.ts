@@ -40,7 +40,7 @@ import { instanteLocal, partesLocales } from "./zona-horaria";
 import type { ClaseFase } from "./clase-fase";
 import { programacionesDeCultivos } from "./programaciones";
 import { clasesPorNombre, listarRecetas } from "./recetas";
-import type { TipoCultivo } from "./tipo-cultivo";
+import { seCosecha, type TipoCultivo } from "./tipo-cultivo";
 
 /** Por debajo de estos cultivos en la muestra, un grupo no da media. */
 export const MINIMO_GRUPO = 3;
@@ -195,7 +195,8 @@ interface FilaEstancia {
 }
 
 /**
- * Fichas de todos los cultivos, en curso y cerrados, del más reciente al más antiguo.
+ * Fichas de todos los cultivos que se cosechan, en curso y cerrados, del más reciente al más
+ * antiguo. Las plantas de colección no entran: no tienen rendimiento (src/lib/tipo-cultivo.ts).
  * Pocas consultas para todos: las cosechas, las incidencias, los costes de los insumos y las
  * estancias de golpe.
  */
@@ -204,7 +205,9 @@ export function fichasRendimiento(
   ahora_s: number,
   db: DatabaseSync = dbCompartida(),
 ): FichaRendimiento[] {
-  const cultivos = listarCultivos({}, db).sort((a, b) => b.inicio - a.inicio || b.id - a.id);
+  const cultivos = listarCultivos({}, db)
+    .filter((c) => seCosecha(c.tipo))
+    .sort((a, b) => b.inicio - a.inicio || b.id - a.id);
   const cosechas = new Map<number, CosechaTablero[]>();
   for (const f of db
     .prepare(
