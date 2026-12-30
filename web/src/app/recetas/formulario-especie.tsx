@@ -3,7 +3,9 @@
 // Alta y edición de una especie propia: nombre, científico, tipo, sus fases (las que haga falta,
 // con rangos orientativos y perfil sugerido) y notas; e «Importar especies» desde un archivo.
 // Funcionan sin JavaScript: son formularios con una acción de servidor, el de la especie trae unas
-// filas de fase en blanco (con JavaScript se añaden más) y tras un error vuelve con lo escrito.
+// filas de fase en blanco (con JavaScript se añaden más) y tras un error vuelve con lo escrito y
+// con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂ y críticos:
+// src/lib/limites-especie.ts) van plegados: son opcionales.
 
 import { useActionState, useState } from "react";
 import { Boton } from "@/app/componentes/boton";
@@ -11,8 +13,11 @@ import { Campo } from "@/app/componentes/campo";
 import { MensajeResultado } from "@/app/componentes/compartidos";
 import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 import { guardar, importar, type EstadoEspecie } from "@/app/especies/acciones";
-import type { FaseEspecieEscrita, ValoresEspecie } from "@/app/especies/valores";
+import { conLimitesEscritos, type FaseEspecieEscrita, type ValoresEspecie } from "@/app/especies/valores";
+import { Plegable } from "@/app/componentes/plegable";
 import { DIFICULTADES, LONGITUD_ESPECIE, MAXIMO_FASES_ESPECIE, RANGOS_ESPECIE } from "@/lib/especies";
+import { AGUANTE_MAXIMO_MIN, COLUMNAS_LIMITES, IDEALES_DE_LIMITES, LONGITUD_FUENTE, MAGNITUDES_LIMITE, columnaCritico, topesDe } from "@/lib/limites-especie";
+import { definicion } from "@/lib/magnitudes";
 import { conRutaBase } from "@/lib/ruta-base";
 import { NOMBRES_TIPO, TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
 
@@ -76,7 +81,7 @@ export function FormularioEspecie({
         caja. Las filas en blanco no cuentan.
       </p>
       {Array.from({ length: filas }, (_, i) => (
-        <Fase key={i} fila={i} valores={v.fases[i]} perfiles={perfiles} campo={campo} />
+        <Fase key={i} fila={i} valores={v.fases[i]} perfiles={perfiles} campo={campo} error={(c) => (estado?.campo === `fase_${i}_${c}` ? estado.error : undefined)} />
       ))}
       {filas < MAXIMO_FASES_ESPECIE ? (
         <div>
@@ -115,22 +120,42 @@ function Fase({
   valores,
   perfiles,
   campo,
+  error,
 }: {
   fila: number;
   valores: FaseEspecieEscrita | undefined;
   perfiles: { id: string; nombre: string }[];
   campo: (nombre: string) => string;
+  /** El error del campo de esta fila con ese nombre, si lo tiene. */
+  error: (campo: string) => string | undefined;
 }) {
-  const nombre = (c: keyof FaseEspecieEscrita) => `fase_${fila}_${c}`;
+  const nombre = (c: string) => `fase_${fila}_${c}`;
   const id = (c: string) => campo(`fase-${fila}-${c}`);
+  /** Un número de los límites: `c` es su columna. */
+  const cifra = (c: string, etiqueta: string, unidad: string, limites: { min: number; max: number; entero?: boolean }) => (
+    <Campo key={c} etiqueta={etiqueta} unidad={unidad || undefined} error={error(c)}>
+      <input
+        id={id(c)}
+        name={nombre(c)}
+        type="number"
+        min={limites.min}
+        max={limites.max}
+        step={limites.entero ? 1 : "any"}
+        defaultValue={valores?.[c]}
+        inputMode={limites.min < 0 ? "text" : "decimal"}
+        autoComplete="off"
+      />
+    </Campo>
+  );
+  const errorEnLimites = [...COLUMNAS_LIMITES, "fuente"].some((c) => error(c) !== undefined);
   return (
     <fieldset data-fase-especie={fila}>
       <legend>Fase {fila + 1}</legend>
       <div className="campos">
-        <Campo etiqueta="Nombre">
+        <Campo etiqueta="Nombre" error={error("nombre")}>
           <input id={id("nombre")} name={nombre("nombre")} defaultValue={valores?.nombre} maxLength={LONGITUD_ESPECIE.fase} autoComplete="off" />
         </Campo>
-        <Campo etiqueta="Perfil sugerido">
+        <Campo etiqueta="Perfil sugerido" error={error("perfil")}>
           <select id={id("perfil")} name={nombre("perfil")} defaultValue={valores?.perfil}>
             <option value="">Ninguno</option>
             {perfiles.map((p) => (
@@ -142,7 +167,7 @@ function Fase({
         </Campo>
         {RANGOS.flatMap((r) =>
           (["min", "max"] as const).map((extremo) => (
-            <Campo key={r[extremo]} etiqueta={`${r.nombre}, ${extremo === "min" ? "de" : "a"}`} unidad={r.unidad}>
+            <Campo key={r[extremo]} etiqueta={`${r.nombre}, ${extremo === "min" ? "de" : "a"}`} unidad={r.unidad} error={error(r[extremo])}>
               <input
                 id={id(r[extremo])}
                 name={nombre(r[extremo])}
@@ -158,6 +183,43 @@ function Fase({
           )),
         )}
       </div>
+      <Plegable
+        forma="titulo"
+        resumen="Rango ideal y límites críticos (opcional)"
+        abierto={conLimitesEscritos(valores) || errorEnLimites}
+        data-limites-fase={fila}
+      >
+        <div className="pila hueco-3">
+          <p className="ayuda">
+            La temperatura y la humedad de arriba son lo que la especie prefiere: su rango ideal. Aquí va lo demás que se sepa
+            de ella, y lo que la daña (el límite crítico), que no es lo mismo que la consigna del perfil. Deja vacío lo que no
+            sepas. El crítico no puede quedar dentro del ideal.
+          </p>
+          <div className="campos">
+            {IDEALES_DE_LIMITES.flatMap((i) => {
+              const { unidad } = definicion(i.magnitud);
+              const limites = i.magnitud === "temperatura" ? RANGOS_ESPECIE.temperatura : topesDe(i.magnitud);
+              const que = i.magnitud === "temperatura" ? i.nombre : `${i.nombre} ideal`;
+              return (["min", "max"] as const).map((extremo) => cifra(`${i.columna}_${extremo}`, `${que}, ${extremo === "min" ? "de" : "a"}`, unidad, limites));
+            })}
+          </div>
+          {MAGNITUDES_LIMITE.map((m) => {
+            const { corto, unidad } = definicion(m);
+            const de = corto === "VPD" || corto === "CO₂" ? corto : corto.toLowerCase();
+            const limites = topesDe(m);
+            return (
+              <div className="campos" key={m} data-critico={m}>
+                {cifra(columnaCritico(m, "min"), `Crítico mínimo de ${de}`, unidad, limites)}
+                {cifra(columnaCritico(m, "max"), `Crítico máximo de ${de}`, unidad, limites)}
+                {cifra(columnaCritico(m, "aguante_min"), `Aguanta fuera del crítico de ${de}`, "min", { min: 1, max: AGUANTE_MAXIMO_MIN, entero: true })}
+              </div>
+            );
+          })}
+          <Campo etiqueta="Fuente" ayuda="De dónde salen estas cifras: una guía, un libro, tu experiencia." error={error("fuente")}>
+            <input id={id("fuente")} name={nombre("fuente")} defaultValue={valores?.fuente} maxLength={LONGITUD_FUENTE} autoComplete="off" />
+          </Campo>
+        </div>
+      </Plegable>
     </fieldset>
   );
 }

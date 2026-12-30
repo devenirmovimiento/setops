@@ -1776,6 +1776,36 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX anotaciones_medida ON anotaciones (cultivo_id, ts) WHERE tipo = 'medida';
     `,
   },
+  {
+    id: 71,
+    nombre: "rango ideal y límite crítico de cada fase de una especie",
+    sql: `
+      -- Los límites de una especie propia en cada fase (src/lib/limites-especie.ts). La temperatura
+      -- y la humedad que ya había (t_min, t_max, hr_min, hr_max) pasan a ser su rango ideal sin
+      -- tocarlas; se añaden la temperatura ideal de noche, el VPD (kPa) y el CO₂ (ppm) ideales y,
+      -- por magnitud, el límite crítico mínimo y máximo y los minutos que aguanta fuera de él.
+      -- Todo NULL en lo que había: no se sabe. \`fuente\`, de dónde salen las cifras.
+      ALTER TABLE especie_fases ADD COLUMN t_noche_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN t_noche_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN vpd_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN vpd_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN co2_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN co2_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN t_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN t_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN t_aguante_min INTEGER;
+      ALTER TABLE especie_fases ADD COLUMN hr_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN hr_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN hr_aguante_min INTEGER;
+      ALTER TABLE especie_fases ADD COLUMN vpd_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN vpd_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN vpd_aguante_min INTEGER;
+      ALTER TABLE especie_fases ADD COLUMN co2_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN co2_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN co2_aguante_min INTEGER;
+      ALTER TABLE especie_fases ADD COLUMN fuente TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 /**

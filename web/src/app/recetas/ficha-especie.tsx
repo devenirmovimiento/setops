@@ -1,10 +1,12 @@
 // La ficha de una especie, de serie (src/lib/especies.ts) o propia, en «Especies y recetas»: su
 // aviso de valores de partida, los días y rangos de cada fase, sus perfiles y las notas
-// de cultivo (el dibujo va en su tarjeta, page.tsx). Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
+// de cultivo (el dibujo va en su tarjeta, page.tsx), y, si los tiene, su rango ideal y sus límites
+// críticos por fase (src/lib/limites-especie.ts), con el aviso de un perfil que se sale de ellos. Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
 // /especies, que ahora lleva aquí.
 
 import type { ReactNode } from "react";
 import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
+import { avisosDePerfil, filasDeLimites } from "@/lib/limites-especie";
 import { extrasDePerfil } from "@/lib/umbral-riego";
 import type { Perfil } from "@/lib/perfiles";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
@@ -156,6 +158,7 @@ export function FichaEspecie({
   const frias = fasesFrescas(especie);
   const conHumedad = especie.fases.some((f) => f.humedad !== null);
   const conPerfil = especie.fases.filter((f) => f.perfil !== null);
+  const conLimites = especie.fases.map((f) => ({ fase: f, filas: filasDeLimites(f) })).filter((x) => x.filas.length > 0);
   return (
     <Tarjeta className="ficha-de-especie" data-ficha-especie={especie.clave}>
       <p className="meta">
@@ -196,10 +199,56 @@ export function FichaEspecie({
       ) : (
         <p className="meta">Todavía no tiene fases: añádelas en «Editar la especie».</p>
       )}
+      {conLimites.length > 0 ? (
+        <div className="limites-especie" data-limites-especie={especie.clave}>
+          <div className="tabla-limites" tabIndex={0} role="region" aria-label={`Rango ideal y límites críticos de ${especie.nombre}`}>
+            <table>
+              <caption>Lo que prefiere (ideal) y lo que la daña (crítico), por fase</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fase</th>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Ideal</th>
+                  <th scope="col">La daña</th>
+                  <th scope="col">Aguanta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {conLimites.flatMap(({ fase, filas }, i) =>
+                  filas.map((fila, j) => (
+                    <tr key={`${i}-${fila.magnitud}`} data-limite={fila.magnitud}>
+                      {j === 0 ? (
+                        <th scope="rowgroup" rowSpan={filas.length}>
+                          {fase.nombre}
+                        </th>
+                      ) : null}
+                      <th scope="row">{fila.nombre}</th>
+                      <td>{fila.ideal || "—"}</td>
+                      <td>{fila.critico || "—"}</td>
+                      <td>{fila.aguante || (fila.critico ? "no se sabe" : "—")}</td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="meta">
+            «La daña» es el límite crítico de la especie, no la consigna de la caja; «aguanta», el tiempo que tolera fuera de él.
+            Lo que no se sabe va con una raya.
+          </p>
+          {conLimites.some(({ fase }) => fase.fuente) ? (
+            <p className="meta" data-fuente-limites>
+              {conLimites.flatMap(({ fase }) => (fase.fuente ? [`Fuente de ${fase.nombre.toLowerCase()}: ${fase.fuente}`] : [])).join(" · ")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {conPerfil.length > 0 ? (
         <dl className="ficha-especie pila">
           {conPerfil.map((f, i) => {
             const p = perfiles.find((x) => x.id === f.perfil);
+            // Solo lo de esta fase: el mismo perfil puede ir en varias.
+            const avisos = p ? avisosDePerfil(p, [{ nombre: especie.nombre, fases: [f] }]) : [];
             return (
               <div key={i}>
                 <dt>{especie.tipo === "seta" ? `Perfil de ${f.nombre.toLowerCase()}` : `Perfil de «${f.nombre}»`}</dt>
@@ -212,6 +261,12 @@ export function FichaEspecie({
                         {textoConsignas(p.consignas)}
                         {extrasDePerfil(p) ? ` · ${extrasDePerfil(p)}` : ""}
                       </span>
+                      {avisos.length > 0 ? (
+                        <Aviso tono="aviso" className="aviso-valores" data-aviso-limite-perfil>
+                          <strong>Este perfil se sale del límite crítico de la fase.</strong>{" "}
+                          {avisos.map((a) => a.texto.slice(a.texto.indexOf(": ") + 2).replace(/^./, (c) => c.toUpperCase())).join(" ")}
+                        </Aviso>
+                      ) : null}
                     </>
                   ) : (
                     <span className="error">perfil que no existe</span>

@@ -1,12 +1,23 @@
 // Lo escrito en el formulario de una especie, tal cual, y una especie como valores suyos.
 
 import type { Especie, Rango } from "@/lib/especies";
+import { COLUMNAS_LIMITES, limitesAColumnas } from "@/lib/limites-especie";
 import { TIPO_POR_DEFECTO } from "@/lib/tipo-cultivo";
 
-/** Los campos de una fila de fase: van como `fase_<fila>_<campo>`. */
-export const CAMPOS_FASE = ["nombre", "dias_min", "dias_max", "t_min", "t_max", "hr_min", "hr_max", "perfil"] as const;
+const CAMPOS_DE_SIEMPRE = ["nombre", "dias_min", "dias_max", "t_min", "t_max", "hr_min", "hr_max", "perfil"] as const;
 
-export type FaseEspecieEscrita = Record<(typeof CAMPOS_FASE)[number], string>;
+/**
+ * Los campos de una fila de fase: van como `fase_<fila>_<campo>`. Detrás de los de siempre, los de
+ * los límites (src/lib/limites-especie.ts), que se llaman como su columna, y la fuente.
+ */
+export const CAMPOS_FASE: readonly string[] = [...CAMPOS_DE_SIEMPRE, ...COLUMNAS_LIMITES, "fuente"];
+
+export type FaseEspecieEscrita = Record<(typeof CAMPOS_DE_SIEMPRE)[number] | "fuente", string> & Record<string, string>;
+
+/** `true` si en la fila hay escrito algún límite: su bloque del formulario sale abierto. */
+export function conLimitesEscritos(f: FaseEspecieEscrita | undefined): boolean {
+  return f !== undefined && [...COLUMNAS_LIMITES, "fuente"].some((c) => (f[c] ?? "") !== "");
+}
 
 export interface ValoresEspecie {
   nombre: string;
@@ -44,7 +55,8 @@ export function valoresDeEspecie(e: Especie): ValoresEspecie {
       const [dias_min, dias_max] = extremos(f.dias);
       const [t_min, t_max] = extremos(f.temperatura);
       const [hr_min, hr_max] = extremos(f.humedad);
-      return { nombre: f.nombre, dias_min, dias_max, t_min, t_max, hr_min, hr_max, perfil: f.perfil ?? "" };
+      const limites = Object.fromEntries(Object.entries(limitesAColumnas(f)).map(([c, v]) => [c, v === null ? "" : String(v)]));
+      return { ...limites, nombre: f.nombre, dias_min, dias_max, t_min, t_max, hr_min, hr_max, perfil: f.perfil ?? "", fuente: f.fuente ?? "" };
     }),
   };
 }

@@ -14,6 +14,7 @@
 // `web/README.md`, «Fuentes de los valores de plantas». No hay cifras de rendimiento: sin una
 // fuente para cada una, mejor no ponerlas.
 
+import type { Critico, MagnitudLimite } from "./limites-especie";
 import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Por debajo de esta temperatura la caja no llega sola: calienta, pero sin un aparato de frío no enfría. */
@@ -22,23 +23,37 @@ export const TEMPERATURA_HABITACION_FRESCA_C = 15;
 export type Dificultad = "fácil" | "media" | "difícil";
 export const DIFICULTADES: readonly Dificultad[] = ["fácil", "media", "difícil"];
 
-/** Un rango orientativo (mínimo y máximo). */
+/** Un rango (mínimo y máximo): unos días orientativos, o el rango ideal de una magnitud. */
 export interface Rango {
   min: number;
   max: number;
 }
 
-/** Una fase de la especie: las que haga falta, con lo que se sepa de cada una (lo demás, `null`). */
+/**
+ * Una fase de la especie: las que haga falta, con lo que se sepa de cada una (lo demás, `null`).
+ * `temperatura` y `humedad` son su rango ideal. Lo demás de los límites (src/lib/limites-especie.ts)
+ * es opcional y, si no se sabe, la clave no está: en las de serie solo va lo que tenga fuente citada.
+ */
 export interface FaseEspecie {
   nombre: string;
   /** Días orientativos. */
   dias: Rango | null;
-  /** Temperatura orientativa, en °C. */
+  /** Temperatura ideal, en °C; la de día, si la de noche es otra (`temperatura_noche`). */
   temperatura: Rango | null;
-  /** Humedad relativa orientativa, en %. */
+  /** Humedad relativa ideal, en %. */
   humedad: Rango | null;
   /** Perfil sugerido: `predefinido:<clave>` o `propio:<id>`. */
   perfil: string | null;
+  /** Temperatura ideal de noche, en °C, si es distinta de la de día. */
+  temperatura_noche?: Rango | null;
+  /** VPD ideal, en kPa. */
+  vpd?: Rango | null;
+  /** CO₂ ideal, en ppm. */
+  co2?: Rango | null;
+  /** Lo que la daña, por magnitud: el mínimo, el máximo y los minutos que aguanta fuera. */
+  criticos?: Partial<Record<MagnitudLimite, Critico>>;
+  /** De dónde salen esas cifras. */
+  fuente?: string;
 }
 
 export interface NotasEspecie {
@@ -70,7 +85,7 @@ export interface Especie {
 /** Fases de una especie propia, como mucho: un tope de cordura, no un límite de cultivo. */
 export const MAXIMO_FASES_ESPECIE = 20;
 export const LONGITUD_ESPECIE = { nombre: 80, cientifico: 80, fase: 40, nota: 500 } as const;
-/** Lo que se admite en los rangos orientativos de una fase propia. */
+/** Lo que se admite en los días y en la temperatura y la humedad ideales de una fase propia. */
 export const RANGOS_ESPECIE = {
   dias: { min: 1, max: 730, entero: true, nombre: "Los días" },
   temperatura: { min: 0, max: 50, entero: false, nombre: "La temperatura" },
