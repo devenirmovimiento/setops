@@ -11,6 +11,13 @@ import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { Plegable } from "@/app/componentes/plegable";
+import Link from "@/app/componentes/enlace";
+import { numero } from "@/app/componentes/clima-cultivo";
+import { textoTotales } from "@/lib/cosecha";
+import { motivoCorto } from "@/lib/cierre-cultivo";
+import { rutaRecetaDeCultivo } from "@/lib/receta-de-cultivo";
+import { CRITERIO_ORDEN, avisoEstadistico, type ResultadoCultivo, type ResultadosEspecie } from "@/lib/resultados-especie";
+import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 
 const celda = (r: Rango | null) => (r ? textoRango(r) : "—");
 /** «incubación», «primordios y fructificación», «a, b y c». */
@@ -19,7 +26,131 @@ function listaDeFases(fases: { nombre: string }[]): string {
   return nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
 }
 
-export function FichaEspecie({ especie, perfiles, children }: { especie: Especie; perfiles: Perfil[]; children?: ReactNode }) {
+/** «Incubación 14 d · 23,1 °C · 88 %». */
+function textoFase(f: ResultadoCultivo["fases"][number]): string {
+  const d = Math.max(1, Math.round(f.segundos / 86_400));
+  return [
+    `${f.nombre} ${d} d`,
+    f.temperatura_c === null ? null : `${numero(f.temperatura_c, 1)} °C`,
+    f.humedad_pct === null ? null : `${numero(f.humedad_pct, 0)} % HR`,
+    f.co2_ppm === null ? null : `${numero(f.co2_ppm, 0)} ppm`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Lo cosechado y, si se midió la planta o el bloque, lo que creció. */
+function CosechaOCrecimiento({ r }: { r: ResultadoCultivo }) {
+  const c = r.cultivo;
+  const cosecha =
+    c.cosechas > 0
+      ? `${textoTotales(c.cosechado_g, c.cosechado_por_unidad)} en ${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}${
+          c.eficiencia_pct === null ? "" : ` · eficiencia ${numero(c.eficiencia_pct, 0)} %`
+        }`
+      : null;
+  if (!cosecha && r.crecimiento.length === 0) return <span className="meta">sin cosechas ni medidas</span>;
+  return (
+    <>
+      {cosecha}
+      {r.crecimiento.map((m) => (
+        <span key={m} className="meta">
+          {cosecha || m !== r.crecimiento[0] ? <br /> : null}
+          {m}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * «Tus resultados»: los cultivos cerrados de la especie, el mejor primero (src/lib/resultados-especie.ts).
+ * Enseña los datos y dice con qué orden; no saca conclusiones de ellos.
+ */
+export function ResultadosDeEspecie({ especie, resultados }: { especie: Especie; resultados: ResultadosEspecie }) {
+  const { total, mostrados } = resultados;
+  return (
+    <Plegable
+      forma="titulo"
+      className="resultados-especie"
+      resumen={`Tus resultados: ${total === 1 ? "un cultivo cerrado" : `${total} cultivos cerrados`}`}
+      data-resultados-especie={especie.clave}
+    >
+      <div className="tabla-resultados" tabIndex={0} role="region" aria-label={`Tus resultados con ${especie.nombre}`}>
+        <table>
+          <caption>
+            Tus cultivos cerrados de {especie.nombre}, el mejor primero{total > mostrados.length ? ` (los ${mostrados.length} primeros de ${total})` : ""}.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Cultivo</th>
+              <th scope="col">Duración</th>
+              <th scope="col">Clima medio por fase</th>
+              <th scope="col">Cosecha o crecimiento</th>
+              <th scope="col">Valoración</th>
+              <th scope="col">Repetirlo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mostrados.map((r) => (
+              <tr key={r.cultivo.id} data-resultado={r.cultivo.id} data-estropeado={r.estropeado || undefined}>
+                <th scope="row">
+                  <Link href={rutaInformeCultivo(r.cultivo.id)}>{r.cultivo.nombre}</Link>
+                </th>
+                <td>{`${r.duracion_dias} ${r.duracion_dias === 1 ? "día" : "días"}`}</td>
+                <td>
+                  {r.fases.length === 0
+                    ? "—"
+                    : r.fases.map((f, i) => (
+                        <span key={i}>
+                          {i > 0 ? <br /> : null}
+                          {textoFase(f)}
+                        </span>
+                      ))}
+                </td>
+                <td>
+                  <CosechaOCrecimiento r={r} />
+                </td>
+                <td>
+                  {r.cultivo.cierre_motivo ? motivoCorto(r.cultivo.cierre_motivo, r.cultivo.tipo) : <span className="meta">sin motivo</span>}
+                  {r.cultivo.cierre_valoracion ? (
+                    <>
+                      <br />
+                      <span className="meta">{r.cultivo.cierre_valoracion}</span>
+                    </>
+                  ) : null}
+                </td>
+                <td>
+                  <Link href={rutaRecetaDeCultivo(r.cultivo.id)} data-crear-receta={r.cultivo.id}>
+                    Crear receta
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="meta" data-orden-resultados>
+        {CRITERIO_ORDEN}
+      </p>
+      <p className="meta" data-aviso-estadistico>
+        {avisoEstadistico(total)}
+      </p>
+    </Plegable>
+  );
+}
+
+export function FichaEspecie({
+  especie,
+  perfiles,
+  resultados,
+  children,
+}: {
+  especie: Especie;
+  perfiles: Perfil[];
+  /** Sus cultivos cerrados (src/lib/resultados-especie.ts); sin ninguno, no sale el bloque. */
+  resultados?: ResultadosEspecie;
+  children?: ReactNode;
+}) {
   const { notas } = especie;
   const frias = fasesFrescas(especie);
   const conHumedad = especie.fases.some((f) => f.humedad !== null);
@@ -114,6 +245,7 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
           </dl>
         </Plegable>
       ) : null}
+      {resultados && resultados.total > 0 ? <ResultadosDeEspecie especie={especie} resultados={resultados} /> : null}
       {children}
     </Tarjeta>
   );

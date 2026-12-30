@@ -3902,6 +3902,30 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`/perfiles?panel=importar-perfiles`; ver «Página «Perfiles»»). Los
   insumos se enlazan por nombre y unidad con los del inventario en uso; los que no están quedan
   sin enlazar y el mensaje los nombra.
+  **Crear receta de un cultivo** (`src/lib/receta-de-cultivo.ts`, `/cultivos/<id>/receta`): de un
+  cultivo cerrado, o de uno en curso con más de una fase, una receta propia con lo que de verdad
+  tuvo. Por cada fase (los tramos entre cambios de fase del diario, `fasesCultivo`) propone su
+  duración real en días (la media, si pasó varias veces por ella; la vuelta en curso no cuenta) y
+  las consignas de humedad, temperatura y CO₂ que más minutos estuvieron en vigor, leídas de las
+  que guarda cada lectura (`hr_objetivo_pct`…), con la media medida al lado. Si lo medido se
+  apartó (la media fuera de la banda, o el CO₂ medio por encima de su máximo) la persona elige
+  cuál guarda; de fábrica, la consigna. Con lo medido, el objetivo pasa a ser esa media al paso
+  del campo y el máximo de CO₂ sube al múltiplo de 50 ppm de encima (`valorDeMedida`). Lo que las
+  lecturas no guardan (renovación, luz, riego, agua y la variante de noche) se copia del perfil
+  que se aplicó en la fase (su programación) o del de la receta de origen; con noche activa,
+  consigna y medida son las de las horas de día. Con menos de 12 h de lecturas, menos de un 50 %
+  de cobertura o lecturas sin consignas (las recuperadas de la placa o ya resumidas por la
+  retención), la fase lo dice. Si todas las fases son de la receta de origen, la nueva conserva su
+  forma (las fases a las que aún no ha llegado, con su perfil tal cual, las ramas y las tareas que
+  caben en la duración nueva); si no, es una lista con las fases que tuvo. Un cultivo con más de 6
+  fases distintas no cabe en una receta, y se dice. Son dos pasos sin JavaScript: la propuesta es
+  un formulario GET (`nombre`, `dias_<i>`, `v_<i>_<variable>=consigna|medido`) y
+  `?paso=diferencias` enseña qué cambia y cuánto respecto a la receta de origen
+  (`diferenciasConOrigen`) con el botón que guarda. La acción vuelve a calcular la propuesta y
+  crea, todo o nada, un perfil propio por fase vivida («<receta> · <fase>») y la receta
+  (`crearRecetaDeCultivo`): los nombres son nuevos, así que nunca escribe sobre una receta ni un
+  perfil que ya existan, de serie o propios. La receta guardada se exporta como cualquier otra.
+  Tests en `tests/receta-de-cultivo.test.ts`.
   **Ramas, bucles y condiciones de paso** (`src/lib/recetas.ts` y `src/lib/transiciones.ts`,
   tabla `receta_transiciones`, migración 31): una receta es un grafo; sus fases son los
   nodos y sus transiciones dicen cómo se sale de cada una: **por días** (al cumplir los de
@@ -4026,6 +4050,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
   `tests/especies.test.ts` y `tests/especies-propias.test.ts`.
+  **Tus resultados** (`src/lib/resultados-especie.ts`): la ficha de una especie con cultivos
+  cerrados los lista (los 5 mejores) con su duración, el clima medio de cada fase, lo cosechado o
+  lo que creció lo medido, el motivo y la valoración del cierre, y el enlace para crear una receta
+  de cada uno. El orden es fijo y la página lo dice: primero los que no se estropearon
+  (contaminación, plaga o espigado), después por eficiencia biológica, por lo pesado y por fecha.
+  No se calcula ninguna correlación ni se dice que una variable cause el resultado: debajo va
+  cuántos cultivos son y que son datos, no una conclusión. El clima de cada cultivo cerrado se
+  guarda en memoria mientras no cambien sus fechas ni su diario. Tests en
+  `tests/resultados-especie.test.ts`.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -5844,6 +5877,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/zonas.ts`, `src/app/acciones-zonas.ts`, `src/app/sistema/zonas.tsx`, `src/app/componentes/selector-zona.tsx`, `src/app/componentes/formulario-zona.tsx`, `src/lib/filtro-cajas.ts`, `src/app/componentes/filtro-cajas.tsx` | Zonas (ver «Zonas»): la sala o la estantería de cada caja, su gestión en «Sistema › Estaciones», la agrupación de las listas (`estacionesPorZona`) y el filtro común `?zona=<id>` con su selector, y la barra que filtra por caja, zona y texto las listas de muchas cajas |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/recetas-archivo.ts`, `src/app/recetas/[id]/receta.json/`, `src/app/recetas/importar-receta.tsx` | Exportar una receta como archivo JSON e importarla (validada y como propia) |
+| `src/lib/receta-de-cultivo.ts`, `src/app/cultivos/[id]/receta/` | «Crear receta de este cultivo»: la propuesta por fase, las diferencias con la receta de origen y el guardado como receta y perfiles propios |
+| `src/lib/resultados-especie.ts`, `src/app/recetas/ficha-especie.tsx` | «Tus resultados» de la ficha de una especie: sus cultivos cerrados, el mejor primero |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos; `GET /api/copia/<nombre>`: descarga de una copia automática |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`), el último intento en `ajustes_web`, sus avisos por los canales y la descarga de cada una |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |

@@ -5,6 +5,7 @@ import Link from "@/app/componentes/enlace";
 import { TEMPERATURA_HABITACION_FRESCA_C, especieDeReceta, filtrarEspecies, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
 import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEspecies } from "@/lib/especies-archivo";
 import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
+import { resultadosPorEspecie } from "@/lib/resultados-especie";
 import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
@@ -278,6 +279,8 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const nombres: PerfilesDeFlujo = new Map(perfiles.map((p) => [p.id, p]));
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();
+  // «Tus resultados» de cada especie con algún cultivo cerrado (src/lib/resultados-especie.ts).
+  const resultados = resultadosPorEspecie(catalogo, ahoraSegundos());
   const especies = catalogo.map((e) => ({ clave: e.clave, nombre: e.nombre, tipo: e.tipo }));
   const { porEspecie, sinEspecie } = recetasPorEspecie([...propias, ...RECETAS_PREDEFINIDAS], catalogo);
   const tipoPedido = uno("tipo");
@@ -562,7 +565,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
                 >
                   <Seccion id={e.clave} titulo={e.nombre} nivel={3} data-especie={e.nombre}>
                     <div className="especie-abierta">
-                      <FichaEspecie especie={e} perfiles={perfilesEnteros}>
+                      <FichaEspecie especie={e} perfiles={perfilesEnteros} resultados={resultados.get(e.clave)}>
                         {accionesDeEspecie(e)}
                       </FichaEspecie>
                       {recetas.length > 0 ? (

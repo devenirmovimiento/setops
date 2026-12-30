@@ -16,6 +16,7 @@ import { ascendencia, avisoHermanos, descendencia, hermanos, resumenLinaje } fro
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { faseDelCultivo } from "@/lib/recetas";
+import { rutaRecetaDeCultivo } from "@/lib/receta-de-cultivo";
 import { enlaceTarea, tareasPendientes } from "@/lib/tareas";
 import { aplicaModulo, mayuscula, vocabulario } from "@/lib/tipo-cultivo";
 import { Seccion } from "../../../componentes/compartidos";
@@ -133,7 +134,10 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
           <span className="meta">
             {cultivo.cierre_motivo ? `Cerrado: ${motivoCorto(cultivo.cierre_motivo, cultivo.tipo)}. ` : ""}Ficha, cosechas, clima
             por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
-          </span>
+          </span>{" "}
+          <Link href={rutaRecetaDeCultivo(cultivo.id)} data-crear-receta>
+            Crear receta de este cultivo
+          </Link>
         </p>
       )}
       <FocoCultivo

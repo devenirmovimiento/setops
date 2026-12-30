@@ -53,6 +53,7 @@ const LISTA_BLANCA: Record<Pieza, Record<string, string>> = {
     "app/componentes/primitivas-grafica.tsx": "la tabla de datos que acompaña a cada gráfica (su versión en texto)",
     "app/componentes/rendimiento-cultivo.tsx": "las oleadas de un cultivo: una rejilla fija con totales",
     "app/cultivos/[id]/informe/page.tsx": "el informe del cultivo, una hoja para imprimir",
+    "app/cultivos/[id]/receta/page.tsx": "consignas y clima medido de una fase al crear una receta: una rejilla fija de tres filas",
     "app/graficas/patrones.tsx": "la versión en texto de la gráfica de patrones",
     "app/placas/correccion.tsx": "la comparación de lecturas de la corrección: dos columnas fijas",
     "app/placas/esquema.tsx": "la versión en texto del esquema de la placa (sus conexiones)",
