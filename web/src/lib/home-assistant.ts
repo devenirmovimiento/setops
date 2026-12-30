@@ -452,6 +452,45 @@ export function secretosHomeAssistant(): string {
   return `${SECRETO_HOME_ASSISTANT}: "Bearer <el valor de SETOPS_API_TOKEN>"\n`;
 }
 
+/**
+ * Automatización de ejemplo (un paquete aparte) que avisa si setops se para: vale con las
+ * entidades de MQTT y con las del paquete `rest`, que tienen el mismo `entity_id`.
+ */
+export function automatizacionParada(): string {
+  const entidad = entityIdDe(gruposGenerales()[0].entidades[0]);
+  const l = [
+    "# Avisa en Home Assistant si setops se para, generado en /sistema/integraciones.",
+    "# Guárdalo como packages/setops_parado.yaml. Vale con MQTT y con el paquete de sensores rest.",
+    "automation:",
+    "  - id: setops_parado",
+    '    alias: "setops se ha parado"',
+    "    triggers:",
+    "      - trigger: state",
+    `        entity_id: ${entidad}`,
+    '        to: ["unavailable", "unknown"]',
+    '        for: "00:10:00"',
+    "      # Por si setops ya estaba parado al arrancar Home Assistant.",
+    "      - trigger: homeassistant",
+    "        event: start",
+    "        id: arranque",
+    "    actions:",
+    "      - if:",
+    "          - condition: trigger",
+    "            id: arranque",
+    "        then:",
+    '          - delay: "00:10:00"',
+    "      - condition: state",
+    `        entity_id: ${entidad}`,
+    '        state: ["unavailable", "unknown"]',
+    "      # Para que llegue al móvil: action: notify.mobile_app_<tu móvil>, con los mismos datos.",
+    "      - action: persistent_notification.create",
+    "        data:",
+    '          title: "setops se ha parado"',
+    '          message: "Home Assistant lleva 10 minutos sin saber nada de setops: mientras siga así, no manda alertas."',
+  ];
+  return `${l.join("\n")}\n`;
+}
+
 /** El `scrape_config` de Prometheus para `GET /api/v1/metricas`. */
 export function scrapePrometheus(base: string, conToken: boolean): string {
   const url = new URL(base);

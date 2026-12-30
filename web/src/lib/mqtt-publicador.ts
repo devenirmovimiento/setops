@@ -3,7 +3,11 @@
 //
 // - Solo publica el proceso que sondea las estaciones (el que tiene el cerrojo del recolector,
 //   src/lib/lider.ts): tras cada vuelta del recolector, como mucho cada `INTERVALO_MINIMO_MS`.
-//   Un proceso que deja de sondear cierra su conexión (sin LWT: el otro ya dice `online`).
+//   Un proceso que deja de sondear cierra su conexión: sin decir nada si sondea otro (que ya dice
+//   `online`), y con `offline` si no lo hace nadie (la base no se deja escribir).
+// - Si el recolector no acaba ninguna vuelta en `SIN_VUELTAS_MS`, dice `offline` aunque la web y la
+//   conexión sigan vivas, y `online` cuando vuelve. Si llega un `offline` que no es suyo (el LWT
+//   tardío del proceso anterior), repite el `online`.
 // - Al conectar: `online` retenido en `setops/disponible` (con `offline` como LWT), y se
 //   suscribe a los temas de configuración de setops para ver qué hay retenido: así sabe qué
 //   borrar aunque la web se haya reiniciado (una caja quitada mientras estaba parada).
@@ -36,6 +40,10 @@ import {
 import { VERSION_WEB } from "./novedades";
 import { zonaHoraria } from "./zona-horaria";
 
+/** Sin acabar una vuelta en este tiempo, el recolector está parado (da una cada 10 s). */
+export const SIN_VUELTAS_MS = 90_000;
+/** Cada cuánto se mira si el recolector sigue dando vueltas. */
+const PERIODO_VIGILANCIA_MS = 15_000;
 export const INTERVALO_MINIMO_MS = 5_000;
 export const REFRESCO_ESTADO_MS = 5 * 60_000;
 export const REINTENTO_MS = 15_000;
@@ -104,6 +112,8 @@ export interface OpcionesPublicador {
   version?: string;
   esperaRetenidosMs?: number;
   intervaloMinimoMs?: number;
+  /** Si es otro proceso el que sondea cuando este deja de hacerlo. */
+  otroSondea?: () => boolean;
 }
 
 export class PublicadorMqtt {
@@ -111,6 +121,10 @@ export class PublicadorMqtt {
   private conectado = false;
   private sincronizado = false;
   private sondea = false;
+  private ultimaVuelta = 0;
+  /** Lo último dicho en `setops/disponible`. */
+  private disponible = true;
+  private vigilancia: NodeJS.Timeout | null = null;
   /** Configuraciones de setops retenidas en el broker (tema → carga), según la suscripción. */
   private readonly retenidos = new Map<string, string>();
   /** Lo mandado desde que se conectó: configuración (tal cual) y estado (su huella y cuándo). */
@@ -132,6 +146,7 @@ export class PublicadorMqtt {
       version: VERSION_WEB,
       esperaRetenidosMs: ESPERA_RETENIDOS_MS,
       intervaloMinimoMs: INTERVALO_MINIMO_MS,
+      otroSondea: () => true,
       ...opciones,
     };
   }
@@ -152,12 +167,29 @@ export class PublicadorMqtt {
   trasVuelta(sondea: boolean): void {
     this.sondea = sondea;
     if (!sondea) {
-      // Otro proceso publica: se cierra sin LWT (él ya ha dicho `online`).
-      this.cerrar(false);
+      // Si publica otro proceso, se cierra sin LWT (él ya ha dicho `online`); si no, con `offline`.
+      if (this.cliente) void this.cerrar(!this.o.otroSondea());
       return;
     }
+    this.ultimaVuelta = this.o.ahora();
+    this.decirDisponible(true);
     if (!this.cliente) this.abrir();
     else this.publicar();
+  }
+
+  /** Lo mira el temporizador: con el recolector parado, las entidades pasan a no disponibles. */
+  vigilar(): void {
+    if (this.sondea && this.o.ahora() - this.ultimaVuelta > SIN_VUELTAS_MS) this.decirDisponible(false);
+  }
+
+  private decirDisponible(disponible: boolean): void {
+    if (this.disponible === disponible) return;
+    this.disponible = disponible;
+    if (this.conectado) this.publicarDisponible();
+  }
+
+  private publicarDisponible(): void {
+    this.cliente?.publish(TEMA_DISPONIBLE, this.disponible ? "online" : "offline", { qos: 1, retain: true });
   }
 
   private fallo(texto: string): void {
@@ -185,6 +217,8 @@ export class PublicadorMqtt {
       return;
     }
     this.cliente = cliente;
+    this.vigilancia = setInterval(() => this.vigilar(), PERIODO_VIGILANCIA_MS);
+    this.vigilancia.unref?.();
     cliente.on("connect", () => {
       this.conectado = true;
       this.sincronizado = false;
@@ -194,8 +228,8 @@ export class PublicadorMqtt {
       if (this.ultimoError) console.info(`[setops] MQTT: conectado de nuevo con ${urlSinCredenciales(config.url)}.`);
       else console.info(`[setops] MQTT: conectado con ${urlSinCredenciales(config.url)} (prefijo ${prefijo}).`);
       this.ultimoError = null;
-      cliente.publish(TEMA_DISPONIBLE, "online", { qos: 1, retain: true });
-      cliente.subscribe([...temasConfigPropios(prefijo), `${prefijo}/status`], { qos: 0 }, (e) => {
+      this.publicarDisponible();
+      cliente.subscribe([...temasConfigPropios(prefijo), `${prefijo}/status`, TEMA_DISPONIBLE], { qos: 0 }, (e) => {
         if (e) return this.fallo(`no se puede suscribir: ${e.message}`);
         if (this.espera) clearTimeout(this.espera);
         this.espera = setTimeout(() => {
@@ -216,6 +250,10 @@ export class PublicadorMqtt {
           this.estados.clear();
           this.publicar(true);
         }
+        return;
+      }
+      if (tema === TEMA_DISPONIBLE) {
+        if (texto === "offline" && this.cliente === cliente && this.sondea && this.disponible) this.publicarDisponible();
         return;
       }
       if (texto) this.retenidos.set(tema, texto);
@@ -276,11 +314,14 @@ export class PublicadorMqtt {
     this.sincronizado = false;
     if (this.espera) clearTimeout(this.espera);
     this.espera = null;
+    if (this.vigilancia) clearInterval(this.vigilancia);
+    this.vigilancia = null;
     if (!cliente) return Promise.resolve();
     return new Promise((resolver) => {
       if (conLwt && cliente.connected) {
         cliente.publish(TEMA_DISPONIBLE, "offline", { qos: 1, retain: true }, () => cliente.end(false, {}, () => resolver()));
-      } else cliente.end(false, {}, () => resolver());
+        // Sin conexión no se espera a lo que quedó sin confirmar: no llegaría nunca.
+      } else cliente.end(!cliente.connected, {}, () => resolver());
     });
   }
 
@@ -302,12 +343,14 @@ export function publicadorMqtt(): PublicadorMqtt | null {
  * Arranca el publicador si hay `SETOPS_MQTT_URL`: se engancha al final de cada vuelta del
  * recolector. Sin la variable, nada.
  */
-export function iniciarMqttHomeAssistant(recolector: { alTerminarVuelta(oyente: (sondea: boolean) => void): unknown } & FuenteVivo): void {
+export function iniciarMqttHomeAssistant(
+  recolector: { alTerminarVuelta(oyente: (sondea: boolean) => void): unknown; otroSondea(): boolean } & FuenteVivo,
+): void {
   if (global_.__setopsMqtt !== undefined) return;
   const config = configMqtt();
   global_.__setopsMqtt = null;
   if (!config) return;
-  const publicador = new PublicadorMqtt({ config, fuente: recolector });
+  const publicador = new PublicadorMqtt({ config, fuente: recolector, otroSondea: () => recolector.otroSondea() });
   global_.__setopsMqtt = publicador;
   recolector.alTerminarVuelta((sondea) => publicador.trasVuelta(sondea));
   console.info(`[setops] MQTT: las entidades de Home Assistant se publicarán en ${urlSinCredenciales(config.url)} (prefijo ${config.prefijo}).`);

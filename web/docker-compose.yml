@@ -48,6 +48,8 @@ services:
       # SETOPS_WEBHOOK_URL: http://192.168.1.10:1880/setops
       # SETOPS_TELEGRAM_TOKEN: ""
       # SETOPS_TELEGRAM_CHAT: ""
+      # Latido saliente, opcional (README.md, «Si es setops lo que se para»).
+      # SETOPS_LATIDO_URL: http://192.168.1.10:3001/api/push/…
     volumes:
       - setops-datos:/data
       # Segundo volumen para las copias automáticas (SETOPS_COPIAS_DIR: /copias). Una

@@ -41,7 +41,7 @@ describe("instalacion/", () => {
   });
 
   it("el ejemplo no trae secretos", () => {
-    for (const v of ["SETOPS_CLAVE", "SETOPS_API_TOKEN", "SETOPS_ACTUALIZADOR_TOKEN", "SETOPS_MQTT_URL", "SETOPS_MQTT_CLAVE"]) {
+    for (const v of ["SETOPS_CLAVE", "SETOPS_API_TOKEN", "SETOPS_ACTUALIZADOR_TOKEN", "SETOPS_LATIDO_URL", "SETOPS_MQTT_URL", "SETOPS_MQTT_CLAVE"]) {
       expect(EJEMPLO).toMatch(new RegExp(`^${v}=$`, "m"));
     }
   });

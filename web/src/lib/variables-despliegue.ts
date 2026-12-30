@@ -36,6 +36,7 @@ export const VARIABLES_DESPLIEGUE: readonly VariableDespliegue[] = [
   { nombre: "SETOPS_WEBHOOK_URL", para: "Webhook para las alertas y el informe.", grupo: "avisos", secreto: true },
   { nombre: "SETOPS_TELEGRAM_TOKEN", para: "Bot de Telegram para las alertas y el informe.", grupo: "avisos", secreto: true },
   { nombre: "SETOPS_TELEGRAM_CHAT", para: "Chat de Telegram al que escribe el bot.", grupo: "avisos", secreto: true },
+  { nombre: "SETOPS_LATIDO_URL", para: "Dirección a la que se envía un latido mientras setops funciona.", grupo: "avisos", secreto: true },
   { nombre: "SETOPS_INFORME_SEMANAL", para: "Con «no», el informe de los lunes no se envía.", grupo: "avisos" },
   { nombre: "SETOPS_ALERTA_…", para: "Umbrales y esperas de cada alerta, y cómo se agrupan sus avisos.", grupo: "avisos" },
   { nombre: "SETOPS_MANTENIMIENTO_FILTRO_H", para: "Horas de ventilador entre cambios del filtro.", grupo: "avisos" },

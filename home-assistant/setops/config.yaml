@@ -50,6 +50,7 @@ options:
   acceso_usuarios: ninguno
   clave: ""
   carpeta_copias: ""
+  latido_url: ""
   mqtt: true
   puerto_web: 0
   variables: []
@@ -60,6 +61,7 @@ schema:
   acceso_usuarios: list(ninguno|ver|todo)
   clave: password?
   carpeta_copias: str?
+  latido_url: password?
   mqtt: bool
   puerto_web: int(0,65535)
   variables:

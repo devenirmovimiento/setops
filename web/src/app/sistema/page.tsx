@@ -6,6 +6,8 @@ import { textoEstadoAlertas } from "@/lib/navegacion";
 import { alertasActivas, alertasPendientes, haceCuanto, motorAlertas } from "@/lib/alertas";
 import { recolector } from "@/lib/recolector";
 import { EstadoCanales } from "./estado-canales";
+import { EstadoDelLatido } from "./estado-latido";
+import { latido } from "@/lib/latido";
 import { estadoCopias, listarCopias, type CopiaEnDisco } from "@/lib/copias-programadas";
 import { textoBytes } from "@/lib/placas";
 import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
@@ -215,26 +217,29 @@ export default async function Sistema({
               recordatorios de mantenimiento comunes a todas las cajas se definen al desplegar; el del depósito, en el
               panel de cada estación.
             </p>}>
-            <p data-estado-ajuste="alertas">
-              {textoEstadoAlertas(alertas, pospuestas)}{" "}
+            <div className="pila hueco-2">
+              <p data-estado-ajuste="alertas">
+                {textoEstadoAlertas(alertas, pospuestas)}{" "}
+                {canales.length > 0 ? (
+                  <>
+                    Se notifican por <strong>{canales.join(", ")}</strong>.
+                  </>
+                ) : (
+                  <>
+                    <strong>Sin canal de notificación</strong>: solo se ven en la web.
+                  </>
+                )}
+              </p>
               {canales.length > 0 ? (
-                <>
-                  Se notifican por <strong>{canales.join(", ")}</strong>.
-                </>
-              ) : (
-                <>
-                  <strong>Sin canal de notificación</strong>: solo se ven en la web.
-                </>
-              )}
-            </p>
-            {canales.length > 0 ? (
-              <EstadoCanales
-                estados={motorAlertas().estadoCanales()}
-                ahora_s={ahoraSegundos()}
-                envia={process.env.SETOPS_RECOLECTOR !== "no" && recolector().esLider()}
-              />
-            ) : null}
-            <PruebaAlertas hayCanales={canales.length > 0} />
+                <EstadoCanales
+                  estados={motorAlertas().estadoCanales()}
+                  ahora_s={ahoraSegundos()}
+                  envia={process.env.SETOPS_RECOLECTOR !== "no" && recolector().esLider()}
+                />
+              ) : null}
+              <EstadoDelLatido estado={latido()?.estado() ?? null} ahora_s={ahoraSegundos()} />
+              <PruebaAlertas hayCanales={canales.length > 0} />
+            </div>
             <FormularioResumenTareas hora={leerHoraResumen()} hayCanales={canales.length > 0} />
             <p className="meta" id="informe" data-informe-semanal={informeActivado() ? "si" : "no"}>
               <Link href="/informes">Informe semanal</Link> de cada estación (tiempo en consigna, medias, horas de cada

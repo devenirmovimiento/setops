@@ -7,6 +7,7 @@
 
 import { useId, useMemo, useState } from "react";
 import {
+  automatizacionParada,
   normalizarBase,
   paqueteHomeAssistant,
   scrapePrometheus,
@@ -144,6 +145,13 @@ export function GeneradorIntegraciones({
           </Campo>
         </BloqueGenerado>
       ) : null}
+
+      <BloqueGenerado titulo="Automatización: avisar si setops se para" archivo="setops_parado.yaml" texto={automatizacionParada()}>
+        <p className="ayuda-seccion" data-ayuda-seccion>
+          Vale con MQTT y con el paquete de arriba. Guárdala como <code>packages/setops_parado.yaml</code>: avisa cuando
+          las entidades de setops llevan 10 minutos sin estar disponibles.
+        </p>
+      </BloqueGenerado>
 
       <h3 className="integracion-subtitulo">Prometheus</h3>
       <p className="ayuda-seccion" data-ayuda-seccion>

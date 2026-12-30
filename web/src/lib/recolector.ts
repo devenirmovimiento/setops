@@ -56,6 +56,7 @@ import {
   type NuevoEvento,
 } from "./eventos";
 import { liderActual, soltarLiderazgo, tomarLiderazgo } from "./lider";
+import { PARADA_LARGA_MS, anotarFinDeTrabajo, anotarParada, ultimoTrabajo } from "./parada";
 import { MARGEN_CONDENSACION_FRIO_C, riesgoCondensacion } from "./psicrometria";
 import { funcionesDe, instaladosDe, rellenarConHistorial, type ResultadoRelleno } from "./relleno-historial";
 import {
@@ -329,6 +330,11 @@ export interface OpcionesRecolector {
    */
   reglas?: MotorReglas;
   /**
+   * Con `liderazgo`: se llama al volver a sondear tras más de `PARADA_LARGA_MS` sin que lo hiciera
+   * ningún proceso, con el inicio y el final de la parada en ms Unix (src/lib/parada.ts).
+   */
+  alVolverDeParada?: (desde: number, hasta: number) => void;
+  /**
    * Repartir el trabajo con otros procesos sobre la misma base (src/lib/lider.ts): solo
    * el que tiene el cerrojo sondea en cada vuelta, guarda lecturas, anota eventos y evalúa
    * alertas. Lo usa el recolector del proceso; los tests lo activan cuando lo prueban.
@@ -415,6 +421,7 @@ export class Recolector {
   private readonly alertas: MotorAlertas | null;
   private readonly reglas: MotorReglas | null;
   private readonly liderazgo: boolean;
+  private readonly alVolverDeParada: OpcionesRecolector["alVolverDeParada"];
   readonly instancia: string;
   /** Si en la última vuelta este proceso tenía el cerrojo. */
   private lider = false;
@@ -428,6 +435,7 @@ export class Recolector {
     this.alertas = opciones.alertas ?? null;
     this.reglas = opciones.reglas ?? null;
     this.liderazgo = opciones.liderazgo ?? false;
+    this.alVolverDeParada = opciones.alVolverDeParada;
     this.instancia = opciones.instancia ?? randomUUID();
     this.zona = opciones.zona ?? zonaHoraria;
   }
@@ -435,6 +443,16 @@ export class Recolector {
   /** Si este proceso es el que sondea (siempre, sin `liderazgo`). */
   esLider(): boolean {
     return !this.liderazgo || this.lider;
+  }
+
+  /** Si otro proceso tiene el cerrojo vigente. Si la base no responde, no se sabe de ninguno. */
+  otroSondea(): boolean {
+    try {
+      const otro = liderActual(this.db(), RECURSO_RECOLECTOR, this.ahora());
+      return otro !== null && otro.instancia !== this.instancia;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -461,8 +479,11 @@ export class Recolector {
   private renovarLiderazgo(): boolean {
     if (!this.liderazgo) return true;
     let ahora: boolean;
+    let previo: number | null = null;
+    const instante = this.ahora();
     try {
-      ahora = tomarLiderazgo(this.db(), RECURSO_RECOLECTOR, this.instancia, this.ahora());
+      previo = ultimoTrabajo(RECURSO_RECOLECTOR, this.db());
+      ahora = tomarLiderazgo(this.db(), RECURSO_RECOLECTOR, this.instancia, instante);
     } catch (e) {
       console.warn(`[setops] No se ha podido renovar el cerrojo del recolector: ${(e as Error).message}`);
       ahora = false;
@@ -481,6 +502,13 @@ export class Recolector {
       console.info(`[setops] Otro proceso sondea las estaciones; este deja de hacerlo.`);
     }
     this.lider = ahora;
+    if (ahora && previo !== null && instante - previo > PARADA_LARGA_MS) {
+      try {
+        this.alVolverDeParada?.(previo, instante);
+      } catch (e) {
+        console.warn(`[setops] No se ha podido apuntar la parada de la web: ${(e as Error).message}`);
+      }
+    }
     return ahora;
   }
 
@@ -500,6 +528,7 @@ export class Recolector {
     if (!this.liderazgo || !this.lider) return;
     this.lider = false;
     try {
+      anotarFinDeTrabajo(this.ahora(), this.db());
       soltarLiderazgo(this.db(), RECURSO_RECOLECTOR, this.instancia);
     } catch {
       // Si no se puede, caduca solo.
@@ -1342,7 +1371,7 @@ const global_ = globalThis as unknown as { __setopsRecolector?: Recolector };
 
 /** Recolector compartido del proceso (sobrevive a la recarga en caliente de `next dev`). */
 export function recolector(): Recolector {
-  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas(), reglas: motorReglas(), liderazgo: true });
+  global_.__setopsRecolector ??= new Recolector({ alertas: motorAlertas(), reglas: motorReglas(), liderazgo: true, alVolverDeParada: anotarParada });
   return global_.__setopsRecolector;
 }
 
