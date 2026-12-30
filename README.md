@@ -91,6 +91,8 @@ Sin Docker ni Home Assistant, desde un clon del repositorio: `scripts/actualizar
   simulador de estación para desarrollar sin hardware. La guía de construcción, de la caja
   vacía a la caja en marcha, está en la propia web (`/construir`). Detalle:
   [web/README.md](web/README.md).
+- **`especies/`**: especies compartidas, cada una con sus recetas y sus perfiles en un archivo que
+  se importa en la web, y [cómo proponer la tuya](especies/README.md).
 - **`home-assistant/`**: la app de Home Assistant ([docs/home-assistant.md](docs/home-assistant.md)).
 - **`docs/`**: [materiales, pines y esquemas de conexión](docs/hardware.md), la
   [API entre firmware y web](docs/api.md), la [API de lectura de la web](docs/api-web.md)

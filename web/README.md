@@ -4206,6 +4206,23 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
   `tests/especies.test.ts` y `tests/especies-propias.test.ts`.
+  **Compartir una especie completa** (`src/lib/especie-completa.ts`): un solo archivo con una especie
+  propia, sus recetas con sus tareas y los perfiles propios que usan. «Compartir», en su ficha
+  (`?panel=compartir-especie&especie=<clave>`), enseña todo lo que lleva y deja escribir unas fuentes o
+  notas (`fuentes`, hasta 1000 caracteres; van en el archivo y no se guardan); lo descarga
+  `GET /especies/especie.json?especie=<número>&fuentes=…`, que da `404` si no es propia y `422` si algo
+  suyo no se podría importar. Lleva `formato: "setops-especie"` y `version: 1`, que cubre los tres trozos:
+  si sube la versión de alguno de los archivos sueltos, sube también esta. No lleva ids, fechas, cajas,
+  cultivos, red, fotos ni el consumo de insumos de las recetas. Un perfil de serie va por su id; uno
+  propio, con `perfil: null` y su nombre en `perfil_nombre`. Se importa en el mismo «Importar
+  especies», que distingue los dos formatos: primero la vista previa (es la importación de verdad,
+  deshecha al acabar) y, al confirmar, todo o nada en una transacción. Lo que ya está igual, también
+  como copia de una importación anterior, no se toca; lo que choca de nombre se renombra (por defecto)
+  o se omite, y entonces lo demás del archivo usa lo de aquí; nada se sustituye. Cada trozo pasa por la
+  validación de los archivos sueltos y además se rechazan más de 512 KB, el HTML, los caracteres de
+  control y un perfil que no sea de serie ni venga en el archivo. El esquema, un ejemplo y cómo
+  proponer una especie, en [`especies/`](../especies/README.md); `tests/especie-completa.test.ts` valida
+  todo lo que haya allí. En el navegador, `tests/e2e/especie-completa.e2e.ts`.
   **Rango ideal y límite crítico** (`src/lib/limites-especie.ts`, migración 71): la consigna es lo
   que la caja intenta; el ideal, lo que la especie prefiere; el crítico, lo que la daña. La
   temperatura y la humedad de cada fase son su rango ideal, y una fase puede llevar además la
@@ -6205,6 +6222,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/aclimatacion.ts`, `src/lib/aclimatacion-pasos.ts`, `src/app/componentes/aclimatacion.tsx` | Aclimatación: los escalones entre dos perfiles, la revisión del planificador y el bloque «Aclimatando» del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/lib/limites-especie.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
+| `src/lib/especie-completa.ts`, `src/app/especies/especie.json/`, `src/app/especies/resumen-completa.ts`, `src/app/recetas/compartir-especie.tsx`, `src/app/recetas/especie-completa.tsx` | Compartir una especie con sus recetas y sus perfiles en un solo archivo, e importarla con vista previa |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación, colección): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/medidas-cultivo.ts`, `src/lib/medidas-cultivo-datos.ts`, `src/app/componentes/campos-medida.tsx`, `src/app/componentes/grafica-medida.tsx` | Medidas de la planta o el bloque: unidades, series por ejemplar, ritmo y comparación por día de cultivo; sus consultas, sus campos y su gráfica |

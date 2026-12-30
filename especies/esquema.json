@@ -1,0 +1,1294 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Especie completa de SetOps",
+  "description": "Una especie con sus recetas, sus tareas y los perfiles propios que usan. Las horas van en minutos desde la medianoche. Este esquema mira la forma y los límites de cada valor; las reglas entre valores (una máxima por encima de su consigna, un perfil que tiene que venir en el archivo…) las comprueba la web al importar y la prueba web/tests/especie-completa.test.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "version",
+    "especie"
+  ],
+  "properties": {
+    "formato": {
+      "const": "setops-especie"
+    },
+    "version": {
+      "const": 1
+    },
+    "fuentes": {
+      "description": "De dónde salen los valores y lo que conviene saber.",
+      "type": "string",
+      "maxLength": 1000,
+      "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+    },
+    "especie": {
+      "$ref": "#/definitions/especie"
+    },
+    "perfiles": {
+      "description": "Los perfiles propios que usan la especie y sus recetas, cada uno con un nombre distinto.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/definitions/perfil"
+      }
+    },
+    "recetas": {
+      "description": "Sus recetas, cada una con un nombre distinto. Su tipo y su especie son los de esta.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/definitions/receta"
+      }
+    }
+  },
+  "definitions": {
+    "especie": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "tipo"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "cientifico": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "tipo": {
+          "enum": [
+            "seta",
+            "planta",
+            "brotes",
+            "propagacion",
+            "coleccion"
+          ]
+        },
+        "notas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "dificultad": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "fácil",
+                    "media",
+                    "difícil"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "co2Alto": {
+              "description": "Cómo se nota que le falta aire fresco.",
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+            },
+            "luz": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+            },
+            "otras": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+            }
+          }
+        },
+        "fases": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/definitions/fase_especie"
+          }
+        }
+      }
+    },
+    "fase_especie": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "dias": {
+          "description": "Días orientativos.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 730
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 730
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "temperatura": {
+          "description": "Temperatura ideal, en °C (la de día, si la de noche es otra).",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 50
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "humedad": {
+          "description": "Humedad relativa ideal, en %.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "temperatura_noche": {
+          "description": "Temperatura ideal de noche, en °C.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 50
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vpd": {
+          "description": "VPD ideal, en kPa.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "co2": {
+          "description": "CO₂ ideal, en ppm.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 40000
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 40000
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dli": {
+          "description": "Luz diaria, en mol·m⁻²·día⁻¹.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "horas_luz": {
+          "description": "Horas de luz al día.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 24
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 24
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "criticos": {
+          "description": "Lo que la daña. Lo que no se sepa, fuera.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "temperatura": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": -20,
+                          "maximum": 60
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": -20,
+                          "maximum": 60
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "humedad": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "vpd": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "co2": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 40000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 40000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "fuente": {
+          "description": "De dónde salen las cifras de la fase.",
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "perfil": {
+          "description": "El id de un perfil de serie (`predefinido:girgola`). `null` si es uno de `perfiles` (entonces manda `perfil_nombre`) o si la fase de la especie no sugiere ninguno.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^predefinido:[a-z0-9-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "perfil_nombre": {
+          "description": "El nombre del perfil que sugiere la fase.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "perfil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "consignas"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "descripcion": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "consignas": {
+          "$ref": "#/definitions/consignas"
+        },
+        "noche": {
+          "description": "Las consignas de noche; `null`, las mismas todo el día.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "activa",
+                "dia_desde_min",
+                "noche_desde_min",
+                "consignas"
+              ],
+              "properties": {
+                "activa": {
+                  "type": "boolean"
+                },
+                "dia_desde_min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1439
+                },
+                "noche_desde_min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1439
+                },
+                "consignas": {
+                  "$ref": "#/definitions/consignas"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "luz": {
+          "description": "El horario de luz; `null`, el perfil no toca la luz.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/tramo"
+            },
+            {
+              "const": "apagada"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riego_umbral_pct": {
+          "description": "Humedad del suelo por debajo de la que se riega; `null`, no toca el riego.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agua": {
+          "description": "Franja de pH y de conductividad (µS/cm) del agua; solo avisa.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ph",
+                "ec"
+              ],
+              "properties": {
+                "ph": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "minimo",
+                        "maximo"
+                      ],
+                      "properties": {
+                        "minimo": {
+                          "type": "number",
+                          "minimum": 3,
+                          "maximum": 10
+                        },
+                        "maximo": {
+                          "type": "number",
+                          "minimum": 3,
+                          "maximum": 10
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ec": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "minimo",
+                        "maximo"
+                      ],
+                      "properties": {
+                        "minimo": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "maximo": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "luces": {
+          "description": "El brillo de cada tipo de luz, en %; `null`, no las distingue.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "azul",
+                "roja",
+                "calida",
+                "fria",
+                "tramo"
+              ],
+              "properties": {
+                "azul": {
+                  "anyOf": [
+                    {
+                      "const": 0
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 100
+                    }
+                  ]
+                },
+                "roja": {
+                  "anyOf": [
+                    {
+                      "const": 0
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 100
+                    }
+                  ]
+                },
+                "calida": {
+                  "anyOf": [
+                    {
+                      "const": 0
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 100
+                    }
+                  ]
+                },
+                "fria": {
+                  "anyOf": [
+                    {
+                      "const": 0
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 100
+                    }
+                  ]
+                },
+                "tramo": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/tramo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "tramo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "encender_min",
+        "apagar_min"
+      ],
+      "properties": {
+        "encender_min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        },
+        "apagar_min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        }
+      }
+    },
+    "consignas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "humedad",
+        "co2",
+        "temperatura",
+        "renovacion"
+      ],
+      "properties": {
+        "humedad": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "objetivo_pct",
+            "banda_pct"
+          ],
+          "properties": {
+            "objetivo_pct": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 98
+            },
+            "banda_pct": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "maxima_pct": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 35,
+                  "maximum": 99
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "modo": {
+              "enum": [
+                "humedad",
+                "vpd"
+              ]
+            },
+            "vpd_objetivo_kpa": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "regular": {
+              "type": "boolean",
+              "description": "`false`: el perfil apaga este lazo. Sin él, encendido."
+            }
+          }
+        },
+        "co2": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maximo_ppm"
+          ],
+          "properties": {
+            "maximo_ppm": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 5000
+            },
+            "regular": {
+              "type": "boolean",
+              "description": "`false`: el perfil apaga este lazo. Sin él, encendido."
+            }
+          }
+        },
+        "temperatura": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "objetivo_c",
+            "banda_c"
+          ],
+          "properties": {
+            "objetivo_c": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 30
+            },
+            "banda_c": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 5
+            },
+            "maxima_c": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 8,
+                  "maximum": 40
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "regular": {
+              "type": "boolean",
+              "description": "`false`: el perfil apaga este lazo. Sin él, encendido."
+            }
+          }
+        },
+        "renovacion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "periodo_s",
+            "duracion_s"
+          ],
+          "properties": {
+            "periodo_s": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400
+            },
+            "duracion_s": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 600
+            },
+            "regular": {
+              "type": "boolean",
+              "description": "`false`: el perfil apaga este lazo. Sin él, encendido."
+            }
+          }
+        }
+      }
+    },
+    "receta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "fases"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "descripcion": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "fases": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/definitions/fase_receta"
+          }
+        },
+        "transiciones": {
+          "description": "Cómo se pasa de una fase a otra. Sin ellas, cada fase pasa por días a la siguiente.",
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/definitions/transicion"
+          }
+        }
+      }
+    },
+    "fase_receta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "perfil",
+        "perfil_nombre"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "clase": {
+          "enum": [
+            "arranque",
+            "crecimiento",
+            "produccion",
+            "reposo",
+            "final"
+          ]
+        },
+        "perfil": {
+          "description": "El id de un perfil de serie (`predefinido:girgola`). `null` si es uno de `perfiles` (entonces manda `perfil_nombre`) o si la fase de la especie no sugiere ninguno.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^predefinido:[a-z0-9-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "perfil_nombre": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "dias": {
+          "description": "`null`: sin duración fija.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tareas": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/definitions/tarea"
+          }
+        },
+        "fuera": {
+          "type": "boolean",
+          "description": "La fase se pasa fuera de la caja."
+        },
+        "aclimatar_dias": {
+          "description": "Días en los que su perfil se pone poco a poco.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 21
+        },
+        "aclimatar_cada_h": {
+          "enum": [
+            24,
+            12,
+            8,
+            6,
+            4
+          ]
+        }
+      }
+    },
+    "tarea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "titulo",
+        "tipo"
+      ],
+      "properties": {
+        "titulo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "tipo": {
+          "enum": [
+            "cultivo",
+            "mantenimiento",
+            "compra",
+            "preparacion",
+            "general"
+          ]
+        },
+        "dia": {
+          "description": "Días desde que empieza la fase.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "repetir_dias": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "transicion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "desde",
+        "a",
+        "condicion"
+      ],
+      "properties": {
+        "desde": {
+          "description": "Posición de la fase de origen, desde 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "a": {
+          "description": "Posición de la de destino.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "condicion": {
+          "enum": [
+            "dias",
+            "manual",
+            "hito",
+            "fecha"
+          ]
+        },
+        "hito": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tipo",
+                "marca"
+              ],
+              "properties": {
+                "tipo": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "cosecha",
+                        "nota",
+                        "incidencia"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "marca": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 40,
+                      "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_vueltas": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nombre": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+        },
+        "fecha": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dia",
+            "mes"
+          ],
+          "properties": {
+            "dia": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            },
+            "mes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        }
+      }
+    }
+  }
+}

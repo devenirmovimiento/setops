@@ -1,0 +1,353 @@
+{
+  "formato": "setops-especie",
+  "version": 1,
+  "fuentes": "Temperaturas y humedad: hoja de cultivo de la American Orchid Society y Lopez, Runkle y otros (2007), Orchids 76(3):182-187. Las consignas de los perfiles son un punto medio de esos rangos. Las horas de luz, las fechas (hemisferio norte), la duración de la floración y las tareas son criterio propio, sin fuente. Es un ejemplo del formato: nadie lo ha probado en una caja de setops.",
+  "especie": {
+    "nombre": "Phalaenopsis de ejemplo",
+    "cientifico": "Phalaenopsis",
+    "tipo": "coleccion",
+    "notas": {
+      "dificultad": "media",
+      "luz": "Evitar el sol directo con calor: por encima de unos 16 100 lux se quema la hoja.",
+      "otras": "Por debajo de 10 °C se daña en pocas horas."
+    },
+    "fases": [
+      {
+        "nombre": "Crecimiento",
+        "dias": null,
+        "temperatura": {
+          "min": 24,
+          "max": 29
+        },
+        "humedad": {
+          "min": 50,
+          "max": 80
+        },
+        "perfil": null,
+        "criticos": {
+          "temperatura": {
+            "min": 10,
+            "max": 35,
+            "aguante_min": null
+          }
+        },
+        "fuente": "American Orchid Society, Phalaenopsis Culture Sheet (aos.org); límites, Lopez, Runkle y otros (2007), Orchids 76(3):182-187",
+        "perfil_nombre": "Phalaenopsis: crecimiento"
+      },
+      {
+        "nombre": "Inducción de la vara",
+        "dias": {
+          "min": 14,
+          "max": 35
+        },
+        "temperatura": {
+          "min": 20,
+          "max": 25
+        },
+        "humedad": {
+          "min": 50,
+          "max": 80
+        },
+        "perfil": null,
+        "criticos": {
+          "temperatura": {
+            "min": 10,
+            "max": 35,
+            "aguante_min": null
+          }
+        },
+        "fuente": "Lopez, Runkle y otros (2007), Orchids 76(3):182-187; humedad, American Orchid Society, Phalaenopsis Culture Sheet (aos.org)",
+        "perfil_nombre": "Phalaenopsis: inducción"
+      },
+      {
+        "nombre": "Floración",
+        "dias": null,
+        "temperatura": {
+          "min": 17,
+          "max": 26
+        },
+        "humedad": {
+          "min": 50,
+          "max": 80
+        },
+        "perfil": null,
+        "criticos": {
+          "temperatura": {
+            "min": 10,
+            "max": 35,
+            "aguante_min": null
+          }
+        },
+        "fuente": "Lopez, Runkle y otros (2007), Orchids 76(3):182-187; humedad, American Orchid Society, Phalaenopsis Culture Sheet (aos.org)",
+        "perfil_nombre": "Phalaenopsis: floración"
+      }
+    ]
+  },
+  "perfiles": [
+    {
+      "nombre": "Phalaenopsis: crecimiento",
+      "descripcion": "Cálido de día y de noche, para que haga hoja sin espigar.",
+      "consignas": {
+        "humedad": {
+          "objetivo_pct": 65,
+          "banda_pct": 5,
+          "maxima_pct": 80
+        },
+        "co2": {
+          "maximo_ppm": 1200,
+          "regular": false
+        },
+        "temperatura": {
+          "objetivo_c": 27,
+          "banda_c": 1,
+          "maxima_c": 32
+        },
+        "renovacion": {
+          "periodo_s": 1800,
+          "duracion_s": 60
+        }
+      },
+      "noche": {
+        "activa": true,
+        "dia_desde_min": 480,
+        "noche_desde_min": 1200,
+        "consignas": {
+          "humedad": {
+            "objetivo_pct": 65,
+            "banda_pct": 5,
+            "maxima_pct": 80
+          },
+          "co2": {
+            "maximo_ppm": 1200,
+            "regular": false
+          },
+          "temperatura": {
+            "objetivo_c": 25,
+            "banda_c": 1,
+            "maxima_c": 30
+          },
+          "renovacion": {
+            "periodo_s": 1800,
+            "duracion_s": 60
+          }
+        }
+      },
+      "luz": {
+        "encender_min": 480,
+        "apagar_min": 1200
+      },
+      "riego_umbral_pct": null,
+      "agua": null,
+      "luces": null
+    },
+    {
+      "nombre": "Phalaenopsis: floración",
+      "descripcion": "Algo más fresco: entre 17 y 26 °C.",
+      "consignas": {
+        "humedad": {
+          "objetivo_pct": 65,
+          "banda_pct": 5,
+          "maxima_pct": 80
+        },
+        "co2": {
+          "maximo_ppm": 1200,
+          "regular": false
+        },
+        "temperatura": {
+          "objetivo_c": 22,
+          "banda_c": 1,
+          "maxima_c": 26
+        },
+        "renovacion": {
+          "periodo_s": 1800,
+          "duracion_s": 60
+        }
+      },
+      "noche": {
+        "activa": true,
+        "dia_desde_min": 480,
+        "noche_desde_min": 1200,
+        "consignas": {
+          "humedad": {
+            "objetivo_pct": 65,
+            "banda_pct": 5,
+            "maxima_pct": 80
+          },
+          "co2": {
+            "maximo_ppm": 1200,
+            "regular": false
+          },
+          "temperatura": {
+            "objetivo_c": 19,
+            "banda_c": 1,
+            "maxima_c": 24
+          },
+          "renovacion": {
+            "periodo_s": 1800,
+            "duracion_s": 60
+          }
+        }
+      },
+      "luz": {
+        "encender_min": 480,
+        "apagar_min": 1200
+      },
+      "riego_umbral_pct": null,
+      "agua": null,
+      "luces": null
+    },
+    {
+      "nombre": "Phalaenopsis: inducción",
+      "descripcion": "Unos 24 °C de día y 20 °C de noche: por debajo de 26 °C saca la vara.",
+      "consignas": {
+        "humedad": {
+          "objetivo_pct": 65,
+          "banda_pct": 5,
+          "maxima_pct": 80
+        },
+        "co2": {
+          "maximo_ppm": 1200,
+          "regular": false
+        },
+        "temperatura": {
+          "objetivo_c": 24,
+          "banda_c": 1,
+          "maxima_c": 26
+        },
+        "renovacion": {
+          "periodo_s": 1800,
+          "duracion_s": 60
+        }
+      },
+      "noche": {
+        "activa": true,
+        "dia_desde_min": 480,
+        "noche_desde_min": 1200,
+        "consignas": {
+          "humedad": {
+            "objetivo_pct": 65,
+            "banda_pct": 5,
+            "maxima_pct": 80
+          },
+          "co2": {
+            "maximo_ppm": 1200,
+            "regular": false
+          },
+          "temperatura": {
+            "objetivo_c": 20,
+            "banda_c": 1,
+            "maxima_c": 24
+          },
+          "renovacion": {
+            "periodo_s": 1800,
+            "duracion_s": 60
+          }
+        }
+      },
+      "luz": {
+        "encender_min": 480,
+        "apagar_min": 1200
+      },
+      "riego_umbral_pct": null,
+      "agua": null,
+      "luces": null
+    }
+  ],
+  "recetas": [
+    {
+      "nombre": "Phalaenopsis: un año",
+      "descripcion": "Crece en verano, saca la vara en otoño y florece hasta la primavera; después, vuelve a empezar.",
+      "fases": [
+        {
+          "nombre": "Crecimiento",
+          "clase": "crecimiento",
+          "perfil": null,
+          "perfil_nombre": "Phalaenopsis: crecimiento",
+          "dias": null,
+          "tareas": [
+            {
+              "titulo": "Regar cuando las raíces se vean plateadas",
+              "tipo": "cultivo",
+              "dia": 0,
+              "repetir_dias": 7
+            }
+          ],
+          "fuera": false
+        },
+        {
+          "nombre": "Inducción de la vara",
+          "clase": "reposo",
+          "perfil": null,
+          "perfil_nombre": "Phalaenopsis: inducción",
+          "dias": 35,
+          "tareas": [
+            {
+              "titulo": "Mirar si asoma la vara",
+              "tipo": "cultivo",
+              "dia": 14,
+              "repetir_dias": 7
+            }
+          ],
+          "fuera": false,
+          "aclimatar_dias": 5
+        },
+        {
+          "nombre": "Floración",
+          "clase": "produccion",
+          "perfil": null,
+          "perfil_nombre": "Phalaenopsis: floración",
+          "dias": null,
+          "tareas": [
+            {
+              "titulo": "Poner un tutor a la vara",
+              "tipo": "cultivo",
+              "dia": 7,
+              "repetir_dias": null
+            },
+            {
+              "titulo": "Regar cuando las raíces se vean plateadas",
+              "tipo": "cultivo",
+              "dia": 0,
+              "repetir_dias": 7
+            }
+          ],
+          "fuera": false
+        }
+      ],
+      "transiciones": [
+        {
+          "desde": 0,
+          "a": 1,
+          "condicion": "fecha",
+          "hito": null,
+          "max_vueltas": null,
+          "nombre": "",
+          "fecha": {
+            "dia": 1,
+            "mes": 10
+          }
+        },
+        {
+          "desde": 1,
+          "a": 2,
+          "condicion": "dias",
+          "hito": null,
+          "max_vueltas": null,
+          "nombre": ""
+        },
+        {
+          "desde": 2,
+          "a": 0,
+          "condicion": "fecha",
+          "hito": null,
+          "max_vueltas": null,
+          "nombre": "Otro año",
+          "fecha": {
+            "dia": 1,
+            "mes": 5
+          }
+        }
+      ]
+    }
+  ]
+}

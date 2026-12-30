@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
+  archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
+  los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.
+  «Importar especies» lo lee y, antes de guardar, dice qué se crea, qué ya tienes igual y qué choca, para guardarlo con
+  otro nombre u omitirlo; entra entero o no entra, y repetirlo no duplica nada. Los archivos sueltos de especies, perfiles
+  y recetas siguen valiendo. En el repositorio, la carpeta `especies/` lleva un ejemplo, el esquema del formato y cómo
+  proponer la tuya.
 - (web) **¿Puede esta caja con esta especie? Lo dice lo que la caja ha conseguido.** Al empezar un cultivo, «Dónde» ordena
   las cajas por lo bien que encajan con la especie y dice de cada variable si «llega», va «justo», «no llega» o «no se
   sabe», con el motivo: «sin aparato de frío no baja de la temperatura de la habitación: lo más frío que ha medido es
