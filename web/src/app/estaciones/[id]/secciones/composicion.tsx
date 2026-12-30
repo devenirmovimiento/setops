@@ -24,7 +24,7 @@ import { AyudaTermino } from "../../../componentes/ayuda-termino";
 import { FormularioConsumo } from "../../../componentes/formulario-consumo";
 import { FormularioLamparas } from "../../../componentes/formulario-lamparas";
 import { SeccionCambiosComposicion, SeccionComposicion } from "../../../componentes/seccion-composicion";
-import { FormularioCorreccion } from "../../../placas/correccion";
+import { FormularioCorreccion, FormularioCorreccion2 } from "../../../placas/correccion";
 import { BloqueEsquema } from "../../../placas/esquema";
 import { BloqueSalidas, BloqueSensores } from "../../../placas/piezas";
 import type { ContextoPanel, Pintores } from "./contexto";
@@ -53,16 +53,27 @@ export function SeccionCorreccion({
       }
     >
       {correccion.disponible ? (
-        <FormularioCorreccion
-          estacionId={estacion.id}
-          nombre={estacion.nombre}
-          sensor={sensor}
-          ajustes={correccion.ajustes}
-          medido={correccion.medido}
-          corregido={correccion.corregido}
-          ayudas={correccion.ayudas}
-          dias={DIAS_SALUD}
-        />
+        <>
+          <FormularioCorreccion
+            estacionId={estacion.id}
+            nombre={estacion.nombre}
+            sensor={sensor}
+            ajustes={correccion.ajustes}
+            medido={correccion.medido}
+            corregido={correccion.corregido}
+            ayudas={correccion.ayudas}
+            dias={DIAS_SALUD}
+          />
+          {correccion.segundo ? (
+            <FormularioCorreccion2
+              estacionId={estacion.id}
+              nombre={estacion.nombre}
+              ajustes={correccion.ajustes}
+              segundo={correccion.segundo}
+              principal={sensor}
+            />
+          ) : null}
+        </>
       ) : (
         <NoDisponible data-sin-correccion={correccion.motivo}>{correccion.texto}</NoDisponible>
       )}

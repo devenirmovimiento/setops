@@ -42,7 +42,7 @@ import { LucesAMano } from "../../../componentes/luces-a-mano";
 import { EnlacePanel } from "../../../componentes/panel-derecho";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { AvisoMedidasViejas, ListaSalidas, MedidaAgua, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaAgua, MedidaClima2, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
@@ -315,6 +315,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
           {conexion === "desconectada" ? <AvisoMedidasViejas desde={vivo.ultimaRespuesta} ahora={ctx.ahora} zona={ctx.zona} /> : null}
           <MedidasCaja>
             <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
+            <MedidaClima2 estado={estado} />
             <MedidaSustrato estado={estado} />
             <MedidaLuz estado={estado} dias={luz} />
             <MedidaSuelo estado={estado} />

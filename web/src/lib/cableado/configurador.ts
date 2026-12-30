@@ -18,6 +18,8 @@
 //   co=0                        la caja no lleva el sensor de CO₂ (SCD40); el SHT45 va siempre
 //   mc=sht31, mc=bme280         el modelo del sensor de temperatura y humedad; sin él, SHT45
 //   mo=scd41                    el del sensor de CO₂; sin él, SCD40
+//   mc2=sht31, mc2=bme280       el segundo sensor de temperatura y humedad; sin él, no lo lleva
+//   sc2=exterior                está fuera de la caja; sin él, dentro
 //   fl=1, so=1                  flotador del depósito y sonda del sustrato
 //   s1=<GPIO>, s2=<GPIO>        las sondas de humedad del suelo; sin ellos, no las lleva
 //   ba=<GPIO>                   el flotador de la bandeja del riego; sin él, no lo lleva
@@ -27,7 +29,7 @@
 //                               casilla del calentador) lo demás que falta se da por montado
 //   accion=anadir&nueva=<funcion>, accion=quitar-<k>   añadir o quitar una salida añadida
 
-import { AVISO_BME280, esModeloClima, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
+import { AVISO_BME280, compartenDireccion, esModeloClima, esModeloClima2, esSitioClima, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import {
   MAX_PWM,
   MAX_SALIDAS,
@@ -142,6 +144,9 @@ export const CAMPO_SCD40 = "co";
 /** El `name` de los desplegables con el modelo de los dos sensores del bus. */
 export const CAMPO_MODELO_CLIMA = "mc";
 export const CAMPO_MODELO_CO2 = "mo";
+/** El `name` de los desplegables del segundo sensor de temperatura y humedad: su modelo (vacío, no lo lleva) y dónde está. */
+export const CAMPO_CLIMA_2 = "mc2";
+export const CAMPO_SITIO_CLIMA_2 = "sc2";
 /** Los modelos del sensor de CO₂ que se ofrecen. */
 export const MODELOS_CO2_CONFIGURADOR = ["scd40", "scd41"] as const;
 
@@ -273,6 +278,14 @@ export function avisosDe(c: Configuracion): string[] {
     );
   }
   if (c.modeloClima === "bme280") avisos.push(`BME280. ${AVISO_BME280}`);
+  if (c.clima2) {
+    avisos.push(
+      `El segundo sensor de temperatura y humedad pide el firmware 0.48.0 o posterior (capacidad «clima_2») y hay que declararlo en «Placa y composición»: con uno anterior la placa no le habla. Solo informa: la caja sigue regulando con el principal.`,
+    );
+    if (c.clima2.modelo === "bme280") {
+      avisos.push("Un BME280 de segundo sensor da ±3 % de humedad y solo entre el 20 y el 80 %: junto a un sensor al 90 % la diferencia entre los dos puede ser toda suya.");
+    }
+  }
   const ausentes = pideAusentes(c);
   if (ausentes.length > 0) {
     const frase = ausentes.length > 1 ? `${ausentes.slice(0, -1).join(", ")} y ${ausentes.at(-1)}` : ausentes[0];
@@ -371,6 +384,9 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
   const bandeja = entero(p("ba"));
   const clima = p(CAMPO_MODELO_CLIMA);
   const co2 = p(CAMPO_MODELO_CO2);
+  const clima2 = p(CAMPO_CLIMA_2);
+  const sitioPedido = p(CAMPO_SITIO_CLIMA_2);
+  const sitio2 = esSitioClima(sitioPedido) ? sitioPedido : undefined;
   const configuracion: Configuracion = {
     salidas,
     flotador: p("fl") === "1",
@@ -380,9 +396,20 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
     ...(co2 === "scd41" ? { modeloCo2: co2 } : {}),
     ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}),
     ...(bandeja !== null ? { bandeja } : {}),
+    ...(esModeloClima2(clima2) ? { clima2: { modelo: clima2, ...(sitio2 === "exterior" ? { sitio: sitio2 } : {}) } } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
   const errores = validarConfiguracion(configuracion);
+  // Como la placa (`validar_composicion`): dos sensores que se buscarían en la misma dirección no conviven.
+  if (configuracion.clima2 && compartenDireccion(configuracion.modeloClima ?? "sht45", configuracion.clima2.modelo)) {
+    errores.push({
+      campo: CAMPO_CLIMA_2,
+      mensaje:
+        configuracion.clima2.modelo === "sht31"
+          ? "Dos SHT31 compartirían dirección I²C (el principal puede contestar en la 0x45, la del segundo): pon de segundo un BME280."
+          : "Dos BME280 compartirían dirección I²C (la 0x76 o la 0x77): pon de segundo un SHT31 con ADDR a 3V3 (0x45).",
+    });
+  }
   salidas.forEach((s, k) => {
     if (s.pin < 0) errores.push({ campo: `p${k}`, mensaje: "Elige el GPIO de esta salida." });
   });
@@ -415,6 +442,10 @@ export function parametrosDe(c: Configuracion): URLSearchParams {
   if (c.sonda) q.set("so", "1");
   for (const { n, pin } of sondasDeSuelo(c)) q.set(`s${n}`, String(pin));
   if (typeof c.bandeja === "number") q.set("ba", String(c.bandeja));
+  if (c.clima2) {
+    q.set(CAMPO_CLIMA_2, c.clima2.modelo);
+    if (c.clima2.sitio === "exterior") q.set(CAMPO_SITIO_CLIMA_2, c.clima2.sitio);
+  }
   const pin = (nombre: string, p: PinSensor) => {
     if (c.pines?.[p] !== undefined) q.set(nombre, String(c.pines[p]));
   };
@@ -541,6 +572,7 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
       ...(d.modeloCo2 && d.modeloCo2 !== "scd40" ? { modeloCo2: d.modeloCo2 } : {}),
       ...(sondasDeSuelo(modelo).length > 0 ? { suelo: modelo.suelo } : {}),
       ...(typeof modelo.bandeja === "number" ? { bandeja: modelo.bandeja } : {}),
+      ...(modelo.clima2?.instalado ? { clima2: { modelo: modelo.clima2.modelo, ...(modelo.clima2.sitio === "exterior" ? { sitio: modelo.clima2.sitio } : {}) } } : {}),
       ...(Object.keys(pines).length > 0 ? { pines } : {}),
     },
     supuestos,

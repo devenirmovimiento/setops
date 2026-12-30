@@ -5247,7 +5247,19 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   y, con otras cajas, la diferencia media con cada una en los últimos 30 días (la de
   «Salud») como pista para elegirla. La estación regula con el valor corregido y el
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
-  que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, qué la
+  que explica un escalón en la gráfica. El **segundo sensor de temperatura y humedad**
+  (`sensores.clima_2`, firmware 0.48.0) se declara en «Modelo de los sensores» del formulario de
+  composición (modelo y «Dónde está»; el que compartiría dirección I²C con el principal da el
+  error junto al campo y no se manda) y, si la caja lo lleva, tiene debajo su propia corrección
+  («Corrección del segundo sensor», acción `cambiarCorreccionClima2`). Solo informa: «Ahora»
+  enseña lo que mide y, dentro de la caja, cuánto se separa del principal (`MedidaClima2`);
+  «Histórico» lo dibuja junto al principal en la humedad y en «Temperatura: los dos sensores»;
+  la regla `clima_discrepa` avisa si no coinciden de forma sostenida (tabla de «Alertas»;
+  umbrales en `src/lib/contraste-clima.ts`, explicados en el glosario, «Segundo sensor de
+  clima»), y el configurador de cableado lo dibuja (`mc2` y `sc2` en su URL). Una caja sin él,
+  o con un firmware anterior, se ve como antes. Tests en `tests/clima-2.test.ts`,
+  `tests/clima-2-formularios.test.ts`, `tests/contraste-clima.test.ts`,
+  `tests/cableado-clima-2.test.ts` y `tests/e2e/clima-2.e2e.ts`. **Salidas**: una fila por actuador con su pin, qué la
   conmuta (columna «Conmutador», solo con la capacidad `composicion`; «sin declarar» en ámbar),
   si está instalada, qué hace ahora y por qué, su polaridad y su PWM; su nombre despliega
   su menú (modo manual y prueba). **Consumo de las salidas** (`#consumo`): la potencia de cada salida
@@ -5490,6 +5502,8 @@ npm run simulador -- --sin-lazos-apagables # firmware anterior al 0.32.0: consig
 npm run simulador -- --sin-maximos-clima   # firmware anterior al 0.33.0: consignas sin «maxima_pct» ni «maxima_c»
 npm run simulador -- --sensor-luz --salida-extra luz_1:luz:13  # con sensor de luz BH1750: unos 12.000 lx con la luz al 100 %; «f foco» la funde, «f claridad» mete luz de fuera y «f luz» suelta el sensor
 npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no conoce el sensor de luz
+npm run simulador -- --clima-2 sht31:caja  # con segundo sensor de clima (sht31 o bme280; caja o exterior): «f clima2» lo suelta y «f desvio» lo hace leer 8 puntos de humedad de menos y 1,5 °C de más (alerta `clima_discrepa`)
+npm run simulador -- --sin-clima-2         # firmware anterior al 0.48.0: no conoce el segundo sensor de clima
 npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de humedad del suelo (GPIO del ADC1); la tierra se seca unos 10 puntos al día, más deprisa con luz y con calor
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
 npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra

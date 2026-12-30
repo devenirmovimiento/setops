@@ -6,6 +6,7 @@
 // código. Sin React: lo pintan /referencia/cableado y el «Armado» de cada estación.
 
 import { NOMBRES_FUNCION, esIdFijo } from "@/lib/api-estacion/tipos";
+import { direccionesClima2, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import { PINES_FABRICA, pruebaMaximaFuncion_s } from "@/lib/api-estacion/composicion";
 import { PIEZAS_SENSOR, piezaConmutador, piezaDelHueco } from "@/lib/componentes/catalogo";
 import {
@@ -18,6 +19,7 @@ import {
   pinSensor,
   salidasInstaladas,
   sondasDeSuelo,
+  ID_CLIMA_2,
   type Configuracion,
   type Esquema,
   type SalidaDeCaja,
@@ -235,6 +237,28 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     });
   }
 
+  if (c.clima2) {
+    const modelo = nombreModelo(c.clima2.modelo, "sht45");
+    const fuera = c.clima2.sitio === "exterior";
+    pasos.push({
+      id: "clima-2",
+      grupo: "sensores",
+      titulo: `Segundo sensor de temperatura y humedad (${modelo})`,
+      texto: [
+        `En paralelo con los otros sensores, a los mismos cuatro pines: 3V3 (nunca 5 V), un GND del ESP32, SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}. No gasta ningún pin más.`,
+        c.clima2.modelo === "sht31"
+          ? "Une su pin ADDR a 3V3 (muchas placas traen un puente de soldadura): así contesta en la 0x45, la única dirección en la que la placa lo busca. Con ADDR al aire o a masa se queda en la 0x44, encima del principal, y ninguno de los dos mide bien."
+          : `Contesta en la ${direccionesClima2(c.clima2.modelo).join(" o en la ")}, según su pin SDO. Que sea un BME280 y no un BMP280, que no mide la humedad; por encima del 80 % de humedad no es de fiar.`,
+        fuera
+          ? "Fuera de la caja, a la sombra y lejos de la salida de aire. Alarga el bus: el cable, lo más corto que puedas y lejos de los de las cargas; si con él empiezan los fallos «crc», acórtalo."
+          : "Ponlo junto al principal: a pocos centímetros, a la misma altura y con la misma protección contra las gotas. Dos sensores en esquinas distintas de una caja húmeda no coinciden aunque los dos digan la verdad.",
+        "Con tres placas en el bus, cada una con sus resistencias a 3,3 V, el conjunto queda más fuerte de lo habitual: si aparecen fallos «crc» o «sin_respuesta» que antes no había, quita las de una (suelen ir con un puente).",
+        "Solo informa: la caja sigue regulando con el principal, y que este falle o diga otra cosa no enciende ni apaga nada.",
+      ],
+      cables: cablesDe(esquema, [ID_CLIMA_2]),
+    });
+  }
+
   // Cada salida, según su conmutador y su carga.
   for (const s of salidas) {
     const carga = cargaDe(s);
@@ -317,6 +341,11 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
           ]
         : []),
       ...(typeof c.bandeja === "number" ? [`En «Placa y composición», «Pines de los sensores», pon el flotador de la bandeja en el GPIO ${c.bandeja} (firmware 0.37.0 o posterior).`] : []),
+      ...(c.clima2
+        ? [
+            `En «Placa y composición», «Modelo de los sensores», pon «Segundo sensor de temperatura y humedad» en ${nombreModelo(c.clima2.modelo, "sht45")} y «Dónde está» en ${c.clima2.sitio === "exterior" ? "fuera de la caja" : "la caja"} (firmware 0.48.0 o posterior, capacidad «clima_2»). Sin declararlo, la placa no le habla nunca.`,
+          ]
+        : []),
       ...(salidas.some((s) => s.funcion === "riego")
         ? ["El riego viene apagado: elige el modo (por humedad del suelo o por horario) y la dosis en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.37.0 o posterior."]
         : []),

@@ -4,6 +4,8 @@ import {
   aguaMedida,
   humedadSueloMedida,
   luzMedida,
+  humedad2Medida,
+  temperatura2Medida,
   temperaturaSustrato,
   type Consignas,
   type Diagnostico,
@@ -218,6 +220,59 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
 }
 
 /**
+ * Lo que mide el segundo sensor de temperatura y humedad, si la caja lo lleva
+ * (`sensores.clima_2`). Solo informa: la caja regula con el principal. Dentro de la caja dice
+ * además cuánto se separa del principal, que es para lo que está; fuera, que es el aire de fuera.
+ * Con el sensor caído, la raya de «sin dato»; sin sensor, nada.
+ */
+export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
+  const segundo = estado.sensores.clima_2;
+  if (!segundo) return null;
+  const fuera = segundo.sitio === "exterior";
+  const valores = { humedad: humedad2Medida(estado), temperatura: temperatura2Medida(estado) };
+  const principal = { humedad: estado.sensores.sht45.ok ? estado.sensores.sht45.humedad_pct : null, temperatura: estado.sensores.sht45.ok ? estado.sensores.sht45.temperatura_c : null };
+  /** «0,6 puntos más que el principal»; fuera de la caja no se comparan. */
+  const frente = (clave: "humedad" | "temperatura", unidad: string) => {
+    const a = valores[clave];
+    const b = principal[clave];
+    if (fuera || a === null || b === null) return undefined;
+    const d = Math.round((a - b) * 10) / 10;
+    if (d === 0) return "igual que el principal";
+    return `${Math.abs(d).toLocaleString("es-ES", { maximumFractionDigits: 1 })} ${unidad} ${d > 0 ? "más" : "menos"} que el principal`;
+  };
+  const de = (clave: "humedad_2" | "temperatura_2") => REGISTRO_MAGNITUDES[clave];
+  return (
+    <GrupoMedidas columnas={2} tamano="compacta" className="secundarias" data-medida-clima-2={segundo.sitio}>
+      <Medida
+        magnitud="humedad_2"
+        titulo={
+          <>
+            {fuera ? "Humedad fuera de la caja" : "Humedad, segundo sensor"}
+            <AyudaTermino clave="segundo-sensor" />
+          </>
+        }
+        valor={valores.humedad}
+        unidad={de("humedad_2").unidad}
+        decimales={de("humedad_2").decimales}
+        tamano="compacta"
+        nota={frente("humedad", "puntos")}
+        textoSinDatos="sensor sin lectura"
+      />
+      <Medida
+        magnitud="temperatura_2"
+        titulo={fuera ? "Temperatura fuera de la caja" : "Temperatura, segundo sensor"}
+        valor={valores.temperatura}
+        unidad={de("temperatura_2").unidad}
+        decimales={de("temperatura_2").decimales}
+        tamano="compacta"
+        nota={frente("temperatura", "°C")}
+        textoSinDatos="sensor sin lectura"
+      />
+    </GrupoMedidas>
+  );
+}
+
+/**
  * La luz que se mide y, con `dias`, las horas de luz reales de hoy (y las de ayer), si la caja
  * lleva sensor de luz (`sensores.bh1750`). Solo informa. Con el sensor caído, la raya de «sin
  * dato»; sin sensor, nada.
@@ -420,6 +475,7 @@ export function TarjetaEstado({
     <>
       <MedidasCaja>
         <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
+        <MedidaClima2 estado={estado} />
         <MedidaSustrato estado={estado} />
         <MedidaLuz estado={estado} />
         <MedidaSuelo estado={estado} />

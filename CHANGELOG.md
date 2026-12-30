@@ -10,6 +10,26 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.48.0 y web) **Segundo sensor de clima, para ver que el principal miente.** Un segundo sensor de
+  temperatura y humedad, opcional, en el mismo bus I²C: un SHT31 con ADDR a 3V3 (0x45) o un BME280 (0x76 o 0x77). Se
+  declara en la composición (`sensores.clima_2`: `instalado`, `modelo` y `sitio`, `caja` o `exterior`; capacidad
+  `clima_2`), y `PUT /api/composicion` rechaza el que compartiría dirección con el principal (dos SHT31, dos BME280).
+  **Solo informa**: no entra en el lazo, no sustituye al principal si se cae y ninguna salida lo mira; con él caído,
+  saturado o diciendo otra cosa, la caja decide exactamente lo mismo que sin él. `GET /api/estado`, `/api/placa` y
+  `/api/historial` llevan su lectura, su edad y sus fallos (la muestra del historial pasa de 20 a 24 bytes), y tiene su
+  propia corrección de calibración (`correccion_humedad_2_pct` y `correccion_temperatura_2_c`). En la web: se declara
+  en «Placa y composición», se ve en «Ahora» (con cuánto se separa del principal) y en «Histórico», sale en el CSV, en
+  Prometheus, en `/api/v1` y en Home Assistant, y el configurador de cableado lo dibuja. Con el segundo sensor dentro
+  de la caja, la alerta nueva `clima_discrepa` avisa si los dos se llevan más de lo que admite la exactitud de sus
+  modelos durante casi toda la última media hora (`SETOPS_ALERTA_CONTRASTE_MIN`), no por un pico; por encima del 80 %
+  el umbral suma los 3 puntos que la hoja de datos del SHT45 admite de desvío tras 60 h en humedad alta. Su fallo es un
+  aviso, no una alerta grave. Recordatorio de mantenimiento nuevo, en todas las cajas: contrastar el sensor de humedad
+  con la prueba de la sal cada 180 días (`SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS`; pasos en `docs/hardware.md`).
+  Una caja sin segundo sensor se ve y funciona como antes. El simulador lo imita (`--clima-2 sht31:caja`,
+  `--sin-clima-2`). La base se actualiza sola al arrancar. Sin probar todavía con sensores de verdad. Qué hacer cuando
+  discrepan (seguir, avisar o parar) no se decide aquí: hoy solo avisa.
+  Tamaño: 1458656 bytes de 1966080 (74,2 %).
+
 ## Web 0.41.0 — 2026-12-30
 
 - (web) **Un aviso antes de llegar al límite crítico, no cuando ya se ha pasado.** Si la temperatura o la humedad llevan una

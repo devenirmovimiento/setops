@@ -21,6 +21,7 @@ justo debajo, en «Variantes de caja».
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
+| SHT31 con ADDR a 3V3 (I²C 0x45) o BME280 (opcional; «Segundo sensor de temperatura y humedad») | — | Segundo sensor de clima, para ver que el principal miente: solo informa | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
 | Sonda de pH y sonda de conductividad K 1,0, cada una con su circuito EZO (Atlas Scientific) y su aislador, y soluciones de calibración (opcional; cultivo en agua) | — | pH y sales del agua: solo informan | 1 de cada |
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
@@ -158,6 +159,12 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
 - [ ] **Otros modelos de sensor**: probar en una caja un SHT31, un BME280 y un SCD41 («Otros
       modelos de sensor»): que la ficha de la placa dice el modelo y su dirección, que miden y que
       al soltar el de temperatura y humedad se apagan la niebla y el calor.
+- [ ] **Segundo sensor de temperatura y humedad**: probar en banco un SHT31 en la 0x45 y un
+      BME280 junto al SHT45 («Segundo sensor de temperatura y humedad»): que la ficha de la placa
+      dice su modelo y su dirección, que el bus aguanta tres placas con sus resistencias, que al
+      soltarlo sale su aviso y **la caja sigue regulando igual**, y cuánto se separan de verdad
+      dos sensores sanos en una caja húmeda. Y hacer una vez la prueba de la sal («Contrastar el
+      sensor de humedad») para saber cuánto tarda en estabilizarse.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
       así la niebla lo satura, ajustar la nebulización por ráfagas con reposo (los ajustes
@@ -320,6 +327,102 @@ temperatura y humedad no hay niebla ni calor.
 
 Sin probar todavía con sensores de verdad: los tres modelos están comprobados solo con respuestas
 simuladas.
+
+#### Segundo sensor de temperatura y humedad (opcional)
+
+Desde el firmware 0.48.0 (capacidad `clima_2`). Un sensor de humedad no avisa cuando empieza a
+mentir: sigue dando cifras verosímiles. Por encima del 80 %, que es donde trabaja una caja de setas,
+de helechos o de esquejes, el SHT45 está fuera de su rango recomendado y su hoja de datos admite un
+desvío de hasta +3 % tras 60 h seguidas ahí: lee de más, la caja cree que hay 95 % y hay 92 %
+(`docs/especies-delicadas.md`, apartado 3). Con un solo sensor eso no se ve. Con dos, sí: si dejan
+de coincidir, uno de los dos miente.
+
+**Solo informa.** La caja regula siempre con el principal. El segundo no entra en el control, no
+lo sustituye si se cae y ninguna salida lo mira: que falle, se sature o diga otra cosa no enciende
+ni apaga nada. Si el principal se cae, la niebla y el calor se apagan igual que sin segundo sensor.
+
+Los dos van en el mismo bus, así que no pueden compartir dirección. Lo que vale:
+
+| Principal | Segundo | Dirección del segundo | Vale |
+|---|---|---|---|
+| SHT45 (0x44) | SHT31 | 0x45, con ADDR a 3V3 | Sí, lo recomendado |
+| SHT45 (0x44) | BME280 | 0x76 o 0x77, según SDO | Sí; para setas, mala referencia |
+| SHT31 (0x44 o 0x45) | BME280 | 0x76 o 0x77 | Sí |
+| BME280 (0x76 o 0x77) | SHT31 | 0x45, con ADDR a 3V3 | Sí |
+| SHT31 | SHT31 | — | No: la placa lo rechaza |
+| BME280 | BME280 | — | No: la placa lo rechaza |
+| Cualquiera | SHT45 | — | No: solo tiene la 0x44 |
+
+- **Cableado**: en paralelo con los otros, a los mismos cuatro hilos (3V3, GND, SDA en el 21 y SCL
+  en el 22). No gasta ningún pin.
+- **El SHT31 de segundo lleva su pin ADDR unido a 3V3**: así contesta en la 0x45, la única
+  dirección en la que la placa lo busca. Con ADDR al aire o a masa se queda en la 0x44, encima del
+  principal: los dos contestarían a la vez y ninguno mediría bien. Muchas placas traen un puente
+  de soldadura para esto.
+- **Resistencias de polarización**: con tres placas en el bus (cuatro con el BH1750), cada una con
+  sus resistencias, el conjunto queda más fuerte de lo habitual. Con placas de 10 kΩ sigue dentro de
+  lo que el bus admite; si las tres traen 4,7 kΩ o menos y aparecen fallos `crc` o `sin_respuesta`
+  que antes no había, quita las de una (suelen ir con un puente). Sin medir todavía en una caja.
+- **Cable**: el de todo el bus cuenta junto. Orientativamente menos de 50 cm entre la placa y el
+  sensor más lejano, y lejos de los cables de las cargas. Un sensor fuera de la caja (`exterior`)
+  alarga el bus: si con él empiezan los fallos `crc`, acórtalo.
+- **Dónde ponerlo**: para contrastar al principal, **junto a él** (a pocos centímetros, a la misma
+  altura y con la misma protección contra las gotas); dos sensores en esquinas distintas de una
+  caja húmeda no coinciden aunque los dos digan la verdad. Para medir el aire de fuera, fuera de la
+  caja, a la sombra y lejos de la salida de aire.
+- **Se declara**, como el modelo del principal: en la web, «Placa y composición» → «Modelo de los
+  sensores» → «Segundo sensor de temperatura y humedad», con su modelo y «Dónde está» (en la caja
+  o fuera); o con `sensores.clima_2` de `PUT /api/composicion` (`instalado`, `modelo` y `sitio`).
+  Pide la contraseña y la placa se reinicia. Sin declararlo no se le habla nunca.
+- **Tiene su propia corrección de calibración** (`correccion_humedad_2_pct`, ±10 puntos, y
+  `correccion_temperatura_2_c`, ±3 °C, en los ajustes), aparte de la del principal.
+- **La web compara los dos** cuando el segundo está en la caja y avisa si se separan de forma
+  sostenida; un momento de diferencia al nebulizar no cuenta. El aviso dice que no coinciden, no
+  cuál de los dos miente: eso lo dice la prueba de la sal de aquí abajo.
+- **Un BME280 de segundo** da ±3 % de humedad y solo entre el 20 y el 80 %: junto a un SHT45 al
+  90 % la diferencia entre los dos puede ser toda suya. Sirve para plantas, para una caja seca o
+  para el aire de fuera. Su presión no se usa: la del CO₂ sigue saliendo de la altitud o del
+  BME280 principal.
+
+Sin probar todavía con sensores de verdad: comprobado solo con respuestas simuladas.
+
+#### Contrastar el sensor de humedad
+
+Un sensor que lleva semanas por encima del 80 % lee de más (hasta +3 % tras 60 h, según la hoja
+de datos del SHT45 y del SHT31), y eso no se arregla solo. Conviene contrastarlo **cada 6 meses o
+entre cultivos**, y siempre que el segundo sensor y el principal dejen de coincidir; la web lo
+recuerda en «Mantenimiento». Hace falta sal de mesa, un recipiente hermético pequeño y una noche.
+
+La prueba de la sal: una sal a medio disolver, en un recipiente cerrado, deja el aire a una
+humedad fija que solo depende de qué sal es y, muy poco, de la temperatura.
+
+| Sal | Humedad del aire a 25 °C |
+|---|---|
+| Sal de mesa (cloruro de sodio, NaCl) | 75,3 % |
+| Cloruro de potasio (KCl) | 84,3 % |
+| Sulfato de potasio (K₂SO₄) | 97,3 % |
+
+1. Si el sensor viene de una caja húmeda, déjalo antes **unas horas en aire seco**, el de una
+   habitación: recién sacado arrastra el desvío de la humedad alta y la prueba mediría eso.
+2. Pon un par de cucharadas de sal en un tapón o un platito y añade agua gota a gota hasta que
+   quede como **arena mojada**: húmeda, con sal sin disolver y sin charco. Si se disuelve toda, la
+   prueba no vale.
+3. Mete el platito y el sensor en el recipiente, **sin que el sensor toque la sal ni el agua** y
+   sin mojarlo, con el cable saliendo por la tapa lo más sellado que puedas (masilla o cinta).
+4. Ciérralo y déjalo **de 8 a 12 horas** a temperatura estable, lejos del sol y de un radiador.
+5. Lee la humedad **medida** (sin corregir) del sensor en la web. Con sal de mesa tiene que
+   decir 75,3 %.
+6. La diferencia va a su corrección, que admite ±10 puntos: si mide 78,1 %, la corrección es
+   −2,8. La del principal es `correccion_humedad_pct`; la del segundo, `correccion_humedad_2_pct`.
+   Si la diferencia pasa de 5 puntos, repite la prueba antes de creértela, y si se confirma,
+   cambia el sensor.
+
+La sal de mesa contrasta el sensor al 75 %, no al 90 % en que trabaja la caja. El cloruro de
+potasio (84,3 %) queda más cerca; el sulfato de potasio (97,3 %) cae en la zona en la que ningún
+sensor de estos mide bien. Dos puntos, mejor que uno: si el error es distinto en cada uno, la
+corrección, que es una sola cifra, pon la del punto más cercano a tu consigna.
+
+Sin hacer todavía en una caja de setops: los tiempos son los habituales de esta prueba, no medidos.
 
 ### Sensor de nivel del depósito (opcional)
 
