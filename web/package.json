@@ -20,6 +20,7 @@
     "sembrar": "tsx scripts/sembrar.ts",
     "muchas-cajas": "tsx scripts/muchas-cajas.ts",
     "medir:muchas-cajas": "tsx tests/e2e/medir-muchas-cajas.ts",
+    "medir:escrituras": "tsx tests/e2e/medir-escrituras.ts",
     "comprobar-version": "node ../scripts/comprobar-version.mjs",
     "esquemas": "tsx scripts/esquemas.ts",
     "iconos": "tsx scripts/iconos.ts",

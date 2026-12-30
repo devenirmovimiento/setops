@@ -7,6 +7,7 @@
 // Las horas son del reloj del proceso: los dos procesos corren en la misma máquina.
 
 import type { DatabaseSync } from "node:sqlite";
+import { enSegundoPlano } from "./db/segundo-plano";
 
 /** Sin renovar en este tiempo, el cerrojo se da por abandonado. */
 export const CADUCIDAD_LIDER_MS = 30_000;
@@ -21,6 +22,9 @@ export interface Lider {
  * Toma o renueva el cerrojo de `recurso` para `instancia`. Devuelve `true` si lo tiene
  * después de la llamada: era suyo, estaba libre o el anterior había caducado. Es una sola
  * sentencia, así que dos procesos que lo piden a la vez no pueden ganar los dos.
+ *
+ * Si ya era suyo y le queda más de media caducidad, no lo reescribe: se pide en cada vuelta y
+ * cada renovación es una escritura en el disco.
  */
 export function tomarLiderazgo(
   db: DatabaseSync,
@@ -29,13 +33,16 @@ export function tomarLiderazgo(
   ahora: number,
   caducidadMs = CADUCIDAD_LIDER_MS,
 ): boolean {
-  const r = db
+  const actual = db.prepare("SELECT instancia, renovado_en FROM lider WHERE recurso = ?").get(recurso) as Lider | undefined;
+  const edad = actual?.instancia === instancia ? ahora - actual.renovado_en : null;
+  if (edad !== null && edad >= 0 && edad < caducidadMs / 2) return true;
+  const pedir = db
     .prepare(
       `INSERT INTO lider (recurso, instancia, renovado_en) VALUES (?, ?, ?)
        ON CONFLICT (recurso) DO UPDATE SET instancia = excluded.instancia, renovado_en = excluded.renovado_en
        WHERE lider.instancia = excluded.instancia OR lider.renovado_en < ?`,
-    )
-    .run(recurso, instancia, ahora, ahora - caducidadMs);
+    );
+  const r = enSegundoPlano(db, () => pedir.run(recurso, instancia, ahora, ahora - caducidadMs));
   return Number(r.changes) > 0;
 }
 

@@ -15,6 +15,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { enSegundoPlano } from "./db/segundo-plano";
 import { HORA_S, cuboLocal, inicioHora, type PuntoHistorico } from "./historico";
 import {
   PARAMETROS_MICELIO,
@@ -74,11 +75,13 @@ export function calcularMicelio(
        pendiente_ppm_min = excluded.pendiente_ppm_min, tramos = excluded.tramos, descartados = excluded.descartados`,
   );
   let escritas = 0;
-  for (const hora of [...conLecturas].sort((a, b) => a - b)) {
-    const h = porHora.get(hora);
-    guardar.run(estacionId, hora, h?.pendiente_ppm_min ?? null, h?.tramos ?? 0, h?.descartados ?? 0);
-    escritas++;
-  }
+  enSegundoPlano(db, () => {
+    for (const hora of [...conLecturas].sort((a, b) => a - b)) {
+      const h = porHora.get(hora);
+      guardar.run(estacionId, hora, h?.pendiente_ppm_min ?? null, h?.tramos ?? 0, h?.descartados ?? 0);
+      escritas++;
+    }
+  });
   return escritas;
 }
 

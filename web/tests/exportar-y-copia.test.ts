@@ -245,7 +245,7 @@ describe("descarga de una copia programada guardada", () => {
   it("sirve una copia de la carpeta, entera y como adjunto", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
-    const { nombre } = hacerCopiaProgramada({ dir, hora: 3, minuto: 30, guardar: 3 }, { db, zona: ZONA, ahora_s: AHORA });
+    const { nombre } = await hacerCopiaProgramada({ dir, hora: 3, minuto: 30, guardar: 3 }, { db, zona: ZONA, ahora_s: AHORA });
     const r = respuestaCopiaGuardada(nombre, { SETOPS_COPIAS_DIR: dir });
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("application/vnd.sqlite3");
