@@ -18,6 +18,7 @@ import { motivoCorto } from "@/lib/cierre-cultivo";
 import { rutaRecetaDeCultivo } from "@/lib/receta-de-cultivo";
 import { CRITERIO_ORDEN, avisoEstadistico, type ResultadoCultivo, type ResultadosEspecie } from "@/lib/resultados-especie";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
+import { seCosecha } from "@/lib/tipo-cultivo";
 
 const celda = (r: Rango | null) => (r ? textoRango(r) : "—");
 /** «incubación», «primordios y fructificación», «a, b y c». */
@@ -48,7 +49,7 @@ function CosechaOCrecimiento({ r }: { r: ResultadoCultivo }) {
           c.eficiencia_pct === null ? "" : ` · eficiencia ${numero(c.eficiencia_pct, 0)} %`
         }`
       : null;
-  if (!cosecha && r.crecimiento.length === 0) return <span className="meta">sin cosechas ni medidas</span>;
+  if (!cosecha && r.crecimiento.length === 0) return <span className="meta">{seCosecha(c.tipo) ? "sin cosechas ni medidas" : "sin medidas"}</span>;
   return (
     <>
       {cosecha}
@@ -85,7 +86,7 @@ export function ResultadosDeEspecie({ especie, resultados }: { especie: Especie;
               <th scope="col">Cultivo</th>
               <th scope="col">Duración</th>
               <th scope="col">Clima medio por fase</th>
-              <th scope="col">Cosecha o crecimiento</th>
+              <th scope="col">{seCosecha(especie.tipo) ? "Cosecha o crecimiento" : "Crecimiento"}</th>
               <th scope="col">Valoración</th>
               <th scope="col">Repetirlo</th>
             </tr>

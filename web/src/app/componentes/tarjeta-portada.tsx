@@ -23,7 +23,7 @@ import type { Aviso, Conexion, EstadoVivo } from "@/lib/recolector";
 import type { Vista } from "@/lib/vista";
 import { AlertasActivas } from "./alertas";
 import { Avisos, EstadoConexion } from "./avisos";
-import { resumenCosecha } from "./lista-cultivos";
+import { trasResumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { InsigniaManual } from "./insignia-manual";
 import { TarjetaEstado } from "./tarjeta-estado";
@@ -113,13 +113,15 @@ export function TarjetaPortada(props: {
       {cultivo ? (
         <p className="meta" data-cultivo={cultivo.nombre}>
           Cultivo en curso: <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link> · día{" "}
-          {diasTranscurridos(cultivo.inicio, ahora_s, zona)} · {resumenCosecha(cultivo)}
+          {diasTranscurridos(cultivo.inicio, ahora_s, zona)}
+          {trasResumenCosecha(cultivo)}
         </p>
       ) : null}
       {otrosCultivos.map((c) => (
         <p className="meta" data-cultivo={c.nombre} key={c.id}>
           Comparte la caja: <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> · día{" "}
-          {diasTranscurridos(c.inicio, ahora_s, zona)} · {resumenCosecha(c)}
+          {diasTranscurridos(c.inicio, ahora_s, zona)}
+          {trasResumenCosecha(c)}
         </p>
       ))}
     </Tarjeta>

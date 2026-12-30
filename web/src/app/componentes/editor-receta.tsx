@@ -28,8 +28,8 @@ import {
 import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
 import { extrasDePerfil, nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
-import { CLASES_FASE, OPCIONES_CLASE, type ClaseFase } from "@/lib/clase-fase";
-import { TIPO_POR_DEFECTO, otraTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { CLASES_FASE, opcionesClase, type ClaseFase } from "@/lib/clase-fase";
+import { TIPO_POR_DEFECTO, otraTanda, seCosecha, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { instanteLocal } from "@/lib/zona-horaria";
 import { guardarDesdeEditor, type EstadoReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
@@ -91,6 +91,8 @@ export function EditorReceta({
     () => false,
   );
   const [borrador, setBorrador] = useState<Borrador>(inicial);
+  // El tipo de la receta: el de su especie si la tiene; si no, el que se pidió al abrir el editor.
+  const tipoReceta = especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo;
   const [historial, setHistorial] = useState<Borrador[]>([]);
   /** El último campo de texto cambiado: escribir en él seguido es un solo cambio que deshacer. */
   const [grupo, setGrupo] = useState<string | null>(null);
@@ -319,7 +321,7 @@ export function EditorReceta({
               >
                 {CLASES_FASE.map((c) => (
                   <option key={c} value={c}>
-                    {OPCIONES_CLASE[c]}
+                    {opcionesClase(tipoReceta)[c]}
                   </option>
                 ))}
               </select>
@@ -358,8 +360,9 @@ export function EditorReceta({
             </Campo>
           </div>
           <p className="ayuda" id={campo("ayuda-clase")}>
-            La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la
-            cuenta de la próxima cosecha.
+            {seCosecha(tipoReceta)
+              ? "La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta de la próxima cosecha."
+              : "La clase dice qué papel tiene la fase, se llame como se llame: de ella sale su columna en el tablero."}
           </p>
           <p className="ayuda" id={campo("ayuda-dias")}>
             De {diasMin} a {diasMax} días. En blanco, sin duración: dura hasta que salga por un hito, a mano o hasta el
@@ -437,7 +440,15 @@ export function EditorReceta({
                         <select
                           id={campo(`t-${k}-condicion`)}
                           value={t.condicion}
-                          onChange={(e) => cambiar(cambiarTransicion(borrador, k, { condicion: e.target.value as CondicionTransicion }))}
+                          onChange={(e) =>
+                            cambiar(
+                              cambiarTransicion(borrador, k, {
+                                condicion: e.target.value as CondicionTransicion,
+                                // En lo que no se cosecha, el hito que se propone es una nota.
+                                ...(e.target.value === "hito" && !t.hito && !seCosecha(tipoReceta) ? { hito: { tipo: "nota" } } : {}),
+                              }),
+                            )
+                          }
                         >
                           <option value="dias">Al cumplir sus días</option>
                           <option value="manual">A mano</option>
@@ -455,7 +466,7 @@ export function EditorReceta({
                               }
                             >
                               <option value="">Cualquier anotación</option>
-                              <option value="cosecha">Una cosecha</option>
+                              {seCosecha(tipoReceta) || t.hito?.tipo === "cosecha" ? <option value="cosecha">Una cosecha</option> : null}
                               <option value="nota">Una nota</option>
                               <option value="incidencia">Una incidencia</option>
                             </select>
@@ -495,7 +506,7 @@ export function EditorReceta({
                           id={campo(`t-${k}-nombre`)}
                           value={t.nombre}
                           maxLength={40}
-                          placeholder={otraTanda(vocabulario(especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo).tanda)}
+                          placeholder={seCosecha(tipoReceta) ? otraTanda(vocabulario(tipoReceta).tanda) : "Otro ciclo"}
                           autoComplete="off"
                           onChange={(e) => cambiar(cambiarTransicion(borrador, k, { nombre: e.target.value }), `rama-${k}`)}
                         />

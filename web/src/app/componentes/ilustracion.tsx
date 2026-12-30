@@ -379,6 +379,21 @@ const DIBUJOS = {
       </>
     ),
   },
+  // Colección: una orquídea en su maceta, con dos hojas y la vara en flor.
+  "tipo-coleccion": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M15 34H33L31 44H17Z" />
+        <path d="M24 34C24 28 17 25 7 26C9 31 16 34 24 34Z" />
+        <path d="M24 34C24 28 31 25 41 26C39 31 32 34 24 34Z" />
+        <path d="M24 30C24 19 26 11 33 8" />
+        <circle cx="36.5" cy="7" r="3.5" />
+        <circle cx="29" cy="15.5" r="3" />
+        <path className={D} d="M36.5 6.5V7.5M29 15V16M19 39H29" />
+      </>
+    ),
+  },
   // Escena: la caja vacía, con la silueta discontinua de la seta que falta.
   "sin-cultivos": {
     lienzo: [96, 64],

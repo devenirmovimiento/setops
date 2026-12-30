@@ -106,7 +106,7 @@ import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/alertas";
 import { conRutaBase } from "@/lib/ruta-base";
-import { nombreTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { nombreTanda, seCosecha, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { ChipTipo } from "./componentes/chip-tipo";
 import { BarraProgreso } from "./componentes/barra-progreso";
 import { segundosDeLecturas } from "@/lib/refresco";
@@ -315,7 +315,8 @@ function CultivoEnTesela({
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
   // La próxima oleada: si ya ha dado alguna o si está en una fase de producción de su receta.
-  const cuenta = oleada ?? (fase?.clase === "produccion" ? cuentaOleada(null) : null);
+  // En una planta de colección, ninguna: su fase de producción es la floración, no una cosecha.
+  const cuenta = !seCosecha(cultivo.tipo) ? null : (oleada ?? (fase?.clase === "produccion" ? cuentaOleada(null) : null));
   return (
     <li
       className="cultivo-en-marcha"
@@ -964,7 +965,7 @@ export async function PanelInicio({
     for (const cultivo of c.cultivos) {
       const linea = lineas.get(cultivo.id);
       const actual = linea?.actual;
-      if (!actual || !linea.enEspera.some((s) => s.condicion === "hito" && /cosecha/i.test(s.texto))) continue;
+      if (!seCosecha(cultivo.tipo) || !actual || !linea.enEspera.some((s) => s.condicion === "hito" && /cosecha/i.test(s.texto))) continue;
       cosechas.push({
         tipo: "cosecha",
         clave: `cosecha:${cultivo.id}`,

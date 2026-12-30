@@ -45,13 +45,15 @@ import { Explicacion } from "./compartidos";
 import { formatoFecha } from "@/lib/fechas";
 import { conRutaBase } from "@/lib/ruta-base";
 
-const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", incidencia: "▲", nota: "●" };
+const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", hecho: "✿", incidencia: "▲", nota: "●" };
 const SIMBOLO_TAREA: Record<TareaVida["estado"], string> = { hecha: "✓", pendiente: "○", vencida: "!" };
-const CARRILES: { tipo: TipoHito; titulo: string }[] = [
-  { tipo: "cosecha", titulo: "Cosechas" },
+const CARRILES_COMUNES: { tipo: TipoHito; titulo: string }[] = [
   { tipo: "incidencia", titulo: "Incidencias" },
   { tipo: "nota", titulo: "Notas y fotos" },
 ];
+const CARRIL_COSECHAS = { tipo: "cosecha" as TipoHito, titulo: "Cosechas" };
+/** En una planta de colección, en vez de las cosechas: lo que le pasa (src/lib/hechos-planta.ts). */
+const CARRIL_HECHOS = { tipo: "hecho" as TipoHito, titulo: "Floración y cuidados" };
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -124,6 +126,7 @@ export function LineaDeVidaCultivo({
   const total_g = linea.hitos.reduce((s, h) => s + (h.peso_g ?? 0), 0);
   const contado = sumarUnidades(linea.hitos);
   const cuenta = (tipo: TipoHito) => linea.hitos.filter((h) => h.tipo === tipo).length;
+  const CARRILES = [linea.sinCosecha ? CARRIL_HECHOS : CARRIL_COSECHAS, ...CARRILES_COMUNES];
   const ocurridas = linea.fases.filter((f) => f.estado === "pasada" || f.estado === "actual");
   const programadas = linea.fases.filter((f) => f.estado === "programada").length;
   const vividos = linea.dias.filter((x) => x.hasta_s > linea.inicio_s && x.desde_s < linea.fin_s).length;
@@ -345,8 +348,15 @@ export function LineaDeVidaCultivo({
       <p className="lv-resumen" data-resumen-vida>
         {plural(vividos, "día", "días")} · {plural(ocurridas.length, "fase", "fases")}
         {programadas > 0 ? ` y ${plural(programadas, "programada", "programadas")}` : ""} · {plural(new Set(linea.cajas.map((c) => c.estancia)).size, "caja", "cajas")} ·{" "}
-        {plural(cuenta("cosecha"), "cosecha", "cosechas")}
-        {total_g > 0 || contado.length > 0 ? ` (${textoTotales(total_g, contado)})` : ""} ·{" "}
+        {linea.sinCosecha ? (
+          plural(cuenta("hecho"), "floración o cuidado", "floraciones y cuidados")
+        ) : (
+          <>
+            {plural(cuenta("cosecha"), "cosecha", "cosechas")}
+            {total_g > 0 || contado.length > 0 ? ` (${textoTotales(total_g, contado)})` : ""}
+          </>
+        )}{" "}
+        ·{" "}
         {plural(cuenta("incidencia"), "incidencia", "incidencias")}
       </p>
 

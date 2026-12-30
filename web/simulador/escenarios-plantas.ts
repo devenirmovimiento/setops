@@ -83,6 +83,8 @@ const POR_TIPO: Record<TipoCultivo, NombreEscenarioPlantas | null> = {
   planta: "armario-plantas",
   brotes: "microgreens",
   propagacion: "propagador",
+  // Aún no hay especies de colección de serie ni caja simulada para ellas.
+  coleccion: null,
 };
 
 /** El cultivo de un escenario si no se dice otro. */

@@ -226,7 +226,8 @@ a.lv-foto:focus-visible img {
   text-decoration: none;
 }
 
-.lv-hito[data-tipo="cosecha"] {
+.lv-hito[data-tipo="cosecha"],
+.lv-hito[data-tipo="hecho"] {
   color: var(--exito);
 }
 

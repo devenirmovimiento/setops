@@ -2417,7 +2417,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
   `cosechas` (cuántas anotaciones de cosecha), `cosechado_g`, `eficiencia_pct` (vacía
   sin peso de sustrato y en lo que no es una seta), su coste, `tipo`
-  (`seta`, `planta`, `brotes` o `propagacion`; ver «Tipo de cultivo») y, al final, `ejemplares`
+  (`seta`, `planta`, `brotes`, `propagacion` o `coleccion`; ver «Tipo de cultivo». En uno de colección, que no se
+  cosecha, las columnas de cosecha van vacías) y, al final, `ejemplares`
   (plantas o bandejas), lo cosechado contado, `cosechado_unidades`, `cosechado_manojos` y
   `cosechado_bandejas`, y `semilla_g` (gramos de semilla por bandeja, solo en brotes). El coste: `coste_insumos`, `coste_energia` (la
   estimada, solo con el precio del kWh puesto), `coste_total`, `coste_incompleto` (1 si
@@ -3402,7 +3403,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **diario** de notas, cambios de fase, cosechas (con su peso, lo contado o las dos cosas), incidencias y medidas, en las
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
   **Tipo de cultivo** (`src/lib/tipo-cultivo.ts`, migración 52): cada cultivo y cada receta es
-  `seta`, `planta`, `brotes` (brotes y microverdes) o `propagacion` (esquejes y plantel);
+  `seta`, `planta`, `brotes` (brotes y microverdes), `propagacion` (esquejes y plantel) o
+  `coleccion` (plantas que se mantienen años: orquídeas, carnívoras, helechos, terrarios);
   todo lo anterior a la migración queda como `seta`. Ese módulo es el único sitio que dice
   cómo se llama cada tipo (`NOMBRES_TIPO`), qué **vocabulario** lleva (`VOCABULARIO`: una seta
   da «oleadas» sobre un «sustrato» con su «inóculo»; una planta y unos brotes, «cortes» sobre
@@ -3423,6 +3425,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   no es una seta** (`hayVariosTipos`): con solo setas la web se ve igual que antes de que
   hubiera tipos. La columna no lleva `CHECK`: el valor se valida en el código
   (`leerTipoCultivo`), y uno desconocido se lee como `seta`.
+  **Colección: sin cosecha ni final.** El tipo `coleccion` es el único con el módulo `cosecha`
+  apagado (`seCosecha(tipo)`), y de ahí sale todo: no se le pueden apuntar cosechas (`anotar` las
+  rechaza), sus totales y su rendimiento son cero aunque quedaran cosechas de antes de corregirle
+  el tipo, y ninguna pantalla le pinta cosecha, tandas, eficiencia, coste por kilo ni «próxima
+  cosecha» (resumen, diario, «Evolución y clima» en vez de «Rendimiento y clima», informe, lista y
+  tarjetas, inicio, `/rapido`, `/informes`, comparación, calendario y CSV; en `/rendimiento` no
+  sale). Sus fases se llaman adaptación, crecimiento, floración y reposo (las mismas clases de
+  `src/lib/clase-fase.ts`, con sus palabras: `opcionesClase`), y su receta suele acabar en una
+  fase sin días, que dura hasta que se cambie a mano o se cierre el cultivo; las de varios años
+  con vueltas (floración → reposo → crecimiento) son transiciones como las de cualquier receta.
+  Se cierra con otros motivos (`src/lib/cierre-cultivo.ts`: sale de la caja, regalada o vendida,
+  muerta…), que reutilizan los valores de siempre de `cultivos.cierre_motivo`. **Hechos de la
+  planta** (`src/lib/hechos-planta.ts`): floración, trasplante y poda se anotan desde «Anotar»
+  como una nota con su etiqueta («floración»…), así que se filtran en el diario, marcan las
+  gráficas, pueden ser el hito de una transición («Al anotar: una nota con esa palabra») y
+  tienen carril propio en la línea de vida («Floración y cuidados») y entrada en el informe; no
+  hay tipo de anotación nuevo ni migración. **Dividir la planta** (botón en «Origen y linaje»,
+  panel `?panel=dividir`, `dividirCultivo`): crea, todo o nada, un cultivo hijo del mismo tipo,
+  especie y medio en la caja elegida, con la madre como origen (`origen_relacion = 'division'`),
+  y lo apunta en el diario de la madre; el hijo empieza sin receta y sale en el linaje de los dos.
   **Varios cultivos por caja.** Una estación admite varios cultivos en curso a la vez (dos
   bloques de micelio en la misma caja, p. ej.), hasta sus **plazas**: 2 al darla de alta,
   de 1 a 8, y se cambian en su «Configuración» («Plazas», `estaciones.plazas`). Como
@@ -5930,7 +5952,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
-| `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
+| `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación, colección): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/medidas-cultivo.ts`, `src/lib/medidas-cultivo-datos.ts`, `src/app/componentes/campos-medida.tsx`, `src/app/componentes/grafica-medida.tsx` | Medidas de la planta o el bloque: unidades, series por ejemplar, ritmo y comparación por día de cultivo; sus consultas, sus campos y su gráfica |
 | `src/lib/cosecha.ts` | Cuánto fue una cosecha: gramos y lo contado (unidades, manojos o bandejas), sus sumas por unidad y sus textos |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |

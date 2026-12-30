@@ -30,6 +30,7 @@ import { NoDisponible, EstadoVacio } from "../componentes/compartidos";
 import { ListaCompra } from "../componentes/lista-compra";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
+import { seCosecha } from "@/lib/tipo-cultivo";
 import { SeccionPausa } from "../componentes/seccion-pausa";
 import { BotonEnlace } from "@/app/componentes/boton";
 
@@ -122,10 +123,12 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
   let cuerpo: React.ReactNode;
   let recordar: Contexto | null = null;
   if (accion.sobre === "cultivo") {
-    const deLaCaja = contexto.estacion !== undefined ? enCurso.filter((c) => c.estacion_id === contexto.estacion).map((c) => c.id) : [];
+    // Una cosecha solo se apunta en los que se cosechan: una planta de colección no sale entre ellos.
+    const anotables = accion.id === "cosecha" ? enCurso.filter((c) => seCosecha(c.tipo)) : enCurso;
+    const deLaCaja = contexto.estacion !== undefined ? anotables.filter((c) => c.estacion_id === contexto.estacion).map((c) => c.id) : [];
     // Desde una caja con un solo cultivo, ese: no se pregunta.
     const pedido = contexto.cultivo ?? (deLaCaja.length === 1 ? deLaCaja[0] : undefined);
-    const eleccion = elegir(enCurso, pedido, [ultimos.cultivo, ...deLaCaja]);
+    const eleccion = elegir(anotables, pedido, [ultimos.cultivo, ...deLaCaja]);
     if (eleccion.tipo === "ninguno") {
       cuerpo = (
         <EstadoVacio
@@ -135,7 +138,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
             </BotonEnlace>
           }
         >
-          No hay ningún cultivo en curso al que anotar.
+          {accion.id === "cosecha" && enCurso.length > 0 ? "No hay ningún cultivo en curso que se coseche." : "No hay ningún cultivo en curso al que anotar."}
         </EstadoVacio>
       );
     } else if (eleccion.tipo === "elegir") {
@@ -155,7 +158,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
         <>
           <p className="sobre-que" data-sobre-cultivo={c.id}>
             En <strong>{c.nombre}</strong> <span className="meta">({nombreCaja(c.estacion_id)})</span>
-            {enCurso.length > 1 ? (
+            {anotables.length > 1 ? (
               <>
                 {" · "}
                 <Link href={enlaceRapido(accion.id)}>Otro cultivo</Link>

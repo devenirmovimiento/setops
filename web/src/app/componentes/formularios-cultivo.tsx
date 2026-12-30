@@ -23,7 +23,9 @@ import {
   type EstadoCultivo,
 } from "../cultivos/acciones";
 import { semillaTotal } from "@/lib/inventario-formato";
-import { motivosOfrecidos } from "@/lib/cierre-cultivo";
+import { motivoPorDefecto, motivosOfrecidos } from "@/lib/cierre-cultivo";
+import { HECHOS_ANOTABLES, HECHOS_PLANTA, esHechoPlanta, tieneHechos } from "@/lib/hechos-planta";
+import { tituloPaginaCultivo } from "@/lib/secciones-cultivo";
 import { LISTA_UNIDADES_COSECHA, UNIDADES_COSECHA, type UnidadCosecha } from "@/lib/cosecha";
 import { CamposMedidaCultivo } from "./campos-medida";
 import type { CamposMedida, MedidaApuntada } from "@/lib/medidas-cultivo";
@@ -44,6 +46,7 @@ import {
   laTanda,
   mayuscula,
   relacionDeTipo,
+  seCosecha,
   vocabulario,
   type TipoCultivo,
 } from "@/lib/tipo-cultivo";
@@ -690,7 +693,7 @@ export function FormularioCierre({ id, hoy, tipo }: { id: number; hoy: string; t
         <Campo etiqueta="Fecha de cierre">
           <input id={`fin-${id}`} name="fin" type="date" defaultValue={hoy} max={hoy} required className="corto" />
         </Campo>
-        <CamposCierre id={String(id)} motivo="terminado" valoracion="" tipo={tipo} />
+        <CamposCierre id={String(id)} motivo={motivoPorDefecto(tipo)} valoracion="" tipo={tipo} />
       </div>
       <div className="fila">
         <Boton type="submit" variante="secundario" disabled={enviando}>
@@ -740,6 +743,25 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "medida", texto: "Medida" },
 ];
 
+/**
+ * Lo que se puede anotar en un cultivo de ese tipo. En los que no se cosechan (una planta de
+ * colección) no sale «Cosecha» y, tras «Nota», van sus hechos propios (floración, trasplante,
+ * poda: src/lib/hechos-planta.ts), que se guardan como notas con su etiqueta.
+ */
+function tiposDeAnotacion(tipoCultivo: TipoCultivo): { valor: string; texto: string }[] {
+  const sinCosecha = TIPOS.filter((t) => t.valor !== "cosecha" || seCosecha(tipoCultivo));
+  if (!tieneHechos(tipoCultivo)) return sinCosecha;
+  const hechos = HECHOS_ANOTABLES.map((h) => ({ valor: h, texto: HECHOS_PLANTA[h].nombre }));
+  return [sinCosecha[0], ...hechos, ...sinCosecha.slice(1)];
+}
+
+/** Los campos de un hecho de la planta: un comentario opcional; sin él, la nota dice su nombre. */
+function camposDeHecho(tipo: string): { etiqueta: string; ayuda: string; obligatorio: boolean; boton: string } | null {
+  if (!esHechoPlanta(tipo)) return null;
+  const h = HECHOS_PLANTA[tipo];
+  return { etiqueta: "Comentario (opcional)", ayuda: `Queda en el diario como una nota con la etiqueta «${h.etiqueta}».`, obligatorio: false, boton: h.boton };
+}
+
 /** Lo que cambia en el formulario con cada tipo de anotación. Los ejemplos, de cada tipo de cultivo (`ejemplos.diario`). */
 const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ayuda: string; obligatorio: boolean; boton: string }> = {
   nota: { etiqueta: "Texto", ayuda: "Una observación suelta.", obligatorio: true, boton: "Anotar la nota" },
@@ -750,7 +772,7 @@ const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ayuda: string; obliga
     boton: "Anotar el cambio de fase",
   },
   cosecha: { etiqueta: "Comentario (opcional)", ayuda: "Pon el peso, la cantidad o las dos cosas.", obligatorio: false, boton: "Anotar la cosecha" },
-  medida: { etiqueta: "Comentario (opcional)", ayuda: "Cada medida tiene su gráfica en «Rendimiento y clima».", obligatorio: false, boton: "Anotar la medida" },
+  medida: { etiqueta: "Comentario (opcional)", ayuda: "Cada medida tiene su gráfica en su pestaña.", obligatorio: false, boton: "Anotar la medida" },
   incidencia: { etiqueta: "Qué ha pasado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
 };
 
@@ -810,9 +832,8 @@ export function FormularioAnotacion({
 }) {
   const editando = anotacion !== undefined;
   const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(editando ? editarAnotacionDiario : anotarEnDiario);
-  const [tipo, setTipo] = useState(
-    anotacion?.tipo ?? (Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota"),
-  );
+  const ofrecidos = tiposDeAnotacion(tipoCultivo);
+  const [tipo, setTipo] = useState(anotacion?.tipo ?? (ofrecidos.some((t) => t.valor === tipoInicial) ? tipoInicial : "nota"));
   // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
   // Al anotar bien, el formulario se vacía (usar-accion-formulario.ts) pero no este estado: sin esto el
@@ -823,7 +844,8 @@ export function FormularioAnotacion({
     setMarcaVista(estado.marca);
     if (estado.ok && !editando) setTipo("nota");
   }
-  const campos = CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota;
+  const medidaEnSuPestana = { ...CAMPOS_ANOTACION.medida, ayuda: `Cada medida tiene su gráfica en «${tituloPaginaCultivo("rendimiento", tipoCultivo)}».` };
+  const campos = camposDeHecho(tipo) ?? (tipo === "medida" ? medidaEnSuPestana : (CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota));
   const { ejemplos } = vocabulario(tipoCultivo);
   const texto = (
     <Campo key="texto" etiqueta={campos.etiqueta} ayuda={editando && tipo === "fase" ? undefined : campos.ayuda}>
@@ -833,7 +855,7 @@ export function FormularioAnotacion({
         rows={2}
         maxLength={2000}
         required={campos.obligatorio}
-        placeholder={ejemplos.diario[tipo as keyof typeof ejemplos.diario] ?? ejemplos.diario.nota}
+        placeholder={esHechoPlanta(tipo) ? HECHOS_PLANTA[tipo].ejemplo : (ejemplos.diario[tipo as keyof typeof ejemplos.diario] ?? ejemplos.diario.nota)}
         defaultValue={anotacion?.texto}
       />
     </Campo>
@@ -862,7 +884,7 @@ export function FormularioAnotacion({
       ) : (
         <fieldset className="tipos-anotacion">
           <legend>Qué anotas</legend>
-          {TIPOS.map((t) => (
+          {ofrecidos.map((t) => (
             <label key={t.valor} className="tipo-anotacion" data-tipo={t.valor}>
               <input
                 type="radio"

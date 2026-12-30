@@ -8,7 +8,7 @@ import { formatoFecha } from "@/lib/fechas";
 import { IlustracionEspecie } from "./ilustracion";
 import { ProgresoFase } from "./foco-cultivo";
 import { ChipTipo, seEnsenaElTipo } from "./chip-tipo";
-import { aplicaModuloAAlguno } from "@/lib/tipo-cultivo";
+import { aplicaModuloAAlguno, seCosecha } from "@/lib/tipo-cultivo";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -27,6 +27,14 @@ export function dias(n: number): string {
 /** «38 %» de eficiencia biológica, o `null`. */
 export function porcentaje(v: number | null): string | null {
   return v === null ? null : `${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+}
+
+/**
+ * El resumen de la cosecha detrás de otros datos del cultivo (« · 3 cosechas, 1,2 kg»); nada en
+ * los que no se cosechan (una planta de colección).
+ */
+export function trasResumenCosecha(c: CultivoConTotales): string {
+  return seCosecha(c.tipo) ? ` · ${resumenCosecha(c)}` : "";
 }
 
 /** Resumen de la cosecha: «3 cosechas, 1,2 kg · eficiencia 40 %». */
@@ -174,15 +182,24 @@ export function ListaCultivos({
       orden: duracion,
       celda: (c) => (c.fin === null ? `día ${duracion(c)}` : dias(duracion(c))),
     },
-    {
-      id: "cosechado",
-      titulo: "Cosechado",
-      numerica: true,
-      primero: "desc",
-      orden: (c) => (c.cosechas === 0 ? null : c.cosechado_g),
-      celda: (c) =>
-        c.cosechas === 0 ? "sin cosechas todavía" : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${textoTotales(c.cosechado_g, c.cosechado_por_unidad)}`,
-    },
+    // Lo cosechado es de lo que se cosecha: con solo plantas de colección en la lista, la columna no está.
+    ...(cultivos.length === 0 || aplicaModuloAAlguno(cultivos.map((c) => c.tipo), "cosecha")
+      ? [
+          {
+            id: "cosechado",
+            titulo: "Cosechado",
+            numerica: true,
+            primero: "desc" as const,
+            orden: (c: CultivoConTotales) => (c.cosechas === 0 ? null : c.cosechado_g),
+            celda: (c: CultivoConTotales) =>
+              !seCosecha(c.tipo)
+                ? null
+                : c.cosechas === 0
+                  ? "sin cosechas todavía"
+                  : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${textoTotales(c.cosechado_g, c.cosechado_por_unidad)}`,
+          },
+        ]
+      : []),
     // La eficiencia biológica es de setas: sin ninguna en la lista, la columna no está.
     ...(cultivos.length === 0 || aplicaModuloAAlguno(cultivos.map((c) => c.tipo), "eficiencia")
       ? [

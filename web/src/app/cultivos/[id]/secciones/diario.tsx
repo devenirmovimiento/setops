@@ -45,7 +45,7 @@ import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/pan
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
 import { textoMedida } from "@/lib/cosecha";
-import { vocabulario } from "@/lib/tipo-cultivo";
+import { seCosecha, vocabulario } from "@/lib/tipo-cultivo";
 import type { ContextoCultivo, ParametrosBusqueda, PintoresCultivo } from "./contexto";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -108,6 +108,7 @@ function paginaDelDiario(ctx: ContextoCultivo) {
 export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, pagina, fechaHora, filtro, ruta, parametros, usadas, enCurso } = ctx;
   const enElDiario = contarAnotaciones(cultivo.id);
+  const conCosecha = seCosecha(cultivo.tipo);
   const { antes, anotaciones: anotacionesVistas, fotos, siguiente, total } =
     enElDiario > 0 ? paginaDelDiario(ctx) : { antes: null, anotaciones: [], fotos: new Map<number, Foto[]>(), siguiente: null, total: null };
   const busqueda = total === null ? null : { total, anotaciones: anotacionesVistas };
@@ -119,7 +120,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
   return (
     <Seccion id="diario" titulo="Diario">
       <AnclaAnotacion />
-      {enElDiario > 0 ? <FiltroDiarioFormulario filtro={filtro} accion={ruta} etiquetas={usadas} ancla="diario" /> : null}
+      {enElDiario > 0 ? <FiltroDiarioFormulario filtro={filtro} accion={ruta} etiquetas={usadas} ancla="diario" sinCosecha={!conCosecha} /> : null}
       {busqueda ? (
         <p className="meta" role="status" data-resultado-busqueda={busqueda.total}>
           {textoResultado(busqueda.total, describirFiltro(filtro, TIPOS_ANOTACION))}
@@ -129,7 +130,11 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
       {enElDiario === 0 ? (
         <EstadoVacio
           dibujo={ilustracionDeEspecie(cultivo.especie)}
-          para="El diario guarda las notas, las cosechas, las incidencias, las medidas y los cambios de fase de este cultivo."
+          para={
+            conCosecha
+              ? "El diario guarda las notas, las cosechas, las incidencias, las medidas y los cambios de fase de este cultivo."
+              : "El diario guarda las notas, las floraciones, los trasplantes, las podas, las incidencias, las medidas y los cambios de fase de esta planta."
+          }
           accion={
             enCurso ? (
               <BotonEnlace href={enlaceAnotar(cultivo.id)} variante="secundario">
@@ -138,7 +143,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
             ) : null
           }
         >
-          Todavía no hay anotaciones. Los cambios de fase y las cosechas salen también como marcas en las gráficas de
+          Todavía no hay anotaciones. {conCosecha ? "Los cambios de fase y las cosechas" : "Los cambios de fase y las incidencias"} salen también como marcas en las gráficas de
           la estación.
         </EstadoVacio>
       ) : anotacionesVistas.length === 0 ? null : (

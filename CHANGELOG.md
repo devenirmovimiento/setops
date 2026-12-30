@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Colección: plantas que se mantienen años, sin cosecha ni final.** Tipo de cultivo nuevo para orquídeas,
+  carnívoras, helechos y terrarios. Sus fases son adaptación, crecimiento, floración y reposo, y su receta puede acabar
+  en una fase sin fecha de fin. No se le apuntan cosechas, y ninguna pantalla le enseña cosecha, tandas, rendimiento,
+  eficiencia, coste por kilo ni próxima cosecha: su pestaña es «Evolución y clima», con sus medidas. En el diario se
+  anotan la floración, el trasplante y la poda (notas con su etiqueta, con carril propio en la línea de vida), y
+  «Dividir la planta» crea la planta nueva enlazada en el linaje de las dos. Se cierra con sus motivos (sale de la
+  caja, regalada, muerta…) y trae sus tareas sugeridas por fase. Sin migración; los otros cuatro tipos no cambian.
 - (web) **Aprender del mejor cultivo: una receta con el clima que de verdad tuvo.** En un cultivo cerrado, o en uno en
   curso con varias fases, «Crear receta de este cultivo» propone por fase lo que duró y las consignas que más tiempo
   estuvieron puestas, con el clima medido al lado. Si lo medido se apartó de la consigna, se ven los dos y eliges; de

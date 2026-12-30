@@ -68,9 +68,9 @@ function conCaja(db: DatabaseSync, nombre = "caja1", mac = "AA:BB:CC:DD:EE:01"):
 }
 
 describe("el módulo de tipos", () => {
-  it("define los cuatro tipos con su nombre visible, y lo que no vale se lee como seta", () => {
-    expect(TIPOS_CULTIVO).toEqual(["seta", "planta", "brotes", "propagacion"]);
-    expect(TIPOS_CULTIVO.map((t) => NOMBRES_TIPO[t].nombre)).toEqual(["Seta", "Planta", "Brotes", "Propagación"]);
+  it("define los cinco tipos con su nombre visible, y lo que no vale se lee como seta", () => {
+    expect(TIPOS_CULTIVO).toEqual(["seta", "planta", "brotes", "propagacion", "coleccion"]);
+    expect(TIPOS_CULTIVO.map((t) => NOMBRES_TIPO[t].nombre)).toEqual(["Seta", "Planta", "Brotes", "Propagación", "Colección"]);
     for (const t of TIPOS_CULTIVO) expect(NOMBRES_TIPO[t].descripcion.length).toBeGreaterThan(10);
     expect(esTipoCultivo("planta")).toBe(true);
     expect(esTipoCultivo("liquen")).toBe(false);
@@ -206,8 +206,9 @@ describe("el tipo en cultivos y recetas", () => {
     expect(rendimiento(seta.id, "UTC", db, 9000)).toMatchObject({ tipo: "seta", eficiencia_pct: 40 });
   });
 
-  it("hay recetas predefinidas de todos los tipos y una propia guarda el suyo; empezar con receta respeta el del cultivo", () => {
-    expect(new Set(RECETAS_PREDEFINIDAS.map((r) => r.tipo))).toEqual(new Set(tipos.TIPOS_CULTIVO));
+  it("hay recetas predefinidas de todos los tipos con especies de serie y una propia guarda el suyo; empezar con receta respeta el del cultivo", () => {
+    // Las plantas de colección aún no tienen especies ni recetas de serie: las suyas son propias.
+    expect(new Set(RECETAS_PREDEFINIDAS.map((r) => r.tipo))).toEqual(new Set(tipos.TIPOS_CULTIVO.filter((t) => t !== "coleccion")));
     const propia = guardarReceta({ nombre: "Albahaca en coco", tipo: "planta", fases: [{ nombre: "Germinación", perfil: "predefinido:incubacion", dias: null }] }, null, db);
     expect(propia.tipo).toBe("planta");
     expect(db.prepare("SELECT tipo FROM recetas").get()).toEqual({ tipo: "planta" });

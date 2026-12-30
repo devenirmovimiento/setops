@@ -7,7 +7,7 @@ import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { BotonEnlace } from "../../../componentes/boton";
 import { Chip } from "../../../componentes/chip";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
-import { resumenCosecha } from "../../../componentes/lista-cultivos";
+import { trasResumenCosecha } from "../../../componentes/lista-cultivos";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { IlustracionEspecie } from "../../../componentes/ilustracion";
@@ -52,7 +52,8 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
                     <p className="meta">
                       Día {diasTranscurridos(cultivo.inicio, hasta_s, zona)}
                       {cultivo.especie ? ` · ${cultivo.especie}` : ""}
-                      {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""} · {resumenCosecha(cultivo)}
+                      {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
+                      {trasResumenCosecha(cultivo)}
                     </p>
                     {linea ? (
                       <p className="meta" data-linea-de-tiempo>
