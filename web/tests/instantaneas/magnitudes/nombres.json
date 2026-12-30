@@ -161,6 +161,18 @@
       "extremos": "ec_us_cm"
     },
     {
+      "id": "dli",
+      "corto": "Luz diaria (DLI)",
+      "titulo": "Luz diaria (DLI, estimada)",
+      "unidad": "mol·m⁻²·día⁻¹",
+      "decimales": 1,
+      "minimoRango": 4,
+      "columna": "dli_mol_m2_dia",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
       "id": "atomizador_a",
       "corto": "Atomizador A",
       "titulo": "Actividad del atomizador A",

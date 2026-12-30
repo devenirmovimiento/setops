@@ -6,6 +6,7 @@ import Link from "@/app/componentes/enlace";
 import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { funcionDe } from "@/lib/api-estacion/composicion";
+import { anadirDli } from "@/lib/dli-datos";
 import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
 import { estacionConCo2, estacionConMagnitud } from "@/lib/co2-historico";
 import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
@@ -73,6 +74,8 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const conCo2 = estacionConCo2(estacion.id, puntos.some((p) => p.co2_ppm !== null) || (periodo?.co2.minutos ?? 0) > 0);
   // La luz medida, solo en las cajas con sensor de luz (o con datos de cuando lo llevaban).
   const conLuz = estacionConMagnitud(estacion.id, "luz", puntos.some((p) => p.luz_lux !== null));
+  // La luz diaria estimada (DLI): un valor por día, así que en 24 h no dice nada.
+  const dli = rango === "24h" ? null : anadirDli(puntos, estacion.id, zona, hasta_s).map((p) => ({ t: p.t, v: p.dli_mol ?? null }));
   // La humedad del suelo, igual: la segunda sonda va en la misma gráfica.
   const suelo = (["suelo_1", "suelo_2"] as const)
     .map((clave) => ({ clave, columna: REGISTRO_MAGNITUDES[clave].columna }))
@@ -204,6 +207,15 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
             id="luz"
             serie={puntos.map((p) => ({ t: p.t, v: p.luz_lux }))}
             actuadores={extrasFranja.filter((e) => e.funcion === "luz").map((e) => franjaExtra(e.id, e.funcion))}
+            {...comun}
+          />
+        ) : null}
+        {dli?.some((d) => d.v !== null) ? (
+          <Grafica
+            {...propsGrafica("dli")}
+            id="dli"
+            serie={dli}
+            nota="Lo estimado cada día con el sensor de luz o con el horario. Cada punto lleva el total de su día; hoy y los días con huecos se quedan sin línea."
             {...comun}
           />
         ) : null}

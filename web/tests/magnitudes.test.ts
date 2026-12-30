@@ -116,8 +116,9 @@ const SIN_METRICA = [
   "rocio", // Se calcula con dos que ya van; nunca tuvo métrica.
   "sustrato", // Va en /api/v1 y en Home Assistant; nunca tuvo métrica.
   "micelio", // Una estimación por horas: no hay valor de ahora.
+  "dli", // Una estimación por días: tampoco.
 ];
-const SIN_VALOR_EN_VIVO = ["micelio"];
+const SIN_VALOR_EN_VIVO = ["micelio", "dli"];
 
 describe("todas las del registro salen fuera", () => {
   const db = abrirBaseDeDatos(":memory:");

@@ -14,6 +14,7 @@ import { conCo2, estacionConCo2 } from "@/lib/co2-historico";
 import { textoMedida } from "@/lib/cosecha";
 import { TIPOS_ANOTACION, paginaAnotaciones } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import { enSuCajaDesde, resumenDli } from "@/lib/dli-datos";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenMicelio } from "@/lib/micelio-datos";
@@ -25,10 +26,12 @@ import { perfilActual } from "@/lib/asistente-cultivo";
 import { textoHorarioLuz } from "@/lib/horario-luz";
 import { textoLuzDeCaja, tieneLuz } from "@/lib/luz-caja";
 import { buscarPerfil } from "@/lib/perfiles";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 import { rutaInformeCultivo, rutaPaginaCultivo, tituloPaginaCultivo } from "@/lib/secciones-cultivo";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { AutoRefresco } from "../../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../../componentes/avisos";
+import { BloqueDli } from "../../../componentes/bloque-dli";
 import { BarraProgreso } from "../../../componentes/barra-progreso";
 import { NoDisponible, Seccion } from "../../../componentes/compartidos";
 import { porcentaje } from "../../../componentes/lista-cultivos";
@@ -62,6 +65,10 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   const luz = luzPedida
     ? `Su fase pide ${textoHorarioLuz(luzPedida)}, pero la caja no tiene salida de luz`
     : textoLuzDeCaja(estadoCaja, vivoCaja?.vivo.funciones, ahora_s, zona);
+  // La luz diaria estimada (DLI) de su caja, en los días que lleva en ella.
+  const dli = caja && cultivo.fuera_desde === null
+    ? resumenDli(cultivo.estacion_id, { estado: estadoCaja, funciones: vivoCaja?.vivo.funciones, ahora_s, zona, cultivoId: cultivo.id, desde_s: enSuCajaDesde(cultivo) })
+    : null;
   return (
     <Seccion
       id="estado"
@@ -151,6 +158,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                 {luz[0].toUpperCase() + luz.slice(1)}.
               </p>
             ) : null}
+            <BloqueDli resumen={dli} zona={zona} enlace={`${rutaPlaca(cultivo.estacion_id)}#lamparas`} />
             <h3>Últimas 24 horas</h3>
             {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
               <ListaDatos data-ultimo-dia>

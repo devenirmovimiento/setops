@@ -52,6 +52,7 @@ export const SECCIONES_CATALOGO = [
   { id: "barra-progreso", titulo: "Barra de progreso" },
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
+  { id: "luz-diaria", titulo: "Luz diaria (DLI)" },
   { id: "ciclo", titulo: "Ciclo día y noche" },
   { id: "aclimatacion", titulo: "Aclimatación" },
   { id: "convivencia", titulo: "Compañeros de caja" },

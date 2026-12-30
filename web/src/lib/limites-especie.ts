@@ -1,7 +1,8 @@
 // Los límites de una especie en cada fase: lo que prefiere (rango ideal) y lo que la daña (límite
 // crítico), que no son lo mismo que lo que la caja intenta (la consigna del perfil). Por fase y por
 // magnitud: temperatura (con un ideal de noche aparte), humedad, VPD y CO₂; cada una con su ideal,
-// su crítico mínimo y máximo y los minutos que aguanta fuera del crítico. Todo opcional: lo que no
+// su crítico mínimo y máximo y los minutos que aguanta fuera del crítico. Y, solo con su rango ideal,
+// la luz diaria (DLI, src/lib/dli.ts) y las horas de luz. Todo opcional: lo que no
 // se sabe se deja vacío (docs/especies-delicadas.md, «Cómo leer las cifras»).
 //
 // La temperatura y la humedad ideales son las de siempre de la ficha (`FaseEspecie.temperatura` y
@@ -15,7 +16,7 @@
 
 import { regula } from "./api-estacion/consignas";
 import type { ConsignasPerfil } from "./consignas-formulario";
-import type { Especie, FaseEspecie, Rango } from "./especies";
+import { RANGOS_ESPECIE, type Especie, type FaseEspecie, type Rango } from "./especies";
 import { REGISTRO_MAGNITUDES, definicion, sufijoUnidad, type ClaveMagnitud } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
 
@@ -24,7 +25,7 @@ export const MAGNITUDES_LIMITE = ["temperatura", "humedad", "vpd", "co2"] as con
 export type MagnitudLimite = (typeof MAGNITUDES_LIMITE)[number];
 
 /** Entre qué valores puede estar un límite de esa magnitud: lo que el registro da por plausible. */
-export function topesDe(m: MagnitudLimite): { min: number; max: number } {
+export function topesDe(m: MagnitudLimite | "dli"): { min: number; max: number } {
   const { minimo, maximo } = REGISTRO_MAGNITUDES[m].plausible;
   return { min: minimo, max: maximo };
 }
@@ -38,7 +39,7 @@ export interface Critico {
 }
 
 /** Lo que una fase lleva además de sus días y de su temperatura y humedad ideales. */
-export type LimitesFase = Pick<FaseEspecie, "temperatura_noche" | "vpd" | "co2" | "criticos" | "fuente">;
+export type LimitesFase = Pick<FaseEspecie, "temperatura_noche" | "vpd" | "co2" | "dli" | "horas_luz" | "criticos" | "fuente">;
 
 /** Como mucho, 30 días: más allá no es un límite crítico. */
 export const AGUANTE_MAXIMO_MIN = 30 * 24 * 60;
@@ -52,7 +53,20 @@ export const IDEALES_DE_LIMITES = [
   { campo: "temperatura_noche", columna: "t_noche", magnitud: "temperatura", nombre: "Temperatura de noche" },
   { campo: "vpd", columna: "vpd", magnitud: "vpd", nombre: "VPD" },
   { campo: "co2", columna: "co2", magnitud: "co2", nombre: "CO₂" },
+  { campo: "dli", columna: "dli", magnitud: "dli", nombre: REGISTRO_MAGNITUDES.dli.corto },
+  // Las horas de luz no son una magnitud de la caja: `magnitud` es `null` y sus topes van en `topesDeIdeal`.
+  { campo: "horas_luz", columna: "horas_luz", magnitud: null, nombre: "Horas de luz" },
 ] as const;
+export type IdealDeLimites = (typeof IDEALES_DE_LIMITES)[number];
+
+/** La unidad de un rango ideal y entre qué valores puede estar. */
+export function topesDeIdeal(i: IdealDeLimites): { min: number; max: number; unidad: string } {
+  if (i.magnitud === null) return { min: 0, max: 24, unidad: "h" };
+  const { unidad } = REGISTRO_MAGNITUDES[i.magnitud];
+  // La temperatura de noche, como la de día.
+  if (i.magnitud === "temperatura") return { min: RANGOS_ESPECIE.temperatura.min, max: RANGOS_ESPECIE.temperatura.max, unidad };
+  return { ...topesDe(i.magnitud), unidad };
+}
 
 const PARTES_CRITICO = [
   { parte: "min", sufijo: "crit_min" },
@@ -143,7 +157,7 @@ export function textoCritico(m: MagnitudLimite, c: Pick<Critico, "min" | "max">)
 }
 
 export interface FilaLimites {
-  magnitud: MagnitudLimite;
+  magnitud: MagnitudLimite | "dli" | "horas_luz";
   /** «Temperatura», «VPD»… */
   nombre: string;
   /** «24-29 °C de día, 16-18 °C de noche»; vacío si no se sabe. */
@@ -157,7 +171,11 @@ export interface FilaLimites {
 /** Lo que la ficha enseña de una fase con límites: una fila por magnitud de la que se sabe algo. */
 export function filasDeLimites(f: FaseEspecie): FilaLimites[] {
   if (!tieneLimites(f)) return [];
-  return MAGNITUDES_LIMITE.flatMap((m): FilaLimites[] => {
+  const deLuz = IDEALES_DE_LIMITES.flatMap((i): FilaLimites[] => {
+    const rango = i.campo === "dli" || i.campo === "horas_luz" ? f[i.campo] : null;
+    return rango ? [{ magnitud: i.campo as "dli" | "horas_luz", nombre: i.nombre, ideal: `${intervalo(rango)}${sufijoUnidad(topesDeIdeal(i).unidad)}`, critico: "", aguante: "" }] : [];
+  });
+  const conCritico = MAGNITUDES_LIMITE.flatMap((m): FilaLimites[] => {
     const { corto, unidad } = definicion(m);
     const ideales = idealesDe(f, m);
     const c = f.criticos?.[m];
@@ -172,6 +190,7 @@ export function filasDeLimites(f: FaseEspecie): FilaLimites[] {
       },
     ];
   });
+  return [...conCritico, ...deLuz];
 }
 
 // ------------------------------------------------------------ el perfil frente a la especie

@@ -81,6 +81,12 @@
 // lecturas guardadas. Mientras está activa, la de consigna de esa magnitud no manda ningún mensaje:
 // ni nace, ni se recuerda, ni dice que se ha resuelto.
 //
+// Luz diaria fuera de lo que pide la fase (`dli_fuera`, aviso, clave `<especie>:<fase>`): los últimos
+// `dliDias` días cerrados (3) recibieron una DLI estimada (src/lib/dli.ts) por debajo o por encima del
+// rango. La cuenta está en los días, así que no lleva espera y se mira también sin conexión. Hoy no
+// cuenta, ni un día con huecos salvo que ya pase del máximo. Se resuelve con un día entero dentro del
+// rango; si del último no se sabe, se queda como estaba.
+//
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
 // pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
@@ -157,6 +163,8 @@ import {
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
+import { DIAS_FUERA_AVISO, TEXTO_ORIGEN, UNIDAD_DLI, textoDli, textoRangoDli } from "./dli";
+import { luzPedidaConDias } from "./dli-datos";
 import { textoFranja } from "./franja-agua";
 import { franjaDeCaja } from "./franja-caja";
 import { catalogoEspecies } from "./especies-propias";
@@ -180,6 +188,7 @@ import type { Conexion, EstadoVivo } from "./recolector";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
 import { revisarAntesDeDesbloquear, textoCausaRiego } from "./api-estacion/riego";
+import { zonaHoraria } from "./zona-horaria";
 import { CO2_PELIGRO_PPM, revisarAntesDeDesbloquearCo2, textoCausaCo2 } from "./api-estacion/co2";
 
 export type ReglaAlerta =
@@ -207,6 +216,7 @@ export type ReglaAlerta =
   | "luz_cortada"
   | "luz_no_medida"
   | "luz_inesperada"
+  | "dli_fuera"
   | "suelo_seco"
   | "agua_fuera"
   | "agua_sin_calibrar"
@@ -296,6 +306,8 @@ export interface ConfiguracionAlertas {
   luzMedidaMs: number | null;
   /** Lux a partir de los que se cuenta que hay luz (también en las horas de luz del día). */
   luzLux: number;
+  /** Días seguidos con la luz diaria (DLI) fuera de lo que pide la fase para avisar. `null` = regla apagada. */
+  dliDias: number | null;
   /** Espera del suelo seco. `null` = regla apagada. */
   sueloMs: number | null;
   /** Humedad del suelo (%) por debajo de la que se avisa de que toca regar. */
@@ -336,6 +348,7 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   luzCortadaMs: 10 * 60_000,
   luzMedidaMs: 15 * 60_000,
   luzLux: LUX_CON_LUZ,
+  dliDias: DIAS_FUERA_AVISO,
   sueloMs: 30 * 60_000,
   sueloPct: 30,
   aguaMs: 30 * 60_000,
@@ -458,6 +471,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
     luzMedidaMs: min("SETOPS_ALERTA_LUZ_MEDIDA_MIN", d.luzMedidaMs),
     luzLux: numeroDe(env, "SETOPS_ALERTA_LUZ_LUX", d.luzLux, avisos, { minimo: 1 })!,
+    dliDias: numeroDe(env, "SETOPS_ALERTA_DLI_DIAS", d.dliDias!, avisos, { apagable: true, entero: true, minimo: 1 }),
     sueloMs: min("SETOPS_ALERTA_SUELO_MIN", d.sueloMs),
     sueloPct: numeroDe(env, "SETOPS_ALERTA_SUELO_PCT", d.sueloPct, avisos, { minimo: 1 })!,
     aguaMs: min("SETOPS_ALERTA_AGUA_MIN", d.aguaMs),
@@ -818,6 +832,9 @@ export class MotorAlertas {
       case "luz_no_medida":
       case "luz_inesperada":
         return c.luzMedidaMs;
+      // Los días ya son la espera.
+      case "dli_fuera":
+        return c.dliDias === null ? null : 0;
       case "suelo_seco":
         return c.sueloMs;
       case "agua_fuera":
@@ -1048,6 +1065,31 @@ export class MotorAlertas {
       });
     }
     return condiciones;
+  }
+
+  /** Luz diaria fuera del rango de la fase `dliDias` días seguidos; de lo que no se sabe, a `sinVeredicto`. */
+  private luzDiariaFuera(db: DatabaseSync, estacionId: number, ahora: number, catalogo: () => Especie[], sinVeredicto: Set<string>): Condicion[] {
+    const n_dias = this.config.dliDias!;
+    const pedidas = luzPedidaConDias(estacionId, { ahora_s: Math.floor(ahora / 1000), zona: zonaHoraria(), n: n_dias }, catalogo, db);
+    return pedidas.flatMap((p): Condicion[] => {
+      if (p.racha === "sin_saber") sinVeredicto.add(`dli_fuera|${p.clave}`);
+      if (p.racha !== "fuera") return [];
+      const dias = p.dias.map((d) => d!);
+      const quien = entreComillas(p.cultivos.map((c) => c.nombre));
+      const lados = new Set(dias.map((d) => (d.mol > p.dli.max ? "por encima" : "por debajo")));
+      const lado = lados.size === 1 ? [...lados][0] : "fuera";
+      const origenes = [...new Set(dias.map((d) => TEXTO_ORIGEN[d.origen]))].join(" y ");
+      return [
+        {
+          regla: "dli_fuera",
+          clave: p.clave,
+          gravedad: "aviso",
+          titulo: `luz diaria ${lado} de la que pide ${quien}`,
+          mensaje: `${n_dias === 1 ? "Ayer recibió" : `En los últimos ${n_dias} días ha recibido`} unos ${dias.map((d) => textoDli(d.mol)).join(" · ")} ${UNIDAD_DLI} (DLI, ${origenes}) y la fase «${p.fase}» pide ${textoRangoDli(p.dli)}`,
+          desde: dias[0].dia * 1000,
+        },
+      ];
+    });
   }
 
   private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number, catalogo: () => Especie[]): void {
@@ -1563,6 +1605,12 @@ export class MotorAlertas {
     } else {
       // Desconectada: ni se evalúan ni se resuelven, y al volver se miran de nuevo.
       this.deLecturas.delete(estacion.id);
+    }
+
+    // Luz diaria: de los días guardados, con o sin conexión.
+    if (!apagada("dli_fuera")) {
+      evaluadas.add("dli_fuera");
+      if (!fuera) condiciones.push(...this.luzDiariaFuera(db, estacion.id, ahora, catalogo, sinVeredicto));
     }
 
     // Mantenimiento: del uso guardado y de la fecha, con o sin conexión.

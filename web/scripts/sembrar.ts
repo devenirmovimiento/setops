@@ -74,6 +74,7 @@ import { parseArgs } from "node:util";
 import { deflateSync } from "node:zlib";
 import { NOMBRES_ESCENARIO_PLANTAS, esEscenarioPlantas, opcionesDeCultivo, perfilPorDias } from "../simulador/escenarios-plantas";
 import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
+import { guardarLamparas } from "../src/lib/dli-datos";
 import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
 import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
 import { eliminarEstacion, guardarEstacion } from "../src/lib/estaciones";
@@ -1027,6 +1028,11 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         consumo.run(estacion.id, "atomizador_b", 2, 300);
         consumo.run(estacion.id, "ventilador", 3, null);
         for (const s of SALIDAS_AMPLIADAS) consumo.run(estacion.id, s.id, s.potencia_w, s.caudal_ml_h);
+      }
+
+      if (demo.nombre === "caja3") {
+        // Lo que daría un medidor PAR bajo su foco, para que se vea la luz diaria (src/lib/dli.ts); cifras de ejemplo.
+        guardarLamparas(estacion.id, { foco: { medida: { lux: 12_000, ppfd: 200 }, tipo: null, ppfd_100: 200 } }, db);
       }
 
       const sucesos: Suceso[] = [];

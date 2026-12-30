@@ -47,7 +47,7 @@ import { MAGNITUDES_PATRON } from "@/lib/patrones";
 import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Seccion, EstadoVacio } from "../componentes/compartidos";
+import { Explicacion, Seccion, EstadoVacio } from "../componentes/compartidos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { GraficaMedida } from "../componentes/grafica-medida";
@@ -233,6 +233,15 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               Se calcula por hora: con puntos de menos de una hora, cada uno lleva el valor de su hora. Con varios
               cultivos en una caja, es la de la caja entera.
             </ExplicacionMicelio>
+          ) : null}
+
+          {estado.magnitudes.includes("dli") ? (
+            <Explicacion resumen="Cómo se estima la luz diaria">
+              <p className="ayuda-seccion">
+                Es una estimación, con el sensor de luz o con el horario y el brillo, según lo que hayas puesto de cada lámpara en «Placa y
+                composición». Hay un valor por día: todos los puntos de un día llevan el mismo. Hoy y los días con huecos se quedan sin línea.
+              </p>
+            </Explicacion>
           ) : null}
 
           <SinSensor magnitudes={sinSensor} />

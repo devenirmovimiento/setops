@@ -92,7 +92,7 @@ describe("resúmenes de los paneles de Configuración", () => {
 
 describe("resúmenes de los paneles de Placa y composición", () => {
   type Salida = DatosResumenPlaca["salidas"][number];
-  const salida = (id: string, cambios: Partial<Salida> = {}): Salida => ({ id, instalada: true, encendida: false, conmutador: "mosfet", ...cambios });
+  const salida = (id: string, cambios: Partial<Salida> = {}): Salida => ({ id, funcion: id.startsWith("luz") ? "luz" : null, instalada: true, encendida: false, conmutador: "mosfet", ...cambios });
   const ocho = ["humedad", "calentador", "extraccion", "luz", "extra1", "extra2", "extra3", "extra4"];
   function placa(cambios: Partial<DatosResumenPlaca> = {}): DatosResumenPlaca {
     return {
@@ -107,12 +107,18 @@ describe("resúmenes de los paneles de Placa y composición", () => {
       cables: 38,
       ultimoCambio_s: Date.UTC(2026, 11, 11, 10, 0, 0) / 1000,
       consumo: {},
+      lamparas: [],
       zona: "Europe/Madrid",
       ...cambios,
     };
   }
   const con = (p: Partial<DatosResumenPlaca> = {}, d: Partial<DatosResumen> = {}, capacidades: string[] = []) =>
     datos({ placa: placa(p), ...d }, capacidades);
+
+  it("lámparas: de cuántas luces se ha dicho lo que dan", () => {
+    expect(resumenSeccion("lamparas", con({ salidas: [salida("luz"), salida("luz_2"), salida("extra1")], lamparas: ["luz"] }))).toBe("1 de 2 lámparas con dato");
+    expect(resumenSeccion("lamparas", con({ salidas: [] }))).toBe("para estimar la luz diaria (DLI)");
+  });
 
   it("salidas: cuántas lleva y cuántas están encendidas; sin estado de ahora, solo cuántas", () => {
     expect(resumenSeccion("salidas", con())).toBe("8 salidas · 2 encendidas");

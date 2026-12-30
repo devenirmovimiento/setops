@@ -2,6 +2,7 @@
 // caja dibujada con sus salidas y, al lado, lo que se puede hacer con ella), «Diagnóstico» y las acciones
 // (pausa, servicio y anotar en el diario de sus cultivos).
 
+import { BloqueDli } from "../../../componentes/bloque-dli";
 import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
 import { configuracionAlertas } from "@/lib/alertas";
@@ -46,6 +47,7 @@ import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
 import { tieneRiego } from "@/lib/riego-caja";
+import { resumenDli } from "@/lib/dli-datos";
 import { luzDeHoyYAyer } from "@/lib/luz-medida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import type { MenuDeSalida } from "../../../componentes/estado-actuador";
@@ -280,6 +282,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
   const esquema = estado && contexto ? esquemaDeEstado(estado, contexto, nombresSensoresDelBus(estacion.id)) : null;
   // Las horas de luz reales, solo en las cajas que la miden.
   const luz = estado?.sensores.bh1750 ? luzDeHoyYAyer(estacion.id, hasta_s, zona, configuracionAlertas().config.luzLux) : null;
+  const dli = resumenDli(estacion.id, { estado, funciones: vivo.funciones, ahora_s: hasta_s, zona });
   const ultimaHora = estado
     ? {
         puntos: historicoEnCache(estacion.id, "24h", hasta_s, zona).filter((p) => p.t >= hasta_s - HORA_S),
@@ -317,6 +320,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
             <MedidaSuelo estado={estado} />
             <MedidaAgua estado={estado} franja={estado.sensores.ph || estado.sensores.ec ? franjaDeCaja(estacion.id, hasta_s)?.franja : null} />
           </MedidasCaja>
+          <BloqueDli resumen={dli} zona={zona} enlace={`${rutaPlaca(estacion.id)}#lamparas`} />
           <p>{cambiarConsignas}</p>
           {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo

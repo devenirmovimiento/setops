@@ -273,7 +273,7 @@ Juntando las doce tablas, lo que una especie delicada pide y una gírgola no:
 | Fotoperiodo y oscuridad | Cubierto | Horario por fase en perfiles y recetas, y luz «siempre apagada» | `docs/api.md`, «`GET /api/funciones`»; `web/src/lib/horario-luz.ts` |
 | Luz más de 20 h | No cubierto | El tramo no pasa de 20 h | `docs/api.md`, «`GET /api/funciones`» |
 | Intensidad de luz | A medias | Brillo por PWM y rampa, también por color. El BH1750 mide lux y solo informa: nada regula por lo medido | `docs/api.md`, «`GET /api/funciones`»; `docs/hardware.md`, «Sensor de luz BH1750»; `web/src/lib/luz-medida.ts` |
-| Luz diaria (DLI) | No cubierto | No se calcula. Se guardan los lux por minuto y las horas de luz reales | `web/src/lib/luz-medida.ts` |
+| Luz diaria (DLI) | Cubierto | La web la estima con los lux y un factor por lámpara que declara la persona, o con el horario si dice el PPFD al 100 %; compara con el rango de la fase y avisa a los tres días. Solo informa | `web/src/lib/dli.ts`, `web/src/lib/dli-datos.ts` |
 | CO₂ por debajo de un máximo | Cubierto | Ventila por encima del máximo | `docs/api.md`, «`GET /api/consignas`» |
 | CO₂ alto a propósito | A medias | Se sube el máximo hasta 5 000 ppm y se alarga la renovación, pero no hay un mínimo que mantener sin dosificar, y el SCD40 solo garantiza su exactitud hasta 2 000 ppm (apartado 3) | `docs/api.md`, «Rangos válidos» |
 | Enriquecer con CO₂ | Cubierto | Con los límites fijos de `CLAUDE.md` | `docs/api.md`, «`GET /api/funciones`»; `docs/hardware.md`, «CO₂ para plantas» |
@@ -425,7 +425,8 @@ Ninguna sobra. Cambios que conviene hacer en su enunciado:
 - **Delicadas 8**. El BH1750 mide lux con ±20 % y no hay factor publicado de lux a µmol para LED
   blanco: la tarea necesita que la persona declare **un factor por lámpara** (o lo mida con un
   medidor prestado) y que el DLI se enseñe como estimación. Sin BH1750, estimarlo del horario y el
-  brillo no vale: no se sabe lo que da el foco.
+  brillo no vale: no se sabe lo que da el foco. Hecha así; sin BH1750 se estima solo si la persona
+  pone el PPFD de la lámpara al 100 %.
 - **Delicadas 9**. Hacerla **después de la 12**: las dos calculan lo mismo (tiempo dentro y fuera de
   un rango) y conviene un solo módulo. Debe mirar también lo que la caja no puede por construcción
   (menos de 8 °C, más de 98 %, sin aparato de frío).
