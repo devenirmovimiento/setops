@@ -280,6 +280,12 @@ export const CAPACIDADES = {
    * `correccion_humedad_2_pct` y `correccion_temperatura_2_c` en `/api/ajustes`.
    */
   clima_2: "clima_2",
+  /**
+   * No ventilar por un máximo cuando el aire de fuera no lo bajaría (firmware 0.49.0), con el
+   * segundo sensor de clima declarado con sitio `exterior`: el motivo `exterior_no_ayuda` en las
+   * salidas de extracción y el grupo `aire_exterior` de `/api/estado`.
+   */
+  aire_exterior: "aire_exterior",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -354,6 +360,7 @@ export type MotivoActuador =
   | "sin_luz"
   | "lectura_dudosa"
   | "sin_extraccion"
+  | "exterior_no_ayuda"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -393,6 +400,28 @@ export const CODIGO_SIN_SENSOR = "sin_sensor";
  */
 export const MOTIVO_HUMEDAD_ALTA = "humedad_alta";
 export const MOTIVO_TEMPERATURA_ALTA = "temperatura_alta";
+/**
+ * Motivo de un ventilador de extracción parado porque solo ventilaría por un máximo y el aire de
+ * fuera no lo bajaría (capacidad `aire_exterior`): no es más seco, en humedad absoluta, o más fresco.
+ */
+export const MOTIVO_EXTERIOR_NO_AYUDA = "exterior_no_ayuda";
+
+/**
+ * El grupo `aire_exterior` de `/api/estado` (capacidad `aire_exterior`): lo que la caja ha comparado
+ * con el aire de fuera en su último ciclo. Solo viene con el segundo sensor de clima declarado con
+ * sitio `exterior`. Sin comparación (`ok: false`: ese sensor o el principal sin lecturas) todo va a
+ * `null` y la caja ventila por sus máximos como si no lo llevara.
+ */
+export interface EstadoAireExterior {
+  ok: boolean;
+  /** Gramos de agua por metro cúbico de aire, fuera y dentro de la caja, con un decimal. */
+  humedad_absoluta_g_m3: number | null;
+  interior_humedad_absoluta_g_m3: number | null;
+  /** Ventilar bajaría la humedad de la caja: fuera el aire es bastante más seco, en humedad absoluta. */
+  ventilar_seca: boolean | null;
+  /** Ventilar bajaría su temperatura: fuera hace bastante más fresco. */
+  ventilar_enfria: boolean | null;
+}
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas_caja` o `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
@@ -619,7 +648,9 @@ export const ORIGEN_BH1750 = "bh1750";
 
 /**
  * `sensores.clima_2` de `/api/estado` (capacidad `clima_2`): el segundo sensor de temperatura y
- * humedad. Solo informa: ninguna salida lo mira y no sustituye al principal. El grupo solo viene
+ * humedad. No sustituye al principal y dentro de la caja ninguna salida lo mira; fuera (`sitio:
+ * "exterior"`, capacidad `aire_exterior`) sirve para no ventilar por un máximo cuando el aire de
+ * fuera no lo bajaría. El grupo solo viene
  * si la composición lo declara. Lo publicado lleva su corrección de calibración; `medido`, lo que
  * mide. Con el sensor caído, todo `null`.
  */
@@ -1236,6 +1267,8 @@ export interface EstadoEstacion {
   ciclo?: EstadoCicloPlaca;
   /** La humedad objetivo en vigor y de dónde sale. Solo con la capacidad `humedad_vpd`. */
   humedad_objetivo?: EstadoHumedadObjetivo;
+  /** Lo comparado con el aire de fuera. Solo con la capacidad `aire_exterior` y el segundo sensor de clima fuera de la caja. */
+  aire_exterior?: EstadoAireExterior;
 }
 
 /**

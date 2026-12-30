@@ -221,8 +221,9 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
 
 /**
  * Lo que mide el segundo sensor de temperatura y humedad, si la caja lo lleva
- * (`sensores.clima_2`). Solo informa: la caja regula con el principal. Dentro de la caja dice
- * además cuánto se separa del principal, que es para lo que está; fuera, que es el aire de fuera.
+ * (`sensores.clima_2`). La caja regula con el principal. Dentro de la caja dice además cuánto se
+ * separa del principal, que es para lo que está; fuera, que es el aire de fuera y, si la caja lo
+ * compara antes de ventilar por un máximo (`aire_exterior`), el agua que lleva y si ventilar serviría.
  * Con el sensor caído, la raya de «sin dato»; sin sensor, nada.
  */
 export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
@@ -241,6 +242,14 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
     return `${Math.abs(d).toLocaleString("es-ES", { maximumFractionDigits: 1 })} ${unidad} ${d > 0 ? "más" : "menos"} que el principal`;
   };
   const de = (clave: "humedad_2" | "temperatura_2") => REGISTRO_MAGNITUDES[clave];
+  // Fuera de la caja, lo que la caja compara antes de ventilar por un máximo (capacidad
+  // `aire_exterior`): el agua que lleva el aire de cada lado y si ventilar serviría.
+  const aire = fuera && estado.aire_exterior?.ok ? estado.aire_exterior : null;
+  const g = (v: number | null) => (v === null ? "—" : v.toLocaleString("es-ES", { maximumFractionDigits: 1 }));
+  const notaAgua = aire
+    ? `${g(aire.humedad_absoluta_g_m3)} g/m³ de agua; dentro, ${g(aire.interior_humedad_absoluta_g_m3)}${aire.ventilar_seca === false ? ": ventilar no secaría" : ""}`
+    : undefined;
+  const notaFresco = aire?.ventilar_enfria === false ? "ventilar no enfriaría la caja" : undefined;
   return (
     <GrupoMedidas columnas={2} tamano="compacta" className="secundarias" data-medida-clima-2={segundo.sitio}>
       <Medida
@@ -255,7 +264,7 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
         unidad={de("humedad_2").unidad}
         decimales={de("humedad_2").decimales}
         tamano="compacta"
-        nota={frente("humedad", "puntos")}
+        nota={notaAgua ?? frente("humedad", "puntos")}
         textoSinDatos="sensor sin lectura"
       />
       <Medida
@@ -265,7 +274,7 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
         unidad={de("temperatura_2").unidad}
         decimales={de("temperatura_2").decimales}
         tamano="compacta"
-        nota={frente("temperatura", "°C")}
+        nota={notaFresco ?? frente("temperatura", "°C")}
         textoSinDatos="sensor sin lectura"
       />
     </GrupoMedidas>

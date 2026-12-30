@@ -15,6 +15,8 @@ export const ESCENARIOS = {
   "sonda-fuera-de-la-maceta": "riega por humedad con la sonda al aire: se moja la tierra, pero la sonda no lo ve y a los dos riegos queda bloqueado",
   "deshumidificador-lleno": "fuera hay más humedad que la máxima: ventilar no basta, pasa a secar con el depósito lleno y acaba avisando de que no la baja",
   "exterior-caluroso": "fuera hay 32 °C, más que la máxima: ventilar no basta y pasa a enfriar con su aparato de frío, respetando los tiempos del compresor",
+  "exterior-variable":
+    "con el segundo sensor fuera de la caja y máximos de 96 % y 26 °C, el aire de fuera pasa cada 20 min de fresco y seco (18 °C, 50 %) a caluroso y húmedo (31 °C, 99 %): la caja solo ventila por sus máximos cuando ayuda y, si no, lo dice («exterior_no_ayuda»)",
   "enriquecer-co2": "plantas con luz de 4:00 a 0:00 y un CO₂ mínimo de 900 ppm: la válvula de la botella da pulsos cuando baja",
   "botella-vacia": "lo mismo con la botella vacía: el CO₂ no sube y a los cinco pulsos la válvula queda bloqueada",
   "fuga-co2": "lo mismo, y a los 10 min la válvula deja de cerrar durante 5 min cada media hora: la caja pasa de 2000 ppm aunque ventile",
@@ -36,6 +38,11 @@ export function esEscenarioDeRiego(nombre: NombreEscenario | null): boolean {
 /** Los que necesitan una caja que enriquece con CO₂: sin otra composición, llevan luz y válvula. */
 export function esEscenarioDeCo2(nombre: NombreEscenario | null): boolean {
   return nombre === "enriquecer-co2" || nombre === "botella-vacia" || nombre === "fuga-co2";
+}
+
+/** El del aire de fuera que cambia: sin otra composición, lleva el segundo sensor de clima fuera de la caja. */
+export function esEscenarioDeExterior(nombre: NombreEscenario | null): boolean {
+  return nombre === "exterior-variable";
 }
 
 /**
@@ -72,6 +79,12 @@ export const PUERTA_ABIERTA: Guion = { periodo_s: 1200, tramos: [[600, 780]] };
 
 /** `cable-scl-suelto`: cuándo está suelto el cable. */
 export const CABLE_SCL_SUELTO: Guion = { periodo_s: 600, tramos: [[60, 180]] };
+
+/** `exterior-variable`: cuándo fuera hace calor y humedad, los dos aires y los máximos que se ponen si las consignas no los traen. */
+export const EXTERIOR_CALUROSO_Y_HUMEDO: Guion = { periodo_s: 2400, tramos: [[300, 1500]] };
+export const AIRE_FRESCO_Y_SECO = { temperatura_c: 18, humedad_pct: 50 };
+export const AIRE_CALUROSO_Y_HUMEDO = { temperatura_c: 31, humedad_pct: 99 };
+export const MAXIMOS_DE_EXTERIOR = { humedad_pct: 96, temperatura_c: 26 };
 
 /** `fuga-co2`: cuándo no cierra la válvula. */
 export const FUGA_CO2: Guion = { periodo_s: 1800, tramos: [[600, 900]] };
@@ -132,6 +145,15 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
     case "botella-vacia":
       e.botellaVacia = true;
       break;
+    case "exterior-variable": {
+      const caluroso = enTramo(EXTERIOR_CALUROSO_Y_HUMEDO, reloj_s);
+      const aire = caluroso ? AIRE_CALUROSO_Y_HUMEDO : AIRE_FRESCO_Y_SECO;
+      if (e.exterior.temperatura_c !== aire.temperatura_c) {
+        e.anotar(caluroso ? "fuera pasa a hacer calor y humedad (31 °C, 99 %)" : "fuera vuelve a estar fresco y seco (18 °C, 50 %)");
+      }
+      e.exterior = { ...aire };
+      break;
+    }
     case "fuga-co2": {
       const fuga = enTramo(FUGA_CO2, reloj_s);
       if (fuga !== e.fugaCo2) e.anotar(fuga ? "la válvula de CO₂ no cierra" : "la válvula de CO₂ vuelve a cerrar");
