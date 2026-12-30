@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Un aviso antes de llegar al límite crítico, no cuando ya se ha pasado.** Si la temperatura o la humedad llevan una
+  hora yéndose hacia el límite crítico de un cultivo de la caja y a ese ritmo lo pasan en menos de 90 minutos, la web lo
+  dice con el tiempo estimado: «Temperatura 27,8 °C y subiendo 1,5 °C por hora; a este ritmo llega al límite crítico de
+  «Orquídea 1» (30 °C en la fase «Crecimiento») en unos 1 h 25 min». Es un aviso, no una alerta grave. No salta por un
+  pico, por el vaivén de los actuadores, por lo que la caja hace a propósito para llegar a su consigna, ni si ya frena y
+  se quedaría antes del límite. Si acaba pasándolo, la alerta grave la sustituye. El plazo se cambia, o se apaga, con
+  `SETOPS_ALERTA_ANTICIPADO_MIN`, y se puede callar en una caja. Solo avisa: no enciende ni apaga nada.
 - (web) **Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita.** La web estima la DLI (mol·m⁻²·día⁻¹)
   de cada caja con luz. Con sensor BH1750, a partir de los lux y de lo que digas de cada lámpara en «Placa y
   composición», «Luz que da cada lámpara»: lo que marca un medidor PAR a esos lux, o su tipo si es fluorescente, de

@@ -610,6 +610,7 @@ describe("configuración", () => {
     expect(config).toEqual({
       desconexionMs: 90_000,
       sensorMs: 0,
+      anticipadoMs: 5_400_000,
       consignaMs: 30 * MIN,
       tiempoMaximoVeces: 5,
       tiempoMaximoVentanaMs: 2 * HORA,
