@@ -148,6 +148,24 @@ section > .aviso-valores {
   font-size: var(--letra-pequena);
 }
 
+/* «Crear receta de este cultivo» (/cultivos/<id>/receta): el nombre y una tarjeta por fase. */
+.receta-de-cultivo {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+/* «Tus resultados» de la ficha: una fila por cultivo cerrado, con el clima de cada fase en su línea.
+   La ficha es una rejilla: sin min-width, la tabla la ensancha en vez de desplazarse. */
+.resultados-especie {
+  min-width: 0;
+}
+
+/* Entera, sin tope de alto (son cinco filas como mucho); en estrecho se desplaza de lado. */
+.tabla-resultados {
+  overflow-x: auto;
+  font-size: var(--letra-pequena);
+}
+
 .ficha-especie {
   margin: 0;
 }

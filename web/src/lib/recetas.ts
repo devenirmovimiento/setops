@@ -35,7 +35,7 @@ import { db as dbCompartida } from "./db";
 import { especieDeReceta } from "./especies";
 import { catalogoEspecies } from "./especies-propias";
 import { partirTextoFase } from "./nombre-fase";
-import { listarPerfiles } from "./perfiles";
+import { enTransaccion, listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, programar, type Programacion } from "./programaciones";
 import { crearTareasDeFase } from "./tareas-receta";
 import { FRUCTIFICACION_BOLSA, REVISAR_CONTAMINACION, tareasSugeridas } from "./tareas-sugeridas";
@@ -890,8 +890,9 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
   const otra = db.prepare("SELECT id FROM recetas WHERE nombre = ?").get(r.nombre) as { id: number } | undefined;
   if (otra && otra.id !== id) throw new RecetaInvalida(`Ya hay una receta que se llama «${r.nombre}».`);
 
-  db.exec("BEGIN IMMEDIATE");
-  try {
+  // Entera o nada; dentro de una transacción ya abierta (src/lib/receta-de-cultivo.ts, que crea
+  // antes sus perfiles), se suma a ella.
+  return enTransaccion(db, () => {
     let recetaId = id;
     if (recetaId === null) {
       const alta = db
@@ -922,12 +923,8 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
       const orden = r.transiciones.filter((x) => x.desde === t.desde).indexOf(t);
       insertarTransicion.run(recetaId, t.desde, orden, t.a, t.condicion, t.hito?.tipo ?? null, t.hito?.marca ?? null, t.max_vueltas, t.nombre);
     });
-    db.exec("COMMIT");
     return buscarReceta(`propia:${recetaId}`, db)!;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /**

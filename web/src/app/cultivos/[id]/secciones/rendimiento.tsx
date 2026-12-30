@@ -6,6 +6,8 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { textoTotales } from "@/lib/cosecha";
 import { listarAnotaciones } from "@/lib/cultivos";
 import { MAXIMO_COMPARAR, enlaceComparar } from "@/lib/comparar";
+import { ofreceCrearReceta, rutaRecetaDeCultivo } from "@/lib/receta-de-cultivo";
+import { BotonEnlace } from "@/app/componentes/boton";
 import { climaCultivoEnCache, fasesCultivo } from "@/lib/estadisticas";
 import { mismaEspecieConMedidas, seriesDeCultivo } from "@/lib/medidas-cultivo-datos";
 import { enlaceAnotar } from "@/lib/secciones-cultivo";
@@ -213,6 +215,15 @@ export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
           actividad de las salidas
         </Link>
       </p>
+      {/* Cerrado, o en curso con más de una fase: una receta con lo que de verdad tuvo (src/lib/receta-de-cultivo.ts). */}
+      {ofreceCrearReceta(cultivo, clima.fases.length) ? (
+        <p data-crear-receta>
+          <BotonEnlace href={rutaRecetaDeCultivo(cultivo.id)} variante="secundario">
+            Crear receta de este cultivo
+          </BotonEnlace>{" "}
+          <span className="meta">Con lo que duró cada fase y las consignas que más tiempo estuvieron puestas; antes de guardar se ve qué cambia.</span>
+        </p>
+      ) : null}
     </Seccion>
   );
 }
