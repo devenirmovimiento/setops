@@ -245,6 +245,15 @@ void controlar(uint32_t ahora_ms) {
   entradas.minuto_del_dia = hora.minuto_del_dia(entradas.ahora_s);
   entradas.segundo_del_minuto = hora.segundo_del_minuto(entradas.ahora_s);
   entradas.funciones = funciones;
+  // El aire de fuera, si la caja lleva el segundo sensor de clima declarado como exterior y mide
+  // bien: solo sirve para no ventilar por un máximo cuando no ayuda (aire_exterior.h).
+  setops::LecturaSht45 aire_de_fuera;
+  entradas.exterior_ok = bus_sensores::sensor_clima_2().aire_exterior(
+      setops::correccion_clima_2(ajustes), entradas.ahora_s, aire_de_fuera);
+  if (entradas.exterior_ok) {
+    entradas.exterior_temperatura_c = aire_de_fuera.temperatura_c;
+    entradas.exterior_humedad_pct = aire_de_fuera.humedad_pct;
+  }
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
   // La bomba de rellenado que empieza a llenar o se bloquea lo deja guardado antes de que
   // salidas::aplicar() lo lleve al pin: un reinicio a medio llenado la encuentra bloqueada.
@@ -286,7 +295,7 @@ void controlar(uint32_t ahora_ms) {
   observacion.humedad_pct = entradas.humedad_pct;
   observacion.scd40_ok = entradas.scd40_ok;
   observacion.co2_ppm = entradas.co2_ppm;
-  // El segundo sensor de clima va al historial y a ningún sitio más: `entradas` no lo lleva.
+  // El segundo sensor de clima va al historial tal cual, esté donde esté.
   const setops::SensorClima2& segundo = bus_sensores::sensor_clima_2();
   observacion.clima_2_ok = segundo.instalado() && segundo.seguimiento().ok(entradas.ahora_s);
   if (observacion.clima_2_ok) {

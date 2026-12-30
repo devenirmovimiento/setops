@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "aire_exterior.h"
 #include "autoajuste.h"
 #include "co2.h"
 #include "consignas.h"
@@ -143,7 +144,8 @@ class VigilanteEfecto {
 // El máximo de una variable (`humedad.maxima_pct`, `temperatura.maxima_c`): si hay que bajarla y
 // si lo que la baja lo consigue. La baja ventilar (el deshumidificador y el aparato de
 // frío llevan su propio VigilanteEfecto), que solo seca o enfría si el aire de fuera
-// es más seco o más fresco, y la caja no lo mide: tras CICLOS_SIN_EFECTO ciclos de ventilación sin
+// es más seco o más fresco. Con un sensor exterior la caja lo sabe y no ventila por ese máximo
+// (aire_exterior.h); sin él no lo mide: tras CICLOS_SIN_EFECTO ciclos de ventilación sin
 // que baje al menos la bajada mínima deja de insistir BLOQUEO_SIN_EFECTO_S. Es de la variable, no
 // de una salida: un ciclo es `tiempos_maximos.ventilador_s` de extracción, la hagan los
 // ventiladores que la hagan. No enciende nada ni toca GuardaTiempo.
@@ -332,6 +334,13 @@ struct EntradasControl {
   // atomizadores dejan de pedir al llegar a `objetivo_pct` (no a objetivo + banda). Solo añade
   // apagado.
   bool autoajuste_rafaga = false;
+  // El aire de fuera (aire_exterior.h): el segundo sensor de clima declarado con sitio `exterior`,
+  // con lectura válida y reciente, ya con su corrección. Solo sirve para no ventilar por un máximo
+  // cuando no ayuda: con `exterior_ok` a false (sin ese sensor, caído, saturado o con la lectura
+  // vieja) sus valores no se miran y el lazo hace exactamente lo de siempre.
+  bool exterior_ok = false;
+  double exterior_temperatura_c = 0;
+  double exterior_humedad_pct = 0;
 };
 
 // La decisión del lazo. Las cuatro de siempre con nombre (los tests del lazo y el resto del
@@ -350,6 +359,8 @@ struct SalidasControl {
   EstadoMaximo temperatura_maxima;
   // La humedad objetivo con la que se ha regulado en este ciclo, y por qué (vpd.h).
   ObjetivoHumedad humedad_objetivo;
+  // Lo comparado con el aire de fuera en este ciclo (aire_exterior.h).
+  EstadoExterior aire_exterior;
 };
 
 // Una salida añadida, para el lazo (LazoControl::configurar_extras()).
@@ -482,6 +493,11 @@ class LazoControl {
   bool co2_alto_ = false;
   VigilanteMaximo maximo_humedad_;
   VigilanteMaximo maximo_temperatura_;
+  // Ventilar no bajaría la humedad, o la temperatura, con el aire que hay fuera (aire_exterior.h).
+  ComparadorExterior exterior_humedad_;
+  ComparadorExterior exterior_temperatura_;
+  bool fuera_no_seca_ = false;
+  bool fuera_no_enfria_ = false;
   // Reparto del ciclo (repartir_humedad()) y desde cuándo está apagado el deshumidificador: 0, el
   // arranque, porque no se sabe cuándo paró antes de él.
   bool ventila_humedad_ = true;

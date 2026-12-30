@@ -301,7 +301,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -341,7 +341,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(52, lista.size());
+  TEST_ASSERT_EQUAL(53, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::AIRE_EXTERIOR, lista[52].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CLIMA_2, lista[51].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HUMEDAD_VPD, lista[50].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RECUPERACION_RED, lista[48].as<const char*>());
@@ -1881,6 +1882,38 @@ void test_estado_con_el_segundo_sensor_de_clima() {
     TEST_ASSERT_EQUAL_STRING_MESSAGE(antes[grupo].as<std::string>().c_str(),
                                      d[grupo].as<std::string>().c_str(), grupo);
   }
+}
+
+// El grupo `aire_exterior`: solo con el segundo sensor declarado fuera, con lo que comparó el lazo.
+void test_estado_con_el_aire_exterior() {
+  TEST_ASSERT_NULL(std::strstr(pedir("GET", "/api/estado").cuerpo.c_str(), "aire_exterior"));
+  foto.clima_2.instalado = true;
+  foto.clima_2.modelo = ModeloClima::Sht31;
+  foto.clima_2.sitio = SitioClima::Caja;
+  // Dentro de la caja no es el aire de fuera: no hay grupo.
+  TEST_ASSERT_NULL(std::strstr(pedir("GET", "/api/estado").cuerpo.c_str(), "aire_exterior"));
+
+  foto.clima_2.sitio = SitioClima::Exterior;
+  foto.aire_exterior.hay = true;
+  foto.aire_exterior.humedad_absoluta_g_m3 = 14.04;
+  foto.aire_exterior.interior_humedad_absoluta_g_m3 = 11.96;
+  foto.aire_exterior.ventilar_seca = false;
+  foto.aire_exterior.ventilar_enfria = true;
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"aire_exterior\":{\"ok\":true,\"humedad_absoluta_g_m3\":14,"
+      "\"interior_humedad_absoluta_g_m3\":12,\"ventilar_seca\":false,"
+      "\"ventilar_enfria\":true}"));
+
+  // Sin comparación (el de fuera o el principal sin lecturas): todo a null.
+  foto.aire_exterior = EstadoExterior();
+  r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"aire_exterior\":{\"ok\":false,\"humedad_absoluta_g_m3\":null,"
+      "\"interior_humedad_absoluta_g_m3\":null,\"ventilar_seca\":null,"
+      "\"ventilar_enfria\":null}"));
 }
 
 // GET /api/historial lleva sus dos columnas solo en la caja que lo declara.
@@ -3953,6 +3986,7 @@ int main(int, char**) {
   RUN_TEST(test_estado_sin_sensor_de_luz_es_el_de_antes);
   RUN_TEST(test_estado_con_el_sensor_de_luz);
   RUN_TEST(test_estado_con_el_segundo_sensor_de_clima);
+  RUN_TEST(test_estado_con_el_aire_exterior);
   RUN_TEST(test_historial_con_el_segundo_sensor_de_clima);
   RUN_TEST(test_estado_con_las_sondas_de_suelo);
   RUN_TEST(test_calibrar_las_sondas_de_suelo);

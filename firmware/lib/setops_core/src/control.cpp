@@ -375,6 +375,7 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.humedad_maxima = salidas.humedad_maxima;
   foto.temperatura_maxima = salidas.temperatura_maxima;
   foto.humedad_objetivo = salidas.humedad_objetivo;
+  foto.aire_exterior = salidas.aire_exterior;
 }
 
 LazoControl::LazoControl() {
@@ -549,6 +550,32 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                               temperatura_de_vuelta(consignas), ahora);
   if (maximo_humedad_.alta()) pide_humedad_ = false;
   if (maximo_temperatura_.alta()) pide_calor_ = false;
+  // El aire de fuera (aire_exterior.h): con lectura exterior válida, si ventilar bajaría cada medida.
+  // Solo lo miran los dos máximos, más abajo. Sin ella, o sin el SHT45, no hay comparación: lo de
+  // siempre.
+  EstadoExterior exterior;
+  exterior.hay = entradas.exterior_ok && entradas.sht45_ok;
+  if (exterior.hay) {
+    exterior.humedad_absoluta_g_m3 =
+        humedad_absoluta_g_m3(entradas.exterior_temperatura_c, entradas.exterior_humedad_pct);
+    exterior.interior_humedad_absoluta_g_m3 =
+        humedad_absoluta_g_m3(entradas.temperatura_c, entradas.humedad_pct);
+    exterior_humedad_.comparar(exterior.interior_humedad_absoluta_g_m3,
+                               exterior.humedad_absoluta_g_m3,
+                               aire_exterior::MARGEN_HUMEDAD_G_M3,
+                               aire_exterior::HISTERESIS_HUMEDAD_G_M3);
+    exterior_temperatura_.comparar(entradas.temperatura_c, entradas.exterior_temperatura_c,
+                                   aire_exterior::MARGEN_TEMPERATURA_C,
+                                   aire_exterior::HISTERESIS_TEMPERATURA_C);
+  } else {
+    exterior_humedad_.olvidar();
+    exterior_temperatura_.olvidar();
+  }
+  fuera_no_seca_ = exterior_humedad_.no_ayuda();
+  fuera_no_enfria_ = exterior_temperatura_.no_ayuda();
+  exterior.ventilar_seca = !fuera_no_seca_;
+  exterior.ventilar_enfria = !fuera_no_enfria_;
+  salidas_.aire_exterior = exterior;
   // Suelo fijo del frío. Sin lecturas se queda como estaba: el lazo ya no enfría.
   if (entradas.sht45_ok) {
     if (entradas.temperatura_c <= FRIO_SUELO_C) {
@@ -663,11 +690,16 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Ventilador: extra por CO2 (solo con el SCD40 bien) y por los máximos de humedad y temperatura
   // (con el SHT45 bien), más la renovación periódica, que no depende de ningún sensor. Con un
-  // atomizador o un calentador encendido a mano o en prueba no se ventila contra él.
+  // atomizador o un calentador encendido a mano o en prueba no se ventila contra él. Tampoco por un
+  // máximo que el aire de fuera no bajaría (aire_exterior.h): eso solo quita esa extracción, nunca
+  // la del CO2 ni la renovación.
   repartir_humedad(entradas);
-  const bool por_humedad = maximo_humedad_.pide() && ventila_humedad_ && !atomizando;
+  const bool quiere_por_humedad = maximo_humedad_.pide() && ventila_humedad_ && !atomizando;
+  const bool por_humedad = quiere_por_humedad && !fuera_no_seca_;
   repartir_temperatura(entradas, calentando);
-  const bool por_temperatura = maximo_temperatura_.pide() && ventila_temperatura_ && !calentando;
+  const bool quiere_por_temperatura =
+      maximo_temperatura_.pide() && ventila_temperatura_ && !calentando;
+  const bool por_temperatura = quiere_por_temperatura && !fuera_no_enfria_;
   // Con «solo secar», el máximo de humedad no es cosa del ventilador; ni el de temperatura con
   // «solo enfriar».
   const bool humedad_se_ventila = unica_instalada(Funcion::Secado) < 0 ||
@@ -721,6 +753,9 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       resto_desistido = std::min(resto_desistido, maximo_temperatura_.bloqueo_restante_s(ahora));
     }
   }
+  // Solo se querría ventilar por un máximo y el aire de fuera no lo bajaría: `exterior_no_ayuda`.
+  const bool sin_ayuda = !pedido_lazo && ((quiere_por_humedad && fuera_no_seca_) ||
+                                          (quiere_por_temperatura && fuera_no_enfria_));
   const uint32_t max_ventilador = segundos(consignas.max_ventilador_s);
   bool renovando = false;
   auto ventilar = [&](GuardaTiempo& guarda, Actuador actuador) {
@@ -744,6 +779,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
         : desistido && !en_prueba ? motivo::SIN_EFECTO
         : guarda.bloqueado()      ? motivo::TIEMPO_MAXIMO
         : en_prueba               ? motivo::PRUEBA
+        : sin_ayuda               ? motivo::EXTERIOR_NO_AYUDA
         : !vigila_co2 && !consignas.regula_renovacion && !hay_maximo
             ? motivo::SIN_REGULAR
         // Sin SCD40 declarado, o sin límite de CO2, no falla ningún sensor: solo hay renovación.
@@ -785,11 +821,14 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Cualquier ventilación del lazo cuenta para el vigilante, también la del CO2 o la renovación:
   // el aire que entra es el mismo. Mientras seca el deshumidificador, la humedad no dice nada de ella;
-  // ni la temperatura mientras enfría el aparato de frío.
-  maximo_humedad_.anotar(renovando && !atomizando && ventila_humedad_, entradas.humedad_pct, ahora, max_ventilador,
-                         BAJADA_MINIMA_HUMEDAD_PCT);
-  maximo_temperatura_.anotar(renovando && !calentando && ventila_temperatura_, entradas.temperatura_c, ahora,
-                             max_ventilador, BAJADA_MINIMA_TEMPERATURA_C);
+  // ni la temperatura mientras enfría el aparato de frío. Tampoco cuenta la ventilación con un aire
+  // de fuera que se sabe que no la baja: no es un ciclo sin efecto, es uno que no se esperaba que
+  // lo tuviera.
+  maximo_humedad_.anotar(renovando && !atomizando && ventila_humedad_ && !fuera_no_seca_,
+                         entradas.humedad_pct, ahora, max_ventilador, BAJADA_MINIMA_HUMEDAD_PCT);
+  maximo_temperatura_.anotar(renovando && !calentando && ventila_temperatura_ && !fuera_no_enfria_,
+                             entradas.temperatura_c, ahora, max_ventilador,
+                             BAJADA_MINIMA_TEMPERATURA_C);
   salidas_.humedad_maxima = humedad_se_ventila ? maximo_humedad_.estado() : EstadoMaximo();
   salidas_.temperatura_maxima =
       temperatura_se_ventila ? maximo_temperatura_.estado() : EstadoMaximo();
@@ -830,8 +869,10 @@ bool LazoControl::frio_en_minimo(uint32_t ahora_s) const {
 
 // Quién baja la humedad por encima de su máximo (`secado.orden`). Sin deshumidificador montado,
 // ventilar, como siempre. En «ventilar primero» se pasa a secar cuando un ciclo entero de
-// ventilación no la ha bajado o no hay extracción que el lazo pueda usar, y se vuelve a ventilar si
-// el deshumidificador no puede (por temperatura alta o porque ya se dejó de insistir).
+// ventilación no la ha bajado, no hay extracción que el lazo pueda usar o se sabe que el aire de
+// fuera no es más seco (aire_exterior.h: entonces se seca directamente, con las mismas protecciones
+// del deshumidificador), y se vuelve a ventilar si el deshumidificador no puede (por temperatura
+// alta o porque ya se dejó de insistir); con ese aire de fuera, ni eso.
 void LazoControl::repartir_humedad(const EntradasControl& entradas) {
   ventila_humedad_ = true;
   seca_humedad_ = false;
@@ -849,7 +890,8 @@ void LazoControl::repartir_humedad(const EntradasControl& entradas) {
       seca_humedad_ = alta;
       break;
     case OrdenSecado::VentilarPrimero:
-      seca_humedad_ = alta && (!hay_extraccion(entradas) || maximo_humedad_.no_basta());
+      seca_humedad_ = alta && (!hay_extraccion(entradas) || maximo_humedad_.no_basta() ||
+                               fuera_no_seca_);
       ventila_humedad_ = !seca_humedad_ || !puede;
       break;
   }
@@ -929,8 +971,9 @@ void LazoControl::decidir_secado(const EntradasControl& entradas, const Consigna
 }
 
 // Quién baja la temperatura por encima de su máximo (`frio.orden`): lo mismo que
-// repartir_humedad(). El frío no puede con un calentador encendido (a mano o en prueba), bajo su
-// suelo o si ya se dejó de insistir.
+// repartir_humedad(), también con el aire de fuera: si no es más fresco, se enfría directamente. El
+// frío no puede con un calentador encendido (a mano o en prueba), bajo su suelo o si ya se dejó de
+// insistir.
 void LazoControl::repartir_temperatura(const EntradasControl& entradas, bool calentando) {
   ventila_temperatura_ = true;
   enfria_temperatura_ = false;
@@ -948,7 +991,8 @@ void LazoControl::repartir_temperatura(const EntradasControl& entradas, bool cal
       enfria_temperatura_ = alta;
       break;
     case OrdenFrio::VentilarPrimero:
-      enfria_temperatura_ = alta && (!hay_extraccion(entradas) || maximo_temperatura_.no_basta());
+      enfria_temperatura_ = alta && (!hay_extraccion(entradas) ||
+                                     maximo_temperatura_.no_basta() || fuera_no_enfria_);
       ventila_temperatura_ = !enfria_temperatura_ || !puede;
       break;
   }
