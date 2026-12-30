@@ -230,6 +230,8 @@ interface FilaProgramacion {
   fase: string | null;
   fase_dias: number | null;
   vuelta: number | null;
+  /** 1 si la fase se pasa fuera de la caja. */
+  fuera?: number;
 }
 
 function cambiosDeFase(
@@ -239,18 +241,27 @@ function cambiosDeFase(
   ahora_s: number,
 ): EventoCalendario[] {
   const eventos: EventoCalendario[] = [];
+  // La fase de receta anterior de cada cultivo: si se pasaba fuera, este cambio lo devuelve a la caja.
+  const anteriorFuera = new Map<number, boolean>();
   for (const p of programaciones) {
     const c = cultivos.get(p.cultivo_id);
     if (!c) continue;
     const dia = inicioDelDia(p.cuando, zona);
-    const que = p.fase ? `Fase «${etiquetaFase(p.fase, p.vuelta)}»` : `Perfil «${p.perfil_nombre}»`;
+    const fuera = p.fase !== null && Number(p.fuera ?? 0) === 1;
+    const vuelve = p.fase !== null && !fuera && anteriorFuera.get(p.cultivo_id) === true;
+    if (p.fase !== null) anteriorFuera.set(p.cultivo_id, fuera);
+    const que = p.fase
+      ? `Fase «${etiquetaFase(p.fase, p.vuelta)}»${fuera ? ", sacar de la caja" : vuelve ? ", volver a meter en la caja" : ""}`
+      : `Perfil «${p.perfil_nombre}»`;
     const estado = p.estado === "pendiente" ? "programado" : p.estado === "fallida" ? "no se pudo aplicar" : "aplicado";
     eventos.push({
       uid: `fase-${p.id}`,
       tipo: "fase",
       clase: "cambio_fase",
       titulo: `${que}: ${c.nombre}`,
-      detalle: `Cambio de fase ${estado}${p.fase ? `, con el perfil «${p.perfil_nombre}»` : ""}.`,
+      detalle: fuera
+        ? `Cambio de fase ${p.estado === "pendiente" ? "programado" : "hecho"}: la fase se pasa fuera de la caja y no se aplica ningún perfil.`
+        : `Cambio de fase ${estado}${p.fase ? `, con el perfil «${p.perfil_nombre}»` : ""}.${vuelve ? " El cultivo vuelve a la caja." : ""}`,
       dia_s: dia,
       hasta_dia_s: dia,
       hora_s: p.cuando,
@@ -288,8 +299,8 @@ function cambiosDeFase(
         uid: `tramo-fase-${p.id}`,
         tipo: "fase",
         clase: "tramo_fase",
-        titulo: `${etiquetaFase(p.fase!, p.vuelta)} · ${c.nombre}`,
-        detalle: p.fase_dias !== null ? `Fase de ${p.fase_dias} ${p.fase_dias === 1 ? "día" : "días"}.` : "Fase sin duración fija.",
+        titulo: `${etiquetaFase(p.fase!, p.vuelta)}${Number(p.fuera ?? 0) === 1 ? " (fuera de la caja)" : ""} · ${c.nombre}`,
+        detalle: `${p.fase_dias !== null ? `Fase de ${p.fase_dias} ${p.fase_dias === 1 ? "día" : "días"}.` : "Fase sin duración fija."}${Number(p.fuera ?? 0) === 1 ? " Se pasa fuera de la caja." : ""}`,
         dia_s: desde,
         hasta_dia_s: hasta,
         hora_s: null,
@@ -571,7 +582,7 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
   if (tipos.has("fase")) {
     const programaciones = db
       .prepare(
-        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias, vuelta FROM programaciones
+        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias, vuelta, fuera FROM programaciones
           WHERE borrada_en IS NULL AND estado <> 'cancelada' ORDER BY cuando, id`,
       )
       .all() as unknown as FilaProgramacion[];

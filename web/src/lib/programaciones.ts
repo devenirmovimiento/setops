@@ -23,6 +23,13 @@
 // - Al llegar a un cambio de fase de receta, si el cultivo ya no tiene nada más programado,
 //   se programa la siguiente transición por días de su receta (src/lib/transiciones.ts): en
 //   una receta con ramas no se puede programar todo de antemano.
+// - Un cambio a una fase que se pasa fuera de la caja (`fuera`, src/lib/recetas.ts) no habla
+//   con la estación: saca el cultivo de la caja (`sacarDeLaCaja` en src/lib/cultivos.ts), lo
+//   anota en su diario y deja un evento en la caja, que sigue con las consignas que tenía (si
+//   se queda vacía, se dice: lo que haga con ella lo decide la persona). No hay nada que
+//   aplicar tarde, así que vale también pasadas las 24 h. El siguiente cambio de fase lo
+//   vuelve a meter antes de aplicar su perfil. Las tareas de sacarlo y de volver a meterlo las
+//   crea src/lib/tareas-receta.ts.
 // - En una caja con varios cultivos solo aplica el perfil el que manda
 //   (src/lib/cultivos.ts). Las programaciones de los demás, al llegar su hora, solo anotan
 //   la fase en su diario: quedan `aplicada` con el detalle de por qué no se tocó la caja.
@@ -47,7 +54,7 @@ import {
   NOMBRE_TRAMO,
   type ResultadoCiclos,
 } from "./ciclo";
-import { anotar, buscarCultivo } from "./cultivos";
+import { anotar, buscarCultivo, sacarDeLaCaja, volverALaCaja } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCultivo } from "./en-vivo-servidor";
 import { buscarEstacion, clienteDe } from "./estaciones";
@@ -104,6 +111,8 @@ export interface Programacion {
   vuelta: number | null;
   /** Nombre de la receta a la que pertenece la fase; `null` sin fase. */
   receta: string | null;
+  /** 1 si la fase se pasa fuera de la caja: al llegar no se aplica el perfil, el cultivo sale de la caja. */
+  fuera: number;
   /** Segundos Unix en que se canceló desde la web y pasó a la papelera (src/lib/papelera.ts); `null` si no. */
   borrada_en: number | null;
 }
@@ -131,7 +140,7 @@ export function programar(
   datos: {
     perfil: string;
     cuando: number;
-    fase?: { nombre: string; dias: number | null; nodo?: number | null; vuelta?: number; receta?: string | null };
+    fase?: { nombre: string; dias: number | null; nodo?: number | null; vuelta?: number; receta?: string | null; fuera?: boolean };
   },
   ahora_s: number = ahoraReal(),
   db: DatabaseSync = dbCompartida(),
@@ -146,8 +155,8 @@ export function programar(
   if (cuando < ahora_s - HOLGURA_PASADO_S) throw new ProgramacionInvalida("La fecha y hora ya ha pasado.");
   const r = db
     .prepare(
-      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias, nodo, vuelta, receta)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO programaciones (cultivo_id, perfil, perfil_nombre, cuando, creada_en, actualizada_en, fase, fase_dias, nodo, vuelta, receta, fuera)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       cultivoId,
@@ -161,6 +170,7 @@ export function programar(
       datos.fase?.nodo ?? null,
       datos.fase ? (datos.fase.vuelta ?? 1) : null,
       datos.fase ? (datos.fase.receta ?? cultivo.receta ?? null) : null,
+      datos.fase?.fuera ? 1 : 0,
     );
   avisarCultivo("fase", cultivoId, db);
   return buscarProgramacion(Number(r.lastInsertRowid), db)!;
@@ -348,14 +358,70 @@ export class Planificador {
     return true;
   }
 
+  /**
+   * Un cambio a una fase que se pasa fuera de la caja: el cultivo sale de ella y no se habla
+   * con la estación. Se anota en su diario y en el registro de la caja.
+   */
+  private sacar(p: Programacion, db: DatabaseSync): keyof ResultadoVuelta {
+    const ahora = this.ahora();
+    const fase = etiquetaFase(p.fase ?? "", p.vuelta);
+    if (!cambiarEstado(p.id, "aplicada", "Fase fuera de la caja: no se aplica ningún perfil.", ahora, db)) return "canceladas";
+    // Sale cuando tocaba, aunque la web llegue tarde: el clima de la caja ya no era el suyo.
+    const salida = sacarDeLaCaja(p.cultivo_id, Math.min(p.cuando, ahora), db);
+    const cultivo = buscarCultivo(p.cultivo_id, db)!;
+    anotar(cultivo.id, { tipo: "fase", texto: `${fase}: fuera de la caja (programado)`, ts: ahora }, db);
+    if (salida && buscarEstacion(cultivo.estacion_id, db)) {
+      const caja = salida.cajaVacia
+        ? " La caja se queda vacía y sigue con las consignas que tenía: decide tú si la dejas así, la pones en pausa o le cambias las consignas."
+        : salida.heredero
+          ? ` En la caja pasa a mandar «${salida.heredero.nombre}»; las consignas no se han tocado.`
+          : " Las consignas de la caja no se han tocado.";
+      anotarEvento(
+        cultivo.estacion_id,
+        {
+          tipo: "fase_programada",
+          gravedad: salida.cajaVacia ? "aviso" : "info",
+          mensaje: `El cultivo «${cultivo.nombre}» entra en «${fase}», que se pasa fuera de la caja: toca sacarlo.${caja}`,
+          datos: { programacion: p.id, cultivo: cultivo.id, cuando: p.cuando, fuera: true, caja_vacia: salida.cajaVacia },
+        },
+        ahora,
+        db,
+      );
+    }
+    this.notificar(p.id, db);
+    return "aplicadas";
+  }
+
   private async tratar(p: Programacion, db: DatabaseSync): Promise<keyof ResultadoVuelta> {
     const ahora = this.ahora();
-    const cultivo = buscarCultivo(p.cultivo_id, db);
+    let cultivo = buscarCultivo(p.cultivo_id, db);
     if (!cultivo) return "canceladas"; // Se ha borrado entretanto (ON DELETE CASCADE la borra también).
     if (cultivo.fin !== null) {
       cambiarEstado(p.id, "cancelada", "El cultivo se cerró antes de la hora programada.", ahora, db);
       this.notificar(p.id, db);
       return "canceladas";
+    }
+    if (p.fase !== null && Number(p.fuera) === 1) return this.sacar(p, db);
+    if (p.fase !== null && cultivo.fuera_desde !== null) {
+      // Sale de una fase de fuera: vuelve a su caja (antes de mirar si llega tarde: el cultivo
+      // ya está en la fase nueva, se pueda aplicar su perfil o no).
+      const vuelto = volverALaCaja(cultivo.id, Math.min(p.cuando, ahora), db);
+      if (vuelto) {
+        if (buscarEstacion(vuelto.estacion_id, db)) {
+          anotarEvento(
+            vuelto.estacion_id,
+            {
+              tipo: "fase_programada",
+              gravedad: "info",
+              mensaje: `El cultivo «${vuelto.nombre}» entra en «${etiquetaFase(p.fase, p.vuelta)}» y vuelve a la caja: toca meterlo.${vuelto.manda === 1 ? "" : " En la caja manda otro cultivo: sus consignas no se tocan."}`,
+              datos: { programacion: p.id, cultivo: vuelto.id, cuando: p.cuando, fuera: false },
+            },
+            ahora,
+            db,
+          );
+        }
+        cultivo = vuelto;
+      }
     }
 
     if (ahora - p.cuando > MARGEN_REINTENTO_S) {

@@ -255,6 +255,7 @@ describe("tarjeta de la portada", () => {
       notas: "",
       receta: null,
       manda: 1,
+      fuera_desde: null,
       origen_cultivo_id: null,
       origen_relacion: null,
       lote_proveedor: "",

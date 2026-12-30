@@ -24,6 +24,8 @@
 //   papelera (src/lib/papelera.ts), de donde se recuperan 30 días: ya no son de la fase en la
 //   que está el cultivo. Las vencidas o de hoy que no se repiten se quedan: siguen siendo
 //   algo que hacer o descartar a mano.
+// - Al entrar en una fase que se pasa fuera de la caja se crea, para ese día, la tarea de
+//   sacarlo; y al salir de ella a una de dentro, la de volver a meterlo.
 // - Las plantillas se leen de la receta al entrar en la fase: si se edita la receta, vale
 //   para las fases que aún no han empezado. Si la receta ya no existe, no se crea ninguna.
 
@@ -49,7 +51,7 @@ const NADA: TareasDeFase = { creadas: [], retiradas: 0 };
  */
 export function crearTareasDeFase(
   cultivoId: number,
-  fase: { nombre: string; tareas?: PlantillaTarea[] },
+  fase: { nombre: string; tareas?: PlantillaTarea[]; fuera?: boolean },
   inicio_s: number,
   programacionId: number | null,
   zona: string,
@@ -84,7 +86,15 @@ export function crearTareasDeFase(
     );
     const detalle = cultivo.receta ? `De la receta «${cultivo.receta}», fase «${fase.nombre}».` : `De la fase «${fase.nombre}».`;
     const creadas: TareaConNombres[] = [];
-    for (const t of fase.tareas ?? []) {
+    // El aviso de sacarlo de la caja, o de volver a meterlo, el día en que cambia.
+    const veniaDeFuera = programacionId !== null && faseAnteriorFuera(cultivoId, programacionId, db);
+    const mudanza: PlantillaTarea[] =
+      fase.fuera && !veniaDeFuera
+        ? [{ titulo: `Sacar de la caja: empieza «${fase.nombre}»`, tipo: "cultivo", dia: 0, repetir_dias: null }]
+        : !fase.fuera && veniaDeFuera
+          ? [{ titulo: `Volver a meter en la caja: empieza «${fase.nombre}»`, tipo: "cultivo", dia: 0, repetir_dias: null }]
+          : [];
+    for (const t of [...mudanza, ...(fase.tareas ?? [])]) {
       let vence = sumarDias(inicio_s, t.dia, zona);
       if (vence < ayer) {
         if (t.repetir_dias === null) continue;
@@ -119,12 +129,28 @@ export function crearTareasDeFase(
 }
 
 /**
+ * Si la fase de receta en la que estaba el cultivo justo antes del cambio `programacionId` se
+ * pasaba fuera de la caja: el cambio anterior a ese que no se canceló.
+ */
+function faseAnteriorFuera(cultivoId: number, programacionId: number, db: DatabaseSync): boolean {
+  const anterior = db
+    .prepare(
+      `SELECT a.fuera FROM programaciones a JOIN programaciones p ON p.id = ?
+        WHERE a.cultivo_id = ? AND a.fase IS NOT NULL AND a.estado <> 'cancelada' AND a.id <> p.id
+          AND (a.cuando < p.cuando OR (a.cuando = p.cuando AND a.id < p.id))
+        ORDER BY a.cuando DESC, a.id DESC LIMIT 1`,
+    )
+    .get(programacionId, cultivoId) as { fuera: number } | undefined;
+  return Number(anterior?.fuera ?? 0) === 1;
+}
+
+/**
  * El planificador ha llegado a un cambio de fase programado (`p.fase`): crea las tareas de
  * esa fase con las plantillas de la receta del cultivo, contando desde la hora programada.
  * Nada si la programación no es de una receta.
  */
 export function tareasAlEntrarEnFase(
-  p: Pick<Programacion, "id" | "cultivo_id" | "fase" | "cuando"> & Partial<Pick<Programacion, "nodo" | "receta">>,
+  p: Pick<Programacion, "id" | "cultivo_id" | "fase" | "cuando"> & Partial<Pick<Programacion, "nodo" | "receta" | "fuera">>,
   zona: string,
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
@@ -135,6 +161,7 @@ export function tareasAlEntrarEnFase(
   const receta = cultivo.receta === null ? undefined : listarRecetas(db).find((r) => r.nombre === cultivo.receta);
   // La fase por su nodo en el grafo de la receta (o, en los cambios anteriores, por su nombre).
   const nodo = receta ? nodoDe({ fase: p.fase, nodo: p.nodo ?? null, receta: p.receta ?? null }, receta) : null;
-  const fase = (nodo !== null ? receta?.fases[nodo] : undefined) ?? { nombre: p.fase, tareas: [] };
+  // Sin la receta, lo que guardó el cambio: su nombre y si se pasa fuera de la caja.
+  const fase = (nodo !== null ? receta?.fases[nodo] : undefined) ?? { nombre: p.fase, tareas: [], fuera: Number(p.fuera ?? 0) === 1 };
   return crearTareasDeFase(p.cultivo_id, fase, p.cuando, p.id, zona, ahora_s, db);
 }

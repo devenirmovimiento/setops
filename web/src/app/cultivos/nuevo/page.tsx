@@ -588,7 +588,7 @@ function Resumen({
   const caja = cajas.find((c) => c.id === estado.estacion)!;
   const inicio = leerFecha(estado.inicio, zona);
   const manda = caja.compatibilidad.tipo === "manda";
-  const r = resumenAsistente(receta, inicio, manda, ahora_s, zona, perfiles);
+  const r = resumenAsistente(receta, inicio, manda, ahora_s, zona, perfiles, estado.fase === "" ? null : Number(estado.fase));
   const fecha = formatoFecha("diaSemana", zona);
   const dia = (t: number) => fecha.format(new Date(t * 1000));
   const peso = leerGramos(estado.sustrato_g);
@@ -633,6 +633,28 @@ function Resumen({
       {estado.notas ? <p className="notas-cultivo">{estado.notas}</p> : null}
 
       <h3>Cambios de fase</h3>
+      {r.arranque ? (
+        <form method="get" action={conRutaBase("/cultivos/nuevo")} className="fila" data-fase-inicial={r.arranque.fases[r.arranque.primera]}>
+          {camposAsistente(estado, "resumen").map(([c, v], n) => (
+            <input key={`${c}-${n}`} type="hidden" name={c} value={v} />
+          ))}
+          <input type="hidden" name="paso" value="resumen" />
+          <label htmlFor="fase-inicial">
+            Esta receta sigue el año. Por la fecha de inicio le toca «{r.arranque.fases[r.arranque.propuesta]}». Empieza en
+          </label>
+          <select id="fase-inicial" name="fase" defaultValue={String(r.arranque.primera)}>
+            {r.arranque.fases.map((nombre, n) => (
+              <option key={n} value={n}>
+                {n + 1}. {nombre}
+                {n === r.arranque!.propuesta ? " (la que toca por la fecha)" : ""}
+              </option>
+            ))}
+          </select>
+          <Boton type="submit" variante="secundario" tamano="pequeno">
+            Cambiar
+          </Boton>
+        </form>
+      ) : null}
       {r.fases.length === 0 ? (
         <p className="meta" data-resumen="sin-fases">
           Ninguno: sin receta, las fases se anotan a mano en el diario.
@@ -644,8 +666,12 @@ function Resumen({
               <li key={n} data-saltada={n < r.saltadas || undefined}>
                 <strong>{f.nombre}</strong>: {f.estimada ? "hacia el " : ""}
                 {dia(f.empieza)}
-                {f.dias !== null ? `, ${f.dias === 1 ? "1 día" : `${f.dias} días`}` : ""} · perfil «{f.perfil}»
-                {extrasDePerfil(f) ? ` · ${extrasDePerfil(f)}` : ""}
+                {f.dias !== null ? `, ${f.dias === 1 ? "1 día" : `${f.dias} días`}` : ""} ·{" "}
+                {f.fuera ? (
+                  <span data-fuera-de-la-caja>fuera de la caja: no se aplica ningún perfil</span>
+                ) : (
+                  `perfil «${f.perfil}»${extrasDePerfil(f) ? ` · ${extrasDePerfil(f)}` : ""}`
+                )}
                 {f.espera ? <span className="meta"> · sale {f.espera}</span> : null}
                 {n < r.saltadas ? <span className="meta"> · ya habría terminado: no se programa</span> : null}
               </li>

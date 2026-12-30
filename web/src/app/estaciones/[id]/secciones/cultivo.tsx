@@ -1,6 +1,7 @@
 // Sección «Cultivo» del panel de una estación: los cultivos en curso en la caja, su fase y
 // las plazas que le quedan.
 
+import { textoFuera } from "@/lib/grafo-receta";
 import Link from "@/app/componentes/enlace";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
@@ -61,7 +62,9 @@ export function SeccionCultivo({ ctx }: { ctx: ContextoPanel }) {
                           <>
                             Fase: <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                             {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
-                            {linea.actual.estado === "pendiente"
+                            {linea.actual.fuera
+                              ? `, ${textoFuera(linea.actual)}`
+                              : linea.actual.estado === "pendiente"
                               ? " (sus consignas aún no se han aplicado)"
                               : linea.actual.estado === "fallida"
                                 ? " (sus consignas no se pudieron aplicar)"

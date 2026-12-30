@@ -8,10 +8,11 @@
 // formulario con una acción de servidor, y tras un error vuelve con lo que se había escrito.
 
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { useActionState, useState } from "react";
 import { nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
 import { CLASES_FASE, opcionesClase } from "@/lib/clase-fase";
+import { MESES } from "@/lib/grafo-receta";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
@@ -137,6 +138,11 @@ export function FormularioReceta({
         fases van en orden, cada una pasa a la siguiente al cumplir sus días y solo la última puede ir sin duración
         (dura hasta que se cierre el cultivo).
       </p>
+      <p className="ayuda" id={campo("ayuda-fuera")}>
+        «Fuera de la caja» es para una fase que la planta pasa en otro sitio, como el reposo de una carnívora en una ventana
+        fría o en la nevera: el cultivo sigue en curso, pero no se aplica su perfil ni cuenta en la caja hasta que vuelva.
+        La web avisa el día de sacarla y el de volver a meterla.
+      </p>
       <p className="ayuda" id={campo("ayuda-clase")}>
         {seCosecha(tipo)
           ? "La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta de la próxima cosecha. Sin elegirla, la primera fase es de arranque y las demás, de producción; en plantas y brotes, las de en medio son de crecimiento, y en propagación, todas menos la primera."
@@ -203,6 +209,16 @@ export function FormularioReceta({
                   autoComplete="off"
                 />
               </Campo>
+              <CampoCasilla etiqueta="Fuera de la caja" data-fase-fuera>
+                <input
+                  id={campo(`fase-fuera-${i}`)}
+                  type="checkbox"
+                  name={`fase_fuera_${i}`}
+                  value="si"
+                  defaultChecked={f.fuera === "si"}
+                  aria-describedby={campo("ayuda-fuera")}
+                />
+              </CampoCasilla>
             </div>
             <TareasDeLaFase
               fase={i}
@@ -359,7 +375,9 @@ function Transiciones({
       <p className="ayuda" id={ayuda}>
         Para una receta que no es una lista: cada fila une dos fases. «Por días» pasa al acabar la fase de la que sale
         (que necesita duración); «A mano», cuando alguien la pase (un botón en el cultivo); «Al anotar», al anotar en el
-        diario algo del tipo elegido o con esa palabra. Una fase puede tener varias salidas: se prueban en el orden de
+        diario algo del tipo elegido o con esa palabra; «Por fecha», al llegar ese día y ese mes, cada año (con una vuelta
+        a una fase anterior, la receta sigue las estaciones: crecimiento hasta el 1 de noviembre, reposo hasta el 1 de
+        marzo, y otra vez). Una fase puede tener varias salidas: se prueban en el orden de
         las filas. Para volver a una anterior ({tanda ? segundaTanda(tanda) : "otro ciclo de crecimiento, floración y reposo"}), pon un límite de vueltas. Deja en blanco las que sobren;
         si las dejas todas, cada fase pasa a la siguiente por días.
       </p>
@@ -391,6 +409,30 @@ function Transiciones({
                 <option value="dias">Por días</option>
                 <option value="manual">A mano</option>
                 <option value="hito">Al anotar</option>
+                <option value="fecha">Por fecha</option>
+              </select>
+            </Campo>
+            <Campo etiqueta="Día" ayuda="Solo «por fecha».">
+              <input
+                id={id("fecha-dia")}
+                name={nombre("fecha_dia")}
+                type="number"
+                min={1}
+                max={31}
+                step={1}
+                defaultValue={t.fecha_dia ?? ""}
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </Campo>
+            <Campo etiqueta="Mes">
+              <select id={id("fecha-mes")} name={nombre("fecha_mes")} defaultValue={t.fecha_mes ?? ""}>
+                <option value="">—</option>
+                {MESES.map((m, i) => (
+                  <option key={m} value={i + 1}>
+                    {m}
+                  </option>
+                ))}
               </select>
             </Campo>
             <Campo etiqueta="Qué anotar">

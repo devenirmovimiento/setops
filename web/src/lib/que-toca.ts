@@ -383,6 +383,8 @@ export type ElementoProximo =
       fase: string;
       /** El cultivo manda en su caja: el cambio aplicará su perfil. Si no, solo se anota. */
       aplica: boolean;
+      /** La fase se pasa fuera de la caja: el cambio saca el cultivo y no toca las consignas. */
+      fuera?: boolean;
     }
   | {
       tipo: "cosecha";

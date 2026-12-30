@@ -1,6 +1,7 @@
 // Secciones de «Resumen» de un cultivo: su foco y sus tres números, sus tareas, su ficha (lo
 // que costó, sus notas y el linaje, en plegables) y su caja. «Cómo va» está en como-va.tsx.
 
+import { textoFuera } from "@/lib/grafo-receta";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -46,8 +47,9 @@ function faseFoco(ctx: ContextoCultivo): FaseFoco | null {
       de: actual.de,
       // Sin un cambio programado detrás, sale por un hito o a mano: sus días son orientativos.
       aproximado: actual.de !== null && linea.siguiente === null && linea.enEspera.length > 0,
-      aviso:
-        actual.estado === "pendiente"
+      aviso: actual.fuera
+        ? textoFuera(actual)
+        : actual.estado === "pendiente"
           ? "sus consignas aún no se han aplicado"
           : actual.estado === "fallida"
             ? "sus consignas no se pudieron aplicar"

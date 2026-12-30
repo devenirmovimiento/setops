@@ -27,6 +27,7 @@ function faseDeEjemplo(id: number, fase: string, cuando: number, dias: number | 
     vuelta: 1,
     receta: "Gírgola de ejemplo",
     borrada_en: null,
+    fuera: 0,
   };
 }
 

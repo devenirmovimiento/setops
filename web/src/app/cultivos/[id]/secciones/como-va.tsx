@@ -2,6 +2,8 @@
 // minigráficas, sus alertas, su fase, cuánto del último día ha estado en consigna (en las
 // cajas por las que pasó), la actividad del micelio y lo último anotado.
 
+import { Aviso } from "@/app/componentes/aviso";
+import { textoFuera } from "@/lib/grafo-receta";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
@@ -84,6 +86,14 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
           y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
         </p>
       ) : (
+        <>
+          {cultivo.fuera_desde !== null ? (
+            <Aviso tono="info" titulo="Fuera de la caja" data-fuera-de-la-caja>
+              {linea?.actual ? `Está en «${linea.actual.nombre}», ${textoFuera(linea.actual)}. ` : "Está fuera de la caja. "}
+              Mientras tanto no se le aplica ningún perfil ni manda en {cultivo.estacion_nombre}, y lo que se ve aquí debajo es el
+              clima de la caja, no el suyo. La web avisa con una tarea el día de volver a meterlo.
+            </Aviso>
+          ) : null}
         <div className="como-va-rejilla">
           <Tarjeta className="como-va-bloque" data-bloque="caja">
             <CabeceraTarjeta
@@ -116,6 +126,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                 <p>
                   <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                   {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+                  {linea.actual.fuera ? `, ${textoFuera(linea.actual)}` : ""}
                 </p>
                 {progreso !== null ? (
                   <BarraProgreso porcentaje={progreso} etiqueta="Avance de la fase" sinTexto />
@@ -189,6 +200,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             </p>
           </Tarjeta>
         </div>
+        </>
       )}
     </Seccion>
   );

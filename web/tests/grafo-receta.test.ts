@@ -229,8 +229,8 @@ describe("vista previa del calendario", () => {
   it("una lineal: cada fase a las 09:00 de su día, y la última hasta el cierre", () => {
     expect(previsualizar(GIRGOLA, inicio, ZONA)).toEqual({
       pasos: [
-        { nodo: 0, fase: "Incubación", vuelta: 1, empieza: inicio, estimada: false, dias: 14, espera: null },
-        { nodo: 1, fase: "Fructificación", vuelta: 1, empieza: a9(21), estimada: false, dias: null, espera: { tipo: "cierre", texto: "hasta el cierre" } },
+        { nodo: 0, fase: "Incubación", vuelta: 1, empieza: inicio, estimada: false, dias: 14, espera: null, fuera: false },
+        { nodo: 1, fase: "Fructificación", vuelta: 1, empieza: a9(21), estimada: false, dias: null, espera: { tipo: "cierre", texto: "hasta el cierre" }, fuera: false },
       ],
       cortada: false,
     });

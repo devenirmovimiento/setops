@@ -1,6 +1,7 @@
 import Link from "./enlace";
 import { textoTotales } from "@/lib/cosecha";
 import { diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { textoFuera } from "@/lib/grafo-receta";
 import type { FaseCultivo } from "@/lib/recetas";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
@@ -51,7 +52,8 @@ export function TextoFase({ fase }: { fase: FaseCultivo }) {
   return (
     <>
       Fase: <strong>{fase.nombre}</strong>
-      {fase.dia !== null ? `, día ${fase.dia}${fase.de !== null ? ` de ${fase.de}` : ""}` : ""}.
+      {fase.dia !== null ? `, día ${fase.dia}${fase.de !== null ? ` de ${fase.de}` : ""}` : ""}
+      {fase.fuera ? <span data-fuera-de-la-caja>{`, ${textoFuera(fase)}`}</span> : null}.
     </>
   );
 }

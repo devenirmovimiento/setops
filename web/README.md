@@ -3908,7 +3908,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinida o propia, es `GET /recetas/<id>/receta.json` con el id con guion
   (`/recetas/propia-3/receta.json`, `/recetas/predefinida-girgola/receta.json`), con sesión como
   los CSV y como adjunto `setops-receta-<nombre>.json`. Lleva `formato: "setops-receta"`,
-  `version: 4`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
+  `version: 5` (la 5 añade `fuera` en las fases y la condición `fecha` con su `fecha: {dia, mes}` en las
+  transiciones; las anteriores se siguen leyendo), nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
   se sigue leyendo, como `seta`; desde la 2, sin `tipo` también es `seta`, y un tipo que no
   existe es un error), la `clase` de cada fase (desde la 3; en las versiones 1 y 2, o si falta, se
   deduce por el nombre, y una que no existe es un error), `especie` (por nombre; al importar se busca aquí
@@ -3975,7 +3976,30 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Fructificación, 2.ª vuelta» en la tarjeta, el diario, el calendario, la línea de vida
   y los próximos pasos del panel. La predefinida «Gírgola por oleadas» es el ejemplo:
   fructificación → cosecha → una semana de reposo → otra fructificación, hasta tres, y
-  la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado». **Editor visual** (`editor-receta.tsx`, operaciones en
+  la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado».
+  **Por fecha del año y fases fuera de la caja** (migración 72; `tests/fases-por-fecha.test.ts`): una
+  salida **por fecha** (`condicion: "fecha"`, con `fecha: {dia, mes}`) pasa de fase al llegar ese día
+  de cada año, a las 09:00 de la zona de la instalación (`proximaFecha`, con `instanteLocal`, así que
+  el cambio de hora no la mueve; un 29 de febrero cae en 28 los años que no son bisiestos). Cuenta como
+  automática igual que la de días: `salidaAutomatica` se queda con la que llegue antes, y un bucle con
+  salidas por fecha da la vuelta cada año sin límite, porque el planificador programa el tramo siguiente
+  al aplicar el último. Si la web estaba parada el día del cambio, al volver se aplica una sola vez (el
+  cambio de fase es una programación con su hora, como las demás). Una fase puede marcarse **fuera de
+  la caja** (`receta_fases.fuera`, `programaciones.fuera`): el cultivo sigue en curso, pero al llegar no
+  se aplica ningún perfil; `sacarDeLaCaja` (`src/lib/cultivos.ts`) cierra su estancia, le quita el mando
+  y apunta `cultivos.fuera_desde`, conservando su plaza, y `volverALaCaja` le abre una estancia nueva al
+  entrar en la siguiente fase de dentro. Mientras está fuera no manda ni cuenta en el clima de la caja,
+  y lo que vigile el clima por cultivo tiene que saltárselo (`fuera_desde IS NULL`). **Sacar la planta no
+  apaga ni enciende nada**: si la caja se queda sin cultivos, sigue con las consignas que tenía y el
+  aviso de la caja lo dice para que decida la persona; si queda otro, pasa a mandar. La web lo cuenta en
+  la página del cultivo, las listas, el panel, el calendario, el iCal y la línea de vida («fuera de la
+  caja hasta el 1 de marzo»), y crea sola las tareas «Sacar de la caja» y «Volver a meter en la caja»
+  el día de cada cambio. **Empezar a mitad de temporada**: `faseQueToca` propone, por la fecha de
+  inicio, la fase del ciclo anual en la que se estaría, y el resumen del asistente deja cambiarla.
+  **Mover el calendario** (`desfasarReceta`, en `/recetas`): desplaza todas las fechas de una receta de
+  1 a 11 meses (hemisferio sur, ciclo adelantado); reescribe las fechas, no guarda un desfase, y de una
+  predefinida hace una copia propia. Los cambios ya programados en un cultivo no se tocan. Una salida
+  por fecha no se adelanta con el botón de la salida: para eso está «Pasar a la fase…». **Editor visual** (`editor-receta.tsx`, operaciones en
   `src/lib/editor-receta.ts`): en cada receta propia, «Editar» abre la receta dibujada como
   en `/flujo`; al pulsar una fase se cambian su nombre, su clase, su perfil y su duración, se mueve,
   se quita o se le añade otra detrás, y se eligen sus salidas (a qué fase, cuándo: al cumplir
