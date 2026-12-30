@@ -32,7 +32,7 @@ const MAXIMO_DETALLE = 400;
 const LARGO_MAILTO = 1_900;
 
 /** Eventos sin gravedad que ayudan a entender un fallo; los demás (consignas, ajustes) no salen. */
-const TIPOS_CON_CONTEXTO = ["reinicio", "reconexion", "firmware", "firmware_web", "alta", "fallo_sensor_fin", "historial_recuperado", "pausa", "pausa_fin", "fuera_de_servicio", "en_servicio"];
+const TIPOS_CON_CONTEXTO = ["reinicio", "reconexion", "firmware", "firmware_web", "alta", "fallo_sensor_fin", "historial_recuperado", "resumen_corte", "pausa", "pausa_fin", "fuera_de_servicio", "en_servicio"];
 
 /** Quita lo que no debe salir de la instalación: direcciones, MAC, correos y los secretos conocidos. */
 export function tapar(texto: string, secretos: readonly string[] = []): string {

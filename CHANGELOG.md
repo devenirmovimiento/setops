@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo.** Si la especie de un cultivo dice su
+  rango ideal o su límite crítico, su Resumen enseña cuánto tiempo estuvo cada medida por debajo y por encima de cada
+  uno, y lo acumulado (2 h a 3 °C de más son 6 °C·h), siguiendo sus cajas y sus fases. Debajo, los peores episodios:
+  cuándo, cuánto duró, el valor peor, qué pasaba en la caja (un corte, un sensor caído, sin agua, un actuador sin
+  efecto, una pausa…) y el enlace a la gráfica de ese rato. El informe lo reparte por fases y la comparación lo pone
+  lado a lado. Lo que falta sale como «Sin datos», nunca como bien, y si ya solo quedan los resúmenes por hora se dice
+  que es aproximado. Además, al volver a ver una caja tras más de 30 minutos sin lecturas, la web anota en su registro
+  cuánto duró el corte, lo que recuperó del historial de la placa y el valor peor.
+
 ## Web 0.41.0 — 2026-12-30
 
 - (web) **Un aviso antes de llegar al límite crítico, no cuando ya se ha pasado.** Si la temperatura o la humedad llevan una

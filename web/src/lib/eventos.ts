@@ -39,6 +39,7 @@ export type TipoEvento =
   | "en_servicio"
   | "nombre"
   | "historial_recuperado"
+  | "resumen_corte"
   | "funciones"
   | "rellenado_rearme"
   | "riego_desbloqueo"

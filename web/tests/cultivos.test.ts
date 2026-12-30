@@ -346,6 +346,7 @@ describe("secciones y subsecciones de un cultivo", () => {
       "resumen",
       "estado",
       "tareas",
+      "estres",
       "ficha",
       "caja",
       "diario",
@@ -375,7 +376,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(PAGINAS_CULTIVO.map((p) => p.id)).toEqual(["resumen", "diario", "fotos", "fases", "rendimiento", "ajustes"]);
     expect(PAGINAS_CULTIVO.flatMap((p) => ids(seccionesCultivo({}, p.id)))).toEqual(ids(SECCIONES_CULTIVO));
     expect(Object.fromEntries(PAGINAS_CULTIVO.map((p) => [p.id, ids(seccionesCultivo({}, p.id))]))).toEqual({
-      resumen: ["resumen", "estado", "tareas", "ficha", "caja"],
+      resumen: ["resumen", "estado", "tareas", "estres", "ficha", "caja"],
       diario: ["diario"],
       fotos: ["galeria", "timelapse"],
       fases: ["programadas"],

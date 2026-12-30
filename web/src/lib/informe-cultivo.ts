@@ -26,7 +26,9 @@ import {
 import { db as dbCompartida } from "./db";
 import { etiquetasDe, galeriaDeCultivo, type FotoGaleria } from "./diario";
 import { portadaDeCultivo, type FotoPortada } from "./fotos";
+import { catalogoEspecies } from "./especies-propias";
 import { climaCultivo, type ClimaCultivo } from "./estadisticas";
+import { estresCultivo, tieneConQueComparar, type EstresCultivo } from "./estres-cultivo";
 import { textoOrigen } from "./etiquetas";
 import { ascendencia } from "./genealogia";
 import { costeDeCultivo, type CosteDeCultivo } from "./inventario";
@@ -60,6 +62,8 @@ export interface InformeCultivo {
   origen: string | null;
   rendimiento: Rendimiento;
   clima: ClimaCultivo;
+  /** Lo que se salió de lo que admite su especie (src/lib/estres-cultivo.ts); `null` si no dice ningún límite. */
+  estres: EstresCultivo | null;
   /** Medias de cada día de cultivo, para las gráficas. */
   medias: MediaDiaria[];
   /** Lo que pasó, por orden: inicio, cambios de fase, traslados, cosechas, incidencias y cierre. */
@@ -121,6 +125,7 @@ export function informeCultivo(
   const cultivo = cultivoConTotales(id, db);
   if (!cultivo) return null;
   const hasta = cultivo.fin ?? ahora_s;
+  const catalogo = catalogoEspecies(db);
   const estancias = estanciasDe(id, db);
   const anotaciones = (
     db
@@ -177,6 +182,7 @@ export function informeCultivo(
     origen: textoOrigen(cultivo, ascendencia(id, db), fecha),
     rendimiento: rendimiento(id, zona, db, ahora_s)!,
     clima: climaCultivo(cultivo, conEtiquetas, ahora_s, db),
+    estres: tieneConQueComparar(cultivo, catalogo) ? estresCultivo(cultivo, conEtiquetas, ahora_s, zona, db, catalogo) : null,
     medias: mediasDiarias(cultivo, hasta, zona, db),
     cronologia,
     incidencias: conEtiquetas.filter((a) => a.tipo === "incidencia"),

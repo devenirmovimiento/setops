@@ -21,6 +21,7 @@ import { ColumnasClima, EnConsignaResumen, MedidaResumen, SIN_DATO } from "../..
 import { GraficaComparar } from "../../../componentes/comparar-cultivos";
 import { EstadoVacio } from "../../../componentes/compartidos";
 import { Bloque } from "../../../componentes/bloque";
+import { HorasFueraDeRango } from "../../../componentes/estres-cultivo";
 
 import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
@@ -246,6 +247,14 @@ export default async function InformeCultivo({ params }: Props) {
             </>
           )}
         </Bloque>
+
+        {informe.estres ? (
+          <Bloque clave="estres" titulo="Horas fuera de rango" className="bloque-informe" data-informe-bloque="estres">
+            <div id="horas-fuera-de-rango">
+              <HorasFueraDeRango estres={informe.estres} nombre={cultivo.nombre} zona={zona} episodios={10} porFases />
+            </div>
+          </Bloque>
+        ) : null}
 
         <Bloque clave="vida" titulo="Línea de vida" className="bloque-informe" data-informe-bloque="vida">
           <div>
