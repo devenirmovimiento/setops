@@ -4,7 +4,13 @@
 // - por días: al acabar los días de la fase de origen (lo de siempre);
 // - a mano: el cultivo espera en la fase hasta que alguien lo pasa;
 // - por hito: al anotar en el diario algo concreto (una cosecha, o una anotación de un tipo
-//   o con una marca en el texto, p. ej. «primordios»).
+//   o con una marca en el texto, p. ej. «primordios»);
+// - por fecha: al llegar un día y mes del año, a las 09:00 de la zona de la instalación (el 29
+//   de febrero, en un año que no es bisiesto, el 28). Con un bucle, la receta se repite cada
+//   año: crecimiento hasta el 1 de noviembre, reposo hasta el 1 de marzo, y vuelta.
+// Una fase puede pasarse «fuera de la caja» (`FaseReceta.fuera`): el reposo de una carnívora
+// va mejor en una ventana fría o en una nevera. En ella el cultivo sigue en curso, pero no se
+// aplica su perfil ni cuenta como planta de la caja (`sacarDeLaCaja` en src/lib/cultivos.ts).
 // Una fase puede tener varias salidas (una rama: tras una cosecha, «otra oleada» o
 // «terminar»), que se prueban por orden, y una transición puede volver a una fase anterior
 // (un bucle de oleadas), con un máximo de vueltas opcional: solo se sigue si la fase destino
@@ -46,7 +52,12 @@ import { TIPO_POR_DEFECTO, esTipoCultivo, leerTipoCultivo, nombreTipo, type Tipo
 import {
   HORA_CAMBIO_DE_FASE,
   cadenaPorDias,
+  esAutomatica,
+  esFechaAnual,
   esLineal,
+  moverCalendario,
+  sigueElAnio,
+  textoFecha,
   etiquetaFase,
   hastaCuando,
   salidasDe,
@@ -59,8 +70,15 @@ import {
 // editor visual, en el navegador); se reexporta aquí para quien ya lo importaba de recetas.
 export {
   HORA_CAMBIO_DE_FASE,
+  MESES,
   cadenaPorDias,
+  esAutomatica,
+  esFechaAnual,
   esLineal,
+  faseQueToca,
+  moverCalendario,
+  sigueElAnio,
+  textoFecha,
   etiquetaFase,
   hastaCuando,
   salidasDe,
@@ -96,9 +114,21 @@ export interface FaseReceta {
   dias: number | null;
   /** Tareas que se crean al entrar en la fase; sin ellas (o vacía), ninguna. */
   tareas?: PlantillaTarea[];
+  /**
+   * La fase se pasa fuera de la caja (un reposo en una ventana fría o en la nevera): no se
+   * aplica su perfil y el cultivo no cuenta en la caja mientras dura. Sin ella, dentro.
+   */
+  fuera?: boolean;
 }
 
-export type CondicionTransicion = "dias" | "manual" | "hito";
+export type CondicionTransicion = "dias" | "manual" | "hito" | "fecha";
+export const CONDICIONES_TRANSICION: readonly CondicionTransicion[] = ["dias", "manual", "hito", "fecha"];
+
+/** Un día y un mes del año (el 29 de febrero vale: los años que no lo tienen es el 28). */
+export interface FechaAnual {
+  dia: number;
+  mes: number;
+}
 /** Tipos de anotación del diario que pueden ser un hito (los cambios de fase no). */
 export type TipoHito = "cosecha" | "nota" | "incidencia";
 export const TIPOS_HITO: TipoHito[] = ["cosecha", "nota", "incidencia"];
@@ -118,6 +148,8 @@ export interface TransicionReceta {
   condicion: CondicionTransicion;
   /** Solo en las de hito. */
   hito: Hito | null;
+  /** Solo en las de fecha: el día y mes en que se sigue, cada año. */
+  fecha?: FechaAnual | null;
   /** Se sigue solo si la fase destino lleva menos vueltas que esto; `null` = sin límite. */
   max_vueltas: number | null;
   /** Nombre de la rama («Otra oleada», «Terminar»); vacío si no tiene. */
@@ -631,18 +663,23 @@ export function validarReceta(
     const clase = f.clase ?? proponerClase(datos.tipo ?? tipoActual, i, datos.fases.length);
     if (!esClaseFase(clase)) throw new RecetaInvalida(`La clase de la fase ${n} («${nombreFase}») no existe: elige una de la lista.`);
     const ultima = i === datos.fases.length - 1;
+    if (f.fuera !== undefined && typeof f.fuera !== "boolean") {
+      throw new RecetaInvalida(`Di si la fase ${n} («${nombreFase}») se pasa fuera de la caja o dentro.`);
+    }
+    // Solo la que va fuera lo lleva escrito: las demás quedan como eran.
+    const fuera = f.fuera === true ? { fuera: true } : {};
     if (f.dias === null || f.dias === undefined) {
       if (!ultima && !conRamas) {
         throw new RecetaInvalida(`Falta la duración de la fase ${n} («${nombreFase}»): solo la última puede no tenerla.`);
       }
-      return { nombre: nombreFase, clase, perfil: f.perfil, dias: null, tareas: validarPlantillas(f.tareas, null, n, nombreFase) };
+      return { nombre: nombreFase, clase, perfil: f.perfil, dias: null, tareas: validarPlantillas(f.tareas, null, n, nombreFase), ...fuera };
     }
     if (!Number.isInteger(f.dias) || f.dias < DIAS_FASE.min || f.dias > DIAS_FASE.max) {
       throw new RecetaInvalida(
         `La duración de la fase ${n} («${nombreFase}») tiene que ser un número entero de ${DIAS_FASE.min} a ${DIAS_FASE.max} días.`,
       );
     }
-    return { nombre: nombreFase, clase, perfil: f.perfil, dias: f.dias, tareas: validarPlantillas(f.tareas, f.dias, n, nombreFase) };
+    return { nombre: nombreFase, clase, perfil: f.perfil, dias: f.dias, tareas: validarPlantillas(f.tareas, f.dias, n, nombreFase), ...fuera };
   });
   const transiciones = conRamas ? validarTransiciones(datos.transiciones!, fases) : transicionesLineales(fases);
   return { nombre, descripcion, tipo: datos.tipo, especie: datos.especie, fases, transiciones };
@@ -651,6 +688,7 @@ export function validarReceta(
 /**
  * Valida las transiciones de una receta: como mucho `MAXIMO_SALIDAS` por fase; cada una
  * entre dos fases que existan y distintas; las de días, desde una fase con duración; las de
+ * fecha, con un día y un mes que existan; las de
  * hito, con un tipo de anotación (cosecha, nota o incidencia), una marca o las dos; un límite
  * de vueltas entero de 1 a 20 si lo lleva; sin repetir la misma salida; y todas las fases
  * alcanzables desde la primera. Devuelve las transiciones limpias, por fase de origen y en
@@ -668,8 +706,11 @@ export function validarTransiciones(
     const valido = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < fases.length;
     if (!valido(t?.desde) || !valido(t?.a)) throw new RecetaInvalida(`${mayuscula(cual)} une fases que no son de la receta.`);
     if (t.desde === t.a) throw new RecetaInvalida(`${mayuscula(cual)} sale y llega a ${nombre(t.desde)}: tiene que ir a otra fase.`);
-    if (t.condicion !== "dias" && t.condicion !== "manual" && t.condicion !== "hito") {
-      throw new RecetaInvalida(`${mayuscula(cual)} tiene que pasar por días, a mano o al anotar un hito.`);
+    if (!CONDICIONES_TRANSICION.includes(t.condicion)) {
+      throw new RecetaInvalida(`${mayuscula(cual)} tiene que pasar por días, a mano, al anotar un hito o por fecha.`);
+    }
+    if (t.condicion === "fecha" && !esFechaAnual(t.fecha)) {
+      throw new RecetaInvalida(`Di el día y el mes de ${cual}: tienen que existir (del 1 al 31 y de enero a diciembre).`);
     }
     if (t.condicion === "dias" && fases[t.desde].dias === null) {
       throw new RecetaInvalida(`${mayuscula(nombre(t.desde))} sale por días pero no tiene duración: pónsela o cambia la salida.`);
@@ -698,7 +739,9 @@ export function validarTransiciones(
       throw new RecetaInvalida(`El nombre de ${cual} no puede pasar de ${LONGITUD_TRANSICION.nombre} caracteres.`);
     }
     const limpia: TransicionReceta = { desde: t.desde, a: t.a, condicion: t.condicion, hito, max_vueltas: max, nombre: rama };
-    const clave = JSON.stringify([limpia.desde, limpia.a, limpia.condicion, limpia.hito]);
+    // Solo las de fecha la llevan: las demás quedan como eran (y una lista sigue siendo una lista).
+    if (t.condicion === "fecha") limpia.fecha = { dia: t.fecha!.dia, mes: t.fecha!.mes };
+    const clave = JSON.stringify([limpia.desde, limpia.a, limpia.condicion, limpia.hito, limpia.fecha ?? null]);
     if (vistas.has(clave)) throw new RecetaInvalida(`${mayuscula(cual)} repite otra salida de ${nombre(t.desde)}.`);
     vistas.add(clave);
     return limpia;
@@ -774,15 +817,15 @@ interface FilaReceta {
 
 function deFila(f: FilaReceta, db: DatabaseSync): Receta {
   const fases = db
-    .prepare("SELECT orden, nombre, clase, perfil, dias FROM receta_fases WHERE receta_id = ? ORDER BY orden")
-    .all(f.id) as unknown as (FaseReceta & { orden: number })[];
+    .prepare("SELECT orden, nombre, clase, perfil, dias, fuera FROM receta_fases WHERE receta_id = ? ORDER BY orden")
+    .all(f.id) as unknown as (Omit<FaseReceta, "fuera"> & { orden: number; fuera: number })[];
   const plantillas = db
     .prepare("SELECT fase, titulo, tipo, dia, repetir_dias FROM receta_tareas WHERE receta_id = ? ORDER BY fase, orden")
     .all(f.id) as unknown as (PlantillaTarea & { fase: number })[];
   const transiciones = (
     db
       .prepare(
-        `SELECT desde, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre FROM receta_transiciones
+        `SELECT desde, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre, fecha_dia, fecha_mes FROM receta_transiciones
           WHERE receta_id = ? ORDER BY desde, orden`,
       )
       .all(f.id) as unknown as {
@@ -793,15 +836,20 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
       hito_marca: string | null;
       max_vueltas: number | null;
       nombre: string;
+      fecha_dia: number | null;
+      fecha_mes: number | null;
     }[]
-  ).map((t) => ({
-    desde: t.desde,
-    a: t.a,
-    condicion: t.condicion,
-    hito: t.condicion === "hito" ? { tipo: t.hito_tipo, marca: t.hito_marca } : null,
-    max_vueltas: t.max_vueltas,
-    nombre: t.nombre,
-  }));
+  ).map(
+    (t): TransicionReceta => ({
+      desde: t.desde,
+      a: t.a,
+      condicion: t.condicion,
+      hito: t.condicion === "hito" ? { tipo: t.hito_tipo, marca: t.hito_marca } : null,
+      max_vueltas: t.max_vueltas,
+      nombre: t.nombre,
+      ...(t.condicion === "fecha" ? { fecha: { dia: Number(t.fecha_dia), mes: Number(t.fecha_mes) } } : {}),
+    }),
+  );
   return {
     id: `propia:${f.id}`,
     nombre: f.nombre,
@@ -818,6 +866,7 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
       tareas: plantillas
         .filter((t) => t.fase === x.orden)
         .map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
+      ...(Number(x.fuera) === 1 ? { fuera: true } : {}),
     })),
   };
 }
@@ -907,21 +956,33 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
       db.prepare("DELETE FROM receta_tareas WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_transiciones WHERE receta_id = ?").run(recetaId);
     }
-    const insertar = db.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, clase, perfil, dias) VALUES (?, ?, ?, ?, ?, ?)");
+    const insertar = db.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, clase, perfil, dias, fuera) VALUES (?, ?, ?, ?, ?, ?, ?)");
     const insertarTarea = db.prepare(
       "INSERT INTO receta_tareas (receta_id, fase, orden, titulo, tipo, dia, repetir_dias) VALUES (?, ?, ?, ?, ?, ?, ?)",
     );
     r.fases.forEach((f, i) => {
-      insertar.run(recetaId, i, f.nombre, f.clase, f.perfil, f.dias);
+      insertar.run(recetaId, i, f.nombre, f.clase, f.perfil, f.dias, f.fuera ? 1 : 0);
       (f.tareas ?? []).forEach((t, j) => insertarTarea.run(recetaId, i, j, t.titulo, t.tipo, t.dia, t.repetir_dias));
     });
     const insertarTransicion = db.prepare(
-      `INSERT INTO receta_transiciones (receta_id, desde, orden, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO receta_transiciones (receta_id, desde, orden, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre, fecha_dia, fecha_mes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     r.transiciones.forEach((t) => {
       const orden = r.transiciones.filter((x) => x.desde === t.desde).indexOf(t);
-      insertarTransicion.run(recetaId, t.desde, orden, t.a, t.condicion, t.hito?.tipo ?? null, t.hito?.marca ?? null, t.max_vueltas, t.nombre);
+      insertarTransicion.run(
+        recetaId,
+        t.desde,
+        orden,
+        t.a,
+        t.condicion,
+        t.hito?.tipo ?? null,
+        t.hito?.marca ?? null,
+        t.max_vueltas,
+        t.nombre,
+        t.fecha?.dia ?? null,
+        t.fecha?.mes ?? null,
+      );
     });
     return buscarReceta(`propia:${recetaId}`, db)!;
   });
@@ -977,6 +1038,44 @@ export function duplicarReceta(id: string, db: DatabaseSync = dbCompartida()): R
   );
 }
 
+/** Meses que se puede mover el calendario de una receta: de 1 a 11 (6, el hemisferio sur). */
+export const DESFASE_MESES = { min: 1, max: 11 } as const;
+
+/**
+ * Mueve `meses` meses más tarde todas las salidas por fecha de una receta (hemisferio sur: 6;
+ * un ciclo adelantado dos meses: 10). Una propia cambia en su sitio; de una predefinida se
+ * guarda una copia propia con el calendario movido. Los cambios de fase que ya estén
+ * programados en un cultivo no se tocan, como al editar la receta.
+ */
+export function desfasarReceta(id: string, meses: number, db: DatabaseSync = dbCompartida()): Receta {
+  const origen = buscarReceta(id, db);
+  if (!origen) throw new RecetaInvalida("Esa receta ya no existe.");
+  if (!Number.isInteger(meses) || meses < DESFASE_MESES.min || meses > DESFASE_MESES.max) {
+    throw new RecetaInvalida(`El calendario se mueve de ${DESFASE_MESES.min} a ${DESFASE_MESES.max} meses.`);
+  }
+  if (!sigueElAnio(origen)) throw new RecetaInvalida(`«${origen.nombre}» no tiene ninguna salida por fecha: no hay calendario que mover.`);
+  const propio = idPropio(origen.id);
+  const nombre =
+    propio !== null
+      ? origen.nombre
+      : nombreDeCopia(
+          origen.nombre,
+          listarRecetas(db).map((r) => r.nombre),
+        );
+  return guardarReceta(
+    {
+      nombre,
+      descripcion: origen.descripcion.slice(0, LONGITUD_MAXIMA_RECETA.descripcion),
+      tipo: origen.tipo,
+      especie: especieDeReceta(origen, catalogoEspecies(db))?.clave ?? null,
+      fases: origen.fases.map((f) => ({ ...f, tareas: f.tareas ?? [] })),
+      transiciones: moverCalendario(origen.transiciones, meses),
+    },
+    propio,
+    db,
+  );
+}
+
 /**
  * «Incubación 14 días → Fructificación», para las listas y el selector. En una receta con
  * ramas, las fases sin duración dicen hasta cuándo («hasta la cosecha») y, si vuelve atrás,
@@ -985,13 +1084,12 @@ export function duplicarReceta(id: string, db: DatabaseSync = dbCompartida()): R
 export function resumenReceta(receta: Pick<Receta, "fases"> & Partial<Pick<Receta, "transiciones">>): string {
   const conRamas = receta.transiciones !== undefined && !esLineal({ fases: receta.fases, transiciones: receta.transiciones });
   const texto = receta.fases
-    .map((f, i) =>
-      f.dias !== null
-        ? `${f.nombre} ${f.dias} ${f.dias === 1 ? "día" : "días"}`
-        : conRamas
-          ? `${f.nombre} (${hastaCuando({ transiciones: receta.transiciones! }, i)})`
-          : f.nombre,
-    )
+    .map((f, i) => {
+      const fuera = f.fuera ? "fuera de la caja, " : "";
+      if (f.dias !== null) return `${f.nombre} ${f.dias} ${f.dias === 1 ? "día" : "días"}${f.fuera ? " (fuera de la caja)" : ""}`;
+      if (conRamas) return `${f.nombre} (${fuera}${hastaCuando({ transiciones: receta.transiciones! }, i)})`;
+      return f.fuera ? `${f.nombre} (fuera de la caja)` : f.nombre;
+    })
     .join(" → ");
   return conRamas && tieneBucles({ transiciones: receta.transiciones! }) ? `${texto}, con vueltas` : texto;
 }
@@ -1086,7 +1184,9 @@ export function transicionDisponible(t: TransicionReceta, vueltas: Map<number, n
 
 /**
  * Empieza un cultivo con una receta: lo crea, apunta el nombre de la receta y programa sus
- * cambios de fase por el camino por días desde la primera (`cadenaPorDias`). La fase que toca
+ * cambios de fase por el camino por días o por fecha desde la primera (`cadenaPorDias`), o
+ * desde `faseInicial` si se dice (una receta que sigue el año empezada a mitad de temporada:
+ * `faseQueToca`). La fase que toca
  * ahora se programa para ya (el planificador la aplica en su siguiente vuelta) y las
  * posteriores, para su fecha. Si el inicio del cultivo es anterior a hoy, las fases que ya
  * habrían terminado no se programan. En una receta lineal es una programación por fase. O se
@@ -1099,9 +1199,13 @@ export function crearCultivoConReceta(
   zona: string,
   ahora_s: number = Math.floor(Date.now() / 1000),
   db: DatabaseSync = dbCompartida(),
+  faseInicial: number | null = null,
 ): { cultivo: Cultivo; programaciones: Programacion[] } {
   const receta = buscarReceta(recetaId, db);
   if (!receta) throw new RecetaInvalida("Esa receta ya no existe: elige otra o empieza el cultivo sin receta.");
+  if (faseInicial !== null && (!Number.isInteger(faseInicial) || faseInicial < 0 || faseInicial >= receta.fases.length)) {
+    throw new RecetaInvalida(`La fase en la que empieza no es de la receta «${receta.nombre}»: elige una de la lista.`);
+  }
   // Un perfil propio se puede haber borrado después de guardar la receta.
   const perfiles = new Set(listarPerfiles(db).map((p) => p.id));
   const sinPerfil = receta.fases.find((f) => !perfiles.has(f.perfil));
@@ -1115,7 +1219,7 @@ export function crearCultivoConReceta(
   try {
     const cultivo = crearCultivo(estacionId, datos, db);
     db.prepare("UPDATE cultivos SET receta = ? WHERE id = ?").run(receta.nombre, cultivo.id);
-    const cadena = cadenaPorDias(receta, 0, cultivo.inicio, zona);
+    const cadena = cadenaPorDias(receta, faseInicial ?? 0, cultivo.inicio, zona);
     // La fase en curso: la última que ya ha empezado (la primera, si el inicio aún no ha llegado).
     let actual = 0;
     cadena.forEach((f, i) => {
@@ -1128,7 +1232,7 @@ export function crearCultivoConReceta(
         {
           perfil: f.perfil,
           cuando: i === 0 ? ahora_s : paso.empieza,
-          fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre },
+          fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
         },
         ahora_s,
         db,
@@ -1177,11 +1281,16 @@ export interface LineaDeTiempo {
     de: number | null;
     /** Estado de su programación: `pendiente` = el perfil aún no se ha aplicado; `fallida` = no se pudo. */
     estado: Programacion["estado"];
-    /** Sin duración: hasta cuándo («hasta la cosecha», «hasta el cierre»); `null` si tiene duración o no se sabe. */
+    /**
+     * Sin duración: hasta cuándo («hasta la cosecha», «hasta el cierre», «hasta el 1 de marzo» si
+     * el cambio siguiente ya tiene fecha); `null` si tiene duración o no se sabe.
+     */
     hasta: string | null;
+    /** La fase se pasa fuera de la caja: no se aplica su perfil. */
+    fuera: boolean;
   } | null;
-  /** Fase siguiente y cuándo está programada (segundos Unix), o `null`. */
-  siguiente: { nombre: string; cuando: number } | null;
+  /** Fase siguiente y cuándo está programada (segundos Unix), o `null`. `fuera`: se pasa fuera de la caja. */
+  siguiente: { nombre: string; cuando: number; fuera: boolean } | null;
   /** Con la receta: las salidas de la fase actual que esperan a un hito o a alguien y se pueden seguir. */
   enEspera: SalidaEnEspera[];
 }
@@ -1209,7 +1318,7 @@ export function lineaDeTiempo(
   const enEspera: SalidaEnEspera[] =
     receta && nodo !== null
       ? receta.transiciones.flatMap((t, i) =>
-          t.desde === nodo && t.condicion !== "dias" && transicionDisponible(t, vueltas)
+          t.desde === nodo && (t.condicion === "manual" || t.condicion === "hito") && transicionDisponible(t, vueltas)
             ? [
                 {
                   transicion: i,
@@ -1244,12 +1353,19 @@ export function lineaDeTiempo(
           de: actual.fase_dias,
           estado: actual.estado,
           hasta:
-            actual.fase_dias === null && receta && nodo !== null && !siguiente && salidasDe(receta, nodo).some((t) => t.condicion !== "dias")
-              ? hastaCuando(receta, nodo)
-              : null,
+            actual.fase_dias !== null
+              ? null
+              : siguiente
+                ? `hasta el ${textoFecha(partesLocales(siguiente.cuando, zona))}`
+                : receta && nodo !== null && salidasDe(receta, nodo).some((t) => !esAutomatica(t))
+                  ? hastaCuando(receta, nodo)
+                  : null,
+          fuera: Number(actual.fuera) === 1,
         }
       : null,
-    siguiente: siguiente ? { nombre: etiquetaFase(siguiente.fase!, siguiente.vuelta), cuando: siguiente.cuando } : null,
+    siguiente: siguiente
+      ? { nombre: etiquetaFase(siguiente.fase!, siguiente.vuelta), cuando: siguiente.cuando, fuera: Number(siguiente.fuera) === 1 }
+      : null,
     enEspera,
   };
 }
@@ -1262,8 +1378,15 @@ export interface FaseCultivo {
   dia: number | null;
   /** Días que dura, si se sabe (fase de receta con duración). */
   de: number | null;
-  /** Sin duración, hasta cuándo («hasta la cosecha»), si lo dice su receta. */
+  /** Sin duración, hasta cuándo («hasta la cosecha», «hasta el 1 de marzo»), si lo dice su receta. */
   hasta?: string | null;
+  /** La fase se pasa fuera de la caja (un reposo en una ventana fría): no se aplica su perfil. */
+  fuera?: boolean;
+}
+
+/** «fuera de la caja hasta el 1 de marzo», o «fuera de la caja» si no se sabe hasta cuándo. */
+export function textoFuera(fase: Pick<FaseCultivo, "hasta">): string {
+  return fase.hasta && fase.hasta !== "hasta el cierre" ? `fuera de la caja ${fase.hasta}` : "fuera de la caja";
 }
 
 /**
@@ -1289,7 +1412,7 @@ export function faseDelCultivo(
 }
 
 function faseDeLinea(actual: NonNullable<LineaDeTiempo["actual"]>): FaseCultivo {
-  return { nombre: actual.nombre, dia: actual.dia, de: actual.de, hasta: actual.hasta };
+  return { nombre: actual.nombre, dia: actual.dia, de: actual.de, hasta: actual.hasta, ...(actual.fuera ? { fuera: true } : {}) };
 }
 
 function faseAnotada(anotada: { ts: number; texto: string } | undefined, ahora_s: number, zona: string): FaseCultivo {

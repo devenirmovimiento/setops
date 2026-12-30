@@ -8,6 +8,14 @@
 // durante su estancia. `cultivos.estacion_id` es la caja en la que está ahora (o estaba al
 // cerrarse).
 //
+// Un cultivo en curso puede estar un tiempo fuera de su caja (`fuera_desde`): una fase de su
+// receta que se pasa fuera, como el reposo de una carnívora en una ventana fría
+// (`sacarDeLaCaja`, `volverALaCaja`; las llama el planificador al llegar a la fase). Sigue en
+// curso y vuelve a la misma caja, pero mientras está fuera no tiene estancia abierta (el clima
+// de la caja no es el suyo), no manda en ella ni se le aplica ningún perfil, y lo que vigile el
+// clima de un cultivo (alertas, límites de su especie) tiene que saltárselo: `fuera_desde IS
+// NULL`. Conserva su plaza: va a volver.
+//
 // El diario son anotaciones: notas, cambios de fase, cosechas (con su peso, lo contado o las dos
 // cosas: src/lib/cosecha.ts), incidencias y medidas de la planta o el bloque
 // (src/lib/medidas-cultivo.ts).
@@ -65,6 +73,8 @@ export interface Cultivo {
   receta: string | null;
   /** 1 si es el cultivo que manda en las consignas de su caja; 0 si no (o si está cerrado y no mandaba). */
   manda: number;
+  /** Segundos Unix desde los que está fuera de su caja (una fase de reposo fuera); `null` si está dentro. */
+  fuera_desde: number | null;
   /** Cultivo del que procede (src/lib/genealogia.ts), o `null`. */
   origen_cultivo_id: number | null;
   /** Cómo procede de él: inoculado con él, división, semilla…; `null` sin cultivo de origen. */
@@ -423,13 +433,76 @@ function exigirPlaza(estacionId: number, db: DatabaseSync): void {
   }
 }
 
-/** Si en la caja no manda ningún cultivo en curso, pasa a mandar el más antiguo de los que tiene. */
+/**
+ * Si en la caja no manda ningún cultivo en curso, pasa a mandar el más antiguo de los que tiene
+ * dentro: uno que está fuera de la caja no manda.
+ */
 function heredarMando(estacionId: number, db: DatabaseSync): void {
   if (db.prepare("SELECT 1 FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1").get(estacionId)) return;
   db.prepare(
     `UPDATE cultivos SET manda = 1
-      WHERE id = (SELECT id FROM cultivos WHERE estacion_id = ? AND fin IS NULL ORDER BY inicio, id LIMIT 1)`,
+      WHERE id = (SELECT id FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL ORDER BY inicio, id LIMIT 1)`,
   ).run(estacionId);
+}
+
+/** Lo que pasa en la caja cuando un cultivo sale de ella a una fase de fuera. */
+export interface SalidaDeLaCaja {
+  cultivo: Cultivo;
+  /** El cultivo que pasa a mandar en la caja porque este mandaba, o `null`. */
+  heredero: Cultivo | null;
+  /** No queda dentro ningún otro cultivo en curso: la caja sigue con las consignas que tenía. */
+  cajaVacia: boolean;
+}
+
+/**
+ * Un cultivo en curso sale de su caja (su receta entra en una fase de fuera): se cierra su
+ * estancia, deja de mandar y, si mandaba y quedan otros dentro, hereda el más antiguo. No
+ * habla con la estación ni cambia nada en ella. `null` si no existe, está cerrado o ya estaba fuera.
+ */
+export function sacarDeLaCaja(id: number, cuando_s: number, db: DatabaseSync = dbCompartida()): SalidaDeLaCaja | null {
+  const actual = buscarCultivo(id, db);
+  if (!actual || actual.fin !== null || actual.fuera_desde !== null) return null;
+  // Nunca antes de su llegada a la caja.
+  const abierta = estanciasDe(id, db).at(-1);
+  const cuando = Math.max(Math.floor(cuando_s), abierta?.desde ?? actual.inicio);
+  const salida = atomico(db, () => {
+    const mandaba = actual.manda === 1;
+    db.prepare("UPDATE cultivos SET fuera_desde = ?, manda = 0 WHERE id = ?").run(cuando, id);
+    // Los mandos de su estancia se apuntan antes de cerrarla: deja de mandar al salir.
+    apuntarMandos(actual.estacion_id, cuando, db);
+    db.prepare("UPDATE estancias SET hasta = ? WHERE cultivo_id = ? AND hasta IS NULL").run(cuando, id);
+    heredarMando(actual.estacion_id, db);
+    apuntarMandos(actual.estacion_id, cuando, db);
+    const dentro = db
+      .prepare("SELECT * FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL ORDER BY manda DESC, inicio, id")
+      .all(actual.estacion_id) as unknown as Cultivo[];
+    return {
+      cultivo: buscarCultivo(id, db)!,
+      heredero: mandaba ? (dentro.find((c) => c.manda === 1) ?? null) : null,
+      cajaVacia: dentro.length === 0,
+    };
+  });
+  avisarCambio({ tipo: "evento", estacion: actual.estacion_id, cultivo: id });
+  return salida;
+}
+
+/**
+ * Un cultivo que estaba fuera vuelve a su caja (su receta sale de la fase de fuera): se abre
+ * otra estancia en ella y, si dentro no manda nadie, manda él. `null` si no estaba fuera.
+ */
+export function volverALaCaja(id: number, cuando_s: number, db: DatabaseSync = dbCompartida()): Cultivo | null {
+  const actual = buscarCultivo(id, db);
+  if (!actual || actual.fin !== null || actual.fuera_desde === null) return null;
+  const cuando = Math.max(Math.floor(cuando_s), actual.fuera_desde);
+  const dentro = atomico(db, () => {
+    db.prepare("UPDATE cultivos SET fuera_desde = NULL WHERE id = ?").run(id);
+    db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, actual.estacion_id, cuando);
+    heredarMando(actual.estacion_id, db);
+    apuntarMandos(actual.estacion_id, cuando, db);
+    return buscarCultivo(id, db)!;
+  });
+  avisarCambio({ tipo: "evento", estacion: actual.estacion_id, cultivo: id });
+  return dentro;
 }
 
 /**
@@ -620,7 +693,8 @@ export function cerrarCultivo(
   }
   const c = validarCierre(cierre);
   const cerrado = atomico(db, () => {
-    db.prepare("UPDATE cultivos SET fin = ?, cierre_motivo = ?, cierre_valoracion = ? WHERE id = ?").run(
+    // Cerrado ya no está «fuera»: sus estancias dicen cuándo estuvo en la caja.
+    db.prepare("UPDATE cultivos SET fin = ?, cierre_motivo = ?, cierre_valoracion = ?, fuera_desde = NULL WHERE id = ?").run(
       fin,
       c.motivo,
       c.valoracion,
@@ -778,6 +852,9 @@ export function moverCultivo(
   const destinoNombre = nombreDe(destinoId);
   if (destinoNombre === undefined) throw new CultivoInvalido("Esa estación no existe.");
   if (destinoId === actual.estacion_id) throw new CultivoInvalido("El cultivo ya está en esa estación.");
+  if (actual.fuera_desde !== null) {
+    throw new CultivoInvalido("El cultivo está fuera de la caja, en una fase de su receta que se pasa fuera: trasládalo cuando vuelva, o pásalo antes a una fase de dentro.");
+  }
   if (cuando > ahora_s + HOLGURA_FUTURO_S) throw new CultivoInvalido("El traslado no puede ser en el futuro.");
   const abierta = estanciasDe(id, db).at(-1);
   if (abierta && cuando < abierta.desde) {
@@ -815,6 +892,7 @@ export function hacerMandar(
   const actual = buscarCultivo(id, db);
   if (!actual) throw new CultivoInvalido("Ese cultivo no existe.");
   if (actual.fin !== null) throw new CultivoInvalido("Ese cultivo ya está cerrado.");
+  if (actual.fuera_desde !== null) throw new CultivoInvalido("Ese cultivo está fuera de la caja: no puede mandar en sus consignas hasta que vuelva.");
   return atomico(db, () => {
     db.prepare("UPDATE cultivos SET manda = 0 WHERE estacion_id = ? AND fin IS NULL AND id <> ?").run(actual.estacion_id, id);
     db.prepare("UPDATE cultivos SET manda = 1 WHERE id = ?").run(id);

@@ -49,6 +49,7 @@ const CORTO: Record<Problema["tipo"], string> = {
   "bucle-cerrado": "bucle sin salida",
   "dias-sin-duracion": "sale por días sin duración",
   "hito-vacio": "hito sin nada que anotar",
+  "fecha-vacia": "salida por fecha sin fecha",
   "misma-fase": "salida a sí misma",
   repetida: "salida repetida",
   "demasiadas-salidas": "demasiadas salidas",

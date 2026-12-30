@@ -61,13 +61,15 @@ export const FORMATO_ARCHIVO_RECETA = "setops-receta";
 /**
  * Versión del formato con la que se exporta. La 2 añadió `tipo` (src/lib/tipo-cultivo.ts) y la
  * 3, la `clase` de cada fase (src/lib/clase-fase.ts); la 4, el horario de luz de su perfil
- * (`luz`), que sirve para avisar si el de aquí es otro, no para cambiarlo. Las anteriores se
+ * (`luz`), que sirve para avisar si el de aquí es otro, no para cambiarlo; la 5, las salidas
+ * por fecha (`condicion: "fecha"` con su `fecha`, día y mes) y las fases que se pasan fuera de
+ * la caja (`fuera`). Las anteriores se
  * siguen leyendo: la 1 entra como receta de setas, y la clase de las fases de la 1 y la 2 se deduce por su nombre
  * (`deducirClaseAntigua`). Un archivo de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_RECETA = 4;
+export const VERSION_ARCHIVO_RECETA = 5;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2, 3, 4];
+export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2, 3, 4, 5];
 /** Tamaño máximo del archivo: una receta con todo lleno no llega a 20 KB. */
 export const TAMANO_MAXIMO_ARCHIVO_RECETA = 64 * 1024;
 /** Insumos de consumo habitual que se leen de un archivo, como mucho. */
@@ -92,6 +94,8 @@ export interface FaseArchivo {
   luz: HorarioLuz | null;
   dias: number | null;
   tareas: PlantillaTarea[];
+  /** Si la fase se pasa fuera de la caja (desde la versión 5). */
+  fuera: boolean;
 }
 
 export interface ArchivoReceta {
@@ -138,6 +142,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
       luz: perfiles.get(f.perfil)?.luz ?? null,
       dias: f.dias,
       tareas: (f.tareas ?? []).map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
+      fuera: f.fuera === true,
     })),
     transiciones: receta.transiciones.map((t) => ({
       desde: t.desde,
@@ -146,6 +151,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
       hito: t.hito ? { tipo: t.hito.tipo, marca: t.hito.marca } : null,
       max_vueltas: t.max_vueltas,
       nombre: t.nombre,
+      ...(t.condicion === "fecha" && t.fecha ? { fecha: { dia: t.fecha.dia, mes: t.fecha.mes } } : {}),
     })),
     insumos: insumosDeReceta(receta.id, db),
   };
@@ -316,7 +322,10 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
       }
       clase = f.clase;
     }
-    return { nombre, clase, perfil: local.id, dias: numeroOpcional(f, "dias", donde) ?? null, tareas };
+    if (f.fuera !== undefined && f.fuera !== null && typeof f.fuera !== "boolean") {
+      throw new RecetaInvalida(`En el archivo, «fuera» de ${donde} tiene que ser verdadero o falso.`);
+    }
+    return { nombre, clase, perfil: local.id, dias: numeroOpcional(f, "dias", donde) ?? null, tareas, ...(f.fuera === true ? { fuera: true } : {}) };
   });
 
   const transiciones = lista(crudo, "transiciones", "la receta", MAXIMO_FASES * MAXIMO_SALIDAS).map((t, k) => {
@@ -331,6 +340,15 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
         marca: textoOpcional(t.hito, "marca", `el hito de ${cual}`) ?? null,
       };
     }
+    // El día y el mes de una salida por fecha: que existan lo mira `validarTransiciones`.
+    let fecha: TransicionReceta["fecha"];
+    if (t.fecha !== undefined && t.fecha !== null) {
+      if (!esObjeto(t.fecha)) throw new RecetaInvalida(`En el archivo, la fecha de ${cual} no vale.`);
+      fecha = {
+        dia: numeroOpcional(t.fecha, "dia", `la fecha de ${cual}`) as number,
+        mes: numeroOpcional(t.fecha, "mes", `la fecha de ${cual}`) as number,
+      };
+    }
     return {
       desde: numeroOpcional(t, "desde", cual) as number,
       a: numeroOpcional(t, "a", cual) as number,
@@ -338,6 +356,7 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
       hito,
       max_vueltas: numeroOpcional(t, "max_vueltas", cual) ?? null,
       nombre: textoOpcional(t, "nombre", cual) ?? "",
+      ...(fecha ? { fecha } : {}),
     };
   });
 
