@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Un aviso antes de llegar al límite crítico, no cuando ya se ha pasado.** Si la temperatura o la humedad llevan una
+  hora yéndose hacia el límite crítico de un cultivo de la caja y a ese ritmo lo pasan en menos de 90 minutos, la web lo
+  dice con el tiempo estimado: «Temperatura 27,8 °C y subiendo 1,5 °C por hora; a este ritmo llega al límite crítico de
+  «Orquídea 1» (30 °C en la fase «Crecimiento») en unos 1 h 25 min». Es un aviso, no una alerta grave. No salta por un
+  pico, por el vaivén de los actuadores, por lo que la caja hace a propósito para llegar a su consigna, ni si ya frena y
+  se quedaría antes del límite. Si acaba pasándolo, la alerta grave la sustituye. El plazo se cambia, o se apaga, con
+  `SETOPS_ALERTA_ANTICIPADO_MIN`, y se puede callar en una caja. Solo avisa: no enciende ni apaga nada.
 - (web) **Compañeros de caja: qué especies conviven y con qué consignas.** La web cruza los rangos de todos los cultivos
   de una caja, cada uno en su fase en curso: temperatura (también la de noche), humedad, VPD y CO₂. Al empezar un cultivo
   o trasladarlo dice «Conviven», «Conviven forzando…» (coinciden los límites críticos, no los ideales) o «No conviven»,

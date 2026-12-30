@@ -81,6 +81,13 @@
 // lecturas guardadas. Mientras está activa, la de consigna de esa magnitud no manda ningún mensaje:
 // ni nace, ni se recuerda, ni dice que se ha resuelto.
 //
+// Cerca del límite crítico (`limite_cerca`, aviso, con la misma clave): la temperatura o la humedad
+// aún están dentro, pero al ritmo de la última hora llegan en menos de `anticipadoMs` (90 min). La
+// estimación, que aguanta el vaivén de los actuadores, está en src/lib/aviso-anticipado.ts. Sale de
+// `lecturas`, como mucho una vez por minuto y sin más espera. Una vez dada, se queda mientras
+// se siga acercando; si acaba en la crítica, esta la sustituye y la anticipada se resuelve
+// sin mandar nada.
+//
 // Luz diaria fuera de lo que pide la fase (`dli_fuera`, aviso, clave `<especie>:<fase>`): los últimos
 // `dliDias` días cerrados (3) recibieron una DLI estimada (src/lib/dli.ts) por debajo o por encima del
 // rango. La cuenta está en los días, así que no lleva espera y se mira también sin conexión. Hoy no
@@ -169,7 +176,8 @@ import { textoFranja } from "./franja-agua";
 import { franjaDeCaja } from "./franja-caja";
 import { catalogoEspecies } from "./especies-propias";
 import type { Especie } from "./especies";
-import { criticosDeCaja, frenteAlCritico, fueraDesdeSegunLecturas, medidasConLimite, type CriticoDeCaja } from "./limites-caja";
+import { anticipar, esAnticipada, hastaDondeDeja, lecturasParaTendencia, tendenciaDe } from "./aviso-anticipado";
+import { criticosDeCaja, frenteAlCritico, fueraDesdeSegunLecturas, lecturasValenDesde, medidasConLimite, type CriticoDeCaja } from "./limites-caja";
 import { textoAguante } from "./limites-especie";
 import { LUX_CON_LUZ, luzFrenteASalidas } from "./luz-medida";
 import {
@@ -197,6 +205,7 @@ export type ReglaAlerta =
   /** Fuera de consigna: una por magnitud que la tiene (src/lib/magnitudes.ts). */
   | ClaveRegulada
   | "limite_critico"
+  | "limite_cerca"
   | "tiempo_maximo"
   | "reinicio"
   | "reinicios_repetidos"
@@ -265,6 +274,8 @@ export interface ConfiguracionAlertas {
    * `null` = regla apagada, también en las fases que lo dicen.
    */
   criticoMs?: number | null;
+  /** Se avisa si, al ritmo que va, falta menos que esto para el límite crítico. `null` = regla apagada. */
+  anticipadoMs: number | null;
   /** Veces que un actuador llega a `tiempo_maximo` dentro de la ventana. `null` = regla apagada. */
   tiempoMaximoVeces: number | null;
   tiempoMaximoVentanaMs: number;
@@ -322,6 +333,7 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   desconexionMs: 5 * 60_000,
   sensorMs: 5 * 60_000,
   consignaMs: 30 * 60_000,
+  anticipadoMs: 90 * 60_000,
   tiempoMaximoVeces: 3,
   tiempoMaximoVentanaMs: 60 * 60_000,
   reinicioMs: 30 * 60_000,
@@ -425,6 +437,10 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sensorMs: min("SETOPS_ALERTA_SENSOR_MIN", d.sensorMs),
     consignaMs: min("SETOPS_ALERTA_CONSIGNA_MIN", d.consignaMs),
     ...(env.SETOPS_ALERTA_CRITICO_MIN?.trim() ? { criticoMs: min("SETOPS_ALERTA_CRITICO_MIN", CRITICO_POR_DEFECTO_MS) } : {}),
+    anticipadoMs: ms(
+      numeroDe(env, "SETOPS_ALERTA_ANTICIPADO_MIN", d.anticipadoMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
+      60_000,
+    ),
     tiempoMaximoVeces: numeroDe(env, "SETOPS_ALERTA_TIEMPO_MAXIMO_VECES", d.tiempoMaximoVeces!, avisos, {
       apagable: true,
       entero: true,
@@ -554,6 +570,18 @@ function textosCritico({ magnitud, critico, fase, cultivos }: CriticoDeCaja, lad
   };
 }
 
+/** Lo que dice el aviso anticipado: a qué ritmo va, a qué límite y cuánto falta, de 5 en 5 min hacia abajo. */
+function textosCerca({ magnitud, critico, fase, cultivos }: CriticoDeCaja, lado: "min" | "max", valor: number, porHora: number, faltan_min: number): Pick<Condicion, "titulo" | "mensaje"> {
+  const { corto, unidad, decimales } = REGISTRO_MAGNITUDES[magnitud];
+  const quien = entreComillas(cultivos.map((c) => c.nombre));
+  const ritmo = `${porHora > 0 ? "subiendo" : "bajando"} ${n(Math.abs(porHora), 1)} ${unidad} por hora`;
+  const falta = faltan_min < 5 ? "menos de 5 min" : `unos ${textoAguante(Math.floor(faltan_min / 5) * 5)}`;
+  return {
+    titulo: `${corto.toLowerCase()} cerca del límite crítico de ${quien}`,
+    mensaje: `${corto} ${n(valor, decimales)} ${unidad} y ${ritmo}; a este ritmo llega al límite crítico de ${quien} (${n(critico[lado]!, 3)} ${unidad} en la fase «${fase}») en ${falta}`,
+  };
+}
+
 /** Sin entregar en este tiempo, un aviso se abandona (queda en el registro del servidor). */
 export const CADUCIDAD_AVISO_MS = 24 * 3_600_000;
 /** Tiempo máximo de cada petición a un canal. */
@@ -606,6 +634,15 @@ interface VeredictoLecturas {
   en: number;
   condiciones: Condicion[];
   evaluadas: ReglaAlerta[];
+}
+
+/** Veredicto guardado del aviso anticipado de una estación. */
+interface VeredictoAnticipados {
+  /** ms Unix en que se calculó. */
+  en: number;
+  condiciones: Condicion[];
+  /** `regla|clave` de lo que no se puede decir: lo que hubiera activo sigue. */
+  sinVeredicto: string[];
 }
 
 /** Veredicto guardado de la regla de mantenimiento de una estación. */
@@ -686,6 +723,8 @@ export class MotorAlertas {
   private readonly criticoRecuperado = new Set<number>();
   /** Último veredicto de las reglas que leen `lecturas`, por estación. */
   private readonly deLecturas = new Map<number, VeredictoLecturas>();
+  /** Último veredicto del aviso anticipado, por estación. */
+  private readonly deAnticipados = new Map<number, VeredictoAnticipados>();
   /** Último veredicto de la regla de mantenimiento, por estación. */
   private readonly deMantenimiento = new Map<number, VeredictoMantenimiento>();
   private enCurso: Promise<void> | null = null;
@@ -750,6 +789,9 @@ export class MotorAlertas {
     for (const id of this.deLecturas.keys()) {
       if (!ids.has(id)) this.deLecturas.delete(id);
     }
+    for (const id of this.deAnticipados.keys()) {
+      if (!ids.has(id)) this.deAnticipados.delete(id);
+    }
     for (const id of this.deMantenimiento.keys()) {
       if (!ids.has(id)) this.deMantenimiento.delete(id);
     }
@@ -781,6 +823,7 @@ export class MotorAlertas {
     this.criticoRecuperado.clear();
     this.calladas.clear();
     this.deLecturas.clear();
+    this.deAnticipados.clear();
     this.deMantenimiento.clear();
   }
 
@@ -795,6 +838,9 @@ export class MotorAlertas {
         return c.sensorMs;
       case "limite_critico":
         return c.criticoMs === undefined ? CRITICO_POR_DEFECTO_MS : c.criticoMs;
+      // La tendencia ya es de una hora: sin más espera.
+      case "limite_cerca":
+        return c.anticipadoMs === null ? null : 0;
       case "tiempo_maximo":
         return c.tiempoMaximoVeces === null ? null : 0;
       case "reinicio":
@@ -1065,6 +1111,41 @@ export class MotorAlertas {
       });
     }
     return condiciones;
+  }
+
+  /**
+   * Lo que se acerca a un límite crítico (`limite_cerca`), como mucho una vez cada
+   * `PERIODO_ANOMALIAS_MS` por estación: entre medias vale el último veredicto.
+   */
+  private limitesCerca(db: DatabaseSync, estacionId: number, estado: EstadoEstacion, consignas: EstadoVivo["consignas"] | undefined, ahora: number, catalogo: () => Especie[]): VeredictoAnticipados {
+    const guardado = this.deAnticipados.get(estacionId);
+    if (guardado && ahora >= guardado.en && ahora - guardado.en < PERIODO_ANOMALIAS_MS) return guardado;
+    const veredicto: VeredictoAnticipados = { en: ahora, condiciones: [], sinVeredicto: [] };
+    this.deAnticipados.set(estacionId, veredicto);
+    const ahora_s = Math.floor(ahora / 1000);
+    const lleva = (funciones: readonly FuncionSalida[]) => salidasInstaladas(estado).some((s) => s.funcion !== null && funciones.includes(s.funcion));
+    for (const l of criticosDeCaja(estacionId, ahora_s, catalogo, db)) {
+      const { magnitud } = l;
+      if (!esAnticipada(magnitud)) continue;
+      const lecturas = lecturasParaTendencia(estacionId, magnitud, lecturasValenDesde(estacionId, l.cultivos, ahora_s, db), ahora_s, db);
+      const tendencia = tendenciaDe(magnitud, lecturas, ahora_s);
+      const c = consignas ? limitesConsigna(magnitud, consignas) : null;
+      const deja =
+        c?.tipo === "banda" ? hastaDondeDeja(magnitud, { ...c, objetivo: regula(consignas, magnitud) ? c.objetivo : null }, lleva) : { min: null, max: null };
+      const v = tendencia && anticipar(tendencia, l.critico, deja, this.config.anticipadoMs! / 60_000);
+      if (tendencia && v?.que === "llega") {
+        veredicto.condiciones.push({
+          regla: "limite_cerca",
+          clave: l.clave,
+          gravedad: "aviso",
+          ...textosCerca(l, v.lado, tendencia.valor, tendencia.porHora, v.faltan_min),
+        });
+      } else if (v?.que !== "no_llega" || frenteAlCritico(magnitud, lecturas.at(-1)!.valor, l.critico) !== "dentro") {
+        // Sin lecturas bastantes, aún dudoso, o pegado al límite o pasado de él: la que hubiera sigue.
+        veredicto.sinVeredicto.push(`limite_cerca|${l.clave}`);
+      }
+    }
+    return veredicto;
   }
 
   /** Luz diaria fuera del rango de la fase `dliDias` días seguidos; de lo que no se sabe, a `sinVeredicto`. */
@@ -1414,6 +1495,17 @@ export class MotorAlertas {
       if (!fuera) condiciones.unshift(...this.limitesCriticos(db, estacion.id, estado, ahora, catalogo, sinVeredicto));
     }
 
+    if (!apagada("limite_cerca") && hayDatos && (fuera || !enPausa)) {
+      evaluadas.add("limite_cerca");
+      if (!fuera) {
+        const cerca = this.limitesCerca(db, estacion.id, estado, vivo?.consignas, ahora, catalogo);
+        condiciones.push(...cerca.condiciones);
+        for (const clave of cerca.sinVeredicto) sinVeredicto.add(clave);
+      }
+    }
+    // En pausa, fuera de servicio o sin conexión, al volver se mira de nuevo.
+    if (!hayDatos || fuera || enPausa) this.deAnticipados.delete(estacion.id);
+
     if (!apagada("reinicio") && hayDatos) {
       evaluadas.add("reinicio");
       const motivo = estado.diagnostico ? REINICIOS_QUE_ALERTAN[estado.diagnostico.motivo_reinicio] : undefined;
@@ -1639,9 +1731,14 @@ export class MotorAlertas {
     const reglasCumplidas = new Set<string>();
     /** Magnitudes con su límite crítico activo, al empezar la vuelta o desde esta. */
     const enCritico = new Set<string>();
+    /** Las claves enteras: su aviso anticipado queda sustituido. */
+    const clavesEnCritico = new Set<string>();
     const apuntarCritico = (a: Pick<Alerta, "regla" | "clave">) => {
-      if (a.regla === "limite_critico") enCritico.add(a.clave.split(":")[0]);
+      if (a.regla !== "limite_critico") return;
+      enCritico.add(a.clave.split(":")[0]);
+      clavesEnCritico.add(a.clave);
     };
+    const sustituida = (a: { regla: string; clave: string }) => a.regla === "limite_cerca" && clavesEnCritico.has(a.clave);
     activas.forEach(apuntarCritico);
 
     for (const c of queCuentan) {
@@ -1660,7 +1757,7 @@ export class MotorAlertas {
       }
       if (ahora - desde < (c.esperaMs ?? this.espera(c.regla)!)) continue;
       // Su magnitud ya tiene la grave: la de consigna no nace mientras dure.
-      if (enCritico.has(c.regla)) continue;
+      if (enCritico.has(c.regla) || sustituida(c)) continue;
       apuntarCritico(c);
       db.prepare(
         `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en,
@@ -1671,10 +1768,13 @@ export class MotorAlertas {
     }
 
     for (const a of activas) {
-      if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
-      if (sinVeredicto.has(`${a.regla}|${a.clave}`) && !calladas.has(a.regla)) continue;
+      // La anticipada, en cuanto está la crítica, diga lo que diga su veredicto.
+      if (!sustituida(a)) {
+        if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
+        if (sinVeredicto.has(`${a.regla}|${a.clave}`) && !calladas.has(a.regla)) continue;
+      }
       // Resuelta a la vez que la crítica de su magnitud, o con ella aún activa: no manda otro mensaje.
-      const callar = enCritico.has(a.regla);
+      const callar = enCritico.has(a.regla) || sustituida(a);
       db.prepare(
         `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = ?, aviso_desde = ?,
                             canales_hechos = NULL, pospuesta_hasta = NULL, pospuesta_en = NULL, silenciada = 0
