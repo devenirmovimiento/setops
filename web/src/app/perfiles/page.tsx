@@ -17,6 +17,8 @@ import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
 import { listarEstaciones } from "@/lib/estaciones";
 import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
+import { catalogoEspecies } from "@/lib/especies-propias";
+import { avisosDePerfil } from "@/lib/limites-especie";
 import { hayCajaSinLuzApagada } from "@/lib/luz-caja";
 import { textoFranjaAgua } from "@/lib/franja-agua";
 import { textoLucesPerfil } from "@/lib/luces-perfil";
@@ -261,6 +263,8 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
   const origen = panel === PANEL_NUEVO && uno("desde") ? buscarPerfil(uno("desde")!) : null;
   const editado = panel === PANEL_EDITAR && /^\d+$/.test(uno("perfil") ?? "") ? buscarPerfil(`propio:${uno("perfil")}`) : null;
   const usadoAhora = editado ? usosDe(editado).cultivos.filter((c) => c.ahora) : [];
+  // Las especies que lo sugieren en una fase cuyo límite crítico queda dentro de su consigna ± banda.
+  const fueraDeLimite = editado ? avisosDePerfil(editado, catalogoEspecies()) : [];
 
   return (
     <>
@@ -460,6 +464,19 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
                   Lo tiene en su fase actual {usadoAhora.map((c) => `«${c.nombre}» (${c.estacion})`).join(", ")}. Al guardar, la
                   caja no cambia todavía: recibe los valores nuevos en su siguiente cambio de fase o, si el perfil tiene noche, en
                   el siguiente cambio de día a noche (el horario de luz, solo en un cambio de fase). Para ponerlos ya, cárgalo y aplícalo desde las consignas de la caja.
+                </Aviso>
+              ) : null}
+              {fueraDeLimite.length > 0 ? (
+                <Aviso tono="aviso" titulo="Sale del límite crítico de una especie" data-aviso-limite-especie>
+                  <p>
+                    Tal como está guardado, este perfil deja pasar del límite crítico de una especie que lo sugiere. Puedes
+                    guardarlo igual: es un aviso, y ni la caja ni el perfil cambian por él.
+                  </p>
+                  <ul>
+                    {fueraDeLimite.map((a) => (
+                      <li key={a.texto}>{a.texto}</li>
+                    ))}
+                  </ul>
                 </Aviso>
               ) : null}
               <FormularioPerfil id={idPropioDe(editado.id)!} inicial={valoresDePerfil(editado, editado.nombre)} notaLuzApagada={notaLuzApagada} />

@@ -11,6 +11,7 @@ import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { MAXIMO_FASES_ESPECIE, type Dificultad, type Rango } from "@/lib/especies";
 import { TAMANO_MAXIMO_ARCHIVO_ESPECIES, importarEspecies } from "@/lib/especies-archivo";
 import { EspecieInvalida, duplicarEspecie, eliminarEspecie, guardarEspecie, idDeEspecie, type DatosEspecie } from "@/lib/especies-propias";
+import { COLUMNAS_LIMITES, limitesDeColumnas } from "@/lib/limites-especie";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import type { TipoCultivo } from "@/lib/tipo-cultivo";
 import { CAMPOS_FASE, type FaseEspecieEscrita, type ValoresEspecie } from "./valores";
@@ -22,6 +23,10 @@ export interface EstadoEspecie {
   marca: number;
   /** Tras un error: lo que se había escrito. */
   valores?: ValoresEspecie;
+  /** Tras un error de un campo de una fase: su nombre en el formulario (`fase_0_t_crit_min`). */
+  campo?: string;
+  /** El mensaje de ese campo. */
+  error?: string;
   /** Tras guardar o importar: a dónde ir a verla en /recetas. */
   ancla?: string;
 }
@@ -34,7 +39,7 @@ function texto(datos: FormData, campo: string): string {
 function leerValores(datos: FormData): ValoresEspecie {
   const fases: FaseEspecieEscrita[] = [];
   for (let i = 0; i < MAXIMO_FASES_ESPECIE; i++) {
-    fases.push(Object.fromEntries(CAMPOS_FASE.map((c) => [c, texto(datos, `fase_${i}_${c}`).trim()])) as unknown as FaseEspecieEscrita);
+    fases.push(Object.fromEntries(CAMPOS_FASE.map((c) => [c, texto(datos, `fase_${i}_${c}`).trim()])) as FaseEspecieEscrita);
   }
   const ultima = fases.findLastIndex((f) => CAMPOS_FASE.some((c) => f[c] !== ""));
   return {
@@ -56,6 +61,14 @@ function rango(min: string, max: string): Rango | null {
   return { min: numero(min || max), max: numero(max || min) };
 }
 
+/** Una cifra de un límite, que puede ser negativa (un crítico de frío); vacía, `null`; lo que no es un número, `NaN`. */
+function cifra(v: string): number | null {
+  if (v === "") return null;
+  return /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
+}
+
+const escrita = (f: FaseEspecieEscrita) => CAMPOS_FASE.some((c) => f[c] !== "");
+
 /** Las filas de fase en blanco se saltan; lo demás lo valida `guardarEspecie`. */
 function aDatos(v: ValoresEspecie): DatosEspecie {
   return {
@@ -64,13 +77,14 @@ function aDatos(v: ValoresEspecie): DatosEspecie {
     tipo: v.tipo as TipoCultivo,
     notas: { dificultad: (v.dificultad || null) as Dificultad | null, co2Alto: v.co2_alto, luz: v.luz, otras: v.notas },
     fases: v.fases
-      .filter((f) => CAMPOS_FASE.some((c) => f[c] !== ""))
+      .filter(escrita)
       .map((f) => ({
         nombre: f.nombre,
         dias: rango(f.dias_min, f.dias_max),
         temperatura: rango(f.t_min, f.t_max),
         humedad: rango(f.hr_min, f.hr_max),
         perfil: f.perfil || null,
+        ...limitesDeColumnas(Object.fromEntries(COLUMNAS_LIMITES.map((c) => [c, cifra(f[c])])), f.fuente),
       })),
   };
 }
@@ -95,7 +109,12 @@ export async function guardar(_previo: EstadoEspecie | null, datos: FormData): P
       ancla: id === null ? especie.clave : undefined,
     };
   } catch (e) {
-    if (e instanceof EspecieInvalida) return { ok: false, mensaje: e.message, marca: Date.now(), valores };
+    if (e instanceof EspecieInvalida) {
+      // La fase del error es la n-ésima de las escritas: las filas en blanco no se mandaron.
+      const fila = e.donde === null ? -1 : valores.fases.flatMap((f, i) => (escrita(f) ? [i] : []))[e.donde.fase];
+      const campo = e.donde !== null && fila !== undefined && fila >= 0 ? `fase_${fila}_${e.donde.campo}` : undefined;
+      return { ok: false, mensaje: campo ? "Revisa el campo marcado; la especie no se ha guardado." : e.message, marca: Date.now(), valores, campo, ...(campo ? { error: e.message } : {}) };
+    }
     console.error(e);
     return { ok: false, mensaje: "No se pudo guardar la especie.", marca: Date.now(), valores };
   }

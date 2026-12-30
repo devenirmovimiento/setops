@@ -25,6 +25,8 @@ import {
   type SituacionPerfil,
 } from "@/lib/perfiles-archivo";
 import { borrarPerfilSinUso, usosDePerfil } from "@/lib/perfiles-usos";
+import { catalogoEspecies } from "@/lib/especies-propias";
+import { avisosDePerfil } from "@/lib/limites-especie";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { extrasDePerfil } from "@/lib/umbral-riego";
 import { anclaPerfil } from "./ancla";
@@ -70,6 +72,15 @@ function avisoDeUso(perfil: Perfil): string {
   return ` ${quien[0].toUpperCase()}${quien.slice(1)} lo recibe en su siguiente cambio de fase o de día a noche.`;
 }
 
+/** Lo que se dice al guardar un perfil cuya consigna ± banda sale del límite crítico de una especie que lo sugiere: se guarda igual. */
+function avisoDeLimites(perfil: Perfil): string {
+  const avisos = avisosDePerfil(perfil, catalogoEspecies());
+  if (avisos.length === 0) return "";
+  // Corto: el aviso temporal tiene un largo máximo. El detalle está al editar el perfil y en la ficha de la especie.
+  const otras = new Set(avisos.map((a) => `${a.especie}/${a.fase}`)).size - 1;
+  return ` Ojo: sale del límite crítico de «${avisos[0].especie}» (${avisos[0].fase})${otras > 0 ? ` y de ${otras} más` : ""}; el detalle, al editarlo.`;
+}
+
 /**
  * Crea un perfil propio (sin `id`) o cambia el propio `id`. Si sale bien, vuelve a la lista con
  * el perfil a la vista y un aviso; si no, devuelve lo escrito con los errores.
@@ -97,7 +108,7 @@ export async function guardarPerfilDePagina(_previo: EstadoPerfil | null, datos:
     return fallo("No se ha podido guardar el perfil.");
   }
   await ponerAviso({
-    texto: (id === null ? `Perfil «${perfil.nombre}» creado.` : `Perfil «${perfil.nombre}» guardado.`) + (id === null ? "" : avisoDeUso(perfil)),
+    texto: (id === null ? `Perfil «${perfil.nombre}» creado.` : `Perfil «${perfil.nombre}» guardado.`) + (id === null ? "" : avisoDeUso(perfil) + avisoDeLimites(perfil)),
   });
   revalidatePath("/perfiles");
   revalidatePath("/recetas");
