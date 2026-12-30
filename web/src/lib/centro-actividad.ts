@@ -145,6 +145,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   foto_sin_luz: "Foto sin luz",
   nombre: "Nombre",
   historial_recuperado: "Historial recuperado",
+  resumen_corte: "Resumen del corte",
   composicion: "Composición",
   mantenimiento: "Mantenimiento",
   ciclo_parado: "Ciclo parado",

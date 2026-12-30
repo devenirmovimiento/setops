@@ -7,9 +7,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { CosteCultivo } from "./coste-cultivo";
 import { costeDelCultivo } from "./coste-cultivo-datos";
-import { cultivoConTotales, diasTranscurridos, rendimiento, type CultivoConTotales, type OleadaRendimiento } from "./cultivos";
+import { cultivoConTotales, diasTranscurridos, listarAnotaciones, rendimiento, type CultivoConTotales, type OleadaRendimiento } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, tramosCultivo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
+import { catalogoEspecies } from "./especies-propias";
+import { estresCultivo, type EstresCultivo } from "./estres-cultivo";
 import { textoOrigen } from "./etiquetas";
 import { ascendencia, linajes, type Linaje } from "./genealogia";
 import { inicioHora } from "./historico";
@@ -174,6 +176,8 @@ export interface CultivoComparado {
   primera_cosecha_dias: number | null;
   /** Estadísticas del clima de todo el cultivo (del inicio al cierre o a ahora). */
   clima: EstadisticasIntervalo;
+  /** Lo que se salió de lo que admite su especie (src/lib/estres-cultivo.ts). */
+  estres: EstresCultivo;
   medias: MediaDiaria[];
   /** De dónde viene, en una frase («Inoculado con «X»», «Lote: …»), o `null` si no lo dice. */
   origen: string | null;
@@ -212,6 +216,7 @@ export function compararCultivos(
     };
   }
   const linajeDe = linajes(db);
+  const catalogo = catalogoEspecies(db);
   const fecha = formatoFecha("fecha", zona);
   const incidencias = db.prepare(
     "SELECT COUNT(*) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'incidencia' AND borrada_en IS NULL",
@@ -227,6 +232,7 @@ export function compararCultivos(
         duracion_dias: diasTranscurridos(cultivo.inicio, hasta, zona),
         primera_cosecha_dias: seCosecha(cultivo.tipo) ? diasHastaPrimeraCosecha(cultivo, zona, db) : null,
         clima: estadisticasCultivo(cultivo, cultivo.inicio, hasta, db),
+        estres: estresCultivo(cultivo, listarAnotaciones(cultivo.id, db), ahora_s, zona, db, catalogo),
         // La hora en la que cae el cierre cuenta entera, como en las estadísticas.
         medias: mediasDiarias(cultivo, hasta, zona, db),
         origen: textoOrigen(cultivo, ascendencia(cultivo.id, db), fecha),

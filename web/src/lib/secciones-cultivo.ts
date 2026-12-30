@@ -68,6 +68,8 @@ export const SECCIONES_CULTIVO = [
   { id: "estado", pagina: "resumen", titulo: "Cómo va" },
   // Lo que hay que hacerle a este cultivo (src/lib/tareas.ts).
   { id: "tareas", pagina: "resumen", titulo: "Tareas" },
+  // Cuánto se ha salido el clima de lo que admite su especie, y en qué episodios (src/lib/estres-cultivo.ts).
+  { id: "estres", pagina: "resumen", titulo: "Horas fuera de rango" },
   // Lo que se apunta una vez: insumos, coste, notas y linaje. Detrás de lo que cambia cada día.
   { id: "ficha", pagina: "resumen", titulo: "Ficha" },
   // En qué caja está, con quién la comparte y quién manda en sus consignas.

@@ -1,4 +1,4 @@
-// Secciones de «Resumen» de un cultivo: su foco y sus tres números, sus tareas, su ficha (lo
+// Secciones de «Resumen» de un cultivo: su foco y sus tres números, sus tareas, sus horas fuera de rango, su ficha (lo
 // que costó, sus notas y el linaje, en plegables) y su caja. «Cómo va» está en como-va.tsx.
 
 import { textoFuera } from "@/lib/grafo-receta";
@@ -22,9 +22,11 @@ import { enlaceTarea, tareasPendientes } from "@/lib/tareas";
 import { aplicaModulo, mayuscula, seCosecha, vocabulario } from "@/lib/tipo-cultivo";
 import { tieneHechos } from "@/lib/hechos-planta";
 import { listarEstaciones } from "@/lib/estaciones";
-import { cultivosEnCurso, fechaFormulario } from "@/lib/cultivos";
+import { cultivosEnCurso, fechaFormulario, listarAnotaciones } from "@/lib/cultivos";
+import { estresCultivoEnCache } from "@/lib/estres-cultivo";
 import { FormularioDivision } from "../../../componentes/formulario-division";
 import { Seccion } from "../../../componentes/compartidos";
+import { HorasFueraDeRango } from "../../../componentes/estres-cultivo";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
 import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
@@ -213,6 +215,22 @@ export function SeccionTareasCultivo({ ctx }: { ctx: ContextoCultivo }) {
         cultivoId={ctx.cultivo.id}
         vacio="No hay tareas pendientes para este cultivo."
         pagina={{ ruta: ctx.ruta, parametros: ctx.parametros }}
+      />
+    </Seccion>
+  );
+}
+
+/** Lo que se ha salido el clima de lo que admite su especie, con sus tres peores episodios; el resto, en el informe. */
+export function SeccionEstres({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, ahora_s, zona } = ctx;
+  return (
+    <Seccion id="estres" titulo="Horas fuera de rango">
+      <HorasFueraDeRango
+        estres={estresCultivoEnCache(cultivo, listarAnotaciones(cultivo.id), ahora_s, zona)}
+        nombre={cultivo.nombre}
+        zona={zona}
+        episodios={3}
+        todos={`${rutaInformeCultivo(cultivo.id)}#horas-fuera-de-rango`}
       />
     </Seccion>
   );
@@ -472,9 +490,10 @@ export function PanelDividir({ ctx, panel }: { ctx: ContextoCultivo; panel: stri
   );
 }
 
-export const PINTORES_RESUMEN: PintoresCultivo<"resumen" | "tareas" | "ficha" | "caja"> = {
+export const PINTORES_RESUMEN: PintoresCultivo<"resumen" | "tareas" | "estres" | "ficha" | "caja"> = {
   resumen: (ctx) => <SeccionResumen ctx={ctx} />,
   tareas: (ctx) => <SeccionTareasCultivo ctx={ctx} />,
+  estres: (ctx) => <SeccionEstres ctx={ctx} />,
   ficha: (ctx) => <SeccionFicha ctx={ctx} />,
   caja: (ctx) => <SeccionCaja ctx={ctx} />,
 };

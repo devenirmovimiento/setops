@@ -1705,7 +1705,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores; en un monitor ancho, dibujo, estado y salidas en fila, y las acciones y el cultivo en un lateral: `tests/e2e/ahora-ancho.e2e.ts`), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion`, `#alertas-caja` —las reglas de alerta calladas en esta caja—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
-| Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas`, `#ficha` (con `#coste` y `#linaje`) y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
+| Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas`, `#estres` («Horas fuera de rango»), `#ficha` (con `#coste` y `#linaje`) y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día, en una tabla que se filtra por caja, zona y texto y va de 25 en 25 | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Firmware de las cajas** (`/sistema/firmware`: la versión de cada una, cuáles tienen una nueva y la actualización escalonada, «Acciones sobre varias cajas»), **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cómo empezar, Construir, Cableado y Componentes. `/empezar` lleva a Cómo empezar y `/construir` a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
@@ -1847,7 +1847,7 @@ valoración breve («qué haría distinto»), y lleva a su **informe de cierre**
 (`/cultivos/<id>/informe`, `informeCultivo` en `src/lib/informe-cultivo.ts`): la ficha
 (especie, receta, cajas, fechas y origen), las cosechas por oleada con el total y, en setas, la
 eficiencia, el clima por fase (medias y % del tiempo en consigna) con las gráficas de
-`src/lib/comparar.ts`, la línea de vida, la cronología (fases, traslados, cosechas e
+`src/lib/comparar.ts`, las horas fuera de rango por fase y sus diez peores episodios, la línea de vida, la cronología (fases, traslados, cosechas e
 incidencias), las notas destacadas (las que tienen etiquetas o fotos), hasta 8 fotos
 repartidas por toda su vida, los insumos, la energía y su coste, y la valoración, que se
 puede corregir después. Es el resumen de un cultivo cerrado: lo enlazan su página, la comparación y
@@ -2372,6 +2372,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     30 min de lecturas del historial de la estación…»).
   - Una estación recién dada de alta que ya llevaba horas encendida entra así con hasta
     24 h de histórico anteriores al alta.
+  - **Resumen del corte** (`src/lib/resumen-corte.ts`): si al volver faltaban más de 30 min de
+    lecturas (la web parada, la caja sin luz o sin WiFi), al acabar el relleno anota el evento
+    `resumen_corte`: cuánto duró, los minutos recuperados (o que no se pudo, y si la placa se
+    reinició entretanto) y lo peor de ese rato frente al límite crítico de sus cultivos o a la
+    consigna de antes; sin nada recuperado, lo que se mide al volver. Es grave si pasó de un
+    crítico. Tests en `tests/resumen-corte.test.ts`.
 - **Registro de arranques** (`src/lib/arranques.ts`): un firmware con la capacidad
   `registro` guarda en su NVS sus últimos 16 arranques, con el motivo y cuánto estuvo
   encendido en cada uno (`GET /api/registro`), y dice cuántos lleva en
@@ -3352,8 +3358,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **La ficha, detrás de lo que cambia cada día** (`#ficha`, `SeccionFicha` en
   `src/app/cultivos/[id]/secciones/resumen.tsx`). El Resumen abre con el aviso de
   contaminación de los hermanos si lo hay, el enlace al informe en un cultivo cerrado, la
-  cabecera y los tres números (día, cosechado y eficiencia); siguen «Cómo va» y «Tareas», y
-  solo entonces la ficha: «Insumos y coste» con las notas (`#coste`; solo «Notas» si no gastó
+  cabecera y los tres números (día, cosechado y eficiencia); siguen «Cómo va», «Tareas» y «Horas fuera de
+  rango» (si su especie dice sus rangos), y solo entonces la ficha: «Insumos y coste» con las notas (`#coste`; solo «Notas» si no gastó
   nada) y «Origen y linaje» (`#linaje`, con la etiqueta, «Empezar uno que salga de este» y la
   comparación con sus hermanos). Cada bloque es un `Plegable` con su resumen en el título
   («Insumos y coste · 1,95 · 13,00 por kg · con notas»; «Origen y linaje · lote externo, 1
@@ -3695,6 +3701,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pero el **tiempo en consigna** de esa fila se da como «no disponible», porque el
   resumen por hora no guarda si cada minuto estaba dentro. El resultado se guarda en
   memoria por cultivo y minuto, y se recalcula antes si cambian sus fechas o sus fases.
+  **Horas fuera de rango** (`src/lib/estres-cultivo.ts`; `#estres` en el Resumen, el informe y las
+  filas «fuera del crítico» y «fuera del ideal» de la comparación): si la especie del cultivo dice
+  sus rangos, cuánto tiempo estuvo cada medida por debajo y por encima del ideal y, aparte, del
+  crítico, y lo **acumulado** (lo que se alejó por las horas que duró: 2 h a 3 °C de más son
+  6 °C·h; en humedad, puntos·h). Sigue sus estancias y compara cada fase con la suya de la especie
+  tal como dice la ficha hoy; el tiempo fuera de la caja o en fases que no casan se dice aparte.
+  - Los **huecos** son «Sin datos», nunca tiempo dentro.
+  - **Episodios**: ratos seguidos fuera (una vuelta de hasta 10 min no los parte) del crítico, desde
+    5 min, o del ideal por el lado sin crítico, desde 30 min; los peores primero. Cada uno dice qué
+    pasaba en la caja durante ese rato o hasta una hora antes (corte, sensor caído, sin agua,
+    actuador sin efecto, pausa, fuera de servicio, reinicio, tiempo máximo, web parada o hueco de
+    datos) y enlaza a su gráfica. Que coincidan no prueba la causa.
+  - Donde la retención ya borró los minutos se usan los resúmenes por hora, y se dice que es
+    aproximado: de cada hora solo hay media, mínimo y máximo.
+  - La cuenta (`src/lib/tiempo-en-rango.ts`, pura) y su lectura de la base
+    (`src/lib/tiempo-en-rango-datos.ts`, por semanas y con memoria de las que ya no cambian) no
+    saben de cultivos: valen para cualquier caja, medida y rango.
+
+  Tests en `tests/tiempo-en-rango.test.ts`, `tests/estres-cultivo.test.ts` y
+  `tests/e2e/horas-fuera-de-rango.e2e.ts`.
 - **Comparar cultivos** (`/cultivos/todos?ids=1,2,3#comparacion`, dentro de la pestaña
   «Todos» de Cultivos; `src/lib/comparar.ts`, `enlaceComparar`): de dos a cuatro cultivos,
   en curso o cerrados, lado a lado. En «Todos» cada cultivo lleva una casilla y debajo hay
@@ -4222,7 +4248,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Registro de arranques» justo debajo), actuador que
   llega a su `tiempo_maximo`, cambio de versión de firmware, otra estación (otra MAC)
   respondiendo en su dirección y los minutos recuperados del historial de la placa
-  (`historial_recuperado`). La web anota también el alta y cada cambio de consignas
+  (`historial_recuperado`) y el resumen de un corte largo (`resumen_corte`). La web anota también el alta y cada cambio de consignas
   o de ajustes de la instalación con los valores anterior y nuevo, y cada calibración del
   CO₂ con su corrección (o como aviso si no se sabe si se aplicó). Lo que hace falta para detectar los cambios vive en
   memoria: tras reiniciar la web, el primer sondeo de cada estación sirve de referencia y
@@ -6088,6 +6114,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/clave-caja.ts`, `src/lib/api-estacion/clave.ts` | La contraseña de la caja: si la tiene (caché de un minuto de su `/api/info`), y cambiarla o quitarla con `PUT /api/clave` poniendo al día lo que la web guarda de ella |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día (en vivo o cada 5 s), en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/en-vivo.ts`, `src/lib/en-vivo-servidor.ts`, `src/app/api/eventos/` | Actualización en vivo: avisos del servidor por un flujo de eventos, con vuelta atrás al refresco periódico |
+| `src/lib/resumen-corte.ts` | Resumen que se anota al volver de un corte de más de 30 min: cuánto duró, lo recuperado y el valor peor |
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
@@ -6165,6 +6192,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/medidas-cultivo.ts`, `src/lib/medidas-cultivo-datos.ts`, `src/app/componentes/campos-medida.tsx`, `src/app/componentes/grafica-medida.tsx` | Medidas de la planta o el bloque: unidades, series por ejemplar, ritmo y comparación por día de cultivo; sus consultas, sus campos y su gráfica |
 | `src/lib/cosecha.ts` | Cuánto fue una cosecha: gramos y lo contado (unidades, manojos o bandejas), sus sumas por unidad y sus textos |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
+| `src/lib/estres-cultivo.ts`, `src/app/componentes/estres-cultivo.tsx` | Horas fuera de rango de un cultivo: tiempo y acumulado por medida y fase, y episodios con lo que pasaba en la caja |
+| `src/lib/tiempo-en-rango.ts`, `src/lib/tiempo-en-rango-datos.ts` | Tiempo dentro, fuera y sin datos de un rango cualquiera, y sus episodios; la cuenta pura y su lectura del histórico de una caja |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |
 | `src/lib/recetas.ts`, `src/app/recetas/` | Recetas de cultivo (fases con perfil y duración): predefinidas, propias, el alta de un cultivo con receta y su línea de tiempo; y la página «Especies y recetas», que las lista por especie y las edita |

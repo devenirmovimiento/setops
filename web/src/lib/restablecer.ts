@@ -17,6 +17,7 @@ import { db as dbCompartida } from "./db";
 import { recalcularTodoElEquipo } from "./equipo";
 import { ignorarEstaciones } from "./estaciones-ignoradas";
 import { AJUSTE_DIRECCION_QR } from "./etiquetas";
+import { olvidarEstresEnCache } from "./estres-cultivo";
 import { olvidarHistoricoEnCache } from "./historico";
 import { olvidarPeriodoHistoricoEnCache } from "./periodo-historico";
 import { AJUSTE_PRIMEROS_PASOS } from "./primeros-pasos";
@@ -25,6 +26,7 @@ import { ponerHistoricoDesde } from "./relleno-historial";
 import { AJUSTE_HORA_RESUMEN } from "./resumen-tareas";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { zonaHoraria } from "./zona-horaria";
+import { olvidarTiempoEnRango } from "./tiempo-en-rango-datos";
 
 export type IdParte = "historico" | "capturas" | "cultivos" | "mantenimientos" | "inventario" | "propios" | "ajustes" | "estaciones";
 
@@ -208,6 +210,8 @@ export function restablecer(pedidas: readonly string[], o: OpcionesRestablecer =
   olvidarPeriodoHistoricoEnCache();
   olvidarConsignaAnteriorEnCache();
   olvidarActividadEnCache();
+  olvidarTiempoEnRango(db);
+  olvidarEstresEnCache();
   recolector().olvidarLoVisto();
   // Los de menos de una hora caen en la limpieza periódica (src/lib/capturas.ts).
   if (hay("capturas") || hay("cultivos")) limpiarArchivos({ db, carpeta: o.carpetaFotos ?? carpetaCamara(), ahora_ms });
