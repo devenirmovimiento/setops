@@ -854,8 +854,12 @@ export class MotorReglas {
         const id = Number(o.marca.split(":")[1]);
         return o.marca.startsWith("ev:") ? id <= nuevo.eventos : id <= nuevo.anotaciones;
       });
-      global.marca = JSON.stringify(nuevo);
-      persistir("*", global);
+      const marca = JSON.stringify(nuevo);
+      // Se mira cada minuto y casi nunca hay nada nuevo: solo se escribe si el cursor avanza.
+      if (marca !== global.marca) {
+        global.marca = marca;
+        persistir("*", global);
+      }
       for (const o of ocurrencias) {
         const e = estados.get(o.sujeto.clave) ?? estadoNuevo();
         estados.set(o.sujeto.clave, e);

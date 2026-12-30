@@ -176,6 +176,29 @@ un cultivo, quitar una estación (que se llevan también lo suyo de la papelera)
 suelta, una receta o un perfil propio. Todo funciona sin JavaScript: cada botón es un
 formulario. Tests en `tests/papelera.test.ts`.
 
+**Lo que se escribe en disco.** La base va en modo WAL y hay dos clases de escritura, para no
+gastar ni atascar la tarjeta SD de una Raspberry:
+
+- Lo que decide la persona (consignas, cultivos, diario, tareas, ajustes) y los eventos se
+  confirman con `synchronous = FULL`, lo de siempre en SQLite: al responder, ya está en el disco.
+  Es lo que pasa con cualquier escritura nueva, sin hacer nada.
+- Lo que la web repite sola (lecturas, resúmenes por hora, micelio, cerrojos de la tabla `lider`,
+  registro de errores) va dentro de `enSegundoPlano` (`src/lib/db/segundo-plano.ts`), que baja a
+  `NORMAL` solo durante su transacción. No espera al disco. **El compromiso:** la base no se
+  corrompe y que se caiga la web no pierde nada, pero un corte de luz puede perder las últimas
+  lecturas, las que el sistema no hubiera volcado aún (normalmente medio minuto; como mucho, diez).
+  Al volver, la web se las pide a la caja, que guarda su historial de 24 h.
+
+El recolector escribe las lecturas de cada vuelta juntas, en una transacción, y no reescribe lo que
+no cambia. Lo lento va en otro hilo (`src/lib/disco.ts`) y no para la web: cada 10 min sincroniza
+el WAL y mide lo que tarda, cada 30 lo vuelca a la base, y ahí se hacen también las copias. Si
+guardar tarda 2 s o más, **Sistema** lo avisa durante una hora. Lo que guarda la persona sí espera
+al disco, así que con él atascado esa acción tarda.
+
+`npm run medir:escrituras` cuenta las sincronizaciones y los bytes por hora con 1 y con 30 cajas
+simuladas, y qué tablas los causan (Linux con un compilador de C; con `--minutos 30` entran también
+la medida y el volcado del WAL).
+
 **Copia de seguridad.** Con la web en marcha, descarga `GET /api/copia` (enlace
 «Descargar una copia de la base de datos» en **Sistema**, `/sistema`): es una copia coherente
 de todo el SQLite (estaciones, histórico y perfiles), hecha en caliente con
@@ -5375,6 +5398,7 @@ npm run test:e2e   # pruebas de humo de extremo a extremo (más lentas)
 npm run test:visual   # capturas comparadas con sus referencias (ver «Regresión visual»)
 npm run sembrar -- --dias 60   # base con datos de demostración (ver «Probar la web con datos de ejemplo»)
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
+npm run medir:escrituras   # lo que escribe la web en disco por hora, con 1 y con 30 cajas
 npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
 npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public/icono-*.png)
 npm run capturas-portada   # regenera las capturas de la portada de la demo (public/portada/, ver «Modo demo»)

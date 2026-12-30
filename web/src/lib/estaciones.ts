@@ -317,6 +317,7 @@ export function guardarEstacion(
  * Refresca nombre, versiones, hardware, capacidades y `auth` de una estación ya dada de alta con
  * lo que dice ahora su `/api/info` (la persona puede haberla renombrado o actualizado el
  * firmware). No toca la dirección ni el origen. Quien llama ya ha comprobado la MAC.
+ * Se pregunta cada 10 min: si no ha cambiado nada, no escribe.
  * Devuelve la fila actualizada, o `null` si la estación ya no está.
  */
 export function actualizarIdentidad(
@@ -324,23 +325,16 @@ export function actualizarIdentidad(
   info: InfoEstacion,
   db: DatabaseSync = dbCompartida(),
 ): Estacion | null {
+  const leido = [info.nombre, info.version, info.api, info.hardware || null, JSON.stringify(info.capacidades), info.auth];
   db.prepare(
     `UPDATE estaciones
         SET nombre = CASE WHEN nombre_propio = 1 THEN nombre ELSE ? END, nombre_red = ?,
             version_firmware = ?, version_api = ?, hardware = ?, capacidades = ?, auth = ?,
             actualizada_en = ?
-      WHERE id = ?`,
-  ).run(
-    info.nombre,
-    info.nombre,
-    info.version,
-    info.api,
-    info.hardware || null,
-    JSON.stringify(info.capacidades),
-    info.auth,
-    new Date().toISOString(),
-    id,
-  );
+      WHERE id = ?
+        AND NOT ((nombre_propio = 1 OR nombre IS ?) AND nombre_red IS ? AND version_firmware IS ? AND version_api IS ?
+                 AND hardware IS ? AND capacidades IS ? AND auth IS ?)`,
+  ).run(info.nombre, ...leido, new Date().toISOString(), id, info.nombre, ...leido);
   return buscarEstacion(id, db);
 }
 

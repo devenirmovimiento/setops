@@ -17,6 +17,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { enSegundoPlano } from "./db/segundo-plano";
 import { HORA_S, agregarHoras, inicioHora } from "./historico";
 import { rellenarMicelio } from "./micelio-datos";
 import { purgarPapelera, type Purga } from "./papelera";
@@ -114,7 +115,7 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
   let borradas = 0;
   for (const { id } of estacionesConLecturas(db, corte)) {
     for (;;) {
-      const n = Number(borrar.run({ estacion: id, corte, tanda: filasPorTanda }).changes);
+      const n = Number(enSegundoPlano(db, () => borrar.run({ estacion: id, corte, tanda: filasPorTanda })).changes);
       borradas += n;
       if (n < filasPorTanda) break;
       await pausa();
@@ -137,7 +138,7 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
     .all(corte) as { id: number }[];
   for (const { id } of conExtras) {
     for (;;) {
-      const n = Number(borrarExtras.run({ estacion: id, corte, tanda: filasPorTanda }).changes);
+      const n = Number(enSegundoPlano(db, () => borrarExtras.run({ estacion: id, corte, tanda: filasPorTanda })).changes);
       if (n < filasPorTanda) break;
       await pausa();
     }

@@ -90,7 +90,7 @@ describe("cuándo toca copiar", () => {
 });
 
 describe("copias programadas en una carpeta", () => {
-  it("crea la copia, pasa la integridad y deja solo las N más recientes (reloj simulado)", () => {
+  it("crea la copia, pasa la integridad y deja solo las N más recientes (reloj simulado)", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     const inicio = t("2026-12-01T02:30:00Z"); // 03:30 en Madrid
@@ -98,7 +98,7 @@ describe("copias programadas en una carpeta", () => {
     const resultados: string[] = [];
     // Cinco días, una vuelta cada hora: una copia al día, a las 03:30.
     for (let h = 0; h < 5 * 24; h++) {
-      const r = vueltaCopias({ config: config(dir, 3), instancia: "a", db, zona: ZONA, ahora: () => ahora_ms });
+      const r = await vueltaCopias({ config: config(dir, 3), instancia: "a", db, zona: ZONA, ahora: () => ahora_ms });
       if (r === "copiada") {
         resultados.push(r);
         // La hora del archivo es la del reloj simulado, no la real.
@@ -126,7 +126,7 @@ describe("copias programadas en una carpeta", () => {
     db.close();
   });
 
-  it("no borra archivos ajenos al patrón de nombre", () => {
+  it("no borra archivos ajenos al patrón de nombre", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     const ajenos = [
@@ -139,7 +139,7 @@ describe("copias programadas en una carpeta", () => {
     for (const n of ajenos) writeFileSync(path.join(dir, n), "no tocar");
     mkdirSync(path.join(dir, "setops-copia-2020-01-01-0000.db.d"));
     for (const [i, dia] of ["01", "02", "03"].entries()) {
-      hacerCopiaProgramada(config(dir, 1), { db, zona: ZONA, ahora_s: t(`2026-12-${dia}T02:30:00Z`) + i });
+      await hacerCopiaProgramada(config(dir, 1), { db, zona: ZONA, ahora_s: t(`2026-12-${dia}T02:30:00Z`) + i });
     }
     expect(readdirSync(dir).sort()).toEqual(
       [...ajenos, "setops-copia-2020-01-01-0000.db.d", "setops-copia-2026-12-03-0330.db"].sort(),
@@ -147,14 +147,14 @@ describe("copias programadas en una carpeta", () => {
     db.close();
   });
 
-  it("un fallo queda en el estado, se registra y no deja el temporal", () => {
+  it("un fallo queda en el estado, se registra y no deja el temporal", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     // Un archivo donde debería ir la carpeta: no se puede crear.
     const destino = path.join(dir, "no-es-carpeta");
     writeFileSync(destino, "x");
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => Date.now() });
+    const r = await vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => Date.now() });
     expect(r).toBe("fallo");
     expect(error).toHaveBeenCalled();
     const estado = estadoCopias({ SETOPS_COPIAS_DIR: destino }, db);
@@ -162,26 +162,26 @@ describe("copias programadas en una carpeta", () => {
     expect(estado.error).toBeTruthy();
     expect(readdirSync(dir)).toEqual(["no-es-carpeta"]);
     // El fallo queda en la actividad una vez, no una por cada reintento de cada minuto.
-    vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => Date.now() + 60_000 });
+    await vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => Date.now() + 60_000 });
     expect(db.prepare("SELECT tipo, gravedad FROM sucesos_web").all()).toEqual([{ tipo: "copia_fallida", gravedad: "grave" }]);
     db.close();
   });
 
-  it("solo copia el proceso que tiene el cerrojo", () => {
+  it("solo copia el proceso que tiene el cerrojo", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     const ahora = Date.now();
     expect(tomarLiderazgo(db, "copias", "otro", ahora, 600_000)).toBe(true);
-    expect(vueltaCopias({ config: config(dir), instancia: "este", db, zona: ZONA, ahora: () => ahora })).toBe("sin-cerrojo");
+    expect(await vueltaCopias({ config: config(dir), instancia: "este", db, zona: ZONA, ahora: () => ahora })).toBe("sin-cerrojo");
     expect(readdirSync(dir)).toEqual([]);
     db.close();
   });
 
-  it("el estado dice cuándo fue la última copia", () => {
+  it("el estado dice cuándo fue la última copia", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     expect(estadoCopias({ SETOPS_COPIAS_DIR: dir }, db)).toMatchObject({ configuradas: true, ultima: null, ok: null });
-    hacerCopiaProgramada(config(dir), { db, zona: ZONA });
+    await hacerCopiaProgramada(config(dir), { db, zona: ZONA });
     const estado = estadoCopias({ SETOPS_COPIAS_DIR: dir }, db);
     expect(estado.ok).toBe(true);
     expect(Math.abs(estado.ultima! - Date.now() / 1000)).toBeLessThan(60);
@@ -197,12 +197,12 @@ describe("aviso y estado fiable de las copias", () => {
     return destino;
   }
 
-  it("el resultado del último intento se guarda en la base y lo ve otro proceso", () => {
+  it("el resultado del último intento se guarda en la base y lo ve otro proceso", async () => {
     const db = basePrueba();
     const destino = destinoImposible();
     vi.spyOn(console, "error").mockImplementation(() => {});
     const ahora = Date.parse("2026-12-05T10:00:00Z");
-    expect(vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
+    expect(await vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
     const guardado = db.prepare("SELECT valor FROM ajustes_web WHERE clave = ?").get(AJUSTE_INTENTO_COPIAS) as { valor: string };
     expect(JSON.parse(guardado.valor)).toMatchObject({ ok: false, ts: ahora / 1000, desde: ahora / 1000, dir: destino });
     // Otro proceso: no tiene nada en memoria, lo lee de la base.
@@ -216,7 +216,7 @@ describe("aviso y estado fiable de las copias", () => {
     db.close();
   });
 
-  it("avisa del primer fallo de la racha, no de cada reintento ni tras un reinicio, y de la recuperación", () => {
+  it("avisa del primer fallo de la racha, no de cada reintento ni tras un reinicio, y de la recuperación", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     const destino = path.join(dir, "copias");
@@ -228,22 +228,22 @@ describe("aviso y estado fiable de las copias", () => {
     let ahora = Date.parse("2026-12-05T02:31:00Z");
     const vuelta = () => vueltaCopias({ config: config(destino), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar });
 
-    expect(vuelta()).toBe("fallo");
+    expect(await vuelta()).toBe("fallo");
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ tipo: "copia", gravedad: "grave", alerta: null, estacion: null, copia: { estado: "fallida", ruta: "/sistema#copia" } });
     ahora += 60_000;
-    expect(vuelta()).toBe("fallo");
+    expect(await vuelta()).toBe("fallo");
     // La web se reinicia a mitad de la racha: no vuelve a avisar.
     reiniciarCopiasProgramadas();
     ahora += 60_000;
-    expect(vuelta()).toBe("fallo");
+    expect(await vuelta()).toBe("fallo");
     expect(avisos).toHaveLength(1);
     expect(estadoCopias({ SETOPS_COPIAS_DIR: destino }, db).fallandoDesde).toBe(Date.parse("2026-12-05T02:31:00Z") / 1000);
 
     // Se arregla: la siguiente copia avisa de la recuperación, una vez.
     rmSync(destino);
     ahora += 60_000;
-    expect(vuelta()).toBe("copiada");
+    expect(await vuelta()).toBe("copiada");
     expect(avisos).toHaveLength(2);
     expect(avisos[1]).toMatchObject({ tipo: "copia", gravedad: "aviso", copia: { estado: "recuperada", archivo: "setops-copia-2026-12-05-0334.db" } });
     expect(estadoCopias({ SETOPS_COPIAS_DIR: destino }, db)).toMatchObject({ ok: true, error: null, fallandoDesde: null });
@@ -253,12 +253,12 @@ describe("aviso y estado fiable de las copias", () => {
 
     // Las vueltas siguientes, con la copia ya hecha, no avisan de nada.
     ahora += 60_000;
-    expect(vuelta()).toBe("no-toca");
+    expect(await vuelta()).toBe("no-toca");
     expect(avisos).toHaveLength(2);
     db.close();
   });
 
-  it("con la carpeta sin permisos, un solo fallo en la actividad aunque el temporal cambie de nombre", () => {
+  it("con la carpeta sin permisos, un solo fallo en la actividad aunque el temporal cambie de nombre", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
     // Sin permisos de escritura, el VACUUM INTO falla con la ruta del temporal en el mensaje.
@@ -276,7 +276,7 @@ describe("aviso y estado fiable de las copias", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     let ahora = Date.parse("2026-12-05T02:31:00Z");
     for (let i = 0; i < 3; i++) {
-      expect(vueltaCopias({ config: config(dir), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
+      expect(await vueltaCopias({ config: config(dir), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
       ahora += 60_000;
     }
     expect(db.prepare("SELECT tipo FROM sucesos_web").all()).toEqual([{ tipo: "copia_fallida" }]);
@@ -286,11 +286,11 @@ describe("aviso y estado fiable de las copias", () => {
     db.close();
   });
 
-  it("la primera copia buena, sin fallo antes, no avisa", () => {
+  it("la primera copia buena, sin fallo antes, no avisa", async () => {
     const db = basePrueba();
     const avisos: Notificacion[] = [];
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const r = vueltaCopias({ config: config(carpetaTemporal()), instancia: "a", db, zona: ZONA, notificar: (n) => avisos.push(n) });
+    const r = await vueltaCopias({ config: config(carpetaTemporal()), instancia: "a", db, zona: ZONA, notificar: (n) => avisos.push(n) });
     expect(r).toBe("copiada");
     expect(avisos).toEqual([]);
     db.close();
@@ -334,10 +334,10 @@ describe("aviso y estado fiable de las copias", () => {
     ]);
   });
 
-  it("listarCopias da la fecha y el tamaño de cada una", () => {
+  it("listarCopias da la fecha y el tamaño de cada una", async () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
-    hacerCopiaProgramada(config(dir), { db, zona: ZONA, ahora_s: t("2026-12-05T02:30:00Z") });
+    await hacerCopiaProgramada(config(dir), { db, zona: ZONA, ahora_s: t("2026-12-05T02:30:00Z") });
     const [copia] = listarCopias(dir);
     expect(copia.nombre).toBe("setops-copia-2026-12-05-0330.db");
     expect(copia.tamano).toBeGreaterThan(0);

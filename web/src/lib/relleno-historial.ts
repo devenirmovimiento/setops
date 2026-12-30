@@ -14,6 +14,7 @@ import type { ClienteEstacion } from "./api-estacion/cliente";
 import { CAPACIDAD_HISTORIAL, LIMITE_HISTORIAL } from "./api-estacion/historial";
 import { esIdFijo, type FuncionSalida, type IdActuador, type MuestraHistorial } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
+import { enSegundoPlano } from "./db/segundo-plano";
 import { duracion } from "./duracion";
 import { anotarEvento } from "./eventos";
 import { olvidarConsignaAnteriorEnCache } from "./consigna-anterior";
@@ -188,15 +189,14 @@ export async function rellenarConHistorial(
         continue;
       }
       uptimeAnterior = pagina.uptime_s;
-      arranque_s ??= recibida_s - pagina.uptime_s;
+      const desdeArranque_s = (arranque_s ??= recibida_s - pagina.uptime_s);
 
       const minutoEnCurso = Math.floor(recibida_s / MINUTO_S);
       // Se lee en cada página: se ha podido restablecer con el relleno en marcha.
       const limiteAntiguo_s = Math.max(recibida_s - VENTANA_RELLENO_S, historicoDesde(db));
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      enSegundoPlano(db, () => {
         for (const m of pagina.muestras) {
-          const ts = arranque_s + m.uptime_s;
+          const ts = desdeArranque_s + m.uptime_s;
           const minuto = Math.floor(ts / MINUTO_S);
           if (ts < limiteAntiguo_s || minuto >= minutoEnCurso) continue;
           const r = insertar.run({
@@ -228,15 +228,7 @@ export async function rellenarConHistorial(
           resultado.hasta_s = Math.max(resultado.hasta_s ?? ts, ts);
           horas.add(Math.floor(ts / 3_600) * 3_600);
         }
-        db.exec("COMMIT");
-      } catch (e) {
-        try {
-          db.exec("ROLLBACK");
-        } catch {
-          /* ya no había transacción */
-        }
-        throw e;
-      }
+      });
       // Las gráficas enseñan lo recuperado según va entrando.
       if (resultado.minutos > 0) {
         olvidarHistoricoEnCache(estacionId);

@@ -11,6 +11,7 @@ import { textoBytes } from "@/lib/placas";
 import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { estadoDisco, textoTiempoDisco } from "@/lib/disco-medidas";
 import { recomendarRetencion, tamanoDeLaBase } from "@/lib/tamano-base";
 import { GRUPOS_AJUSTES, SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -53,6 +54,9 @@ import { Tecla } from "@/app/componentes/tecla";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "sistema") };
+
+/** El momento de la petición (ms Unix). */
+const instante = () => Date.now();
 
 /** «12 h» desde `t_s` (segundos Unix) hasta ahora. */
 function haceDesdeAhora(t_s: number): string {
@@ -126,6 +130,8 @@ export default async function Sistema({
   }
 
   const recomendada = recomendarRetencion(estaciones, retencion);
+  const ahora_ms = instante();
+  const disco = estadoDisco(ahora_ms);
 
   const titulo = (id: (typeof GRUPOS_AJUSTES)[number]["id"]) => GRUPOS_AJUSTES.find((g) => g.id === id)!.titulo;
   // Cada grupo: en el móvil, un acordeón (el primero, abierto); en escritorio, abierto y en el índice.
@@ -378,6 +384,24 @@ export default async function Sistema({
                 : `Las lecturas de cada minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}`}
               ; los resúmenes por hora, que usan los rangos de 90 días y 1 año, se guardan siempre.
             </p>
+            {disco.ultima ? (
+              <p className="meta" data-disco={disco.lento ? "lento" : "bien"}>
+                Guardar en el disco tardó <strong>{textoTiempoDisco(disco.ultima.ms)}</strong> la última vez que se midió (hace{" "}
+                {haceCuanto(Math.floor(disco.ultima.en / 1000), ahora_ms)}).
+              </p>
+            ) : null}
+            {disco.peor_ms !== null ? (
+              <Aviso tono="aviso" titulo="El disco va muy lento" data-disco-lento>
+                <p>
+                  En la última hora, guardar ha llegado a tardar <strong>{textoTiempoDisco(disco.peor_ms)}</strong>; lo normal son
+                  décimas de segundo. Lo que guardes puede tardar en responder, pero las cajas siguen regulando solas.
+                </p>
+                <p>
+                  Suele ser una tarjeta SD gastada, casi llena o que otro programa del equipo tiene ocupada. Descarga una copia de
+                  la base de datos y, si se repite, cambia la tarjeta o pasa los datos a un disco SSD.
+                </p>
+              </Aviso>
+            ) : null}
             {recomendada ? (
               <Aviso tono="aviso" titulo="La base de datos va a crecer mucho" data-recomendar-retencion={recomendada.dias}>
                 <p>

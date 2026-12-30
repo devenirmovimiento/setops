@@ -22,9 +22,10 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
-import { PATRON_COPIA_RESTABLECER, carpetaCopiasRestablecer, nombreCopia, volcarBase } from "./copia";
+import { PATRON_COPIA_RESTABLECER, carpetaCopiasRestablecer, nombreCopia } from "./copia";
 import { db as dbCompartida } from "./db";
 import { modoDemo } from "./demo";
+import { copiarBaseEnHilo } from "./disco";
 import { tomarLiderazgo } from "./lider";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
@@ -152,13 +153,13 @@ export interface OpcionesHacerCopia {
 }
 
 /**
- * Hace una copia en `config.dir` y rota. Devuelve el nombre del archivo creado y los
+ * Hace una copia en `config.dir`, en otro hilo para no parar la web (src/lib/disco.ts), y rota. Devuelve el nombre del archivo creado y los
  * borrados. Si algo falla lanza, y no deja el temporal.
  */
-export function hacerCopiaProgramada(
+export async function hacerCopiaProgramada(
   config: ConfigCopias,
   o: OpcionesHacerCopia = {},
-): { nombre: string; borradas: string[] } {
+): Promise<{ nombre: string; borradas: string[] }> {
   const db = o.db ?? dbCompartida();
   const zona = o.zona ?? zonaHoraria();
   const ahora_s = o.ahora_s ?? Date.now() / 1000;
@@ -172,8 +173,7 @@ export function hacerCopiaProgramada(
   const temporal = path.join(config.dir, `.setops-copia-temporal-${randomUUID()}.db`);
   const nombre = nombreCopia(ahora_s, zona);
   try {
-    volcarBase(db, temporal);
-    comprobarIntegridad(temporal);
+    await copiarBaseEnHilo(db, temporal, true);
     renameSync(temporal, path.join(config.dir, nombre));
   } catch (e) {
     rmSync(temporal, { force: true });
@@ -412,7 +412,7 @@ function notificarPorCanales(n: Notificacion): void {
  * Una vuelta del planificador: si este proceso tiene (o toma) el cerrojo y toca, copia.
  * Nunca lanza: un fallo se registra y queda en el estado. Devuelve lo que ha hecho.
  */
-export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "copiada" | "fallo" {
+export async function vueltaCopias(o: OpcionesVuelta): Promise<"sin-cerrojo" | "no-toca" | "copiada" | "fallo"> {
   const db = o.db ?? dbCompartida();
   const ahora_ms = (o.ahora ?? Date.now)();
   const ahora_s = o.ahora_s ?? ahora_ms / 1000;
@@ -428,7 +428,7 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
     }
     const programada = horaProgramadaAnterior(ahora_s, o.config.hora, o.config.minuto, zona);
     if (!tocaCopia(ultima, ahora_s, programada)) return "no-toca";
-    const { nombre, borradas } = hacerCopiaProgramada(o.config, { db, zona, ahora_s });
+    const { nombre, borradas } = await hacerCopiaProgramada(o.config, { db, zona, ahora_s });
     const antes = intentoAnterior(db, o.config.dir);
     const recuperada = antes?.ok === false;
     guardarIntentoCopia({ ok: true, error: null, ts: ahora_s, desde: null, dir: o.config.dir }, db);
@@ -571,7 +571,17 @@ export function iniciarCopiasProgramadas(env: Record<string, string | undefined>
   }
   if (!config) return false;
   const instancia = randomUUID();
-  const vuelta = () => void vueltaCopias({ config, instancia });
+  let ocupado = false;
+  const vuelta = async () => {
+    // Una copia grande en un disco lento dura más que el minuto entre vuelta y vuelta.
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      await vueltaCopias({ config, instancia });
+    } finally {
+      ocupado = false;
+    }
+  };
   setTimeout(vuelta, 0).unref();
   global_.__setopsCopias = setInterval(vuelta, PERIODO_COPIAS_MS);
   global_.__setopsCopias.unref();

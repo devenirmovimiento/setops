@@ -44,6 +44,7 @@ import {
 } from "./magnitudes";
 import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
+import { enSegundoPlano } from "./db/segundo-plano";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 /**
@@ -455,20 +456,23 @@ export function agregarHoras(
   const desde = inicioHora(desde_s);
   const hasta = Math.min(Math.ceil(hasta_s / HORA_S) * HORA_S, inicioHora(ahora_s));
   if (hasta <= desde) return 0;
-  const r = db
-    .prepare(
-      `INSERT INTO lecturas_hora (estacion_id, hora, ${COLUMNAS_HORA.join(", ")})
-       ${SELECT_AGREGADO_HORARIO}
-       ON CONFLICT (estacion_id, hora) DO NOTHING`,
-    )
-    .run({ estacion: estacionId, desde, hasta });
-  db.prepare(
-    `INSERT INTO actividad_salidas_hora (estacion_id, hora, salida, ${COLUMNAS_EXTRAS_HORA.join(", ")})
-     ${SELECT_AGREGADO_EXTRAS}
-     ON CONFLICT (estacion_id, hora, salida) DO NOTHING`,
-  ).run({ estacion: estacionId, desde, hasta });
-  resumirActividadHoras(estacionId, desde, hasta, db, true);
-  return Number(r.changes);
+  // Sale de las lecturas: si un corte de luz lo pierde, el mantenimiento lo vuelve a resumir.
+  return enSegundoPlano(db, () => {
+    const r = db
+      .prepare(
+        `INSERT INTO lecturas_hora (estacion_id, hora, ${COLUMNAS_HORA.join(", ")})
+         ${SELECT_AGREGADO_HORARIO}
+         ON CONFLICT (estacion_id, hora) DO NOTHING`,
+      )
+      .run({ estacion: estacionId, desde, hasta });
+    db.prepare(
+      `INSERT INTO actividad_salidas_hora (estacion_id, hora, salida, ${COLUMNAS_EXTRAS_HORA.join(", ")})
+       ${SELECT_AGREGADO_EXTRAS}
+       ON CONFLICT (estacion_id, hora, salida) DO NOTHING`,
+    ).run({ estacion: estacionId, desde, hasta });
+    resumirActividadHoras(estacionId, desde, hasta, db, true);
+    return Number(r.changes);
+  });
 }
 
 /**
@@ -540,12 +544,14 @@ export function rehacerHoras(
      WHERE excluded.fraccion_n >= actividad_salidas_hora.fraccion_n`,
   );
   let escritas = 0;
-  for (const hora of horas) {
-    escritas += Number(rehacer.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S }).changes);
-    rehacerExtras.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S });
-    // Y la actividad, también la de la hora siguiente: su primer minuto mira el último de esta.
-    resumirActividadHoras(estacionId, hora, Math.min(hora + 2 * HORA_S, abierta), db);
-  }
+  enSegundoPlano(db, () => {
+    for (const hora of horas) {
+      escritas += Number(rehacer.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S }).changes);
+      rehacerExtras.run({ estacion: estacionId, desde: hora, hasta: hora + HORA_S });
+      // Y la actividad, también la de la hora siguiente: su primer minuto mira el último de esta.
+      resumirActividadHoras(estacionId, hora, Math.min(hora + 2 * HORA_S, abierta), db);
+    }
+  });
   return escritas;
 }
 
