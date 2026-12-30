@@ -26,6 +26,7 @@ import { ponerHistoricoDesde } from "./relleno-historial";
 import { AJUSTE_HORA_RESUMEN } from "./resumen-tareas";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { zonaHoraria } from "./zona-horaria";
+import { olvidarEncaje } from "./encaje-cajas";
 import { olvidarTiempoEnRango } from "./tiempo-en-rango-datos";
 
 export type IdParte = "historico" | "capturas" | "cultivos" | "mantenimientos" | "inventario" | "propios" | "ajustes" | "estaciones";
@@ -211,6 +212,7 @@ export function restablecer(pedidas: readonly string[], o: OpcionesRestablecer =
   olvidarConsignaAnteriorEnCache();
   olvidarActividadEnCache();
   olvidarTiempoEnRango(db);
+  olvidarEncaje(db);
   olvidarEstresEnCache();
   recolector().olvidarLoVisto();
   // Los de menos de una hora caen en la limpieza periódica (src/lib/capturas.ts).

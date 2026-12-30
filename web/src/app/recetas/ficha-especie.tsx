@@ -1,10 +1,11 @@
 // La ficha de una especie, de serie (src/lib/especies.ts) o propia, en «Especies y recetas»: su
 // aviso de valores de partida, los días y rangos de cada fase, sus perfiles y las notas
 // de cultivo (el dibujo va en su tarjeta, page.tsx), y, si los tiene, su rango ideal y sus límites
-// críticos por fase (src/lib/limites-especie.ts), con el aviso de un perfil que se sale de ellos. Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
+// críticos por fase (src/lib/limites-especie.ts), con el aviso de un perfil que se sale de ellos, y si
+// tus cajas pueden con ella (src/lib/encaje.ts). Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
 // /especies, que ahora lleva aquí.
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
 import { avisosDePerfil, filasDeLimites } from "@/lib/limites-especie";
 import { extrasDePerfil } from "@/lib/umbral-riego";
@@ -12,6 +13,7 @@ import type { Perfil } from "@/lib/perfiles";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { EnTusCajas } from "@/app/componentes/encaje-caja";
 import { Plegable } from "@/app/componentes/plegable";
 import Link from "@/app/componentes/enlace";
 import { numero } from "@/app/componentes/clima-cultivo";
@@ -146,12 +148,15 @@ export function FichaEspecie({
   especie,
   perfiles,
   resultados,
+  cajas = [],
   children,
 }: {
   especie: Especie;
   perfiles: Perfil[];
   /** Sus cultivos cerrados (src/lib/resultados-especie.ts); sin ninguno, no sale el bloque. */
   resultados?: ResultadosEspecie;
+  /** Si cada caja puede con ella, la que mejor encaja primero (src/lib/encaje-cajas.ts). */
+  cajas?: ComponentProps<typeof EnTusCajas>["cajas"];
   children?: ReactNode;
 }) {
   const { notas } = especie;
@@ -301,6 +306,7 @@ export function FichaEspecie({
           </dl>
         </Plegable>
       ) : null}
+      <EnTusCajas especie={especie.clave} cajas={cajas} />
       {resultados && resultados.total > 0 ? <ResultadosDeEspecie especie={especie} resultados={resultados} /> : null}
       {children}
     </Tarjeta>

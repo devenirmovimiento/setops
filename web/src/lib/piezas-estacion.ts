@@ -7,7 +7,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { fotoVista, fotosVistas } from "./composicion";
 import { db as dbCompartida } from "./db";
-import { PIEZAS_COMPLETAS, llevaLuz, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
+import type { EquipoClima } from "./encaje";
+import { PIEZAS_COMPLETAS, funcionesMontadas, llevaLuz, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { recolector } from "./recolector";
 
 /**
@@ -74,4 +75,26 @@ export function piezasDeEstaciones(estacionIds: readonly number[], db: DatabaseS
   }
   for (const id of sinEstado) piezas.set(id, { ...piezasDeFoto(fotos.get(id) ?? null), ...sondasAguaMedidas(id, db) });
   return piezas;
+}
+
+/** Lo que lleva cada estación para mover el clima, también el frío y el secado, que no vienen de serie: una consulta como mucho. */
+export function equiposDeClima(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, EquipoClima> {
+  const r = recolector();
+  const sinEstado = estacionIds.filter((id) => !r.vivo(id)?.estado);
+  let fotos: ReturnType<typeof fotosVistas> = new Map();
+  try {
+    fotos = fotosVistas(sinEstado, db);
+  } catch {
+    // Sin poder leerlas, no se sabe.
+  }
+  return new Map(
+    estacionIds.map((id) => {
+      const estado = r.vivo(id)?.estado;
+      const foto = fotos.get(id);
+      const montadas = funcionesMontadas(estado, foto);
+      const lleva = (f: string) => montadas?.has(f) ?? null;
+      const sensorCo2 = estado ? piezasDeLaCaja(estado).co2 : foto ? piezasDeFoto(foto).co2 : null;
+      return [id, { calor: lleva("calor"), frio: lleva("frio"), humedad: lleva("humedad"), secado: lleva("secado"), extraccion: lleva("extraccion"), sensorCo2 }];
+    }),
+  );
 }

@@ -357,7 +357,7 @@ en `objetivo + banda` (la niebla, con autoajuste, en `objetivo`).
   volver a arrancar antes de 3 (`CLAUDE.md`), está en ese caso.
 - **En una caja de setops**: no medido. Las cajas reales aún no tienen todos los sensores y
   actuadores cableados (`docs/roadmap.md`, «Punto de partida» y «Depende de pruebas físicas»). La
-  web ya guarda lo necesario para medirlo: es lo que hará Delicadas 9.
+  web ya lo mide en cada caja: es lo que enseña «En tus cajas», en la ficha de cada especie.
 
 ### Para qué especies no basta
 

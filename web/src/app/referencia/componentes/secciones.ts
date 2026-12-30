@@ -56,6 +56,7 @@ export const SECCIONES_CATALOGO = [
   { id: "ciclo", titulo: "Ciclo día y noche" },
   { id: "aclimatacion", titulo: "Aclimatación" },
   { id: "convivencia", titulo: "Compañeros de caja" },
+  { id: "encaje-caja", titulo: "¿Puede esta caja con esta especie?" },
   { id: "horas-fuera-de-rango", titulo: "Horas fuera de rango" },
   { id: "genealogia", titulo: "Genealogía de un cultivo" },
   { id: "etiquetas", titulo: "Etiquetas con QR" },

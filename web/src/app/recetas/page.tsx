@@ -6,6 +6,9 @@ import Link from "@/app/componentes/enlace";
 import { TEMPERATURA_HABITACION_FRESCA_C, especieDeReceta, filtrarEspecies, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
 import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEspecies } from "@/lib/especies-archivo";
 import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
+import { encajeDeCajas, ordenarPorEncaje } from "@/lib/encaje-cajas";
+import { listarEstaciones } from "@/lib/estaciones";
+import { equiposDeClima } from "@/lib/piezas-estacion";
 import { resultadosPorEspecie } from "@/lib/resultados-especie";
 import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
@@ -329,6 +332,13 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();
   // «Tus resultados» de cada especie con algún cultivo cerrado (src/lib/resultados-especie.ts).
+  // Si cada caja puede con cada especie, por lo que ha conseguido hasta ahora.
+  const cajas = listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }));
+  const equipos = equiposDeClima(cajas.map((c) => c.id));
+  const enCajas = (e: Especie) => {
+    const encajes = encajeDeCajas(e.fases, cajas.map((c) => c.id), ahoraSegundos(), zonaHoraria(), undefined, equipos);
+    return ordenarPorEncaje(cajas, encajes).flatMap((c) => (encajes.has(c.id) ? [{ ...c, encaje: encajes.get(c.id)! }] : []));
+  };
   const resultados = resultadosPorEspecie(catalogo, ahoraSegundos());
   const especies = catalogo.map((e) => ({ clave: e.clave, nombre: e.nombre, tipo: e.tipo }));
   const { porEspecie, sinEspecie } = recetasPorEspecie([...propias, ...RECETAS_PREDEFINIDAS], catalogo);
@@ -615,7 +625,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
                 >
                   <Seccion id={e.clave} titulo={e.nombre} nivel={3} data-especie={e.nombre}>
                     <div className="especie-abierta">
-                      <FichaEspecie especie={e} perfiles={perfilesEnteros} resultados={resultados.get(e.clave)}>
+                      <FichaEspecie especie={e} perfiles={perfilesEnteros} resultados={resultados.get(e.clave)} cajas={enCajas(e)}>
                         {accionesDeEspecie(e)}
                       </FichaEspecie>
                       {recetas.length > 0 ? (

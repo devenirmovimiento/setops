@@ -1,0 +1,6 @@
+/* Si una caja puede con una especie (componentes/encaje-caja.tsx): una línea por variable. */
+.encaje-caja {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: var(--espacio-2) 0;
+}
