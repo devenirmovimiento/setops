@@ -91,9 +91,15 @@ function actuadoresDeFoto(foto: FotoConPiezas): NonNullable<EstadoConPiezas["act
  * que no se ve no está. `null`: no se sabe nada de la caja.
  */
 export function llevaLuz(estado: EstadoConPiezas | null | undefined, foto?: FotoConPiezas | null): boolean | null {
+  return funcionesMontadas(estado, foto)?.has("luz") ?? null;
+}
+
+/** Las funciones de las salidas que la caja lleva montadas, por su estado o, sin él, por su última foto; `null` si no se sabe nada. */
+export function funcionesMontadas(estado: EstadoConPiezas | null | undefined, foto?: FotoConPiezas | null): Set<FuncionSalida> | null {
   const actuadores = estado?.actuadores ?? (foto ? actuadoresDeFoto(foto) : null);
   if (!actuadores || Object.keys(actuadores).length === 0) return null;
-  return salidasDe({ actuadores: actuadores as EstadoEstacion["actuadores"] }).some((s) => s.funcion === "luz" && s.instalada);
+  const salidas = salidasDe({ actuadores: actuadores as EstadoEstacion["actuadores"] });
+  return new Set(salidas.flatMap((s) => (s.instalada && s.funcion !== null ? [s.funcion] : [])));
 }
 
 /** Si la caja lleva sensor de CO₂ según su estado: el atajo de `piezasDeLaCaja(estado).co2`. */

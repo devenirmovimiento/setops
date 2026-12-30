@@ -24,6 +24,9 @@ import {
   type EstadoAsistente,
   type PasoAsistente,
 } from "@/lib/asistente-cultivo";
+import { encajeDeCajas, fasesEnLaCaja, ordenarPorEncaje } from "@/lib/encaje-cajas";
+import { DIAS_ENCAJE, type EncajeCaja } from "@/lib/encaje";
+import { especieDeCultivo } from "@/lib/limites-caja";
 import { companeroNuevo, companerosPorCaja, convivenciaCon, rutaPropuesta } from "@/lib/companeros-caja";
 import type { Convivencia as DatosConvivencia } from "@/lib/companeros";
 import { ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
@@ -41,6 +44,7 @@ import { buscarReceta, listarRecetas, resumenReceta, type Receta } from "@/lib/r
 import { consignasPuestas, recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { TextoEncaje } from "@/app/componentes/encaje-caja";
 import { crearConAsistente } from "../acciones";
 import { NoDisponible, EstadoVacio } from "../../componentes/compartidos";
 
@@ -128,6 +132,9 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   // Una primera fase que se pasa fuera de la caja no comparte clima con nadie.
   const este = conCajas && !primeraFase?.fuera ? companeroNuevo(nuevo, primeraFase) : null;
   const juntos = new Map(cajas.map((c) => [c.id, este ? convivenciaCon(dentro.get(c.id), este) : null]));
+  // Y si la caja puede con la especie, por lo que ha conseguido hasta ahora: ordena las cajas y lo explica.
+  const especie = conCajas ? especieDeCultivo(nuevo, catalogo) : null;
+  const encajes = especie ? encajeDeCajas(fasesEnLaCaja(especie, receta), cajas.map((c) => c.id), ahora_s, zona) : new Map<number, EncajeCaja>();
   const i = indicePaso(paso);
   const anterior = i > 0 ? PASOS_ASISTENTE[i - 1] : null;
   const siguiente = i < PASOS_ASISTENTE.length - 1 ? PASOS_ASISTENTE[i + 1] : null;
@@ -161,7 +168,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : null}
 
         {paso === "resumen" ? (
-          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos} juntos={estado.estacion === null ? null : (juntos.get(estado.estacion) ?? null)} propuesta={estado.estacion === null ? null : rutaPropuesta(estado.estacion, { ...nuevo, fase: primeraFase })}>
+          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos} encaje={estado.estacion === null ? null : (encajes.get(estado.estacion) ?? null)} juntos={estado.estacion === null ? null : (juntos.get(estado.estacion) ?? null)} propuesta={estado.estacion === null ? null : rutaPropuesta(estado.estacion, { ...nuevo, fase: primeraFase })}>
             <div className="botones-paso">
               <form action={crearConAsistente} data-formulario="asistente-alta">
                 {ocultos()}
@@ -181,7 +188,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             {paso === "tipo" ? <PasoTipo estado={estado} /> : null}
             {paso === "que" ? <PasoQue estado={estado} especies={especies} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} recetas={recetas} /> : null}
-            {paso === "donde" ? <PasoDonde estado={estado} cajas={cajas} juntos={juntos} /> : null}
+            {paso === "donde" ? <PasoDonde estado={estado} cajas={ordenarPorEncaje(cajas, encajes)} juntos={juntos} encajes={encajes} /> : null}
             {paso === "con-que" ? <PasoConQue estado={estado} origenes={origenes} insumos={insumos} /> : null}
             <BotonesPaso
               anterior={anterior}
@@ -412,7 +419,18 @@ const TEXTO_FALTA: Record<CajaAsistente["faltas"][number]["pieza"], string> = {
   luz: "sin luz",
 };
 
-function PasoDonde({ estado, cajas, juntos }: { estado: EstadoAsistente; cajas: CajaAsistente[]; juntos: ReadonlyMap<number, DatosConvivencia | null> }) {
+function PasoDonde({
+  estado,
+  cajas,
+  juntos,
+  encajes,
+}: {
+  estado: EstadoAsistente;
+  cajas: CajaAsistente[];
+  juntos: ReadonlyMap<number, DatosConvivencia | null>;
+  /** Si cada caja puede con la especie; vacío, no hay especie o su ficha no dice límites. */
+  encajes: ReadonlyMap<number, EncajeCaja>;
+}) {
   if (cajas.length === 0) {
     return (
       <NoDisponible data-sin-cajas>
@@ -430,6 +448,12 @@ function PasoDonde({ estado, cajas, juntos }: { estado: EstadoAsistente; cajas: 
           Todas las cajas tienen sus plazas ocupadas: cierra o traslada un cultivo, o dale más plazas a una caja en su
           «Configuración» (Plazas).
         </NoDisponible>
+      ) : null}
+      {encajes.size > 0 ? (
+        <p className="ayuda" data-orden-encaje>
+          Primero las que mejor encajan con la especie, por lo que cada una ha medido en los últimos {DIAS_ENCAJE} días y en el mismo mes
+          de otros años. Puedes elegir cualquiera con sitio.
+        </p>
       ) : null}
       <ul className="opciones-asistente">
         {cajas.map((c) => (
@@ -465,6 +489,7 @@ function PasoDonde({ estado, cajas, juntos }: { estado: EstadoAsistente; cajas: 
                     <TextoConvivencia c={juntos.get(c.id)!} />
                   </span>
                 ) : null}
+                {encajes.get(c.id) ? <TextoEncaje e={encajes.get(c.id)!} /> : null}
                 {c.libre ? <FaltasCaja faltas={c.faltas} /> : null}
               </span>
             </label>
@@ -589,6 +614,7 @@ function Resumen({
   perfiles,
   origenes,
   insumos,
+  encaje,
   juntos,
   propuesta,
   children,
@@ -601,6 +627,8 @@ function Resumen({
   perfiles: { id: string; nombre: string; luz: HorarioLuz | null; riego_umbral_pct?: number | null }[];
   origenes: { id: number; nombre: string }[];
   insumos: { id: number; nombre: string; unidad: "g" | "kg" | "ml" | "l" | "unidades" }[];
+  /** Si la caja elegida puede con la especie; `null`, no hay con qué compararla. */
+  encaje: EncajeCaja | null;
   /** Si conviviría con los que ya hay en la caja elegida; `null`, no comparte. */
   juntos: DatosConvivencia | null;
   /** Dónde se ven las consignas propuestas para todos. */
@@ -725,6 +753,7 @@ function Resumen({
       )}
 
       <h3>Consignas de la caja</h3>
+      {encaje ? <TextoEncaje e={encaje} /> : null}
       <FaltasCaja faltas={caja.faltas} />
       {juntos ? <Convivencia c={juntos} propuesta={propuesta} /> : null}
       {!receta ? (

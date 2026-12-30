@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **¿Puede esta caja con esta especie? Lo dice lo que la caja ha conseguido.** Al empezar un cultivo, «Dónde» ordena
+  las cajas por lo bien que encajan con la especie y dice de cada variable si «llega», va «justo», «no llega» o «no se
+  sabe», con el motivo: «sin aparato de frío no baja de la temperatura de la habitación: lo más frío que ha medido es
+  21 °C». Sale de lo que cada caja ha medido en los últimos 30 días y en el mismo mes de otros años, y de lo que no puede
+  por construcción (enfriar a 8 °C o menos, más del 98 % de humedad). Lo que nunca se le ha pedido es «no se sabe», no «no
+  llega», y con menos de 3 días de datos se dice. Si no llega, dice qué ayudaría, con enlace a la guía. La ficha de cada
+  especie lo enseña en «En tus cajas», con lo que ha medido cada una. Solo orienta: se puede elegir cualquiera con sitio.
 - (web) **Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo.** Si la especie de un cultivo dice su
   rango ideal o su límite crítico, su Resumen enseña cuánto tiempo estuvo cada medida por debajo y por encima de cada
   uno, y lo acumulado (2 h a 3 °C de más son 6 °C·h), siguiendo sus cajas y sus fases. Debajo, los peores episodios:
