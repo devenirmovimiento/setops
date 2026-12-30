@@ -24,13 +24,33 @@ import {
   type NotasEspecie,
   type Rango,
 } from "./especies";
+import {
+  AGUANTE_MAXIMO_MIN,
+  COLUMNAS_LIMITES,
+  IDEALES_DE_LIMITES,
+  LONGITUD_FUENTE,
+  MAGNITUDES_LIMITE,
+  columnaCritico,
+  idealesDe,
+  limitesAColumnas,
+  limitesDeColumnas,
+  topesDe,
+  type Critico,
+} from "./limites-especie";
+import { definicion, sufijoUnidad } from "./magnitudes";
 import { enTransaccion, listarPerfiles } from "./perfiles";
 import { esTipoCultivo, leerTipoCultivo, nombreTipo, type TipoCultivo } from "./tipo-cultivo";
 
 export class EspecieInvalida extends Error {
-  constructor(mensaje: string) {
+  /**
+   * El campo que hay que corregir, si es uno de una fase: su posición en `fases` y el nombre del
+   * campo, que es el de su columna (`t_crit_min`, `hr_max`…). El formulario pone ahí el mensaje.
+   */
+  readonly donde: { fase: number; campo: string } | null;
+  constructor(mensaje: string, donde: { fase: number; campo: string } | null = null) {
     super(mensaje);
     this.name = "EspecieInvalida";
+    this.donde = donde;
   }
 }
 
@@ -62,6 +82,9 @@ interface FilaFase {
   hr_min: number | null;
   hr_max: number | null;
   perfil: string | null;
+  fuente: string;
+  /** Las de los límites (`COLUMNAS_LIMITES`). */
+  [columna: string]: unknown;
 }
 
 function claveDeEspecie(id: number): string {
@@ -78,7 +101,7 @@ const rango = (min: number | null, max: number | null): Rango | null => (min ===
 
 function deFila(f: FilaEspecie, db: DatabaseSync): Especie {
   const fases = db
-    .prepare("SELECT nombre, dias_min, dias_max, t_min, t_max, hr_min, hr_max, perfil FROM especie_fases WHERE especie_id = ? ORDER BY orden")
+    .prepare("SELECT * FROM especie_fases WHERE especie_id = ? ORDER BY orden")
     .all(f.id) as unknown as FilaFase[];
   return {
     clave: claveDeEspecie(f.id),
@@ -93,6 +116,7 @@ function deFila(f: FilaEspecie, db: DatabaseSync): Especie {
       temperatura: rango(x.t_min, x.t_max),
       humedad: rango(x.hr_min, x.hr_max),
       perfil: x.perfil,
+      ...limitesDeColumnas(x, x.fuente),
     })),
     notas: {
       dificultad: DIFICULTADES.find((d) => d === f.dificultad) ?? null,
@@ -121,15 +145,63 @@ function texto(v: string | undefined, maximo: number, que: string): string {
   return limpio;
 }
 
-function validarRango(r: Rango | null, magnitud: keyof typeof RANGOS_ESPECIE, fase: string): Rango | null {
-  if (r === null) return null;
-  const { min, max, nombre, entero } = RANGOS_ESPECIE[magnitud];
+type Limites = { min: number; max: number; entero?: boolean; nombre: string };
+
+/** `columna`: el prefijo de sus dos campos (`t` → `t_min` y `t_max`). */
+function validarRango(r: Rango | null | undefined, limites: Limites, fase: string, i: number, columna: string): Rango | null {
+  if (r === null || r === undefined) return null;
+  const { min, max, nombre, entero } = limites;
   const vale = (v: number) => (entero ? Number.isInteger(v) : Number.isFinite(v)) && v >= min && v <= max;
-  if (!vale(r.min) || !vale(r.max)) {
-    throw new EspecieInvalida(`${nombre} de la fase «${fase}»: pon números${entero ? " enteros" : ""} de ${min} a ${max}.`);
+  for (const extremo of ["min", "max"] as const) {
+    if (!vale(r[extremo])) {
+      throw new EspecieInvalida(`${nombre} de la fase «${fase}»: pon números${entero ? " enteros" : ""} de ${min} a ${max}.`, {
+        fase: i,
+        campo: `${columna}_${extremo}`,
+      });
+    }
   }
-  if (r.min > r.max) throw new EspecieInvalida(`${nombre} de la fase «${fase}»: el mínimo pasa del máximo.`);
+  if (r.min > r.max) throw new EspecieInvalida(`${nombre} de la fase «${fase}»: el mínimo pasa del máximo.`, { fase: i, campo: `${columna}_max` });
   return { min: r.min, max: r.max };
+}
+
+const ARTICULO = { temperatura: "la temperatura", humedad: "la humedad", vpd: "el VPD", co2: "el CO₂" } as const;
+const numero = (v: number) => String(v).replace(".", ",");
+
+/**
+ * Los límites críticos de una fase ya limpia de lo demás: cada uno dentro de lo que su magnitud
+ * puede valer, el mínimo por debajo del máximo y ninguno dentro del rango ideal (crítico mínimo ≤
+ * ideal ≤ crítico máximo; en la temperatura, también con el ideal de noche).
+ */
+function validarCriticos(f: FaseEspecie, i: number): FaseEspecie["criticos"] {
+  const criticos: NonNullable<FaseEspecie["criticos"]> = {};
+  for (const m of MAGNITUDES_LIMITE) {
+    const c = f.criticos?.[m];
+    if (!c || (c.min === null && c.max === null && c.aguante_min === null)) continue;
+    const topes = topesDe(m);
+    const u = sufijoUnidad(definicion(m).unidad);
+    const mal = (parte: keyof Critico, mensaje: string) =>
+      new EspecieInvalida(`El límite crítico de ${ARTICULO[m].slice(3)} de la fase «${f.nombre}»: ${mensaje}`, { fase: i, campo: columnaCritico(m, parte) });
+    for (const parte of ["min", "max"] as const) {
+      const v = c[parte];
+      if (v !== null && !(Number.isFinite(v) && v >= topes.min && v <= topes.max)) {
+        throw mal(parte, `pon un número de ${topes.min} a ${topes.max}.`);
+      }
+    }
+    if (c.min !== null && c.max !== null && c.min >= c.max) throw mal("max", "el mínimo tiene que quedar por debajo del máximo.");
+    for (const { rango: ideal, tramo } of idealesDe(f, m)) {
+      const cual = `rango ideal${tramo ? ` de ${tramo === "dia" ? "día" : "noche"}` : ""} (${numero(ideal.min)}-${numero(ideal.max)}${u})`;
+      if (c.min !== null && c.min > ideal.min) throw mal("min", `el mínimo (${numero(c.min)}${u}) queda dentro del ${cual}; tiene que ser ${numero(ideal.min)} o menos.`);
+      if (c.max !== null && c.max < ideal.max) throw mal("max", `el máximo (${numero(c.max)}${u}) queda dentro del ${cual}; tiene que ser ${numero(ideal.max)} o más.`);
+    }
+    if (c.aguante_min !== null) {
+      if (!(Number.isInteger(c.aguante_min) && c.aguante_min >= 1 && c.aguante_min <= AGUANTE_MAXIMO_MIN)) {
+        throw mal("aguante_min", `los minutos que aguanta van de 1 a ${AGUANTE_MAXIMO_MIN}, sin decimales.`);
+      }
+      if (c.min === null && c.max === null) throw mal("aguante_min", "pon el mínimo o el máximo, o quita los minutos que aguanta.");
+    }
+    criticos[m] = { min: c.min, max: c.max, aguante_min: c.aguante_min };
+  }
+  return Object.keys(criticos).length > 0 ? criticos : undefined;
 }
 
 /** Valida y limpia los datos de una especie. Lanza `EspecieInvalida` con un mensaje para la persona. */
@@ -153,18 +225,36 @@ export function validarEspecie(
   if (crudas.length > MAXIMO_FASES_ESPECIE) throw new EspecieInvalida(`Una especie tiene como mucho ${MAXIMO_FASES_ESPECIE} fases.`);
   const perfiles = new Set(listarPerfiles(db).map((p) => p.id));
   const fases = crudas.map((f, i): FaseEspecie => {
-    const suyo = texto(unaLinea(f.nombre), LONGITUD_ESPECIE.fase, `El nombre de la fase ${i + 1}`);
-    if (!suyo) throw new EspecieInvalida(`Pon un nombre a la fase ${i + 1}.`);
-    if (f.perfil !== null && !perfiles.has(f.perfil)) {
-      throw new EspecieInvalida(`El perfil de la fase ${i + 1} («${suyo}») no existe: elige uno de la lista.`);
+    if (unaLinea(f.nombre).length > LONGITUD_ESPECIE.fase) {
+      throw new EspecieInvalida(`El nombre de la fase ${i + 1}: como mucho ${LONGITUD_ESPECIE.fase} caracteres.`, { fase: i, campo: "nombre" });
     }
-    return {
+    const suyo = unaLinea(f.nombre);
+    if (!suyo) throw new EspecieInvalida(`Pon un nombre a la fase ${i + 1}.`, { fase: i, campo: "nombre" });
+    if (f.perfil !== null && !perfiles.has(f.perfil)) {
+      throw new EspecieInvalida(`El perfil de la fase ${i + 1} («${suyo}») no existe: elige uno de la lista.`, { fase: i, campo: "perfil" });
+    }
+    const fuente = unaLinea(f.fuente);
+    if (fuente.length > LONGITUD_FUENTE) {
+      throw new EspecieInvalida(`La fuente de la fase «${suyo}»: como mucho ${LONGITUD_FUENTE} caracteres.`, { fase: i, campo: "fuente" });
+    }
+    const limpia: FaseEspecie = {
       nombre: suyo,
-      dias: validarRango(f.dias, "dias", suyo),
-      temperatura: validarRango(f.temperatura, "temperatura", suyo),
-      humedad: validarRango(f.humedad, "humedad", suyo),
+      dias: validarRango(f.dias, RANGOS_ESPECIE.dias, suyo, i, "dias"),
+      temperatura: validarRango(f.temperatura, RANGOS_ESPECIE.temperatura, suyo, i, "t"),
+      humedad: validarRango(f.humedad, RANGOS_ESPECIE.humedad, suyo, i, "hr"),
       perfil: f.perfil,
     };
+    for (const ideal of IDEALES_DE_LIMITES) {
+      // La temperatura de noche, como la de día; el VPD y el CO₂, lo que pueden valer.
+      const limites =
+        ideal.magnitud === "temperatura"
+          ? { ...RANGOS_ESPECIE.temperatura, nombre: "La temperatura de noche" }
+          : { ...topesDe(ideal.magnitud), nombre: `${ARTICULO[ideal.magnitud][0].toUpperCase()}${ARTICULO[ideal.magnitud].slice(1)} ideal` };
+      const r = validarRango(f[ideal.campo], limites, suyo, i, ideal.columna);
+      if (r) limpia[ideal.campo] = r;
+    }
+    const criticos = validarCriticos({ ...limpia, criticos: f.criticos }, i);
+    return { ...limpia, ...(criticos ? { criticos } : {}), ...(fuente ? { fuente } : {}) };
   });
   return {
     nombre,
@@ -218,12 +308,13 @@ export function guardarEspecie(datos: DatosEspecie, id: number | null = null, db
       db.prepare("DELETE FROM especie_fases WHERE especie_id = ?").run(id);
     }
     const insertar = db.prepare(
-      `INSERT INTO especie_fases (especie_id, orden, nombre, dias_min, dias_max, t_min, t_max, hr_min, hr_max, perfil)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO especie_fases (especie_id, orden, nombre, dias_min, dias_max, t_min, t_max, hr_min, hr_max, perfil, fuente, ${COLUMNAS_LIMITES.join(", ")})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${COLUMNAS_LIMITES.map(() => "?").join(", ")})`,
     );
     e.fases.forEach((f, i) => {
       const extremos = [f.dias, f.temperatura, f.humedad].flatMap((r) => [r?.min ?? null, r?.max ?? null]);
-      insertar.run(suyo, i, f.nombre, ...extremos, f.perfil);
+      const limites = limitesAColumnas(f);
+      insertar.run(suyo, i, f.nombre, ...extremos, f.perfil, f.fuente ?? "", ...COLUMNAS_LIMITES.map((c) => limites[c]));
     });
     return deFila(db.prepare("SELECT * FROM especies WHERE id = ?").get(suyo) as unknown as FilaEspecie, db);
   });

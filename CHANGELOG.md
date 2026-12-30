@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Lo que la especie prefiere y lo que la daña, por fase.** Una especie propia puede decir, en cada fase, su rango
+  ideal y su límite crítico (mínimo y máximo) de temperatura, humedad, VPD y CO₂, los minutos que aguanta fuera del
+  crítico, una temperatura ideal de noche distinta de la de día y de dónde salen las cifras. Todo es opcional y va
+  plegado en el formulario; la temperatura y la humedad que ya tenía son su rango ideal. Un crítico que queda dentro
+  del ideal no se guarda, y el error sale en su campo. La ficha de «Especies y recetas» lo enseña en una tabla, y un
+  perfil sugerido por una fase avisa, sin impedir guardarlo, si su consigna ± banda sale del límite crítico. Las
+  especies se exportan e importan con sus límites, y los archivos de antes siguen valiendo. Las de serie no llevan
+  ninguno todavía: no hay fuente citada. Solo informa: no cambia lo que hace ninguna caja ni avisa por alertas. La
+  base se actualiza sola al arrancar.
 - (web) **Aprender del mejor cultivo: una receta con el clima que de verdad tuvo.** En un cultivo cerrado, o en uno en
   curso con varias fases, «Crear receta de este cultivo» propone por fase lo que duró y las consignas que más tiempo
   estuvieron puestas, con el clima medido al lado. Si lo medido se apartó de la consigna, se ven los dos y eliges; de

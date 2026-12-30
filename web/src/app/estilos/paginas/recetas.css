@@ -166,6 +166,19 @@ section > .aviso-valores {
   font-size: var(--letra-pequena);
 }
 
+/* El rango ideal y los límites críticos de cada fase (src/lib/limites-especie.ts). Como la de
+   resultados: en estrecho se desplaza de lado en vez de ensanchar la ficha. */
+.limites-especie {
+  min-width: 0;
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.tabla-limites {
+  overflow-x: auto;
+  font-size: var(--letra-pequena);
+}
+
 .ficha-especie {
   margin: 0;
 }

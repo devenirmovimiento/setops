@@ -135,6 +135,11 @@ de perfiles propios se quedan sin ella. No es una clave foránea, porque las esp
 están en código: dos disparadores la dejan a `NULL` al borrar del todo una especie propia y
 quitan de las fases el perfil propio que se borra.
 
+La 71 añade a `especie_fases` los **límites por fase** (`src/lib/limites-especie.ts`): la
+temperatura ideal de noche, el VPD y el CO₂ ideales, el crítico mínimo y máximo y los minutos de
+aguante de cada magnitud, y `fuente`. No toca `t_min`, `t_max`, `hr_min` ni `hr_max`, que pasan a
+leerse como el rango ideal; lo nuevo queda a `NULL`.
+
 La 56 añade `receta_fases.clase` (`src/lib/clase-fase.ts`, ver «Clase de cada fase» en
 «Recetas») y la rellena una sola vez en las recetas propias que ya había, con lo que la web
 deducía del nombre de la fase, de su perfil y de su sitio.
@@ -4044,12 +4049,27 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   guardando la especie como texto, con su nombre.
   **Exportar e importar** (`src/lib/especies-archivo.ts`): `GET /especies/especies.json` da las
   propias, o las de `?especie=<id>` (repetible), con sesión y como adjunto. Lleva
-  `formato: "setops-especies"`, `version: 1` y `especies`, sin ids; los perfiles predefinidos van
-  por id y los propios por nombre. «Importar especies» (`?panel=importar-especies`) admite hasta
+  `formato: "setops-especies"`, `version` y `especies`, sin ids; los perfiles predefinidos van
+  por id y los propios por nombre. La versión es la 2 si alguna fase lleva límites y la 1 si no
+  (la que lee también una web anterior); se importan las dos. «Importar especies» (`?panel=importar-especies`) admite hasta
   512 KB y 200 especies y es todo o nada: las que ya están igual se omiten, las que chocan de
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
   `tests/especies.test.ts` y `tests/especies-propias.test.ts`.
+  **Rango ideal y límite crítico** (`src/lib/limites-especie.ts`, migración 71): la consigna es lo
+  que la caja intenta; el ideal, lo que la especie prefiere; el crítico, lo que la daña. La
+  temperatura y la humedad de cada fase son su rango ideal, y una fase puede llevar además la
+  temperatura ideal de noche, el VPD y el CO₂ ideales y, para cada una de esas cuatro magnitudes
+  (salen de `magnitudes.ts`), el crítico mínimo, el máximo y los minutos que aguanta fuera, más la
+  fuente de las cifras. Todo opcional: lo que no se sabe no se guarda (`NULL`, y la clave no está
+  en `FaseEspecie`), y las de serie no llevan nada sin fuente citada. Se valida crítico mínimo ≤
+  ideal ≤ crítico máximo, también con el ideal de noche, y el error sale en su campo
+  (`EspecieInvalida.donde`). En el formulario van plegados en cada fase; la ficha los enseña en una
+  tabla («Ideal», «La daña», «Aguanta»). Un perfil que una fase sugiere y cuya consigna ± banda
+  (o el VPD que resulta, o el máximo de CO₂; también de noche) sale del crítico lo avisa al
+  editarlo, al guardarlo y en la ficha de la especie (`avisosDePerfil`), sin impedir nada. Solo
+  informa: ni alerta ni toca ninguna caja. Tests en `tests/limites-especie.test.ts` y
+  `tests/e2e/limites-especie.e2e.ts`.
   **Tus resultados** (`src/lib/resultados-especie.ts`): la ficha de una especie con cultivos
   cerrados los lista (los 5 mejores) con su duración, el clima medio de cada fase, lo cosechado o
   lo que creció lo medido, el motivo y la valoración del cierre, y el enlace para crear una receta
@@ -5928,7 +5948,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
-| `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
+| `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/lib/limites-especie.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/medidas-cultivo.ts`, `src/lib/medidas-cultivo-datos.ts`, `src/app/componentes/campos-medida.tsx`, `src/app/componentes/grafica-medida.tsx` | Medidas de la planta o el bloque: unidades, series por ejemplar, ritmo y comparación por día de cultivo; sus consultas, sus campos y su gráfica |

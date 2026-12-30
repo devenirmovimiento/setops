@@ -4,11 +4,15 @@
 //
 // Exportar (`archivoDeEspecies`): `formato`, `version` y, por especie, lo que se escribe en su
 // formulario, con el nombre de cada perfil sugerido (el id de uno propio no vale en otra base).
+// La versión 2 añade a cada fase sus límites (src/lib/limites-especie.ts): `temperatura_noche`,
+// `vpd`, `co2`, `criticos` y `fuente`, todos opcionales. Un archivo solo dice ser de la 2 si alguna
+// fase los lleva: los demás siguen siendo de la 1 y los lee también una web anterior, que a uno de
+// la 2 le diría que se actualice en vez de perder los límites sin avisar.
 // Lo descarga `GET /especies/especies.json` (todas las propias, o las de `?especie=<número>`,
 // que se puede repetir).
 //
 // Importar (`importarEspecies`): el archivo viene de fuera, así que no se da nada por bueno:
-// tamaño, JSON, formato y versión; después se copian solo los campos conocidos, con su tipo, y
+// tamaño, JSON, formato y versión (la 1 y la 2); después se copian solo los campos conocidos, con su tipo, y
 // cada especie pasa por la misma validación que una escrita a mano (`guardarEspecie`). O se
 // guardan todas o ninguna. Una que ya está con el mismo contenido se omite; si el nombre está
 // cogido por otra distinta (también de serie), entra como «… (copia)».
@@ -30,19 +34,22 @@ import {
   validarEspecie,
   type DatosEspecie,
 } from "./especies-propias";
+import { IDEALES_DE_LIMITES, MAGNITUDES_LIMITE, limitesAColumnas, limitesDeColumnas, tieneLimites, type Critico, type LimitesFase } from "./limites-especie";
 import { enTransaccion, listarPerfiles } from "./perfiles";
 import { TIPOS_CULTIVO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_ESPECIES = "setops-especies";
-/** Versión del formato. Un archivo de otra versión no se importa. */
-export const VERSION_ARCHIVO_ESPECIES = 1;
+/** Versión del formato con límites por fase. Se leen esta y la 1; un archivo de otra no se importa. */
+export const VERSION_ARCHIVO_ESPECIES = 2;
+/** La de los archivos sin límites: la que entiende también una web anterior a ellos. */
+export const VERSION_ARCHIVO_ESPECIES_SIN_LIMITES = 1;
 export const MAXIMO_ESPECIES_ARCHIVO = 200;
 export const TAMANO_MAXIMO_ARCHIVO_ESPECIES = 512 * 1024;
 export const NOMBRE_ARCHIVO_ESPECIES = "especies.json";
 const RUTA_ARCHIVO_ESPECIES = "/especies/especies.json";
 
-export interface FaseEspecieArchivo {
+export interface FaseEspecieArchivo extends LimitesFase {
   nombre: string;
   dias: Rango | null;
   temperatura: Rango | null;
@@ -63,7 +70,7 @@ export interface EspecieArchivo {
 
 export interface ArchivoEspecies {
   formato: typeof FORMATO_ARCHIVO_ESPECIES;
-  version: typeof VERSION_ARCHIVO_ESPECIES;
+  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
   especies: EspecieArchivo[];
 }
 
@@ -71,7 +78,7 @@ export function archivoDeEspecies(especies: readonly Especie[], db: DatabaseSync
   const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
   return {
     formato: FORMATO_ARCHIVO_ESPECIES,
-    version: VERSION_ARCHIVO_ESPECIES,
+    version: especies.some((e) => e.fases.some(tieneLimites)) ? VERSION_ARCHIVO_ESPECIES : VERSION_ARCHIVO_ESPECIES_SIN_LIMITES,
     especies: especies.map((e) => ({
       nombre: e.nombre,
       cientifico: e.cientifico,
@@ -127,6 +134,36 @@ function rango(o: Objeto, campo: string, donde: string): Rango | null {
   return { min: v.min, max: v.max };
 }
 
+/** Un número o nada; otra cosa no vale. */
+function cifra(o: Objeto, campo: string, donde: string): number | null {
+  const v = o[campo];
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "number") throw new EspecieInvalida(`En el archivo, «${campo}» de ${donde} tiene que ser un número.`);
+  return v;
+}
+
+/** Los límites de una fase del archivo; uno de la versión 1 no trae ninguno. */
+function limites(f: Objeto, cual: string): LimitesFase {
+  const leidos: LimitesFase = {};
+  for (const i of IDEALES_DE_LIMITES) {
+    const r = rango(f, i.campo, cual);
+    if (r) leidos[i.campo] = r;
+  }
+  const criticos = f.criticos ?? {};
+  if (!esObjeto(criticos)) throw new EspecieInvalida(`En el archivo, «criticos» de ${cual} no vale.`);
+  for (const m of MAGNITUDES_LIMITE) {
+    const c = criticos[m];
+    if (c === undefined || c === null) continue;
+    const suyo = `el límite crítico de ${m} de ${cual}`;
+    if (!esObjeto(c)) throw new EspecieInvalida(`En el archivo, ${suyo} no vale.`);
+    const leido: Critico = { min: cifra(c, "min", suyo), max: cifra(c, "max", suyo), aguante_min: cifra(c, "aguante_min", suyo) };
+    leidos.criticos = { ...leidos.criticos, [m]: leido };
+  }
+  const fuente = texto(f, "fuente", cual);
+  // Lo mismo que al leerlos de la base: sin las claves de lo que no hay.
+  return limitesDeColumnas(limitesAColumnas(leidos), fuente);
+}
+
 interface EspecieLeida {
   datos: DatosEspecie;
   /** Nombres de los perfiles sugeridos que aquí no existen. */
@@ -147,8 +184,8 @@ export function leerArchivoEspecies(contenido: string, db: DatabaseSync = dbComp
   if (!esObjeto(crudo) || crudo.formato !== FORMATO_ARCHIVO_ESPECIES) {
     throw new EspecieInvalida("El archivo no es de especies de SetOps: usa el que da «Descargar» en una especie tuya.");
   }
-  if (crudo.version !== VERSION_ARCHIVO_ESPECIES) {
-    throw new EspecieInvalida(`El archivo es de otra versión del formato y esta web solo lee la ${VERSION_ARCHIVO_ESPECIES}: actualiza la web o descárgalo de nuevo.`);
+  if (crudo.version !== VERSION_ARCHIVO_ESPECIES && crudo.version !== VERSION_ARCHIVO_ESPECIES_SIN_LIMITES) {
+    throw new EspecieInvalida(`El archivo es de otra versión del formato y esta web lee hasta la ${VERSION_ARCHIVO_ESPECIES}: actualiza la web o descárgalo de nuevo.`);
   }
   if (!Array.isArray(crudo.especies) || crudo.especies.length === 0) throw new EspecieInvalida("El archivo no trae ninguna especie.");
   if (crudo.especies.length > MAXIMO_ESPECIES_ARCHIVO) {
@@ -192,6 +229,7 @@ export function leerArchivoEspecies(contenido: string, db: DatabaseSync = dbComp
           temperatura: rango(f, "temperatura", cual),
           humedad: rango(f, "humedad", cual),
           perfil: perfil?.id ?? null,
+          ...limites(f, cual),
         };
       }),
     };
@@ -215,7 +253,7 @@ function contenido(e: DatosEspecie): string {
     e.cientifico ?? "",
     e.tipo,
     [n.dificultad ?? null, n.co2Alto ?? "", n.luz ?? "", n.otras ?? ""],
-    (e.fases ?? []).map((f) => [f.nombre, f.perfil, ...[f.dias, f.temperatura, f.humedad].map((r) => r && [r.min, r.max])]),
+    (e.fases ?? []).map((f) => [f.nombre, f.perfil, ...[f.dias, f.temperatura, f.humedad].map((r) => r && [r.min, r.max]), limitesAColumnas(f), f.fuente ?? ""]),
   ]);
 }
 
