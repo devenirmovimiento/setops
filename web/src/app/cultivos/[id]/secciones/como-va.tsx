@@ -6,6 +6,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { textoFuera } from "@/lib/grafo-receta";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { Aclimatacion } from "@/app/componentes/aclimatacion";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 import { alertasPendientes } from "@/lib/alertas";
@@ -42,7 +43,7 @@ import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 type Instantanea = Awaited<ReturnType<ReturnType<typeof recolector>["instantanea"]>>;
 
 export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaja: Instantanea | null }) {
-  const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, cicloCaja, companeros } = ctx;
+  const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, cicloCaja, aclimatacionCaja, companeros } = ctx;
   // Lo último anotado: solo las tres más recientes, no todo el diario.
   const anotaciones = paginaAnotaciones(cultivo.id, { limite: 3 }).anotaciones;
   const caja = vivoCaja !== null;
@@ -124,6 +125,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             ) : (
               <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
             )}
+            {aclimatacionCaja ? <Aclimatacion aclimatacion={aclimatacionCaja} zona={zona} ahora_s={ahora_s} conCultivo={aclimatacionCaja.cultivo_id !== cultivo.id} /> : null}
             {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} /> : null}
           </Tarjeta>
           <Tarjeta className="como-va-bloque" data-bloque="evaluacion">

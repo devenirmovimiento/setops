@@ -22,6 +22,7 @@
 // prueba la siguiente salida de la fase con la misma condición.
 
 import type { DatabaseSync } from "node:sqlite";
+import { planDeFase } from "./aclimatacion-pasos";
 import { buscarCultivo, type Anotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
@@ -110,6 +111,7 @@ export function entrarEnNodo(
           perfil: f.perfil,
           cuando: i === 0 ? ahora_s : paso.empieza,
           fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
+          aclimatar: planDeFase(f),
         },
         ahora_s,
         db,
@@ -291,6 +293,7 @@ export function continuarRecorrido(
             perfil: f.perfil,
             cuando: Math.max(paso.empieza, ahora_s),
             fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
+            aclimatar: planDeFase(f),
           },
           ahora_s,
           db,

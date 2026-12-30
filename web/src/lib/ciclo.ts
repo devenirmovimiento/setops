@@ -28,6 +28,8 @@
 // - Límite conocido, solo con un firmware sin esa capacidad: el horario vive en la web. Con la
 //   web parada, la caja se queda con las últimas consignas que recibió, sean las de día o las
 //   de noche.
+// - Mientras una caja pasa poco a poco a su perfil (src/lib/aclimatacion.ts), el ciclo no la toca:
+//   los tramos los pone la aclimatación, con las consignas de cada paso.
 
 import type { DatabaseSync } from "node:sqlite";
 import type { ClienteEstacion } from "./api-estacion/cliente";
@@ -201,7 +203,7 @@ export interface EstadoCiclo {
 }
 
 /** Por qué el ciclo de la caja ya no vale (el cultivo dejó de mandar en ella), o `null`. */
-function motivoParada(fila: FilaCiclo, db: DatabaseSync): string | null {
+export function motivoParada(fila: Pick<FilaCiclo, "estacion_id" | "cultivo_id">, db: DatabaseSync): string | null {
   const cultivo = buscarCultivo(fila.cultivo_id, db);
   if (!cultivo) return "el cultivo ya no existe";
   if (cultivo.fin !== null) return `el cultivo «${cultivo.nombre}» se ha cerrado`;
@@ -218,7 +220,7 @@ export function estadoCiclo(
   db: DatabaseSync = dbCompartida(),
 ): EstadoCiclo | null {
   const fila = cicloDe(estacionId, db);
-  if (!fila || motivoParada(fila, db) !== null) return null;
+  if (!fila || motivoParada(fila, db) !== null || aclimatando(estacionId, db)) return null;
   const perfil = buscarPerfil(fila.perfil, db);
   if (!conCiclo(perfil)) return null;
   const tramo = tramoEn(perfil.noche, ahora_s, zona);
@@ -329,6 +331,15 @@ export async function congelarCicloDePlaca(cliente: ClienteEstacion): Promise<bo
   return true;
 }
 
+/**
+ * ¿Está la caja pasando poco a poco a su perfil (src/lib/aclimatacion.ts)? Mientras dura, los
+ * tramos de día y de noche los pone la aclimatación, con las consignas de cada paso: el ciclo no
+ * escribe ni se enseña, y sigue con el perfil entero cuando acaba.
+ */
+function aclimatando(estacionId: number, db: DatabaseSync): boolean {
+  return db.prepare("SELECT 1 FROM aclimataciones WHERE estacion_id = ? AND estado = 'activa'").get(estacionId) !== undefined;
+}
+
 function cicloEnPlacaDe(estacionId: number, db: DatabaseSync): boolean {
   const estacion = buscarEstacion(estacionId, db);
   return estacion !== null && cicloEnPlaca(estacion);
@@ -380,6 +391,7 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
   ) as unknown as FilaCiclo[];
 
   for (const fila of filas) {
+    if (aclimatando(fila.estacion_id, db)) continue;
     const perfil = buscarPerfil(fila.perfil, db);
     const parada = motivoParada(fila, db);
     const opcionesCliente = { timeoutMs: opciones.timeoutMs ?? 5_000, fetch: opciones.fetch };

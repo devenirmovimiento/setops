@@ -112,6 +112,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   consignas: "Consignas a mano",
   fase_programada: "Consignas por fase",
   ciclo_tramo: "Consignas por ciclo",
+  aclimatacion_paso: "Consignas por aclimatación",
   pausa: "Pausa de mantenimiento",
   pausa_fin: "Fin de la pausa",
   fuera_de_servicio: "Fuera de servicio",
@@ -149,6 +150,10 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   ciclo_parado: "Ciclo parado",
   ciclo_manual: "Ciclo en manual",
   ciclo_fallido: "Ciclo fallido",
+  aclimatacion_parada: "Aclimatación parada",
+  aclimatacion_manual: "Aclimatación en manual",
+  aclimatacion_fallida: "Paso de aclimatación sin poner",
+  aclimatacion_vuelta: "Vuelta a la aclimatación",
   fase_programada_fallida: "Fase sin aplicar",
   cultivo_borrado: "Cultivo borrado",
 };
@@ -242,6 +247,7 @@ const FUENTES: readonly Fuente[] = [
           WHEN 'consignas' THEN 'consignas'
           WHEN 'fase_programada' THEN 'consignas'
           WHEN 'ciclo_tramo' THEN 'consignas'
+          WHEN 'aclimatacion_paso' THEN 'consignas'
           WHEN 'pausa' THEN 'pausa'
           WHEN 'pausa_fin' THEN 'pausa'
           WHEN 'fuera_de_servicio' THEN 'servicio'

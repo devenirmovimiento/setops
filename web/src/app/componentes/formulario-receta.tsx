@@ -7,6 +7,7 @@
 // editor visual (editor-receta.tsx), sin arrastrar nada, y funciona sin JavaScript: es un
 // formulario con una acción de servidor, y tras un error vuelve con lo que se había escrito.
 
+import { AYUDA_ACLIMATAR_FASE, DIAS_ACLIMATAR, HORAS_DE_FABRICA, HORAS_ENTRE_PASOS, textoCadaHoras } from "@/lib/aclimatacion-pasos";
 import { Boton } from "./boton";
 import { Campo, CampoCasilla } from "./campo";
 import { useActionState, useState } from "react";
@@ -143,6 +144,9 @@ export function FormularioReceta({
         fría o en la nevera: el cultivo sigue en curso, pero no se aplica su perfil ni cuenta en la caja hasta que vuelva.
         La web avisa el día de sacarla y el de volver a meterla.
       </p>
+      <p className="ayuda" id={campo("ayuda-aclimatar")}>
+        {AYUDA_ACLIMATAR_FASE}
+      </p>
       <p className="ayuda" id={campo("ayuda-clase")}>
         {seCosecha(tipo)
           ? "La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta de la próxima cosecha. Sin elegirla, la primera fase es de arranque y las demás, de producción; en plantas y brotes, las de en medio son de crecimiento, y en propagación, todas menos la primera."
@@ -219,6 +223,30 @@ export function FormularioReceta({
                   aria-describedby={campo("ayuda-fuera")}
                 />
               </CampoCasilla>
+              <Campo etiqueta="Aclimatar en" unidad="días" data-fase-aclimatar>
+                <input
+                  id={campo(`fase-aclimatar-dias-${i}`)}
+                  name={`fase_aclimatar_dias_${i}`}
+                  type="number"
+                  min={DIAS_ACLIMATAR.min}
+                  max={DIAS_ACLIMATAR.max}
+                  step={1}
+                  defaultValue={f.aclimatar_dias ?? ""}
+                  placeholder="0"
+                  inputMode="numeric"
+                  aria-describedby={campo("ayuda-aclimatar")}
+                  autoComplete="off"
+                />
+              </Campo>
+              <Campo etiqueta="Un paso">
+                <select id={campo(`fase-aclimatar-cada-${i}`)} name={`fase_aclimatar_cada_h_${i}`} defaultValue={f.aclimatar_cada_h || String(HORAS_DE_FABRICA)} aria-describedby={campo("ayuda-aclimatar")}>
+                  {HORAS_ENTRE_PASOS.map((h) => (
+                    <option key={h} value={h}>
+                      {textoCadaHoras(h)}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
             </div>
             <TareasDeLaFase
               fase={i}

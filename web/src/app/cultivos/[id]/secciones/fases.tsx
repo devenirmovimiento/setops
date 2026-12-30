@@ -1,6 +1,7 @@
 // «Fases» de un cultivo: su receta como flujo, con la fase en la que está, y sus cambios de
 // fase programados.
 
+import { AYUDA_WEB_PARADA } from "@/lib/aclimatacion-pasos";
 import Link from "@/app/componentes/enlace";
 import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
 import { Chip } from "@/app/componentes/chip";
@@ -89,7 +90,9 @@ export function SeccionFases({ ctx }: { ctx: ContextoCultivo }) {
             A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura, renovación y, si lo lleva, su
             horario de luz; nunca los tiempos máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
             durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
-            que tenía, y al volver se aplica si no han pasado más de 24 h.
+            que tenía, y al volver se aplica si no han pasado más de 24 h. Con «Aplicar poco a poco» (o «Aclimatar»
+            en la fase de la receta) el perfil no se pone de golpe: la caja pasa de lo que tenía a él por pasos, en
+            los días que digas. {AYUDA_WEB_PARADA}
           </Ayuda>
         }
       >

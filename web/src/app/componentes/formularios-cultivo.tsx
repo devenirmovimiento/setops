@@ -4,6 +4,7 @@
 // cambio de fase programado.
 // Las acciones validan en el servidor (src/lib/cultivos.ts) y devuelven el resultado aquí.
 
+import { AYUDA_POCO_A_POCO, DIAS_ACLIMATAR, HORAS_DE_FABRICA, HORAS_ENTRE_PASOS, textoCadaHoras } from "@/lib/aclimatacion-pasos";
 import Link from "./enlace";
 import { useState } from "react";
 import { ESPECIES, buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
@@ -1070,6 +1071,28 @@ export function FormularioProgramacion({
             min={minimo}
             required
           />
+        </Campo>
+        <Campo etiqueta="Aplicar poco a poco, en" unidad="días" ayuda={AYUDA_POCO_A_POCO}>
+          <input
+            id="aclimatar-programado"
+            name="aclimatar_dias"
+            type="number"
+            min={DIAS_ACLIMATAR.min}
+            max={DIAS_ACLIMATAR.max}
+            step={1}
+            placeholder="0"
+            inputMode="numeric"
+            autoComplete="off"
+          />
+        </Campo>
+        <Campo etiqueta="Un paso">
+          <select id="aclimatar-cada-programado" name="aclimatar_cada_h" defaultValue={HORAS_DE_FABRICA}>
+            {HORAS_ENTRE_PASOS.map((h) => (
+              <option key={h} value={h}>
+                {textoCadaHoras(h)}
+              </option>
+            ))}
+          </select>
         </Campo>
       </div>
       <div className="fila">

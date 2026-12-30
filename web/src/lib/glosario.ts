@@ -295,6 +295,17 @@ export const TERMINOS = [
     usos: [{ texto: "Formulario de consignas", href: "/estaciones" }],
   },
   {
+    clave: "aclimatacion",
+    termino: "Aclimatación",
+    breve: "Pasar de un perfil a otro poco a poco, por pasos, en varios días: la humedad, la temperatura, el CO₂ máximo y el brillo de las luces.",
+    explicacion:
+      "Se pide en una fase de receta («Aclimatar en N días») o al programar un perfil a mano («Aplicar poco a poco»). Hay un paso al día, o cada pocas horas si se elige. Los horarios, el riego y lo que es sí o no cambian al empezar. Los pasos los pone la web: si está parada, la caja sigue regulando, segura, con el último paso que recibió, y al volver se pone directamente el que toque ese día. Un cambio a mano se respeta hasta el paso siguiente. Desde la estación se puede saltar al final o parar.",
+    usos: [
+      { texto: "Página de cada cultivo, «Fases»", href: "/cultivos" },
+      { texto: "Fases de una receta", href: "/recetas" },
+    ],
+  },
+  {
     clave: "fotoperiodo",
     termino: "Fotoperiodo",
     breve: "Las horas de luz al día. En plantas decide cuánto crecen y, en muchas especies, cuándo florecen.",

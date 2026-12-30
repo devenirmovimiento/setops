@@ -3,7 +3,8 @@
 // Lo que sale, cada cosa de un tipo (`TipoCalendario`, que es por lo que se filtra):
 // - fase: los cambios de fase programados (src/lib/programaciones.ts), con su hora, y como
 //   tramo de fondo la fase en la que está (o estuvo, o estará) cada cultivo: de un cambio de
-//   fase de receta al siguiente, o hasta que acaba su duración, el cierre o hoy;
+//   fase de receta al siguiente, o hasta que acaba su duración, el cierre o hoy; y los días que
+//   una caja pasa poco a poco a un perfil (src/lib/aclimatacion.ts), del primer paso al último;
 // - tarea: las tareas con fecha (src/lib/tareas.ts), pendientes (las vencidas, destacadas) y
 //   hechas, y las próximas repeticiones de las pendientes que se repiten, como previsión;
 // - cosecha: las cosechas apuntadas en el diario y la próxima oleada estimada
@@ -18,6 +19,8 @@
 // mismo en cada consulta), que el iCal usa para que un calendario suscrito no lo duplique.
 
 import type { DatabaseSync } from "node:sqlite";
+import { aclimatacionesEntre } from "./aclimatacion";
+import { inicioDelPaso, pasoEn, pasosDe, planDeFase, textoPaso, textoPlan } from "./aclimatacion-pasos";
 import { db as dbCompartida } from "./db";
 import { estadoMantenimientoEnCache, type EstadoMantenimiento } from "./mantenimiento";
 import { etiquetaFase } from "./recetas";
@@ -55,6 +58,7 @@ export const NOMBRE_EVENTO: Record<TipoCalendario, string> = {
 export type ClaseEvento =
   | "cambio_fase"
   | "tramo_fase"
+  | "aclimatacion"
   | "tarea"
   | "repeticion"
   | "cosecha"
@@ -232,6 +236,9 @@ interface FilaProgramacion {
   vuelta: number | null;
   /** 1 si la fase se pasa fuera de la caja. */
   fuera?: number;
+  /** Días en los que se aclimata y cada cuántas horas hay un paso; 0, de golpe. */
+  aclimatar_dias?: number;
+  aclimatar_cada_h?: number;
 }
 
 function cambiosDeFase(
@@ -261,7 +268,7 @@ function cambiosDeFase(
       titulo: `${que}: ${c.nombre}`,
       detalle: fuera
         ? `Cambio de fase ${p.estado === "pendiente" ? "programado" : "hecho"}: la fase se pasa fuera de la caja y no se aplica ningún perfil.`
-        : `Cambio de fase ${estado}${p.fase ? `, con el perfil «${p.perfil_nombre}»` : ""}.${vuelve ? " El cultivo vuelve a la caja." : ""}`,
+        : `Cambio de fase ${estado}${p.fase ? `, con el perfil «${p.perfil_nombre}»` : ""}.${vuelve ? " El cultivo vuelve a la caja." : ""}${planDeFase(p) ? ` El perfil se pone poco a poco: ${textoPlan(planDeFase(p)!)}.` : ""}`,
       dia_s: dia,
       hasta_dia_s: dia,
       hora_s: p.cuando,
@@ -313,6 +320,39 @@ function cambiosDeFase(
     });
   }
   return eventos;
+}
+
+/** Los días que cada caja pasa poco a poco a un perfil: un evento del primer paso al último (o hasta donde se paró). */
+function aclimataciones(desde_s: number, hasta_s: number, cultivos: Map<number, FilaCultivo>, zona: string, ahora_s: number, db: DatabaseSync): EventoCalendario[] {
+  return aclimatacionesEntre(desde_s - 86_400, hasta_s + 86_400, db).flatMap((a): EventoCalendario[] => {
+    const c = cultivos.get(a.cultivo_id);
+    if (!c) return [];
+    const plan = { dias: a.dias, cada_h: a.cada_h };
+    const ultimo = inicioDelPaso(plan, a.inicio, pasosDe(plan));
+    const como =
+      a.estado === "activa"
+        ? `Hoy, ${textoPaso(plan, a.saltada_en !== null ? pasosDe(plan) : pasoEn(plan, a.inicio, ahora_s))}.`
+        : a.estado === "terminada"
+          ? `Terminada${a.fin_motivo ? ` (${a.fin_motivo})` : ""}.`
+          : `Parada en el ${textoPaso(plan, Math.max(1, a.paso))}${a.fin_motivo ? `: ${a.fin_motivo}` : ""}.`;
+    return [
+      {
+        uid: `aclimatacion-${a.id}`,
+        tipo: "fase",
+        clase: "aclimatacion",
+        titulo: `Aclimatación al perfil «${a.perfil_nombre}»: ${c.nombre}`,
+        detalle: `La caja pasa poco a poco ${a.origen_nombre ? `de «${a.origen_nombre}» ` : ""}al perfil «${a.perfil_nombre}», ${textoPlan(plan)}. ${como}`,
+        dia_s: inicioDelDia(a.inicio, zona),
+        hasta_dia_s: inicioDelDia(a.fin ?? ultimo, zona),
+        hora_s: null,
+        href: `/cultivos/${c.id}`,
+        cultivo_id: c.id,
+        estacion_id: a.estacion_id,
+        estado: "normal",
+        tarea_movible: null,
+      },
+    ];
+  });
 }
 
 const SELECT_TAREAS = `
@@ -550,6 +590,7 @@ function iniciosYCierres(cultivos: Map<number, FilaCultivo>, zona: string): Even
 
 const ORDEN_CLASE: Record<ClaseEvento, number> = {
   tramo_fase: 0,
+  aclimatacion: 0.5,
   inicio: 1,
   cambio_fase: 2,
   mantenimiento: 3,
@@ -582,11 +623,12 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
   if (tipos.has("fase")) {
     const programaciones = db
       .prepare(
-        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias, vuelta, fuera FROM programaciones
+        `SELECT id, cultivo_id, perfil_nombre, cuando, estado, fase, fase_dias, vuelta, fuera, aclimatar_dias, aclimatar_cada_h FROM programaciones
           WHERE borrada_en IS NULL AND estado <> 'cancelada' ORDER BY cuando, id`,
       )
       .all() as unknown as FilaProgramacion[];
     eventos.push(...cambiosDeFase(programaciones, cultivos, zona, ahora_s));
+    eventos.push(...aclimataciones(desde_s, hasta_s, cultivos, zona, ahora_s, db));
   }
   if (tipos.has("tarea")) eventos.push(...tareas(desde_s, hasta_s, zona, ahora_s, db));
   if (tipos.has("cosecha")) eventos.push(...cosechas(desde_s, hasta_s, cultivos, zona, ahora_s, db));

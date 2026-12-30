@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { ahoraSegundos, cultivoConTotales, cultivosEnCurso, estanciasDe, rendimiento } from "@/lib/cultivos";
 import { etiquetasUsadas } from "@/lib/diario";
 import { leerFiltroDiario } from "@/lib/diario-filtro";
+import { estadoAclimatacion } from "@/lib/aclimatacion";
 import { estadoCiclo } from "@/lib/ciclo";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
@@ -58,6 +59,8 @@ export function contextoCultivo(
     enCurso,
     // Ciclo día y noche de su caja (src/lib/ciclo.ts), si lo hay; solo con el cultivo en curso.
     cicloCaja: enCurso ? estadoCiclo(cultivo.estacion_id, ahora_s, zona) : null,
+    // Y su aclimatación (src/lib/aclimatacion.ts), si la caja está pasando poco a poco a un perfil.
+    aclimatacionCaja: enCurso ? estadoAclimatacion(cultivo.estacion_id, ahora_s, zona) : null,
     cosecha: rendimiento(cultivo.id, zona, undefined, ahora_s)!,
     fecha: formatoFecha("fecha", zona),
     fechaHora: formatoFecha("fechaHora", zona),

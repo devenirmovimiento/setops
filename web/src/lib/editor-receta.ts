@@ -54,7 +54,7 @@ export function anadirFase(b: Borrador, perfil: string, despuesDe: number | null
 }
 
 /** Cambia el nombre, la clase, el perfil o la duración de una fase, o si se pasa fuera de la caja. */
-export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "clase" | "perfil" | "dias" | "fuera">>): Borrador {
+export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "clase" | "perfil" | "dias" | "fuera" | "aclimatar_dias" | "aclimatar_cada_h">>): Borrador {
   if (i < 0 || i >= b.fases.length) return b;
   return { ...b, fases: b.fases.map((f, j) => (j === i ? { ...f, ...cambios } : f)) };
 }
@@ -169,6 +169,7 @@ export function datosDeBorrador(valor: unknown): {
       perfil: cadena(f?.perfil),
       dias: numeroONulo(f?.dias),
       ...(f?.fuera === true ? { fuera: true } : {}),
+      ...(numeroONulo(f?.aclimatar_dias) ? { aclimatar_dias: numeroONulo(f?.aclimatar_dias)!, ...(numeroONulo(f?.aclimatar_cada_h) ? { aclimatar_cada_h: numeroONulo(f?.aclimatar_cada_h)! } : {}) } : {}),
       tareas: (Array.isArray(f?.tareas) ? f.tareas : []).map((t: Record<string, unknown>) => ({
         titulo: cadena(t?.titulo),
         tipo: cadena(t?.tipo) as NonNullable<FaseReceta["tareas"]>[number]["tipo"],

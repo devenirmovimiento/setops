@@ -11,6 +11,7 @@
 // Necesita JavaScript: sin él no pinta nada más que un aviso, y la receta se edita con el
 // formulario (formulario-receta.tsx), que hace lo mismo.
 
+import { AYUDA_ACLIMATAR_FASE, DIAS_ACLIMATAR, HORAS_DE_FABRICA, HORAS_ENTRE_PASOS, textoCadaHoras } from "@/lib/aclimatacion-pasos";
 import { Boton } from "./boton";
 import { Campo, CampoCasilla } from "./campo";
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
@@ -380,6 +381,39 @@ export function EditorReceta({
                 onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { fuera: e.target.checked }))}
               />
             </CampoCasilla>
+            <Campo etiqueta="Aclimatar en" unidad="días" ayuda={AYUDA_ACLIMATAR_FASE} data-fase-aclimatar>
+              <input
+                id={campo(`fase-${sel}-aclimatar-dias`)}
+                type="number"
+                min={DIAS_ACLIMATAR.min}
+                max={DIAS_ACLIMATAR.max}
+                step={1}
+                inputMode="numeric"
+                placeholder="0"
+                value={fases[sel].aclimatar_dias || ""}
+                onChange={(e) =>
+                  cambiar(
+                    cambiarFaseBorrador(borrador, sel, { aclimatar_dias: e.target.value === "" ? undefined : Number(e.target.value) }),
+                    `aclimatar-${sel}`,
+                  )
+                }
+              />
+            </Campo>
+            {fases[sel].aclimatar_dias ? (
+              <Campo etiqueta="Un paso">
+                <select
+                  id={campo(`fase-${sel}-aclimatar-cada`)}
+                  value={fases[sel].aclimatar_cada_h ?? HORAS_DE_FABRICA}
+                  onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { aclimatar_cada_h: Number(e.target.value) }))}
+                >
+                  {HORAS_ENTRE_PASOS.map((h) => (
+                    <option key={h} value={h}>
+                      {textoCadaHoras(h)}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+            ) : null}
           </div>
           <p className="ayuda" id={campo("ayuda-clase")}>
             {seCosecha(tipoReceta)

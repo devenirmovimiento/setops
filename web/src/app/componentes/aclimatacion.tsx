@@ -1,0 +1,128 @@
+// Aclimatación de una caja (src/lib/aclimatacion.ts): por qué día va, las consignas de hoy y las
+// del final, cuándo es el paso siguiente, si alguien las ha cambiado a mano (con el botón de
+// volver ya) y los botones de saltar al final y de parar. Lo usan el panel de la estación y
+// «Cómo va» de un cultivo. Sin JavaScript: todo son formularios con su acción de servidor.
+
+import { momento, textoValores, type EstadoAclimatacion } from "@/lib/aclimatacion";
+import { AYUDA_WEB_PARADA, textoPaso, textoPlan } from "@/lib/aclimatacion-pasos";
+import { NOMBRE_TRAMO, horaDe } from "@/lib/ciclo";
+import type { ConsignasPerfil } from "@/lib/consignas-formulario";
+import { textoLucesPerfil } from "@/lib/luces-perfil";
+import { pararAclimatacionAhora, saltarAclimatacion, volverALaAclimatacionAhora } from "../estaciones/[id]/acciones";
+import { Aviso } from "./aviso";
+import { Boton } from "./boton";
+import { Chip } from "./chip";
+import { Tarjeta } from "./tarjeta";
+
+function Juego({ titulo, consignas, luces, vigente }: { titulo: string; consignas: ConsignasPerfil; luces: string; vigente: boolean }) {
+  return (
+    <div className={vigente ? "juego-ciclo vigente" : "juego-ciclo"} data-juego={titulo.toLowerCase()}>
+      <h3>
+        {titulo}
+        {vigente ? <span className="solo-lector"> (en vigor)</span> : null}
+      </h3>
+      <p className="meta">
+        {textoValores(consignas)}
+        {luces ? ` · ${luces}` : ""}
+      </p>
+    </div>
+  );
+}
+
+export function Aclimatacion({
+  aclimatacion: a,
+  zona,
+  ahora_s,
+  conCultivo = true,
+}: {
+  aclimatacion: EstadoAclimatacion;
+  zona: string;
+  ahora_s: number;
+  /** Decir de qué cultivo es (en la página del propio cultivo sobra). */
+  conCultivo?: boolean;
+}) {
+  const noche = a.tramo?.tramo === "noche";
+  const conNoche = a.tramo !== null && a.hoy.noche !== null && a.perfil.noche !== null;
+  const luces = (p: EstadoAclimatacion["hoy"]) => (p.luces ? textoLucesPerfil(p.luces) : "");
+  const siguiente = a.siguiente_s === null ? null : momento(a.siguiente_s, ahora_s, zona);
+  const oculto = <input type="hidden" name="estacion_id" value={a.estacion_id} />;
+  return (
+    <Tarjeta className="ciclo-dia-noche" data-aclimatacion data-paso={a.paso} data-manual={a.manual ? "si" : undefined}>
+      <p className="ciclo-tramo">
+        <Chip tono={a.manual || a.fallo ? "aviso" : "neutro"} data-aclimatando>
+          Aclimatando: {textoPaso(a.plan, a.paso)}
+        </Chip>{" "}
+        <span className="meta">
+          {a.origen_nombre ? `De «${a.origen_nombre}» al` : "Hacia el"} perfil «{a.perfil.nombre}»
+          {conCultivo ? ` de «${a.cultivo_nombre}»` : ""}, {textoPlan(a.plan)}.{" "}
+          {a.saltando
+            ? "Pedido saltar al final: se pone en la próxima vuelta."
+            : siguiente
+              ? `Paso siguiente, ${siguiente}; el perfil entero, ${momento(a.final_s, ahora_s, zona)}.`
+              : "Es el último paso."}
+        </span>
+      </p>
+      {a.manual ? (
+        <Aviso
+          tono="aviso"
+          enLinea
+          data-aclimatacion-manual
+          acciones={
+            <form action={volverALaAclimatacionAhora}>
+              {oculto}
+              <Boton type="submit" variante="secundario">
+                Volver a la aclimatación ya
+              </Boton>
+            </form>
+          }
+        >
+          <p>
+            Consignas cambiadas a mano: la aclimatación no las toca hasta{" "}
+            {a.tramo && !a.en_placa ? `las ${horaDe(a.tramo.fin, zona)}${siguiente ? ` o el paso siguiente (${siguiente})` : ""}` : siguiente ? `el paso siguiente (${siguiente})` : "que acabe"}.
+          </p>
+        </Aviso>
+      ) : a.fallo ? (
+        <p className="error" data-aclimatacion-fallo>
+          No se ha podido poner este paso: {a.fallo}. La caja sigue con las consignas que tenía{siguiente ? ` hasta el paso siguiente (${siguiente})` : ""}.
+        </p>
+      ) : !a.aplicado ? (
+        <p className="meta" data-aclimatacion-pendiente>
+          Pendiente de poner: la web lo hace en la próxima vuelta (una por minuto) si la caja responde y no está en pausa
+          ni fuera de servicio.
+        </p>
+      ) : null}
+      <div className="juegos-ciclo">
+        {conNoche ? (
+          <>
+            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.dia.toLowerCase()}`} consignas={a.hoy.consignas} luces={luces(a.hoy)} vigente={!noche} />
+            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.noche.toLowerCase()}`} consignas={a.hoy.noche!.consignas} luces="" vigente={noche} />
+            <Juego titulo="Al final, de día" consignas={a.perfil.consignas} luces={luces(a.perfil)} vigente={false} />
+            <Juego titulo="Al final, de noche" consignas={a.perfil.noche!.consignas} luces="" vigente={false} />
+          </>
+        ) : (
+          <>
+            <Juego titulo="Hoy" consignas={a.hoy.consignas} luces={luces(a.hoy)} vigente />
+            <Juego titulo="Al final" consignas={a.perfil.consignas} luces={luces(a.perfil)} vigente={false} />
+          </>
+        )}
+      </div>
+      <div className="fila">
+        <form action={saltarAclimatacion}>
+          {oculto}
+          <Boton type="submit" variante="secundario" tamano="pequeno" data-saltar-aclimatacion>
+            Saltar al final
+          </Boton>
+        </form>
+        <form action={pararAclimatacionAhora}>
+          {oculto}
+          <Boton type="submit" variante="secundario" tamano="pequeno" data-parar-aclimatacion>
+            Parar aquí
+          </Boton>
+        </form>
+      </div>
+      <p className="meta" data-aviso-aclimatacion>
+        {AYUDA_WEB_PARADA}
+      </p>
+    </Tarjeta>
+  );
+}
