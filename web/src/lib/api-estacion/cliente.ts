@@ -15,7 +15,8 @@ import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
-import { CAMPOS_HISTORIAL } from "./historial";
+import { CAMPOS_HISTORIAL, CAMPO_CLIMA_2_HUMEDAD, CAMPO_CLIMA_2_TEMPERATURA } from "./historial";
+import { MODELOS_CLIMA_2, SITIOS_CLIMA } from "./modelos-sensor";
 import { esOrdenFrio } from "./frio";
 import { MODOS_RIEGO } from "./riego";
 import { esOrdenSecado } from "./secado";
@@ -72,6 +73,9 @@ import {
   type IdActuador,
   type MuestraHistorial,
   type LecturaBh1750,
+  type LecturaClima2,
+  type ModeloClima2,
+  type SitioClima,
   type LecturaEc,
   type LecturaPh,
   type LecturaSuelo,
@@ -568,6 +572,29 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo viene con la capacidad `clima_2` y el segundo sensor de clima declarado.
+    let clima_2: LecturaClima2 | undefined;
+    // Solo informa: si es de un modelo o está en un sitio que esta web aún no conoce (un firmware
+    // posterior), el grupo se ignora en vez de dar por mala toda la respuesta de la caja.
+    const conocido = (s: Record<string, unknown>) =>
+      (MODELOS_CLIMA_2 as readonly unknown[]).includes(s.modelo) && (SITIOS_CLIMA as readonly unknown[]).includes(s.sitio);
+    if ("clima_2" in sensores && sensores.clima_2 !== null && conocido(objeto(sensores, "clima_2", "sensores."))) {
+      const s = objeto(sensores, "clima_2", "sensores.");
+      const m = objeto(s, "medido", "sensores.clima_2.");
+      clima_2 = {
+        modelo: unoDe(s, "modelo", MODELOS_CLIMA_2, "sensores.clima_2."),
+        sitio: unoDe(s, "sitio", SITIOS_CLIMA, "sensores.clima_2."),
+        ok: booleano(s, "ok", "sensores.clima_2."),
+        temperatura_c: numeroONulo(s, "temperatura_c", "sensores.clima_2."),
+        humedad_pct: numeroONulo(s, "humedad_pct", "sensores.clima_2."),
+        edad_s: numeroONulo(s, "edad_s", "sensores.clima_2."),
+        medido: {
+          temperatura_c: numeroONulo(m, "temperatura_c", "sensores.clima_2.medido."),
+          humedad_pct: numeroONulo(m, "humedad_pct", "sensores.clima_2.medido."),
+        },
+      };
+    }
+
     // Opcional: solo vienen las sondas de humedad del suelo que lleve la caja (capacidad `suelo`).
     const suelo: Partial<Record<IdSondaSuelo, LecturaSuelo>> = {};
     for (const id of IDS_SONDAS_SUELO) {
@@ -683,6 +710,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         ...(deposito ? { deposito } : {}),
         ...(sustrato ? { sustrato } : {}),
         ...(bh1750 ? { bh1750 } : {}),
+        ...(clima_2 ? { clima_2 } : {}),
         ...suelo,
         ...(bandeja ? { bandeja } : {}),
         ...agua,
@@ -994,6 +1022,13 @@ export function comprobarAjustes(v: unknown): Ajustes {
         : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `correccion_sustrato`.
       ...("correccion_sustrato_c" in v ? { correccion_sustrato_c: numero(v, "correccion_sustrato_c") } : {}),
+      // Opcionales: solo los mandan los firmwares con la capacidad `clima_2`.
+      ...("correccion_humedad_2_pct" in v
+        ? { correccion_humedad_2_pct: numero(v, "correccion_humedad_2_pct") }
+        : {}),
+      ...("correccion_temperatura_2_c" in v
+        ? { correccion_temperatura_2_c: numero(v, "correccion_temperatura_2_c") }
+        : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `ph_ec`.
       ...("sonda_sustrato_en" in v ? { sonda_sustrato_en: unoDe(v, "sonda_sustrato_en", LUGARES_SONDA) } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `polaridad`.
@@ -1113,6 +1148,12 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
       typeof nombre === "string" && !conocidas.includes(nombre) && idSalidaValido(nombre) ? [[i, nombre]] : [],
     );
 
+    // Las dos columnas del segundo sensor de clima (capacidad `clima_2`): opcionales, y solo
+    // valen las dos juntas.
+    const iTemperatura2 = campos.indexOf(CAMPO_CLIMA_2_TEMPERATURA);
+    const iHumedad2 = campos.indexOf(CAMPO_CLIMA_2_HUMEDAD);
+    const conClima2 = iTemperatura2 !== -1 && iHumedad2 !== -1;
+
     const filas = campo(v, "muestras", "");
     if (!Array.isArray(filas)) throw new CampoInvalido("muestras no es una lista");
     let anterior_s = -1;
@@ -1155,6 +1196,20 @@ export function comprobarHistorial(v: unknown): HistorialEstacion {
       for (const [i, nombre] of extras) {
         const valor: unknown = fila[i];
         if (typeof valor === "number" && valor >= 0 && valor <= 1) (muestra.extras ??= {})[nombre] = valor;
+      }
+      if (conClima2) {
+        const medida2 = (i: number, nombre: string): number | null => {
+          const valor: unknown = fila[i];
+          if (valor === null) return null;
+          if (typeof valor !== "number" || !Number.isFinite(valor)) {
+            throw new CampoInvalido(`${ruta}.${nombre} no es un número ni null`);
+          }
+          return valor;
+        };
+        muestra.clima_2 = {
+          temperatura_c: medida2(iTemperatura2, CAMPO_CLIMA_2_TEMPERATURA),
+          humedad_pct: medida2(iHumedad2, CAMPO_CLIMA_2_HUMEDAD),
+        };
       }
       if (muestra.uptime_s <= anterior_s) throw new CampoInvalido(`${ruta}.uptime_s no es posterior al de la fila anterior`);
       anterior_s = muestra.uptime_s;
@@ -1262,6 +1317,8 @@ function leerSensorPlaca(s: Record<string, unknown>, ruta: string): SensorPlaca 
   // Opcionales: solo con la capacidad `modelos_sensor`, y la presión solo con un BME280.
   if ("modelo" in s) sensor.modelo = textoONulo(s, "modelo", ruta);
   if ("presion_hpa" in s) sensor.presion_hpa = numeroONulo(s, "presion_hpa", ruta);
+  // Opcional: solo el segundo sensor de clima (capacidad `clima_2`).
+  if ("sitio" in s) sensor.sitio = texto(s, "sitio", ruta);
   // Un sensor I²C se localiza por su dirección; cualquier otro, por su pin.
   if (sensor.conexion === "i2c") {
     sensor.direccion = direccionI2c(campo(s, "direccion", ruta), `${ruta}direccion`);
@@ -1359,6 +1416,16 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
         // Opcional: solo lo mandan los firmwares con la capacidad `piezas_ausentes`.
         ...("scd40" in sensores
           ? { scd40: { instalado: booleano(objeto(sensores, "scd40", "sensores."), "instalado", "sensores.scd40.") } }
+          : {}),
+        // Opcional: solo con la capacidad `clima_2`.
+        ...("clima_2" in sensores
+          ? {
+              clima_2: ((c) => ({
+                instalado: booleano(c, "instalado", "sensores.clima_2."),
+                modelo: unoDe<ModeloClima2>(c, "modelo", MODELOS_CLIMA_2, "sensores.clima_2."),
+                sitio: unoDe<SitioClima>(c, "sitio", SITIOS_CLIMA, "sensores.clima_2."),
+              }))(objeto(sensores, "clima_2", "sensores.")),
+            }
           : {}),
         // Opcional: solo con la capacidad `suelo`; `null`, la caja no la lleva.
         ...Object.fromEntries(

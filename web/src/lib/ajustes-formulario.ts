@@ -74,6 +74,8 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   correccion_sustrato_c: "Corrección de la sonda del sustrato",
+  correccion_humedad_2_pct: "Corrección de la humedad del segundo sensor",
+  correccion_temperatura_2_c: "Corrección de la temperatura del segundo sensor",
   sonda_sustrato_en: "Dónde está la sonda de temperatura",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
@@ -86,6 +88,8 @@ const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = {
   correccion_humedad_pct: "%",
   correccion_temperatura_c: "°C",
   correccion_sustrato_c: "°C",
+  correccion_humedad_2_pct: "%",
+  correccion_temperatura_2_c: "°C",
 };
 
 /** Las correcciones de calibración (las del SHT45 y la de la sonda del sustrato) llevan signo. */

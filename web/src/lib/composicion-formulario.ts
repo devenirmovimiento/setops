@@ -396,6 +396,8 @@ export function alcanceDe(
     ...(c?.sensores?.bandeja !== undefined ? { riego: true } : {}),
     // Y el modelo del sensor de temperatura y humedad, si es de los que esta web conoce.
     ...(esModeloClima(c?.sensores?.sht45?.modelo) ? { modelos: true } : {}),
+    // Y el segundo sensor de clima, que con la capacidad `clima_2` viene siempre.
+    ...(c?.sensores?.clima_2 !== undefined ? { clima2: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };

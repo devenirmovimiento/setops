@@ -2,7 +2,17 @@
 // de juguete y sirve la API de docs/api.md. Sirve para desarrollar la web sin hardware.
 // No es el firmware: si el comportamiento real cambia, el contrato manda (docs/api.md).
 
-import { DIRECCIONES_CLIMA, MODELO_CLIMA_DE_FABRICA, nombreModelo, type ModeloClima } from "../src/lib/api-estacion/modelos-sensor";
+import {
+  CLIMA_2_DE_FABRICA,
+  DIRECCIONES_CLIMA,
+  MODELO_CLIMA_DE_FABRICA,
+  direccionesClima2,
+  nombreModelo,
+  textoDireccionesClima2,
+  type ModeloClima,
+  type ModeloClima2,
+  type SitioClima,
+} from "../src/lib/api-estacion/modelos-sensor";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -18,6 +28,7 @@ import {
   mismasSalidas,
   sinCorreccionSht45,
   sinCorreccionSustrato,
+  sinCorreccionClima2,
   sinLugarSonda,
   sinPolaridad,
   sinPotenciaVentilador,
@@ -38,6 +49,7 @@ import {
   SIN_SONDAS_SUELO,
   type PinesSuelo,
   leerModeloGuardado,
+  errorClima2,
   modeloAJson,
   modeloDeFabrica,
   modeloParaGuardar,
@@ -76,6 +88,7 @@ import {
 } from "./rafagas-caja";
 import {
   CAMPOS_HISTORIAL,
+  CAMPOS_CLIMA_2,
   CAPACIDAD_HISTORIAL,
   PERIODO_HISTORIAL_S,
   validarConsultaHistorial,
@@ -139,6 +152,7 @@ import {
   ORIGEN_DEPOSITO,
   ORIGEN_SUSTRATO,
   ORIGEN_BH1750,
+  ORIGEN_CLIMA_2,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -476,6 +490,19 @@ export interface OpcionesSimulador {
    * También lo hacen `sinLucesAMano` y los anteriores.
    */
   sinHumedadVpd?: boolean;
+  /**
+   * Imita un firmware anterior al 0.48.0: sin la capacidad `clima_2`. La composición no trae
+   * `sensores.clima_2` (un `PUT` con él responde `422`, sensor desconocido), `/api/ajustes` no trae
+   * sus dos correcciones y la opción `clima2` no hace nada. También lo hacen `sinHumedadVpd` y los
+   * anteriores.
+   */
+  sinClima2?: boolean;
+  /**
+   * El segundo sensor de temperatura y humedad, declarado y montado (capacidad `clima_2`; solo
+   * sin nada válido en `archivoComposicion`). Solo informa: el lazo no lo mira. En la caja lee lo
+   * del principal más el desvío de `desviarClima2`; fuera, el aire de la habitación.
+   */
+  clima2?: { modelo: ModeloClima2; sitio?: SitioClima };
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -725,6 +752,10 @@ function minutoVacio(minuto = 0) {
     encendidoExtras_s: {} as Record<string, number>,
     temperatura_c: 0,
     humedad_pct: 0,
+    /** Lo del segundo sensor de clima, ya corregido. */
+    temperatura2_c: 0,
+    humedad2_pct: 0,
+    lecturasClima2: 0,
     lecturasSht45: 0,
     co2_ppm: 0,
     lecturasScd40: 0,
@@ -796,7 +827,7 @@ const LUX_DE_FONDO = 2.5;
 /** Como el firmware: el bus se escanea como mucho una vez por minuto. */
 const PERIODO_ESCANEO_I2C_S = 60;
 /** Cada cuánto lee el firmware cada sensor: un sensor caído suma un fallo por lectura. */
-const PERIODO_LECTURA_S: Record<SensorId | "sustrato" | "bh1750", number> = { sht45: 2, scd40: 1, sustrato: 5, bh1750: 5 };
+const PERIODO_LECTURA_S: Record<SensorId | "sustrato" | "bh1750" | "clima_2", number> = { sht45: 2, scd40: 1, sustrato: 5, bh1750: 5, clima_2: 5 };
 const PINES_RESERVADOS: PinReservado[] = [
   { pin: 0, uso: "boton_boot" },
   { pin: 1, uso: "serie_tx" },
@@ -845,7 +876,7 @@ export class EstacionSimulada {
   /** El último escaneo del bus I²C (`GET /api/placa`); un reinicio lo olvida. */
   private escaneoI2c: { hecho_s: number; completo: boolean; direcciones: string[] } | null = null;
   /** Lecturas fallidas de cada sensor en rachas ya terminadas; las de la racha en curso se suman al contarlas. */
-  private fallosAcumulados: Record<SensorId | "sustrato" | "bh1750", number> = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
+  private fallosAcumulados: Record<SensorId | "sustrato" | "bh1750" | "clima_2", number> = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0, clima_2: 0 };
   /** Veces que el flotador ha dado el depósito por vacío desde el arranque. */
   private vecesSinAgua = 0;
   /** Para los tests: la «NVS» no deja guardar el nombre. */
@@ -1071,6 +1102,12 @@ export class EstacionSimulada {
   readonly conLucesAMano: boolean;
   /** Regula la humedad por VPD (capacidad `humedad_vpd`, firmware 0.47.0; opción `sinHumedadVpd`). */
   readonly conHumedadVpd: boolean;
+  /** Conoce el segundo sensor de clima (capacidad `clima_2`, firmware 0.48.0; opción `sinClima2`). */
+  readonly conClima2: boolean;
+  /** Lo que el segundo sensor de clima lee de más (o de menos) que el aire que mide (`desviarClima2`). */
+  private desvioClima2 = { humedad_pct: 0, temperatura_c: 0 };
+  /** Desde cuándo no contesta el segundo sensor de clima (`soltarClima2`); `null`, contesta. */
+  private clima2CaidoDesde_s: number | null = null;
   /** La temperatura suavizada con la que traduce el VPD a humedad (`TemperaturaSuavizada` del firmware); `null` sin lecturas. */
   private temperaturaVpd_c: number | null = null;
   /** El grupo `humedad_objetivo` de `/api/estado`, del último ciclo del lazo. */
@@ -1312,6 +1349,7 @@ export class EstacionSimulada {
     this.conRecuperacionRed = this.conLuzPorCanal && !(opciones.sinRecuperacionRed ?? false);
     this.conLucesAMano = this.conRecuperacionRed && !(opciones.sinLucesAMano ?? false);
     this.conHumedadVpd = this.conLucesAMano && !(opciones.sinHumedadVpd ?? false);
+    this.conClima2 = this.conHumedadVpd && !(opciones.sinClima2 ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -1379,7 +1417,8 @@ export class EstacionSimulada {
       deposito_sensor: opciones.sensorDeposito ?? false,
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
-    const conCorreccion = this.conCorreccionSht45 ? fabrica : sinCorreccionSht45(fabrica);
+    const conSegundo = this.conClima2 ? fabrica : sinCorreccionClima2(fabrica);
+    const conCorreccion = this.conCorreccionSht45 ? conSegundo : sinCorreccionSht45(conSegundo);
     const conLugar = this.conPhEc ? conCorreccion : sinLugarSonda(conCorreccion);
     const conCorreccionDeLaSonda = this.conCorreccionSustrato ? conLugar : sinCorreccionSustrato(conLugar);
     const conSonda = this.conSustrato ? conCorreccionDeLaSonda : sinSondaSustrato(conCorreccionDeLaSonda);
@@ -1521,6 +1560,10 @@ export class EstacionSimulada {
       if (!this.conCorreccionSustrato && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).correccion_sustrato_c;
       }
+      if (!this.conClima2 && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).correccion_humedad_2_pct;
+        delete (guardado as Record<string, unknown>).correccion_temperatura_2_c;
+      }
       if (!this.conPhEc && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).sonda_sustrato_en;
       }
@@ -1546,7 +1589,7 @@ export class EstacionSimulada {
   private leerComposicionGuardada(
     declarados?: Partial<Record<IdActuador, Conmutador>>,
     extras?: OpcionesSimulador["salidasExtra"],
-    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo" | "bandeja" | "sensorClima"> = {},
+    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo" | "bandeja" | "sensorClima" | "clima2"> = {},
   ): ModeloComposicion {
     const archivo = this.archivoComposicion;
     const activas = this.ajustes.salidas_activas_bajo ?? [];
@@ -1557,6 +1600,7 @@ export class EstacionSimulada {
       if (this.conSuelo) m.suelo ??= { ...SIN_SONDAS_SUELO };
       if (this.conRiego) m.bandeja ??= null;
       if (this.conModelosSensor) m.modeloClima ??= MODELO_CLIMA_DE_FABRICA;
+      if (this.conClima2) m.clima2 ??= { ...CLIMA_2_DE_FABRICA };
       m.piezasAusentes = true;
       m.scd40Instalado ??= true;
       m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = this.ajustes.calentador_instalado;
@@ -1576,6 +1620,7 @@ export class EstacionSimulada {
               this.conSuelo,
               this.conRiego,
               this.conModelosSensor,
+              this.conClima2,
             )
           : null;
         if (leida) return leida;
@@ -1611,6 +1656,12 @@ export class EstacionSimulada {
       if (modelo.suelo) Object.assign(modelo.suelo, ausentes.sondasSuelo);
       if (this.conRiego) modelo.bandeja = ausentes.bandeja ?? null;
       if (this.conModelosSensor) modelo.modeloClima = ausentes.sensorClima ?? MODELO_CLIMA_DE_FABRICA;
+      if (this.conClima2 && ausentes.clima2) {
+        modelo.clima2 = { instalado: true, modelo: ausentes.clima2.modelo, sitio: ausentes.clima2.sitio ?? "caja" };
+        // Lo que el firmware no dejaría declarar tampoco se monta.
+        const choque = errorClima2(modelo);
+        if (choque) throw new Error(`El segundo sensor de clima ${choque.motivo}`);
+      }
       // Como al aceptar un `PUT`: si una añadida usa el pin de una que no está, el guardado se aparta.
       aparcarAusentes(modelo);
     }
@@ -2327,6 +2378,7 @@ export class EstacionSimulada {
         ...(this.conRecuperacionRed ? [CAPACIDADES.recuperacion_red] : []),
         ...(this.conLucesAMano ? [CAPACIDADES.luces_a_mano] : []),
         ...(this.conHumedadVpd ? [CAPACIDADES.humedad_vpd] : []),
+        ...(this.conClima2 ? [CAPACIDADES.clima_2] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2340,6 +2392,61 @@ export class EstacionSimulada {
   /** El modelo del sensor de temperatura y humedad con el que arrancó. */
   private modeloClima(): ModeloClima {
     return this.modeloEnPines.modeloClima ?? MODELO_CLIMA_DE_FABRICA;
+  }
+
+  /** El segundo sensor de clima con el que arrancó, o `null` si la caja no lo lleva. */
+  private clima2EnPines(): { modelo: ModeloClima2; sitio: SitioClima } | null {
+    const segundo = this.modeloEnPines.clima2;
+    return this.conClima2 && segundo?.instalado ? segundo : null;
+  }
+
+  /** `true` si la caja arrancó con el segundo sensor de clima declarado. */
+  get llevaClima2(): boolean {
+    return this.clima2EnPines() !== null;
+  }
+
+  /**
+   * Lo que mide el segundo sensor de clima, sin ruido y sin tirar de `this.aleatorio` (para no
+   * mover la secuencia de los tests): en la caja, el aire de la caja; fuera, el de la habitación.
+   * Más su desvío. `null` si la caja no lo lleva o está suelto.
+   */
+  private clima2Medido(): { temperatura_c: number; humedad_pct: number } | null {
+    const segundo = this.clima2EnPines();
+    if (!segundo || this.clima2CaidoDesde_s !== null || this.falloBus) return null;
+    const aire = segundo.sitio === "exterior" ? this.ambienteAhora() : { temperatura_c: this.temperatura_c, humedad_pct: this.humedad_pct };
+    const r1 = (n: number) => Math.round(n * 10) / 10 + 0;
+    return {
+      temperatura_c: r1(aire.temperatura_c + this.desvioClima2.temperatura_c),
+      humedad_pct: r1(Math.min(100, Math.max(0, aire.humedad_pct + this.desvioClima2.humedad_pct))),
+    };
+  }
+
+  /** Lo que publica: lo medido más su corrección de los ajustes. */
+  private clima2Corregido(medido: { temperatura_c: number; humedad_pct: number }): { temperatura_c: number; humedad_pct: number } {
+    return corregirSht45(medido, {
+      humedad_pct: this.ajustes.correccion_humedad_2_pct ?? 0,
+      temperatura_c: this.ajustes.correccion_temperatura_2_c ?? 0,
+    });
+  }
+
+  /**
+   * Hace que el segundo sensor de clima lea eso de más (o de menos) que el aire que mide: es
+   * como se ensaya que los dos sensores no coinciden. Lo que no se dice se queda como estaba.
+   */
+  desviarClima2(desvio: { humedad_pct?: number; temperatura_c?: number }): void {
+    this.desvioClima2 = { ...this.desvioClima2, ...desvio };
+  }
+
+  /**
+   * Suelta (o vuelve a conectar) el segundo sensor de clima. Como en el firmware, solo sale en
+   * `fallos`, en `sensores.clima_2` y en la ficha de la placa: los actuadores ni se enteran.
+   */
+  soltarClima2(suelto: boolean): void {
+    if (suelto && this.clima2EnPines() && this.clima2CaidoDesde_s === null) this.clima2CaidoDesde_s = this.uptime_s;
+    if (!suelto && this.clima2CaidoDesde_s !== null) {
+      this.fallosAcumulados.clima_2 += this.fallosDeLaRacha("clima_2", this.clima2CaidoDesde_s);
+      this.clima2CaidoDesde_s = null;
+    }
   }
 
   /** Lo que la placa sabe del sensor de CO₂: su modelo, o `null` si no lo lleva o no contesta. */
@@ -2435,7 +2542,7 @@ export class EstacionSimulada {
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
     this.escaneoI2c = null;
-    this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
+    this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0, clima_2: 0 };
     this.suelo.reiniciar(this.conSuelo ? (this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO) : SIN_SONDAS_SUELO);
     this.agua.reiniciar();
     this.vecesSinAgua = 0;
@@ -2769,15 +2876,21 @@ export class EstacionSimulada {
   }
 
   /** Lecturas fallidas de una racha que empezó en `desde_s`: una por cada lectura que tocaba. */
-  private fallosDeLaRacha(s: SensorId | "sustrato" | "bh1750", desde_s: number): number {
+  private fallosDeLaRacha(s: SensorId | "sustrato" | "bh1750" | "clima_2", desde_s: number): number {
     // Tras un reinicio el reloj vuelve a 0 y un sensor que ya fallaba conserva su `desde_s`.
     return Math.floor(Math.max(0, this.uptime_s - desde_s) / PERIODO_LECTURA_S[s]) + 1;
   }
 
   /** Lecturas fallidas de un sensor desde el arranque, como `fallos` de `GET /api/placa`. */
-  private fallosDe(s: SensorId | "sustrato" | "bh1750"): number {
+  private fallosDe(s: SensorId | "sustrato" | "bh1750" | "clima_2"): number {
     const desde_s =
-      s === "sustrato" ? this.sustratoCaidoDesde_s : s === "bh1750" ? this.luzCaidaDesde_s : (this.fallos.get(s) ?? null);
+      s === "sustrato"
+        ? this.sustratoCaidoDesde_s
+        : s === "bh1750"
+          ? this.luzCaidaDesde_s
+          : s === "clima_2"
+            ? this.clima2CaidoDesde_s
+            : (this.fallos.get(s) ?? null);
     return this.fallosAcumulados[s] + (desde_s === null ? 0 : this.fallosDeLaRacha(s, desde_s));
   }
 
@@ -2804,6 +2917,7 @@ export class EstacionSimulada {
           : [
               // Por orden de dirección, como los recorre el firmware.
               ...(this.conSensorLuz && this.luzCaidaDesde_s === null ? [DIRECCION_BH1750] : []),
+              ...(this.clima2EnPines() && this.clima2CaidoDesde_s === null ? [direccionesClima2(this.clima2EnPines()!.modelo)[0]] : []),
               ...(["sht45", "scd40"] as const)
                 .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
                 .map((s) => this.direccionI2c(s)),
@@ -2944,6 +3058,26 @@ export class EstacionSimulada {
                 ...porTipo(this.fallosDe("bh1750")),
               },
             }
+          : {}),
+        // Como el firmware: solo si la composición del arranque lo declara. Sin número de serie.
+        ...(this.clima2EnPines()
+          ? ((segundo) => {
+              const direccion = direccionesClima2(segundo.modelo)[0];
+              return {
+                clima_2: {
+                  instalado: true,
+                  modelo: segundo.modelo,
+                  detectado:
+                    this.clima2CaidoDesde_s === null || escaneo.direcciones.includes(direccion) ? true : escaneo.completo ? false : null,
+                  conexion: CONEXIONES_SENSOR.i2c,
+                  direccion,
+                  serie: null,
+                  fallos: this.fallosDe("clima_2"),
+                  ...porTipo(this.fallosDe("clima_2")),
+                  sitio: segundo.sitio,
+                },
+              };
+            })(this.clima2EnPines()!)
           : {}),
         // Como el firmware: solo las sondas de suelo que lleva la caja.
         ...Object.fromEntries(
@@ -3294,6 +3428,13 @@ export class EstacionSimulada {
       m.co2_ppm += this.co2_ppm + this.desviacionCo2_ppm;
       m.lecturasScd40++;
     }
+    const segundo = this.clima2Medido();
+    if (segundo) {
+      const corregido = this.clima2Corregido(segundo);
+      m.temperatura2_c += corregido.temperatura_c;
+      m.humedad2_pct += corregido.humedad_pct;
+      m.lecturasClima2++;
+    }
     const minuto = Math.floor(this.uptime_s / PERIODO_HISTORIAL_S);
     if (minuto === m.minuto) return;
     const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -3315,6 +3456,15 @@ export class EstacionSimulada {
             extras: Object.fromEntries(
               this.extras.map((e) => [e.id, r2(Math.min(1, (m.encendidoExtras_s[e.id] ?? 0) / m.observado_s))]),
             ),
+          }
+        : {}),
+      // Como el firmware: las dos columnas solo si la composición del arranque lo declara.
+      ...(this.clima2EnPines()
+        ? {
+            clima_2: {
+              temperatura_c: m.lecturasClima2 > 0 ? r1(m.temperatura2_c / m.lecturasClima2) : null,
+              humedad_pct: m.lecturasClima2 > 0 ? r1(m.humedad2_pct / m.lecturasClima2) : null,
+            },
           }
         : {}),
     });
@@ -4281,6 +4431,21 @@ export class EstacionSimulada {
       });
     }
 
+    // Segundo sensor de clima: solo informa, y con el bus averiado tampoco contesta.
+    const segundo = this.clima2EnPines();
+    const segundoMedido = this.clima2Medido();
+    const segundoPublicado = segundoMedido ? this.clima2Corregido(segundoMedido) : null;
+    // Suelto, o con el bus averiado, que se lo lleva por delante como a los demás.
+    const segundoCaidoDesde_s = this.clima2CaidoDesde_s ?? this.falloBus?.desde_s ?? null;
+    if (segundo && segundoCaidoDesde_s !== null) {
+      fallos.push({
+        sensor: ORIGEN_CLIMA_2,
+        codigo: "sin_respuesta",
+        mensaje: `El segundo sensor de clima (${segundo.modelo.toUpperCase()}) no responde en ${textoDireccionesClima2(segundo.modelo)}`,
+        desde_s: segundoCaidoDesde_s,
+      });
+    }
+
     // Sondas de humedad del suelo: detrás del sensor de luz.
     fallos.push(...this.suelo.fallos(), ...this.agua.fallos());
 
@@ -4479,6 +4644,26 @@ export class EstacionSimulada {
                 luz_lux: luzOk ? this.luz_lux() : null,
                 // Se lee cada 5 s; caído, lo que lleva sin contestar.
                 edad_s: luzOk ? this.uptime_s % 5 : this.uptime_s - this.luzCaidaDesde_s!,
+              },
+            }
+          : {}),
+        // Como el firmware: el grupo solo sale si la composición del arranque lo declara.
+        ...(segundo
+          ? {
+              clima_2: {
+                modelo: segundo.modelo,
+                sitio: segundo.sitio,
+                ok: segundoPublicado !== null,
+                temperatura_c: segundoPublicado?.temperatura_c ?? null,
+                humedad_pct: segundoPublicado?.humedad_pct ?? null,
+                // Se lee cada 5 s; caído, lo que lleva sin contestar.
+                edad_s: segundoPublicado
+                  ? this.uptime_s % PERIODO_LECTURA_S.clima_2
+                  : this.uptime_s - (segundoCaidoDesde_s ?? this.uptime_s),
+                medido: {
+                  temperatura_c: segundoMedido?.temperatura_c ?? null,
+                  humedad_pct: segundoMedido?.humedad_pct ?? null,
+                },
               },
             }
           : {}),
@@ -4738,7 +4923,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return enviar(res, 200, {
           uptime_s: pagina.uptime_s,
           periodo_s: pagina.periodo_s,
-          campos: [...CAMPOS_HISTORIAL, ...estacion.extras.map((e) => e.id)],
+          campos: [...CAMPOS_HISTORIAL, ...estacion.extras.map((e) => e.id), ...(estacion.llevaClima2 ? CAMPOS_CLIMA_2 : [])],
           muestras: pagina.muestras.map((m) => [
             m.uptime_s,
             m.temperatura_c,
@@ -4750,6 +4935,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
             m.actuadores.calentador,
             // Cambiar la composición reinicia y vacía el historial: todas llevan las mismas.
             ...estacion.extras.map((e) => m.extras?.[e.id] ?? 0),
+            ...(estacion.llevaClima2 ? [m.clima_2?.temperatura_c ?? null, m.clima_2?.humedad_pct ?? null] : []),
           ]),
           siguiente_s: pagina.siguiente_s,
         });
@@ -5155,6 +5341,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           suelo: estacion.conSuelo,
           riego: estacion.conRiego,
           modelos: estacion.conModelosSensor,
+          clima2: estacion.conClima2,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);
