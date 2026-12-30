@@ -15,6 +15,7 @@ import {
   MAXIMO_TAREAS_FASE,
   RecetaInvalida,
   anclaReceta,
+  desfasarReceta,
   duplicarReceta,
   eliminarReceta,
   guardarReceta,
@@ -44,6 +45,8 @@ export interface FaseEscrita {
   perfil: string;
   dias: string;
   tareas?: TareaEscrita[];
+  /** «si» si la fase se pasa fuera de la caja. */
+  fuera?: string;
 }
 
 /**
@@ -58,6 +61,9 @@ export interface TransicionEscrita {
   hito_marca: string;
   vueltas: string;
   nombre: string;
+  /** Día y mes de una salida por fecha. */
+  fecha_dia?: string;
+  fecha_mes?: string;
 }
 
 export interface ValoresReceta {
@@ -107,6 +113,7 @@ function leerValores(datos: FormData): ValoresReceta {
       perfil: texto(datos, `fase_perfil_${i}`),
       dias: texto(datos, `fase_dias_${i}`).trim(),
       tareas,
+      fuera: texto(datos, `fase_fuera_${i}`),
     });
   }
   const transiciones: TransicionEscrita[] = [];
@@ -120,6 +127,8 @@ function leerValores(datos: FormData): ValoresReceta {
       hito_marca: campo("hito_marca"),
       vueltas: campo("vueltas"),
       nombre: campo("nombre"),
+      fecha_dia: campo("fecha_dia"),
+      fecha_mes: campo("fecha_mes"),
     });
   }
   return {
@@ -158,6 +167,8 @@ function aDatos(v: ValoresReceta): DatosReceta {
       hito: condicion === "hito" ? { tipo: (t.hito_tipo || null) as TipoHito | null, marca: t.hito_marca || null } : null,
       max_vueltas: t.vueltas === "" ? null : entero(t.vueltas),
       nombre: t.nombre,
+      // Un día o un mes que falta o no es un número lo rechaza `validarReceta`.
+      ...(condicion === "fecha" ? { fecha: { dia: entero(t.fecha_dia ?? ""), mes: entero(t.fecha_mes ?? "") } } : {}),
     };
   });
   const fases = usadas
@@ -168,6 +179,7 @@ function aDatos(v: ValoresReceta): DatosReceta {
       clase: (f.clase || undefined) as ClaseFase | undefined,
       perfil: f.perfil,
       dias: f.dias === "" ? null : entero(f.dias),
+      ...(f.fuera === "si" ? { fuera: true } : {}),
       tareas: (f.tareas ?? [])
         .filter((t) => t.titulo.trim())
         .map((t) => ({
@@ -303,6 +315,34 @@ export async function duplicar(datos: FormData): Promise<void> {
     await ponerAviso({ texto: `No se ha duplicado la receta: ${e.message}`, error: true });
   }
   revalidatePath("/recetas");
+  redirect(destino);
+}
+
+/**
+ * Mueve unos meses las salidas por fecha de una receta (hemisferio sur, un ciclo adelantado).
+ * Una propia cambia en su sitio; de una predefinida se guarda una copia con el calendario movido.
+ */
+export async function moverCalendario(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const origen = texto(datos, "receta");
+  let destino = "/recetas";
+  try {
+    const meses = Number(texto(datos, "meses"));
+    const movida = desfasarReceta(origen, meses);
+    destino = `/recetas#${anclaReceta(movida.id)}`;
+    await ponerAviso({
+      texto:
+        movida.id === origen
+          ? `Calendario de «${movida.nombre}» movido ${meses} ${meses === 1 ? "mes" : "meses"}. Los cambios de fase que ya estaban programados en un cultivo no se han tocado.`
+          : `Guardada «${movida.nombre}», con el calendario movido ${meses} ${meses === 1 ? "mes" : "meses"}.`,
+    });
+  } catch (e) {
+    if (!(e instanceof RecetaInvalida)) throw e;
+    await ponerAviso({ texto: `No se ha movido el calendario: ${e.message}`, error: true });
+  }
+  revalidatePath("/recetas");
+  revalidatePath("/cultivos");
+  revalidatePath("/flujo");
   redirect(destino);
 }
 

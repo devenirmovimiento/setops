@@ -1,7 +1,8 @@
 // Por dónde va un cultivo en el grafo de su receta (src/lib/recetas.ts) y cómo pasa de una
 // fase a otra. Una receta con ramas no se puede programar entera de antemano:
 //
-// - Al entrar en una fase se programa el camino por días que sale de ella (`cadenaPorDias`):
+// - Al entrar en una fase se programa el camino que sale solo de ella, por días o por fecha
+//   (`cadenaPorDias`):
 //   en una receta lineal, todas las fases siguientes, como siempre; en una con ramas, hasta
 //   la primera fase que espera a un hito, a una persona o al cierre, o hasta volver a una
 //   fase que ya está en el camino.
@@ -108,7 +109,7 @@ export function entrarEnNodo(
         {
           perfil: f.perfil,
           cuando: i === 0 ? ahora_s : paso.empieza,
-          fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre },
+          fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
         },
         ahora_s,
         db,
@@ -236,6 +237,7 @@ export function seguirTransicion(
     throw new RecetaInvalida(`Esa salida no es de la fase en la que está («${pos.receta.fases[pos.nodo].nombre}»).`);
   }
   if (t.condicion === "dias") throw new RecetaInvalida("Esa salida va por días: se pasa sola cuando toca.");
+  if (t.condicion === "fecha") throw new RecetaInvalida("Esa salida va por fecha: se pasa sola cuando llega. Para adelantarla, cambia el cultivo de fase a mano.");
   if (!transicionDisponible(t, vueltasHechas(listarProgramaciones(cultivoId, db), pos.receta))) {
     throw new RecetaInvalida(`«${pos.receta.fases[t.a].nombre}» ya ha llegado a su límite de ${t.max_vueltas} vueltas.`);
   }
@@ -288,7 +290,7 @@ export function continuarRecorrido(
           {
             perfil: f.perfil,
             cuando: Math.max(paso.empieza, ahora_s),
-            fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre },
+            fase: { nombre: f.nombre, dias: f.dias, nodo: paso.nodo, vuelta: paso.vuelta, receta: receta.nombre, fuera: f.fuera === true },
           },
           ahora_s,
           db,

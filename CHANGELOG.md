@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Fases por época del año: reposo invernal y ciclos que se repiten.** Una receta puede pasar de fase al llegar
+  un día y un mes («el 1 de noviembre»), en la hora de la instalación, y con un bucle se repite cada año sin límite. Una
+  fase puede marcarse «fuera de la caja»: el cultivo sigue en curso y la web dice hasta cuándo («en reposo, fuera de la
+  caja hasta el 1 de marzo»), pero no se le aplica ningún perfil, no manda en la caja ni cuenta en su clima, y hay una
+  tarea el día de sacarlo y otra el de volver a meterlo. Sacarlo no apaga ni enciende nada: si la caja se queda vacía,
+  sigue con sus consignas y la web lo avisa para que decidas. Al empezar un cultivo a mitad de temporada el asistente
+  propone la fase que toca por la fecha y deja cambiarla, y «Mover el calendario» desplaza las fechas de una receta
+  unos meses (hemisferio sur). El editor, el dibujo, la vista previa, el calendario, el iCal, la línea de vida y el
+  archivo de receta (versión 5; las anteriores siguen valiendo) lo entienden. Migración 72, que se aplica sola.
 - (web) **Una alerta grave cuando un cultivo se está dañando, no solo cuando la caja se aparta de la consigna.** Si la
   temperatura, la humedad, el VPD o el CO₂ pasan del límite crítico de la especie en la fase en curso durante los minutos
   que aguanta (15 si no se sabe; `SETOPS_ALERTA_CRITICO_MIN`), avisa y dice qué cultivo, cuánto se mide y cuál es el

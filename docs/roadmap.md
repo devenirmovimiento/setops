@@ -268,7 +268,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 2 — Límites por especie: rango ideal y límite crítico de cada variable en cada fase
 - [x] Delicadas 3 — Alertas graves por límite crítico de la especie, también con el lazo apagado
 - [x] Delicadas 4 — Cultivos permanentes: plantas de colección sin cosecha ni final
-- [ ] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
+- [x] Delicadas 5 — Fases por época del año: reposo invernal y ciclos que se repiten
 - [ ] Delicadas 6 — Firmware y web: regular la humedad por VPD, no solo por humedad relativa
 - [ ] Delicadas 7 — Aclimatación: pasar de un perfil a otro poco a poco, en varios días
 - [ ] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita

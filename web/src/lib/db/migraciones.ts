@@ -1806,6 +1806,45 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especie_fases ADD COLUMN fuente TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    id: 72,
+    nombre: "salidas por fecha y fases fuera de la caja en las recetas",
+    sql: `
+      -- SQLite no cambia un CHECK: se rehace receta_transiciones, con los mismos ids, para admitir
+      -- la condición 'fecha' (src/lib/recetas.ts): se sigue al llegar un día y un mes del año
+      -- (fecha_dia y fecha_mes, NULL en las demás). Nadie apunta a esta tabla.
+      CREATE TABLE receta_transiciones_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        receta_id INTEGER NOT NULL REFERENCES recetas(id) ON DELETE CASCADE,
+        desde INTEGER NOT NULL,
+        orden INTEGER NOT NULL,
+        a INTEGER NOT NULL,
+        condicion TEXT NOT NULL CHECK (condicion IN ('dias', 'manual', 'hito', 'fecha')),
+        hito_tipo TEXT CHECK (hito_tipo IS NULL OR hito_tipo IN ('cosecha', 'nota', 'incidencia')),
+        hito_marca TEXT,
+        max_vueltas INTEGER CHECK (max_vueltas IS NULL OR max_vueltas BETWEEN 1 AND 20),
+        nombre TEXT NOT NULL DEFAULT '',
+        fecha_dia INTEGER CHECK (fecha_dia IS NULL OR fecha_dia BETWEEN 1 AND 31),
+        fecha_mes INTEGER CHECK (fecha_mes IS NULL OR fecha_mes BETWEEN 1 AND 12),
+        UNIQUE (receta_id, desde, orden),
+        CHECK ((condicion = 'fecha') = (fecha_dia IS NOT NULL)),
+        CHECK ((fecha_dia IS NULL) = (fecha_mes IS NULL))
+      );
+      INSERT INTO receta_transiciones_nueva (id, receta_id, desde, orden, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre)
+        SELECT id, receta_id, desde, orden, a, condicion, hito_tipo, hito_marca, max_vueltas, nombre FROM receta_transiciones;
+      DELETE FROM sqlite_sequence WHERE name = 'receta_transiciones_nueva';
+      INSERT INTO sqlite_sequence (name, seq) SELECT 'receta_transiciones_nueva', seq FROM sqlite_sequence WHERE name = 'receta_transiciones';
+      DROP TABLE receta_transiciones;
+      ALTER TABLE receta_transiciones_nueva RENAME TO receta_transiciones;
+      -- Una fase que se pasa fuera de la caja (un reposo en una ventana fría o en la nevera): 1.
+      -- El cambio de fase programado lo copia, como el nombre y los días de la fase.
+      ALTER TABLE receta_fases ADD COLUMN fuera INTEGER NOT NULL DEFAULT 0 CHECK (fuera IN (0, 1));
+      ALTER TABLE programaciones ADD COLUMN fuera INTEGER NOT NULL DEFAULT 0 CHECK (fuera IN (0, 1));
+      -- Desde cuándo (segundos Unix) está un cultivo en curso fuera de su caja; NULL = dentro.
+      -- Mientras está fuera no tiene estancia abierta (src/lib/cultivos.ts) ni manda en la caja.
+      ALTER TABLE cultivos ADD COLUMN fuera_desde INTEGER;
+    `,
+  },
 ];
 
 /**

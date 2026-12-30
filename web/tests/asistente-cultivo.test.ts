@@ -291,7 +291,7 @@ describe("resumen", () => {
   });
 
   it("sin receta: solo el cultivo", () => {
-    expect(resumenAsistente(null, AHORA, true, AHORA, ZONA, [])).toEqual({ fases: [], cortada: false, tareas: [], manda: true, consignas: [], saltadas: 0 });
+    expect(resumenAsistente(null, AHORA, true, AHORA, ZONA, [])).toEqual({ fases: [], cortada: false, tareas: [], manda: true, consignas: [], saltadas: 0, arranque: null });
   });
 });
 

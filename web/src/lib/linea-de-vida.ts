@@ -243,6 +243,11 @@ function nombreDeAnotacion(texto: string): string {
   return partirTextoFase(texto).nombre;
 }
 
+/** La fase de un cambio de receta, con su vuelta y, si se pasa fuera de la caja, diciéndolo. */
+function nombreDeFase(p: Pick<Programacion, "fase" | "vuelta" | "fuera">): string {
+  return `${etiquetaFase(p.fase!, p.vuelta)}${Number(p.fuera) === 1 ? " (fuera de la caja)" : ""}`;
+}
+
 function textoFase(f: Omit<FaseVida, "texto">): string {
   if (f.estado === "actual") {
     return `${f.nombre} · día ${f.dia ?? 1}${f.previstos !== null ? ` de ${f.previstos}` : ""}`;
@@ -282,11 +287,13 @@ export function fasesDeVida(
     ...deReceta.map((p) => ({
       t: p.cuando,
       orden: p.id,
-      nombre: etiquetaFase(p.fase!, p.vuelta),
+      nombre: nombreDeFase(p),
       origen: "receta" as const,
       previstos: p.fase_dias,
       aviso:
-        p.estado === "pendiente"
+        Number(p.fuera) === 1
+          ? null
+          : p.estado === "pendiente"
           ? "sus consignas aún no se han aplicado"
           : p.estado === "fallida"
             ? "sus consignas no se pudieron aplicar"
@@ -317,7 +324,7 @@ export function fasesDeVida(
     futuras.forEach((p, i) => {
       const fin = futuras[i + 1]?.cuando ?? sumarDias(p.cuando, p.fase_dias ?? DIAS_FASE_ABIERTA, zona);
       tramos.push({
-        nombre: p.fase ? etiquetaFase(p.fase, p.vuelta) : p.perfil_nombre,
+        nombre: p.fase ? nombreDeFase(p) : p.perfil_nombre,
         desde_s: p.cuando,
         hasta_s: Math.max(fin, p.cuando),
         estado: "programada",

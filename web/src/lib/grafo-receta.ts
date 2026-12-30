@@ -18,8 +18,11 @@
 // - Validación del editor (`problemasReceta`): lo que el servidor rechazaría (graves) y lo
 //   que se puede guardar pero seguramente no es lo que se quiere (avisos).
 // - Vista previa (`previsualizar`): el calendario que saldría si todo fuera por días.
+// - Fechas del año (`proximaFecha`, `salidaAutomatica`): una salida «por fecha» se sigue al
+//   llegar un día y mes, a las 09:00 de la zona, cada año. El 29 de febrero, en un año que no
+//   es bisiesto, es el 28. Con ellas y un bucle, la receta da la vuelta cada año.
 
-import type { FaseReceta, Hito, Receta, TipoHito, TransicionReceta } from "./recetas";
+import type { FaseReceta, FechaAnual, Hito, Receta, TipoHito, TransicionReceta } from "./recetas";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
 /** Hora de reloj (en la zona de la web) a la que se programan los cambios de fase de una receta. */
@@ -47,6 +50,154 @@ export function etiquetaFase(nombre: string, vuelta: number | null | undefined):
   return vuelta && vuelta > 1 ? `${nombre}, ${vuelta}.ª vuelta` : nombre;
 }
 
+export const MESES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+] as const;
+
+/** Días que tiene un mes; sin año, los más que puede tener (febrero, 29). */
+export function diasDelMes(mes: number, anio?: number): number {
+  if (mes === 2) return anio === undefined || (anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0)) ? 29 : 28;
+  return [4, 6, 9, 11].includes(mes) ? 30 : 31;
+}
+
+/** Si es un día y un mes que existen (el 29 de febrero, también). */
+export function esFechaAnual(f: unknown): f is FechaAnual {
+  const x = f as FechaAnual | null;
+  return (
+    typeof x === "object" &&
+    x !== null &&
+    Number.isInteger(x.mes) &&
+    x.mes >= 1 &&
+    x.mes <= 12 &&
+    Number.isInteger(x.dia) &&
+    x.dia >= 1 &&
+    x.dia <= diasDelMes(x.mes)
+  );
+}
+
+/** «1 de marzo». */
+export function textoFecha(f: FechaAnual): string {
+  return `${f.dia} de ${MESES[f.mes - 1] ?? "?"}`;
+}
+
+/** «1 mar», para escribirla junto a una flecha. */
+export function fechaCorta(f: FechaAnual): string {
+  return `${f.dia} ${(MESES[f.mes - 1] ?? "?").slice(0, 3)}`;
+}
+
+/** La misma fecha `meses` meses después (o antes, en negativo); el día se recorta al último del mes. */
+export function desfasarFecha(f: FechaAnual, meses: number): FechaAnual {
+  const mes = ((((f.mes - 1 + meses) % 12) + 12) % 12) + 1;
+  return { dia: Math.min(f.dia, diasDelMes(mes)), mes };
+}
+
+/** La receta con todas sus salidas por fecha movidas `meses` meses (hemisferio sur: 6). */
+export function moverCalendario<T extends TransicionReceta>(transiciones: T[], meses: number): T[] {
+  return transiciones.map((t) => (t.condicion === "fecha" && t.fecha ? { ...t, fecha: desfasarFecha(t.fecha, meses) } : t));
+}
+
+/**
+ * El primer instante posterior a `despues_s` en que el reloj de `zona` marca las 09:00 de ese
+ * día y mes: este año o el que viene. El 29 de febrero, en un año que no es bisiesto, es el 28.
+ * Un cambio de hora no mueve las 09:00.
+ */
+export function proximaFecha(f: FechaAnual, despues_s: number, zona: string): number {
+  const p = partesLocales(despues_s, zona);
+  for (let anio = p.anio; ; anio++) {
+    const t = instanteLocal(anio, f.mes, Math.min(f.dia, diasDelMes(f.mes, anio)), HORA_CAMBIO_DE_FASE, zona);
+    if (t > despues_s) return t;
+  }
+}
+
+/** La última vez, hasta `hasta_s` incluido, que llegó ese día y mes (a las 09:00 de `zona`). */
+export function anteriorFecha(f: FechaAnual, hasta_s: number, zona: string): number {
+  const p = partesLocales(hasta_s, zona);
+  for (let anio = p.anio; ; anio--) {
+    const t = instanteLocal(anio, f.mes, Math.min(f.dia, diasDelMes(f.mes, anio)), HORA_CAMBIO_DE_FASE, zona);
+    if (t <= hasta_s) return t;
+  }
+}
+
+/** «fuera de la caja hasta el 1 de marzo», o «fuera de la caja» si no se sabe hasta cuándo. */
+export function textoFuera(fase: { hasta?: string | null }): string {
+  return fase.hasta && fase.hasta !== "hasta el cierre" ? `fuera de la caja ${fase.hasta}` : "fuera de la caja";
+}
+
+/** Si la salida se sigue sola al llegar su momento (por días o por fecha), sin esperar a nadie. */
+export function esAutomatica(t: Pick<TransicionReceta, "condicion">): boolean {
+  return t.condicion === "dias" || t.condicion === "fecha";
+}
+
+/** Si la receta tiene alguna salida por fecha: sigue el año. */
+export function sigueElAnio(receta: Pick<Receta, "transiciones">): boolean {
+  return receta.transiciones.some((t) => t.condicion === "fecha");
+}
+
+/**
+ * La salida que un cultivo que entró en la fase `nodo` en `entrada_s` seguirá solo, y cuándo:
+ * de entre su primera salida por días que se pueda seguir (si la fase tiene duración; a las
+ * 09:00 del día que resulta de sumar sus días al de la entrada) y sus salidas por fecha (la
+ * próxima vez que llegue ese día y mes), la que llegue antes; a igualdad, la que va primero.
+ * `null` si no tiene ninguna: espera a un hito, a una persona o al cierre.
+ */
+export function salidaAutomatica(
+  receta: Pick<Receta, "fases" | "transiciones">,
+  nodo: number,
+  entrada_s: number,
+  zona: string,
+  disponible: (t: TransicionReceta) => boolean = () => true,
+): { transicion: TransicionReceta; cuando: number } | null {
+  const duracion = receta.fases[nodo]?.dias ?? null;
+  let mejor: { transicion: TransicionReceta; cuando: number } | null = null;
+  let porDias = false;
+  for (const t of salidasDe(receta, nodo)) {
+    if (!disponible(t)) continue;
+    let cuando: number;
+    if (t.condicion === "dias") {
+      if (duracion === null || porDias) continue;
+      porDias = true;
+      const p = partesLocales(entrada_s, zona);
+      cuando = instanteLocal(p.anio, p.mes, p.dia + duracion, HORA_CAMBIO_DE_FASE, zona);
+    } else if (t.condicion === "fecha" && t.fecha) {
+      cuando = proximaFecha(t.fecha, entrada_s, zona);
+    } else continue;
+    if (!mejor || cuando < mejor.cuando) mejor = { transicion: t, cuando };
+  }
+  return mejor;
+}
+
+/**
+ * La fase en la que le toca estar hoy a un cultivo que empieza con la receta a mitad de
+ * temporada: si la primera fase es de las que siguen el año (sale por fecha o se llega a ella
+ * por fecha), aquella a la que lleva la salida por fecha que se cumplió por última vez; si no,
+ * la primera (la receta arranca con fases que van por días: una siembra, una germinación).
+ */
+export function faseQueToca(receta: Pick<Receta, "fases" | "transiciones">, ahora_s: number, zona: string): number {
+  const porFecha = receta.transiciones.filter((t) => t.condicion === "fecha" && t.fecha && t.a < receta.fases.length);
+  if (!porFecha.some((t) => t.desde === 0 || t.a === 0)) return 0;
+  let mejor = 0;
+  let ultima = -Infinity;
+  for (const t of porFecha) {
+    const cuando = anteriorFecha(t.fecha!, ahora_s, zona);
+    if (cuando > ultima) {
+      ultima = cuando;
+      mejor = t.a;
+    }
+  }
+  return mejor;
+}
+
 /** Salidas de una fase, por orden de prioridad. */
 export function salidasDe(receta: Pick<Receta, "transiciones">, nodo: number): TransicionReceta[] {
   return receta.transiciones.filter((t) => t.desde === nodo);
@@ -61,10 +212,11 @@ export function textoHito(h: Hito): string {
   return `al anotar ${ARTICULO_HITO[h.tipo ?? "nota"]}`;
 }
 
-/** Cuándo se sigue una transición: «a los 7 días», «a mano», «al anotar una cosecha». */
+/** Cuándo se sigue una transición: «a los 7 días», «a mano», «al anotar una cosecha», «el 1 de marzo». */
 export function textoCondicion(t: TransicionReceta, fases: Pick<FaseReceta, "dias">[]): string {
   if (t.condicion === "manual") return "a mano";
   if (t.condicion === "hito") return t.hito ? textoHito(t.hito) : "al anotar un hito";
+  if (t.condicion === "fecha") return t.fecha ? `el ${textoFecha(t.fecha)}` : "por fecha";
   const dias = fases[t.desde]?.dias ?? null;
   return dias === null ? "por días" : `a los ${dias} ${dias === 1 ? "día" : "días"}`;
 }
@@ -76,6 +228,7 @@ export function condicionCorta(t: TransicionReceta, fases: Pick<FaseReceta, "dia
     if (t.hito?.tipo === "cosecha" && !t.hito.marca) return "al cosechar";
     return t.hito ? textoHito(t.hito) : "al anotar un hito";
   }
+  if (t.condicion === "fecha") return t.fecha ? fechaCorta(t.fecha) : "por fecha";
   const dias = fases[t.desde]?.dias ?? null;
   return dias === null ? "por días" : `${dias} ${dias === 1 ? "día" : "días"}`;
 }
@@ -87,7 +240,8 @@ export function condicionPorDefectoTexto(dias: number | null, yaSalePorDias: boo
 
 /**
  * Hasta cuándo dura una fase sin duración: «hasta la cosecha» si sale al anotar una,
- * «hasta anotar «primordios»», «hasta pasarla a mano» o, sin salidas, «hasta el cierre».
+ * «hasta anotar «primordios»», «hasta pasarla a mano», «hasta el 1 de marzo» si sale por
+ * fecha o, sin salidas, «hasta el cierre».
  */
 export function hastaCuando(receta: Pick<Receta, "transiciones">, nodo: number): string {
   return hastaCuandoSalidas(salidasDe(receta, nodo));
@@ -99,7 +253,9 @@ function hastaCuandoSalidas(salidas: TransicionReceta[]): string {
   const textos = otras.map((t) =>
     t.condicion === "manual"
       ? "hasta pasarla a mano"
-      : t.hito?.tipo === "cosecha" && !t.hito.marca
+      : t.condicion === "fecha"
+        ? `hasta ${t.fecha ? `el ${textoFecha(t.fecha)}` : "su fecha"}`
+        : t.hito?.tipo === "cosecha" && !t.hito.marca
         ? "hasta la cosecha"
         : `hasta ${textoHito(t.hito ?? { tipo: null, marca: null }).replace(/^al /, "")}`,
   );
@@ -121,13 +277,14 @@ export interface PasoCadena {
 }
 
 /**
- * El camino por días que sigue un cultivo que entra en la fase `nodo` en `entrada_s`: esa
- * fase y, mientras la última tenga duración y una salida por días que se pueda seguir (la
- * primera de sus salidas por días cuyo límite de vueltas no se ha alcanzado), la fase a la
- * que lleva, a las 09:00 (reloj de `zona`) del día que resulta de sumar al día de la entrada
- * las duraciones de las anteriores (un cambio de hora no mueve las 09:00). Se para en una
- * fase sin salida por días (espera un hito, a alguien o el cierre) y al volver a una fase que
- * ya está en el camino: lo que sigue se programa al llegar a ella.
+ * El camino que sigue solo (por días o por fecha) un cultivo que entra en la fase `nodo` en
+ * `entrada_s`: esa fase y, mientras la última tenga una salida automática que se pueda seguir
+ * (`salidaAutomatica`, con los límites de vueltas), la fase a la que lleva, a las 09:00 (reloj
+ * de `zona`) de su día: el que resulta de sumar las duraciones al día de la entrada, o el día
+ * y mes de la salida por fecha (un cambio de hora no mueve las 09:00). Se para en una fase
+ * sin salida automática (espera un hito, a alguien o el cierre) y al volver a una fase que ya
+ * está en el camino: lo que sigue se programa al llegar a ella. Así una receta que sigue el
+ * año se programa de vuelta en vuelta, sin fin.
  *
  * `vueltas(n)` dice cuántas veces ha entrado ya el cultivo en la fase `n` sin contar este
  * camino; con `entradaContada`, la entrada en `nodo` ya está contada ahí.
@@ -140,23 +297,21 @@ export function cadenaPorDias(
   vueltas: (n: number) => number = () => 0,
   entradaContada = false,
 ): PasoCadena[] {
-  const p = partesLocales(entrada_s, zona);
   const enCamino = new Map<number, number>([[nodo, entradaContada ? 0 : 1]]);
   const llevadas = (n: number) => vueltas(n) + (enCamino.get(n) ?? 0);
   const pasos: PasoCadena[] = [{ nodo, empieza: entrada_s, vuelta: llevadas(nodo) }];
   const vistos = new Set([nodo]);
-  let dias = 0;
+  let entrada = entrada_s;
   for (let actual = nodo; ; ) {
-    const duracion = receta.fases[actual]?.dias ?? null;
-    if (duracion === null) break;
-    const t = salidasDe(receta, actual).find((x) => x.condicion === "dias" && (x.max_vueltas === null || llevadas(x.a) < x.max_vueltas));
-    if (!t) break;
-    dias += duracion;
+    const sale = salidaAutomatica(receta, actual, entrada, zona, (x) => x.max_vueltas === null || llevadas(x.a) < x.max_vueltas);
+    if (!sale) break;
+    const t = sale.transicion;
     enCamino.set(t.a, (enCamino.get(t.a) ?? 0) + 1);
-    pasos.push({ nodo: t.a, empieza: instanteLocal(p.anio, p.mes, p.dia + dias, HORA_CAMBIO_DE_FASE, zona), vuelta: llevadas(t.a) });
+    pasos.push({ nodo: t.a, empieza: sale.cuando, vuelta: llevadas(t.a) });
     if (vistos.has(t.a)) break;
     vistos.add(t.a);
     actual = t.a;
+    entrada = sale.cuando;
   }
   return pasos;
 }
@@ -425,6 +580,7 @@ export type TipoProblema =
   | "bucle-cerrado"
   | "dias-sin-duracion"
   | "hito-vacio"
+  | "fecha-vacia"
   | "misma-fase"
   | "repetida"
   | "demasiadas-salidas";
@@ -494,7 +650,20 @@ export function problemasReceta(
         texto: `La salida de ${nombre(t.desde)} hacia ${nombre(t.a)} espera un hito: di qué hay que anotar (un tipo, una palabra o las dos).`,
       });
     }
-    const clave = JSON.stringify([t.desde, t.a, t.condicion, t.condicion === "hito" ? [t.hito?.tipo ?? null, t.hito?.marca?.trim() || null] : null]);
+    if (t.condicion === "fecha" && !esFechaAnual(t.fecha)) {
+      problemas.push({
+        tipo: "fecha-vacia",
+        grave: true,
+        fases: [t.desde],
+        texto: `La salida de ${nombre(t.desde)} hacia ${nombre(t.a)} va por fecha: di un día y un mes que existan.`,
+      });
+    }
+    const clave = JSON.stringify([
+      t.desde,
+      t.a,
+      t.condicion,
+      t.condicion === "hito" ? [t.hito?.tipo ?? null, t.hito?.marca?.trim() || null] : t.condicion === "fecha" ? [t.fecha?.dia ?? null, t.fecha?.mes ?? null] : null,
+    ]);
     if (vistas.has(clave)) {
       problemas.push({ tipo: "repetida", grave: true, fases: [t.desde], texto: `${nombre(t.desde)} tiene dos salidas iguales hacia ${nombre(t.a)}.` });
     }
@@ -539,7 +708,9 @@ export function problemasReceta(
     grupo.forEach((j) => hechas.add(j));
     if (grupo.length < 2) continue;
     const saleFuera = utiles.some((t) => grupo.includes(t.desde) && !grupo.includes(t.a));
-    if (!saleFuera) {
+    // Un bucle por fecha es el año de una planta que no se acaba: reposo, crecimiento y vuelta.
+    const anual = utiles.some((t) => t.condicion === "fecha" && grupo.includes(t.desde) && grupo.includes(t.a));
+    if (!saleFuera && !anual) {
       problemas.push({
         tipo: "bucle-cerrado",
         grave: false,
@@ -569,6 +740,8 @@ export interface PasoPrevia {
    * cuándo, o `cierre` si ya no sale de ella.
    */
   espera: { tipo: "hito" | "decision" | "hito-o-decision" | "cierre"; texto: string } | null;
+  /** La fase se pasa fuera de la caja. */
+  fuera: boolean;
 }
 
 export interface VistaPrevia {
@@ -578,8 +751,9 @@ export interface VistaPrevia {
 }
 
 /**
- * El calendario de una receta empezada en `inicio_s` si todo fuera por días: cada fase
- * sigue su primera salida por días que se pueda seguir (con los límites de vueltas). Una
+ * El calendario de una receta empezada en `inicio_s` (en la fase `primera`) si todo fuera
+ * solo: cada fase sigue su salida por días o por fecha (`salidaAutomatica`, con los límites
+ * de vueltas). Una
  * fase que espera a un hito o a una decisión se marca; si tiene duración orientativa, se
  * sigue por su primera salida como si llegara al acabar esos días (fechas estimadas); si no
  * la tiene, ahí se acaba el calendario. Se corta en `maximo` pasos.
@@ -589,22 +763,22 @@ export function previsualizar(
   inicio_s: number,
   zona: string,
   maximo = 12,
+  primera = 0,
 ): VistaPrevia {
   const pasos: PasoPrevia[] = [];
   if (receta.fases.length === 0) return { pasos, cortada: false };
-  const p = partesLocales(inicio_s, zona);
   const vueltas = new Map<number, number>();
-  let nodo = 0;
-  let dias = 0;
+  let nodo = primera >= 0 && primera < receta.fases.length ? primera : 0;
+  let entrada = inicio_s;
   let estimada = false;
   for (;;) {
     vueltas.set(nodo, (vueltas.get(nodo) ?? 0) + 1);
     const f = receta.fases[nodo];
-    const disponibles = salidasDe(receta, nodo).filter((t) => t.max_vueltas === null || (vueltas.get(t.a) ?? 0) < t.max_vueltas);
-    const porDias = f.dias !== null ? disponibles.find((t) => t.condicion === "dias") : undefined;
-    const otras = disponibles.filter((t) => t.condicion !== "dias");
+    const libre = (t: TransicionReceta) => t.max_vueltas === null || (vueltas.get(t.a) ?? 0) < t.max_vueltas;
+    const sola = salidaAutomatica(receta, nodo, entrada, zona, libre);
+    const otras = salidasDe(receta, nodo).filter((t) => libre(t) && !esAutomatica(t));
     let espera: PasoPrevia["espera"] = null;
-    if (!porDias) {
+    if (!sola) {
       if (otras.length === 0) espera = { tipo: "cierre", texto: "hasta el cierre" };
       else {
         const manual = otras.some((t) => t.condicion === "manual");
@@ -612,20 +786,17 @@ export function previsualizar(
         espera = { tipo: manual && hito ? "hito-o-decision" : manual ? "decision" : "hito", texto: hastaCuandoSalidas(otras) };
       }
     }
-    pasos.push({
-      nodo,
-      fase: f.nombre,
-      vuelta: vueltas.get(nodo)!,
-      empieza: pasos.length === 0 ? inicio_s : instanteLocal(p.anio, p.mes, p.dia + dias, HORA_CAMBIO_DE_FASE, zona),
-      estimada,
-      dias: f.dias,
-      espera,
-    });
-    const sigue = porDias ?? (f.dias !== null ? otras[0] : undefined);
+    pasos.push({ nodo, fase: f.nombre, vuelta: vueltas.get(nodo)!, empieza: entrada, estimada, dias: f.dias, espera, fuera: f.fuera === true });
+    // Una fase que espera, con duración orientativa: como si el hito o la decisión llegaran al acabar sus días.
+    let sigue: { a: number; cuando: number } | null = sola ? { a: sola.transicion.a, cuando: sola.cuando } : null;
+    if (!sigue && f.dias !== null && otras[0]) {
+      const p = partesLocales(entrada, zona);
+      sigue = { a: otras[0].a, cuando: instanteLocal(p.anio, p.mes, p.dia + f.dias, HORA_CAMBIO_DE_FASE, zona) };
+    }
     if (!sigue) return { pasos, cortada: false };
-    if (!porDias) estimada = true;
+    if (!sola) estimada = true;
     if (pasos.length >= maximo) return { pasos, cortada: true };
-    dias += f.dias!;
     nodo = sigue.a;
+    entrada = sigue.cuando;
   }
 }

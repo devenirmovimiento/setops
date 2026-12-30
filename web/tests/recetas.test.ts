@@ -330,8 +330,8 @@ describe("lineaDeTiempo", () => {
     const cambio = utc(2026, 12, 15, 8);
 
     expect(lineaDeTiempo(progs(), AHORA, ZONA)).toEqual({
-      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
-      siguiente: { nombre: "Fructificación", cuando: cambio },
+      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null, fuera: false },
+      siguiente: { nombre: "Fructificación", cuando: cambio, fuera: false },
       enEspera: [],
     });
     // 6 de diciembre: día 6 de 14.
@@ -340,7 +340,7 @@ describe("lineaDeTiempo", () => {
     expect(lineaDeTiempo(progs(), cambio - 3600, ZONA)!.actual).toMatchObject({ nombre: "Incubación", dia: 14, de: 14 });
     // Después del cambio: fructificación, sin duración ni siguiente.
     expect(lineaDeTiempo(progs(), cambio + 2 * 86_400, ZONA)).toEqual({
-      actual: { nombre: "Fructificación", fase: "Fructificación", nodo: null, clase: null, vuelta: 1, dia: 3, de: null, estado: "pendiente", hasta: null },
+      actual: { nombre: "Fructificación", fase: "Fructificación", nodo: null, clase: null, vuelta: 1, dia: 3, de: null, estado: "pendiente", hasta: null, fuera: false },
       siguiente: null,
       enEspera: [],
     });
@@ -364,7 +364,7 @@ describe("lineaDeTiempo", () => {
     programar(cultivo.id, { perfil: GIRGOLA, cuando: AHORA + 3600 }, AHORA, db);
     cancelarProgramacion(programaciones[1].id, AHORA, db);
     expect(lineaDeTiempo(listarProgramaciones(cultivo.id, db), AHORA + 7200, ZONA)).toEqual({
-      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
+      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null, fuera: false },
       siguiente: null,
       enEspera: [],
     });

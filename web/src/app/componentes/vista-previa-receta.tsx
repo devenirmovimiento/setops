@@ -27,6 +27,7 @@ export function VistaPreviaReceta({ previa, zona }: { previa: VistaPrevia; zona:
           </span>{" "}
           <strong>{etiquetaFase(p.fase, p.vuelta)}</strong>
           {p.dias !== null ? <span className="meta"> · {p.dias === 1 ? "1 día" : `${p.dias} días`}</span> : null}
+          {p.fuera ? <span className="meta" data-fuera-de-la-caja> · fuera de la caja</span> : null}
           {p.espera ? (
             <>
               {" "}

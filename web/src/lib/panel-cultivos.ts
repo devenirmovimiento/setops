@@ -37,23 +37,29 @@ export interface ProximoPaso {
   cuando: number;
   /** El cultivo manda en su caja: el cambio aplicará su perfil. Si no, solo se anota. */
   aplica: boolean;
+  /** La fase se pasa fuera de la caja: el cambio saca el cultivo y no toca las consignas. */
+  fuera: boolean;
 }
 
 /** Los próximos cambios de fase programados de los cultivos en curso, del más cercano al más lejano. */
 export function proximosPasos(limite = 6, db: DatabaseSync = dbCompartida()): ProximoPaso[] {
+  // `aplica`: uno que está fuera de la caja vuelve con este cambio, y mandará si dentro no manda nadie.
   return (
     db
       .prepare(
         `SELECT p.id AS programacion, c.id AS cultivo_id, c.nombre AS cultivo, e.id AS estacion_id, e.nombre AS estacion,
-                COALESCE(NULLIF(p.fase, ''), p.perfil_nombre) AS fase, p.vuelta, p.cuando, c.manda AS aplica
+                COALESCE(NULLIF(p.fase, ''), p.perfil_nombre) AS fase, p.vuelta, p.cuando,
+                (c.manda = 1 OR (c.fuera_desde IS NOT NULL AND NOT EXISTS
+                  (SELECT 1 FROM cultivos o WHERE o.estacion_id = c.estacion_id AND o.fin IS NULL AND o.manda = 1))) AS aplica,
+                (p.fase IS NOT NULL AND p.fuera = 1) AS fuera
            FROM programaciones p
            JOIN cultivos c ON c.id = p.cultivo_id
            JOIN estaciones e ON e.id = c.estacion_id
           WHERE p.estado = 'pendiente' AND c.fin IS NULL
           ORDER BY p.cuando, p.id LIMIT ?`,
       )
-      .all(limite) as unknown as (Omit<ProximoPaso, "aplica"> & { aplica: number; vuelta: number | null })[]
-  ).map(({ vuelta, ...f }) => ({ ...f, fase: etiquetaFase(f.fase, vuelta), aplica: Number(f.aplica) === 1 }));
+      .all(limite) as unknown as (Omit<ProximoPaso, "aplica" | "fuera"> & { aplica: number; fuera: number; vuelta: number | null })[]
+  ).map(({ vuelta, ...f }) => ({ ...f, fase: etiquetaFase(f.fase, vuelta), aplica: Number(f.aplica) === 1, fuera: Number(f.fuera) === 1 }));
 }
 
 /** Progreso de una fase con duración, de 0 a 100; `null` si no tiene fin. */

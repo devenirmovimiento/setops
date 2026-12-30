@@ -6,7 +6,7 @@
 
 import { proponerClase, type ClaseFase } from "./clase-fase";
 import type { TipoCultivo } from "./tipo-cultivo";
-import type { CondicionTransicion, DatosReceta, FaseReceta, Hito, TransicionReceta } from "./recetas";
+import type { CondicionTransicion, DatosReceta, FaseReceta, FechaAnual, Hito, TransicionReceta } from "./recetas";
 
 export interface Borrador {
   nombre: string;
@@ -16,6 +16,9 @@ export interface Borrador {
   fases: FaseReceta[];
   transiciones: TransicionReceta[];
 }
+
+/** La fecha con la que nace una salida por fecha: el 1 de marzo. */
+export const FECHA_NUEVA: FechaAnual = { dia: 1, mes: 3 };
 
 /** Días de una fase nueva. */
 export const DIAS_FASE_NUEVA = 7;
@@ -50,8 +53,8 @@ export function anadirFase(b: Borrador, perfil: string, despuesDe: number | null
   return despuesDe === null || despuesDe < 0 || despuesDe >= b.fases.length ? conFase : unirFases(conFase, despuesDe, b.fases.length);
 }
 
-/** Cambia el nombre, la clase, el perfil o la duración de una fase. */
-export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "clase" | "perfil" | "dias">>): Borrador {
+/** Cambia el nombre, la clase, el perfil o la duración de una fase, o si se pasa fuera de la caja. */
+export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "clase" | "perfil" | "dias" | "fuera">>): Borrador {
   if (i < 0 || i >= b.fases.length) return b;
   return { ...b, fases: b.fases.map((f, j) => (j === i ? { ...f, ...cambios } : f)) };
 }
@@ -100,19 +103,22 @@ export function unirFases(b: Borrador, desde: number, a: number): Borrador {
 
 /**
  * Cambia una transición. Al pasar a «al anotar un hito» propone una cosecha; al dejar de
- * serlo, se olvida el hito.
+ * serlo, se olvida el hito. Al pasar a «por fecha» propone el 1 de marzo; al dejar de serlo,
+ * se olvida la fecha.
  */
 export function cambiarTransicion(
   b: Borrador,
   k: number,
-  cambios: Partial<Pick<TransicionReceta, "a" | "condicion" | "max_vueltas" | "nombre">> & { hito?: Partial<Hito> },
+  cambios: Partial<Pick<TransicionReceta, "a" | "condicion" | "max_vueltas" | "nombre">> & { hito?: Partial<Hito>; fecha?: Partial<FechaAnual> },
 ): Borrador {
   const t = b.transiciones[k];
   if (!t) return b;
   const condicion = cambios.condicion ?? t.condicion;
   const hito: Hito | null =
     condicion === "hito" ? { ...(t.hito ?? { tipo: "cosecha", marca: null }), ...(cambios.hito ?? {}) } : null;
-  const nueva: TransicionReceta = { ...t, ...cambios, condicion, hito };
+  const nueva = { ...t, ...cambios, condicion, hito } as TransicionReceta;
+  if (condicion === "fecha") nueva.fecha = { ...(t.fecha ?? FECHA_NUEVA), ...(cambios.fecha ?? {}) };
+  else delete nueva.fecha;
   return { ...b, transiciones: b.transiciones.map((x, j) => (j === k ? nueva : x)) };
 }
 
@@ -162,6 +168,7 @@ export function datosDeBorrador(valor: unknown): {
       clase: (cadena(f?.clase) || undefined) as ClaseFase | undefined,
       perfil: cadena(f?.perfil),
       dias: numeroONulo(f?.dias),
+      ...(f?.fuera === true ? { fuera: true } : {}),
       tareas: (Array.isArray(f?.tareas) ? f.tareas : []).map((t: Record<string, unknown>) => ({
         titulo: cadena(t?.titulo),
         tipo: cadena(t?.tipo) as NonNullable<FaseReceta["tareas"]>[number]["tipo"],
@@ -171,6 +178,7 @@ export function datosDeBorrador(valor: unknown): {
     })),
     transiciones: transiciones.map((t: Record<string, unknown>) => {
       const hito = (t?.hito && typeof t.hito === "object" ? t.hito : null) as Record<string, unknown> | null;
+      const fecha = (t?.fecha && typeof t.fecha === "object" ? t.fecha : null) as Record<string, unknown> | null;
       return {
         desde: typeof t?.desde === "number" ? t.desde : -1,
         a: typeof t?.a === "number" ? t.a : -1,
@@ -178,6 +186,8 @@ export function datosDeBorrador(valor: unknown): {
         hito: hito ? { tipo: (cadena(hito.tipo) || null) as Hito["tipo"], marca: cadena(hito.marca) || null } : null,
         max_vueltas: numeroONulo(t?.max_vueltas),
         nombre: cadena(t?.nombre),
+        // Lo que no sea un número lo rechaza la validación con su mensaje.
+        ...(fecha ? { fecha: { dia: numeroONulo(fecha.dia) ?? Number.NaN, mes: numeroONulo(fecha.mes) ?? Number.NaN } } : {}),
       };
     }),
   };
