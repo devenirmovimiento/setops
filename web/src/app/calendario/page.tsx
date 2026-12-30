@@ -161,6 +161,11 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const puntuales: Punto[] = eventos
     .filter((e) => !esTramo(e))
     .map((e) => {
+      // El aviso de un compañero, en hoy (o en su primer día a la vista); su detalle dice el día del cambio.
+      if (e.clase === "companero") {
+        const dia = Math.min(e.hasta_dia_s, Math.max(e.dia_s, hoy, dias[0] ?? e.dia_s));
+        return { ...e, dia_s: dia, hasta_dia_s: dia };
+      }
       if (e.clase !== "oleada" || e.dia_s === e.hasta_dia_s) return e;
       const dia = Math.max(e.dia_s, dias[0] ?? e.dia_s);
       return { ...e, dia_s: dia, hasta_dia_s: dia, rango: `Hacia el ${fechaCorta(e.dia_s)}–${fechaCorta(e.hasta_dia_s)}.` };

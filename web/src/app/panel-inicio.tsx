@@ -14,6 +14,7 @@ import { tituloGrupo } from "@/lib/grupos-actividad";
 import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { ahoraSegundos, cultivosEnCursoPorCaja, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { elementosCompaneros, esAvisoCompanero } from "@/lib/companeros-caja";
 import { contextoDe } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import { lecturasRecientes, type PuntoReciente } from "@/lib/historico";
@@ -922,12 +923,13 @@ export async function PanelInicio({
     ),
     tareas: tareasQueTocan(ahora_s, zona),
     inicioHoy_s: hoy,
-    // Las copias de seguridad, sin caja: no cuentan en el estado de ninguna.
-    sistema: elementosCopias(estadoCopias(), ahoraSegundos()),
+    // Las copias de seguridad, sin caja: no cuentan en el estado de ninguna. Y los cambios de fase
+    // próximos que perjudican a un compañero de caja, que aún no son nada que le pase a la caja.
+    sistema: [...elementosCopias(estadoCopias(), ahoraSegundos()), ...elementosCompaneros(ahora_s, zona)],
   });
   const tareas = resumenTareas(ahora_s, zona);
   // Cuántas cosas de cada caja hay en la cola (sin tareas): la tesela solo dice cuántas.
-  const enCola = (id: number) => cola.filter((e) => e.tipo !== "tarea" && e.caja?.id === id);
+  const enCola = (id: number) => cola.filter((e) => e.tipo !== "tarea" && e.caja?.id === id && !esAvisoCompanero(e));
   // En el inicio, lo más urgente de la cola; el resto está en /tareas y en el centro de alertas.
   // Con «Ver los N» (el enlace del móvil), entera.
   const colaEntera = parametros[PARAMETRO_COLA] === COLA_ENTERA;

@@ -23,7 +23,7 @@ import type { HorarioLuz } from "./horario-luz";
 import type { LucesPerfil } from "./luces-perfil";
 import { faltasDeCaja, type EquipoCaja, type FaltaEnCaja } from "./necesidades-receta";
 import { listarPerfiles, type Perfil } from "./perfiles";
-import { listarProgramaciones } from "./programaciones";
+import { listarProgramaciones, type Programacion } from "./programaciones";
 import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
 import { CONMUTADORES, type ConsignasPerfil } from "./consignas-formulario";
 import { sumarDias } from "./tareas";
@@ -346,7 +346,12 @@ function consignasDePerfil(id: string, perfiles: readonly Perfil[]): ConsignasPe
  * pendiente de aplicar), o `null` si no tiene ninguno.
  */
 export function perfilActual(cultivoId: number, ahora_s: number, db: DatabaseSync = dbCompartida()): string | null {
-  const ya = listarProgramaciones(cultivoId, db).filter((p) => p.estado !== "cancelada" && p.cuando <= ahora_s);
+  return perfilEn(listarProgramaciones(cultivoId, db), ahora_s);
+}
+
+/** `perfilActual` con los cambios de fase ya leídos, y en el momento que se diga (también uno que aún no ha llegado). */
+export function perfilEn(programaciones: readonly Pick<Programacion, "id" | "cuando" | "estado" | "perfil">[], cuando_s: number): string | null {
+  const ya = programaciones.filter((p) => p.estado !== "cancelada" && p.cuando <= cuando_s);
   return ya.length === 0 ? null : ya.reduce((a, b) => (b.cuando > a.cuando || (b.cuando === a.cuando && b.id > a.id) ? b : a)).perfil;
 }
 

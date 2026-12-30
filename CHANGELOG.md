@@ -10,6 +10,14 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Compañeros de caja: qué especies conviven y con qué consignas.** La web cruza los rangos de todos los cultivos
+  de una caja, cada uno en su fase en curso: temperatura (también la de noche), humedad, VPD y CO₂. Al empezar un cultivo
+  o trasladarlo dice «Conviven», «Conviven forzando…» (coinciden los límites críticos, no los ideales) o «No conviven»,
+  con la variable y las cifras de cada especie. Si caben, propone unas consignas dentro de lo que comparten: se abren
+  como un perfil nuevo, relleno y sin guardar, y ninguna caja cambia hasta que la persona lo aplica. Si un cambio de fase
+  programado del cultivo que manda va a dejar a otro fuera de su límite crítico, «Qué toca ahora» y el calendario lo
+  avisan desde 5 días antes. Si a una especie le faltan rangos se dice, y todo sigue como hasta ahora. Además, la
+  alerta de límite crítico ya no cuenta los cultivos que pasan una fase fuera de la caja.
 - (web) **Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita.** La web estima la DLI (mol·m⁻²·día⁻¹)
   de cada caja con luz. Con sensor BH1750, a partir de los lux y de lo que digas de cada lámpara en «Placa y
   composición», «Luz que da cada lámpara»: lo que marca un medidor PAR a esos lux, o su tipo si es fluorescente, de

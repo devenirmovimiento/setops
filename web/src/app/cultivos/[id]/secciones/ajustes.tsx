@@ -4,6 +4,7 @@
 import { catalogoEspecies } from "@/lib/especies-propias";
 import Link from "@/app/componentes/enlace";
 import { Plegable } from "@/app/componentes/plegable";
+import { companeroDeCultivo, companerosPorCaja, convivenciaCon, rutaPropuesta } from "@/lib/companeros-caja";
 import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario } from "@/lib/cultivos";
 import { textoTotales } from "@/lib/cosecha";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -13,6 +14,7 @@ import { valoresOrigen } from "@/lib/origen-formulario";
 import { borrar } from "../../acciones";
 import { BotonConfirmar } from "../../../componentes/boton-confirmar";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
+import { Convivencia } from "../../../componentes/convivencia";
 import { BotonMandar, FormularioCierre, FormularioCultivo, FormularioTraslado } from "../../../componentes/formularios-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
@@ -26,6 +28,14 @@ export function SeccionTraslado({ ctx }: { ctx: ContextoCultivo }) {
           return { id: e.id, nombre: e.nombre, llena: ocupadas >= e.plazas ? "sin plazas libres" : null };
         })
     : [];
+  // Con quién compartiría cada caja con sitio, y si conviven (src/lib/companeros.ts).
+  const conSitio = destinos.filter((d) => d.llena === null);
+  const este = conSitio.length > 0 ? companeroDeCultivo(cultivo.id, ahora_s, zona) : null;
+  const dentro = este ? companerosPorCaja(ahora_s, zona) : new Map();
+  const vecinos = conSitio.flatMap((d) => {
+    const c = este ? convivenciaCon(dentro.get(d.id), este) : null;
+    return c ? [{ ...d, c }] : [];
+  });
   return (
     <Seccion id="traslado" titulo="Caja y traslado">
       {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
@@ -46,6 +56,18 @@ export function SeccionTraslado({ ctx }: { ctx: ContextoCultivo }) {
             Por ejemplo, si esta caja se avería. El cultivo conserva su diario{seCosecha(cultivo.tipo) ? ", sus cosechas" : ""} y el clima que tuvo
             aquí; desde el traslado, su clima es el de la caja nueva.
           </p>
+          {vecinos.length > 0 ? (
+            <ul className="lista-limpia pila hueco-3" data-vecinos-traslado>
+              {vecinos.map((v) => (
+                <li key={v.id} data-vecinos-de={v.nombre}>
+                  <h4>
+                    En {v.nombre}, con {v.c.companeros.slice(0, -1).map((x) => `«${x.nombre}»`).join(" y ")}
+                  </h4>
+                  <Convivencia c={v.c} propuesta={rutaPropuesta(v.id, { cultivo: cultivo.id })} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
         </>
       )}

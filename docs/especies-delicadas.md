@@ -209,8 +209,10 @@ Las cifras por fase son de poinsettia, que es el protocolo publicado más comple
 
 No tiene cifras propias: una caja tiene un solo clima. Con las tablas de arriba se ve qué puede
 convivir (una *Phalaenopsis* y un helecho de terrario se solapan entre 18 y 24 °C y 60–70 %) y qué
-no (una *Dracula* con una *Phalaenopsis* en inducción no comparten ni la noche). Es el trabajo de
-Delicadas 10, y depende de que las fichas tengan rangos y límites (Delicadas 2).
+no (una *Dracula* con una *Phalaenopsis* en inducción no comparten ni la noche). La web hace ese
+cruce con los rangos y límites de las fichas, y propone consignas dentro de él
+(`web/src/lib/companeros.ts`, `web/README.md`, «Compañeros de caja»). Sin rangos en la ficha de
+alguna no se puede saber, y lo dice.
 
 ### Qué pide el conjunto
 
@@ -287,6 +289,7 @@ Juntando las doce tablas, lo que una especie delicada pide y una gírgola no:
 | Fases por época del año | No cubierto | Las fases se cuentan en días desde que empiezan, no por fecha, y no hay ciclo anual | `web/src/lib/programaciones.ts` |
 | Planta sin cosecha ni final | A medias | Un cultivo puede seguir abierto, pero todo está pensado para acabar: motivos de cierre, cosecha, informe | `web/src/lib/cierre-cultivo.ts` |
 | Rangos por especie | A medias | Cada fase de una especie lleva días, temperatura y humedad orientativos. No lleva noche, VPD, luz, CO₂, agua ni límites críticos | `web/src/lib/especies.ts` |
+| Varias especies en una caja | Cubierto | La web dice si conviven según los rangos de sus fases, propone consignas comunes como un perfil por revisar y avisa 5 días antes de un cambio de fase que perjudique a un compañero. Solo vale lo que valgan las fichas | `web/src/lib/companeros.ts`, `web/src/lib/companeros-caja.ts` |
 | Alerta por salirse | A medias | Avisa a los 30 min fuera de la **consigna** (con el lazo apagado, solo por encima del máximo) y, si la especie tiene límite crítico en esa fase, con una alerta grave al pasar de él lo que aguanta, regule o no la caja (Delicadas 3). Una regla de la persona puede vigilar un valor fijo | `web/src/lib/alertas.ts`, `web/src/lib/reglas.ts`; `docs/api.md`, «Lazos que se pueden apagar» |
 | Cuánto estrés lleva un cultivo | A medias | Hay «tiempo en consigna» por caja y periodo. No hay horas acumuladas fuera del rango de la especie por cultivo | `web/src/lib/estadisticas.ts`, `web/src/lib/consigna-anterior.ts` |
 | Detectar que el sensor miente | A medias | Sensor congelado; temperatura del SHT45 frente a la del SCD40 (más de 3 °C durante 30 min); comparación con otras cajas; corrección fija de calibración. La **humedad no se contrasta con nada** | `web/src/lib/alertas.ts`, `web/src/lib/salud.ts`, `web/src/lib/correccion-sht45.ts` |

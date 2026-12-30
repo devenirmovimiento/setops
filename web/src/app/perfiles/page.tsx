@@ -14,8 +14,12 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-
 import { Plegable } from "@/app/componentes/plegable";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { Convivencia } from "@/app/componentes/convivencia";
+import { proponerConsignas, textosDePropuesta } from "@/lib/companeros";
+import { baseDeCaja, companeroDeCultivo, companeroNuevo, companerosPorCaja, convivenciaCon } from "@/lib/companeros-caja";
+import { ahoraSegundos } from "@/lib/cultivos";
 import { modoDemo } from "@/lib/demo";
-import { listarEstaciones } from "@/lib/estaciones";
+import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
 import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
 import { catalogoEspecies } from "@/lib/especies-propias";
 import { avisosDePerfil } from "@/lib/limites-especie";
@@ -35,6 +39,10 @@ import { enUso, usosDePerfiles, type UsosPerfil } from "@/lib/perfiles-usos";
 import { conRutaBase } from "@/lib/ruta-base";
 import { anclaReceta } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS, TITULO_CULTIVOS, tituloSubseccion } from "@/lib/secciones-web";
+import { consignasPuestas, recolector } from "@/lib/recolector";
+import { rutaSeccion } from "@/lib/secciones-estacion";
+import { leerTipoCultivo } from "@/lib/tipo-cultivo";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import { enlaceCon } from "@/lib/vista";
 import { cargarVista } from "@/lib/vista-activa";
 import { borrarPerfilDePagina } from "./acciones";
@@ -235,6 +243,38 @@ function FichaPerfil({ perfil, usos, notaLuzApagada, deColores }: { perfil: Perf
 }
 
 /**
+ * Las consignas propuestas para que convivan los cultivos de una caja (`?convivencia=<caja>`) y, si lo
+ * dice la dirección (`rutaPropuesta`, src/lib/companeros-caja.ts), uno más: el cultivo `con` o uno que
+ * aún no existe (`con_nombre`, `con_tipo`, `con_especie`, `con_fase`, `con_perfil`). Se calcula al
+ * pintar y no se guarda nada. `null` si no hay caja o no comparten.
+ */
+function propuestaPedida(uno: (k: string) => string | null) {
+  const caja = /^\d{1,9}$/.test(uno("convivencia") ?? "") ? buscarEstacion(Number(uno("convivencia"))) : null;
+  if (!caja) return null;
+  const [ahora_s, zona] = [ahoraSegundos(), zonaHoraria()];
+  const dentro = companerosPorCaja(ahora_s, zona).get(caja.id);
+  const con = /^\d{1,9}$/.test(uno("con") ?? "") ? Number(uno("con")) : null;
+  const especie = uno("con_especie");
+  const mas =
+    con !== null
+      ? dentro?.has(con)
+        ? null
+        : companeroDeCultivo(con, ahora_s, zona)
+      : especie !== null
+        ? companeroNuevo(
+            { nombre: (uno("con_nombre") ?? "El cultivo nuevo").slice(0, 80), especie, tipo: leerTipoCultivo(uno("con_tipo")) },
+            uno("con_fase") ? { nombre: uno("con_fase")!, perfil: uno("con_perfil") ?? "" } : null,
+          )
+        : null;
+  const juntos = convivenciaCon(dentro, mas);
+  if (!juntos) return null;
+  const base = baseDeCaja(caja.id, ahora_s, consignasPuestas(recolector().vivo(caja.id)));
+  const propuesta = proponerConsignas(juntos, base);
+  const { nombre, descripcion } = textosDePropuesta(juntos, caja.nombre);
+  return { caja, juntos, base, propuesta, nombre, perfil: propuesta.ok ? { ...base, ...propuesta, descripcion } : null };
+}
+
+/**
  * Perfiles, una subsección de Cultivos: los juegos de consignas (humedad, CO₂, temperatura,
  * renovación y la variante de noche) que usan las recetas y los cambios de fase. Los propios,
  * primero, con lo que se puede hacer con ellos (editar por su id, duplicar y borrar si nada los
@@ -261,6 +301,8 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
 
   // El panel pedido: alta (en blanco o copia de otro) o edición de un propio.
   const origen = panel === PANEL_NUEVO && uno("desde") ? buscarPerfil(uno("desde")!) : null;
+  const convivencia = panel === PANEL_NUEVO && !origen ? propuestaPedida(uno) : null;
+  const ocupados = new Set(perfiles.map((p) => p.nombre));
   const editado = panel === PANEL_EDITAR && /^\d+$/.test(uno("perfil") ?? "") ? buscarPerfil(`propio:${uno("perfil")}`) : null;
   const usadoAhora = editado ? usosDe(editado).cultivos.filter((c) => c.ahora) : [];
   // Las especies que lo sugieren en una fase cuyo límite crítico queda dentro de su consigna ± banda.
@@ -375,12 +417,28 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
       {panel === PANEL_NUEVO ? (
         <PanelDerecho
           id={PANEL_NUEVO}
-          titulo={origen ? `Duplicar «${origen.nombre}»` : "Nuevo perfil"}
-          subtitulo={origen ? "Una copia propia que puedes cambiar" : "Arranca con los valores de fábrica de la estación"}
+          titulo={origen ? `Duplicar «${origen.nombre}»` : convivencia?.perfil ? `Consignas para convivir en «${convivencia.caja.nombre}»` : "Nuevo perfil"}
+          subtitulo={origen ? "Una copia propia que puedes cambiar" : convivencia?.perfil ? "Una propuesta para revisar: aún no se ha guardado" : "Arranca con los valores de fábrica de la estación"}
           ruta={RUTA}
           parametros={parametros}
         >
+          {convivencia ? (
+            <Aviso tono={convivencia.perfil ? "info" : "aviso"} titulo={convivencia.perfil ? "Dentro de lo que aguantan todos" : "Sin propuesta"} data-propuesta-convivencia={convivencia.perfil ? "si" : "no"}>
+              <Convivencia c={convivencia.juntos} />
+              {convivencia.propuesta.ok ? (
+                <p>
+                  Los campos de abajo parten de {convivencia.base.origen}, con la temperatura, la humedad y el CO₂ llevados a
+                  donde coinciden. Al guardar se crea un perfil propio y <strong>la caja no cambia</strong>: para ponerlo, cárgalo y
+                  aplícalo en <Link href={rutaSeccion(convivencia.caja.id, "consignas")}>las consignas de la caja</Link>. El siguiente
+                  cambio de fase del que manda volverá a poner el perfil de su receta.
+                </p>
+              ) : (
+                <p>{convivencia.propuesta.motivo} El formulario trae los valores de fábrica.</p>
+              )}
+            </Aviso>
+          ) : null}
           <FormularioPerfil
+            key={convivencia ? `convivencia-${convivencia.caja.id}` : (origen?.id ?? "nuevo")}
             notaLuzApagada={notaLuzApagada}
             inicial={
               origen
@@ -391,7 +449,9 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
                       perfiles.map((p) => p.nombre),
                     ),
                   )
-                : valoresDeFabrica()
+                : convivencia?.perfil
+                  ? valoresDePerfil(convivencia.perfil, ocupados.has(convivencia.nombre) ? nombreDeCopiaPerfil(convivencia.nombre, [...ocupados]) : convivencia.nombre)
+                  : valoresDeFabrica()
             }
           />
         </PanelDerecho>

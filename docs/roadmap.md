@@ -273,7 +273,7 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 7 — Aclimatación: pasar de un perfil a otro poco a poco, en varios días
 - [x] Delicadas 8 — Luz diaria (DLI): cuánta luz recibe la planta al día y cuánta necesita
 - [ ] Delicadas 9 — ¿Puede esta caja con esta especie? Comprobarlo con lo que la caja ha conseguido
-- [ ] Delicadas 10 — Compañeros de caja: qué especies pueden convivir y con qué consignas
+- [x] Delicadas 10 — Compañeros de caja: qué especies pueden convivir y con qué consignas
 - [ ] Delicadas 11 — Aviso anticipado: decir que una variable se va del límite antes de que llegue
 - [ ] Delicadas 12 — Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo
 - [ ] Delicadas 13 — Firmware y web: segundo sensor de clima para detectar que el principal miente
