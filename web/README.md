@@ -4089,8 +4089,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`EspecieInvalida.donde`). En el formulario van plegados en cada fase; la ficha los enseña en una
   tabla («Ideal», «La daña», «Aguanta»). Un perfil que una fase sugiere y cuya consigna ± banda
   (o el VPD que resulta, o el máximo de CO₂; también de noche) sale del crítico lo avisa al
-  editarlo, al guardarlo y en la ficha de la especie (`avisosDePerfil`), sin impedir nada. Solo
-  informa: ni alerta ni toca ninguna caja. Tests en `tests/limites-especie.test.ts` y
+  editarlo, al guardarlo y en la ficha de la especie (`avisosDePerfil`), sin impedir nada. No toca
+  ninguna caja; un cultivo en curso que pasa del crítico de su fase da la alerta grave
+  `limite_critico` (tabla de «Alertas»). Tests en `tests/limites-especie.test.ts` y
   `tests/e2e/limites-especie.e2e.ts`.
   **Tus resultados** (`src/lib/resultados-especie.ts`): la ficha de una especie con cultivos
   cerrados los lista (los 5 mejores) con su duración, el clima medio de cada fase, lo cosechado o
@@ -4723,7 +4724,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
   `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
-  **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso` ni `reinicio` (graves),
+  **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico` ni `reinicio` (graves),
   `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
@@ -4748,8 +4749,10 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Fallo de sensor | un fallo de `fallos` de `/api/estado` lleva activo más de 5 min (cuenta lo que dice la estación en `desde_s`). Un máximo que ventilar no baja (`humedad_maxima`, `temperatura_maxima`) también, con gravedad «aviso» y el título «ventilar no baja la humedad» (o «la temperatura»). También los actuadores sin efecto (`sin_efecto`), con la clave del actuador, y el depósito sin agua (`sin_agua`, clave `deposito`, título «depósito sin agua»; no salta con la caja fuera de servicio) | el sensor vuelve a leer, el actuador vuelve a tener efecto o el depósito vuelve a tener agua. El fallo de la sonda del sustrato (`sensor: "sustrato"`) entra aquí con gravedad «aviso» y el título «fallo de la sonda del sustrato»: solo informa, la caja no se queda sin control | `SETOPS_ALERTA_SENSOR_MIN` (5) |
 | Humedad o temperatura fuera de consigna | el valor de control lleva más de 30 min seguidos por debajo de objetivo − banda o por encima de objetivo + banda; con ese lazo sin regular, solo por encima de su máximo que ventila, si lo tiene | vuelve a la banda (o baja del máximo) | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
 | CO₂ por encima del máximo | lleva más de 30 min seguidos por encima de `co2.maximo_ppm` | baja del máximo | `SETOPS_ALERTA_CONSIGNA_MIN` (30) |
+| Límite crítico de la especie (`limite_critico`, clave `<magnitud>:<especie>:<fase>`) | la temperatura, la humedad, el VPD o el CO₂ pasan del crítico (mínimo o máximo) de la fase en curso de algún cultivo de la caja, mande o no, durante los minutos que esa fase aguanta; si no los dice, 15 min. **No mira la consigna ni si ese lazo regula**. Gravedad «grave»: dice qué cultivo, cuánto se mide y cuál es el límite. Los cultivos de la misma especie y fase van en una sola. En pausa de mantenimiento, sin conexión o sin lectura el tiempo no cuenta, pero lo que llevaba no se pierde. Con la caja fuera de servicio no salta. Sin límites en la especie (las de serie no los llevan) no hay nada que vigilar | vuelve dentro con 0,5 °C, 2 % de humedad, 0,05 kPa o 100 ppm de margen (menos si los dos límites están muy juntos); también si el cultivo se cierra, se traslada o cambia de fase, o la caja queda fuera de servicio | `SETOPS_ALERTA_CRITICO_MIN` (15; solo para las fases que no dicen cuánto aguantan; `no` apaga la regla entera) |
+| *(consigna y límite crítico a la vez)* | mientras la crítica de una variable está activa, la de consigna de esa variable no manda mensajes: ni salta, ni se recuerda, ni avisa de que se ha resuelto. Si la de consigna ya había salido antes, la crítica sí llega | | |
 | *(las tres de consigna)* | en pausa de mantenimiento (`pausa.activa`) no se evalúan: los 30 min empiezan de cero al terminar la pausa | una alerta ya activa no se resuelve durante la pausa | |
-| *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
+| *(caja fuera de servicio)* | con `fuera_de_servicio: true` en `/api/estado` no saltan las de humedad, temperatura y CO₂, ni la del límite crítico, ni la de actuador en tiempo máximo, ni la de actuador sin efecto: la caja no regula a propósito. Las de **sin conexión**, **fallo de sensor** y **reinicio** siguen: la placa sigue encendida y midiendo, y conviene saberlo antes de volver a usarla | las de clima y de actuadores que estuvieran activas se resuelven al ponerla fuera de servicio (no se repiten durante semanas); al reactivarla las esperas empiezan de cero | |
 | Actuador en tiempo máximo | un mismo actuador llega a `tiempo_maximo` 3 veces en una hora (se cuentan sus eventos `tiempo_maximo` del registro). Vale para cualquier salida, también las añadidas, y el mensaje dice lo que preocupa según su función (lo que regula una variable no llega a la consigna; la luz o la recirculación no se apagan; la bomba no llena) | hay menos de 3 en la última hora | `SETOPS_ALERTA_TIEMPO_MAXIMO_VECES` (3) y `SETOPS_ALERTA_TIEMPO_MAXIMO_VENTANA_MIN` (60) |
 | Reinicio por perro guardián o caída de tensión | `diagnostico.motivo_reinicio` es `perro_guardian` o `caida_tension` y la estación lleva menos de 30 min en marcha; sin espera | aguanta 30 min sin volver a reiniciarse | `SETOPS_ALERTA_REINICIO_MIN` (30) |
 | Reinicios repetidos (`reinicios_repetidos`) | hay más de 3 eventos `reinicio` en las últimas 24 h (del registro de arranques de la placa o, con un firmware sin él, de la bajada de `uptime_s`); gravedad «aviso», sin espera. Sale de los eventos: se evalúa aunque la estación no responda o esté fuera de servicio | quedan 3 o menos en las últimas 24 h | `SETOPS_ALERTA_REINICIOS_VECES` (3; entero, desde 1) |
@@ -4790,8 +4793,14 @@ que conviene saber:
   (`SETOPS_RETENCION_DIAS`) deja sin días con los que comparar a la de los atomizadores.
 - Una alerta de consigna usa las consignas que el recolector lee de la estación cada
   minuto; un firmware sin `diagnostico` nunca da la de reinicio.
+- La fase en curso de un cultivo se casa con las de su especie (`src/lib/limites-caja.ts`) por el
+  nombre; si no coincide, por el perfil que lleva, si solo una fase lo sugiere; y si la especie
+  tiene una sola fase, es esa. Si no se sabe en cuál está, su límite crítico **no se vigila**: pon
+  a las fases de la especie el mismo nombre que a las de la receta.
 - Lo que aún está esperando vive en memoria: al reiniciar la web, las esperas de consigna
-  y de desconexión vuelven a contar; las alertas ya activas se conservan y se resuelven
+  y de desconexión vuelven a contar. La del límite crítico, que puede ser de horas, se recupera de
+  las lecturas guardadas (hasta la última pausa, el último cambio de fase o un hueco de más de
+  10 min). Las alertas ya activas se conservan y se resuelven
   solas si ya no se cumplen.
 - Con `SETOPS_RECOLECTOR=no` no hay vueltas del recolector y no se evalúa ninguna.
 
@@ -4827,7 +4836,7 @@ de Sistema; sin ella, dice dónde está en la web).
 | `SETOPS_ALERTA_TOPE_HORA` (20) | Mensajes de alertas por canal en una hora. `no` lo quita |
 
 - **No esperan**: un fallo grave de sensor o de actuador (también el **depósito sin agua**), la
-  **bomba de rellenado bloqueada** y el **sustrato caliente**. Salen en la vuelta en que se
+  **bomba de rellenado bloqueada**, el **sustrato caliente** y el **límite crítico** de un cultivo. Salen en la vuelta en que se
   activan, juntas si coinciden varias cajas. «Sin conexión» y los reinicios son graves pero sí
   esperan: es lo que un corte de red o de luz provoca en todas las cajas a la vez. Los
   recordatorios y las resoluciones esperan siempre.
@@ -5931,6 +5940,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
 | `src/lib/firmware-fallido.ts`, `src/lib/versiones.ts` | La versión de un archivo de firmware, por qué no arrancó y si ya falló en esa caja; comparar versiones |
 | `src/lib/alertas.ts` | Motor de alertas: reglas con su espera, tabla `alertas` y reparto de los avisos |
+| `src/lib/limites-caja.ts` | Los límites críticos que valen ahora en una caja: la fase en curso de cada cultivo casada con la de su especie |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/latido.ts`, `src/app/sistema/estado-latido.tsx`, `src/lib/parada.ts` | Si es setops lo que se para: el latido saliente y su estado en Sistema, y el aviso al volver tras una parada |

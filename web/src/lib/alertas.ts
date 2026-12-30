@@ -71,6 +71,16 @@
 // franja, fuera de servicio o sin esa sonda no avisa. Una sin calibrar no dice si está fuera: lo que
 // mide no vale. `agua_fuera` se resuelve al volver a entrar con el margen de su magnitud.
 //
+// Límite crítico de la especie (`limite_critico`, grave, clave `<magnitud>:<especie>:<fase>`): la
+// temperatura, la humedad, el VPD o el CO₂ pasan de lo que daña a un cultivo de la caja, mande o no,
+// en la fase en la que está (src/lib/limites-caja.ts) durante los minutos que esa fase aguanta, o 15 min
+// (`criticoMs`) si no se sabe. No mira la consigna ni si la caja regula. Se resuelve al volver dentro
+// con el margen de la magnitud. Sin veredicto (pausa, sin conexión, sensor caído, o ya dentro pero
+// sin ese margen) lo que esperaba se queda como estaba: ese tiempo ni cuenta ni borra el anterior,
+// que con aguantes de horas sería no avisar nunca. Al arrancar la web, la espera se recupera de las
+// lecturas guardadas. Mientras está activa, la de consigna de esa magnitud no manda ningún mensaje:
+// ni nace, ni se recuerda, ni dice que se ha resuelto.
+//
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
 // pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
@@ -85,7 +95,7 @@
 // a avisar, su espera empieza de cero. Las graves no se callan.
 //
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
-// clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
+// clima (humedad, temperatura, CO₂, límite crítico) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
 // repitan cada 6 h durante semanas. Las de conexión, fallo de sensor y reinicio siguen:
 // la placa sigue encendida y midiendo, y un sensor caído o una placa que se reinicia sola
@@ -112,6 +122,7 @@ import {
   ORIGEN_RELLENADO,
   ORIGEN_RIEGO,
   ORIGEN_SUSTRATO,
+  type EstadoEstacion,
   esFalloDeBus,
   esFalloDeCorteDeLuz,
   esFalloDeMaximo,
@@ -148,6 +159,10 @@ import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
 import { textoFranja } from "./franja-agua";
 import { franjaDeCaja } from "./franja-caja";
+import { catalogoEspecies } from "./especies-propias";
+import type { Especie } from "./especies";
+import { criticosDeCaja, frenteAlCritico, fueraDesdeSegunLecturas, medidasConLimite, type CriticoDeCaja } from "./limites-caja";
+import { textoAguante } from "./limites-especie";
 import { LUX_CON_LUZ, luzFrenteASalidas } from "./luz-medida";
 import {
   estadoMantenimiento,
@@ -172,6 +187,7 @@ export type ReglaAlerta =
   | "fallo_sensor"
   /** Fuera de consigna: una por magnitud que la tiene (src/lib/magnitudes.ts). */
   | ClaveRegulada
+  | "limite_critico"
   | "tiempo_maximo"
   | "reinicio"
   | "reinicios_repetidos"
@@ -234,6 +250,11 @@ export interface ConfiguracionAlertas {
   desconexionMs: number | null;
   sensorMs: number | null;
   consignaMs: number | null;
+  /**
+   * Espera del límite crítico de una fase que no dice cuánto aguanta; sin ella, `CRITICO_POR_DEFECTO_MS`.
+   * `null` = regla apagada, también en las fases que lo dicen.
+   */
+  criticoMs?: number | null;
   /** Veces que un actuador llega a `tiempo_maximo` dentro de la ventana. `null` = regla apagada. */
   tiempoMaximoVeces: number | null;
   tiempoMaximoVentanaMs: number;
@@ -322,6 +343,9 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   aguaSinCalibrarMs: 60 * 60_000,
 };
 
+/** Menos que la espera de consigna: no es «un poco fuera», es que la especie se está dañando. */
+export const CRITICO_POR_DEFECTO_MS = 15 * 60_000;
+
 /** Puntos que tiene que pasar la humedad del suelo de su umbral para dar la alerta por resuelta. */
 const REARME_SUELO_PCT = 3;
 
@@ -387,6 +411,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     desconexionMs: min("SETOPS_ALERTA_DESCONEXION_MIN", d.desconexionMs),
     sensorMs: min("SETOPS_ALERTA_SENSOR_MIN", d.sensorMs),
     consignaMs: min("SETOPS_ALERTA_CONSIGNA_MIN", d.consignaMs),
+    ...(env.SETOPS_ALERTA_CRITICO_MIN?.trim() ? { criticoMs: min("SETOPS_ALERTA_CRITICO_MIN", CRITICO_POR_DEFECTO_MS) } : {}),
     tiempoMaximoVeces: numeroDe(env, "SETOPS_ALERTA_TIEMPO_MAXIMO_VECES", d.tiempoMaximoVeces!, avisos, {
       apagable: true,
       entero: true,
@@ -479,6 +504,8 @@ interface Condicion {
   mensaje: string;
   /** ms Unix desde los que se cumple, si se sabe; si no, desde que el motor la ve. */
   desde?: number;
+  /** Espera propia en ms, en vez de la de su regla. */
+  esperaMs?: number;
 }
 
 export interface EntradaAlertas {
@@ -493,6 +520,24 @@ export function fueraDeBanda(valor: number, objetivo: number, banda: number, uni
   if (valor < objetivo - banda) return `${n(valor, 1)} ${unidad}, por debajo de ${n(objetivo - banda, 1)} ${unidad} (${consigna})`;
   if (valor > objetivo + banda) return `${n(valor, 1)} ${unidad}, por encima de ${n(objetivo + banda, 1)} ${unidad} (${consigna})`;
   return null;
+}
+
+/** «A», «A» y «B»: los nombres de los cultivos, entre comillas. */
+function entreComillas(nombres: string[]): string {
+  const citados = nombres.map((x) => `«${x}»`);
+  return citados.length === 1 ? citados[0] : `${citados.slice(0, -1).join(", ")} y ${citados.at(-1)}`;
+}
+
+/** Lo que dice la alerta de un límite crítico pasado por `lado`: qué cultivo, cuánto se mide y cuál es el límite. */
+function textosCritico({ magnitud, critico, fase, cultivos }: CriticoDeCaja, lado: "min" | "max", valor: number): Pick<Condicion, "titulo" | "mensaje"> {
+  const { corto, unidad, decimales } = REGISTRO_MAGNITUDES[magnitud];
+  const quien = entreComillas(cultivos.map((c) => c.nombre));
+  const nombre = magnitud === "temperatura" || magnitud === "humedad" ? corto.toLowerCase() : corto;
+  const aguanta = critico.aguante_min === null ? "" : `, que aguanta ${textoAguante(critico.aguante_min)}`;
+  return {
+    titulo: `${nombre} fuera del límite crítico de ${quien}`,
+    mensaje: `${corto} ${n(valor, decimales)} ${unidad}, por ${lado === "min" ? "debajo" : "encima"} del límite crítico de ${quien}: ${n(critico[lado]!, 3)} ${unidad} en la fase «${fase}»${aguanta}`,
+  };
 }
 
 /** Sin entregar en este tiempo, un aviso se abandona (queda en el registro del servidor). */
@@ -621,6 +666,10 @@ export class MotorAlertas {
   private readonly reintentos = new Map<string, { fallos: number; proximo: number }>();
   /** Último envío bueno de cada canal y la racha de fallos en curso (`estadoCanales`). */
   private readonly salud = new Map<string, EstadoCanal>();
+  /** Última vuelta (ms) de cada estación: lo que pasa sin veredicto del límite crítico no cuenta en su espera. */
+  private readonly ultimaVuelta = new Map<number, number>();
+  /** Estaciones cuya espera del límite crítico ya se ha recuperado de las lecturas guardadas. */
+  private readonly criticoRecuperado = new Set<number>();
   /** Último veredicto de las reglas que leen `lecturas`, por estación. */
   private readonly deLecturas = new Map<number, VeredictoLecturas>();
   /** Último veredicto de la regla de mantenimiento, por estación. */
@@ -690,9 +739,18 @@ export class MotorAlertas {
     for (const id of this.deMantenimiento.keys()) {
       if (!ids.has(id)) this.deMantenimiento.delete(id);
     }
+    for (const id of this.ultimaVuelta.keys()) {
+      if (!ids.has(id)) {
+        this.ultimaVuelta.delete(id);
+        this.criticoRecuperado.delete(id);
+      }
+    }
+    // El catálogo se lee una vez por vuelta, y solo si alguna caja tiene cultivos.
+    let especies: Especie[] | null = null;
+    const catalogo = () => (especies ??= catalogoEspecies(this.db()));
     for (const entrada of entradas) {
       try {
-        this.evaluarEstacion(entrada, ahora);
+        this.evaluarEstacion(entrada, ahora, catalogo);
       } catch (e) {
         console.error(`[setops] Alertas: no se han podido evaluar las de «${entrada.estacion.nombre}»: ${(e as Error).message}`);
       }
@@ -705,6 +763,8 @@ export class MotorAlertas {
    */
   olvidarPendientes(): void {
     this.pendientes.clear();
+    this.ultimaVuelta.clear();
+    this.criticoRecuperado.clear();
     this.calladas.clear();
     this.deLecturas.clear();
     this.deMantenimiento.clear();
@@ -719,6 +779,8 @@ export class MotorAlertas {
         return c.desconexionMs;
       case "fallo_sensor":
         return c.sensorMs;
+      case "limite_critico":
+        return c.criticoMs === undefined ? CRITICO_POR_DEFECTO_MS : c.criticoMs;
       case "tiempo_maximo":
         return c.tiempoMaximoVeces === null ? null : 0;
       case "reinicio":
@@ -948,7 +1010,47 @@ export class MotorAlertas {
     return condiciones;
   }
 
-  private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number): void {
+  /**
+   * Límites críticos de los cultivos de la caja, con datos y sin pausa: lo que se pasa va a
+   * `condiciones` y lo que no se puede decir (sin lectura, o dentro sin el margen), a `sinVeredicto`.
+   */
+  private limitesCriticos(
+    db: DatabaseSync,
+    estacionId: number,
+    estado: EstadoEstacion,
+    ahora: number,
+    catalogo: () => Especie[],
+    sinVeredicto: Set<string>,
+  ): Condicion[] {
+    const condiciones: Condicion[] = [];
+    const medidas = medidasConLimite(estado.control);
+    const recuperar = !this.criticoRecuperado.has(estacionId);
+    this.criticoRecuperado.add(estacionId);
+    const ahora_s = Math.floor(ahora / 1000);
+    const conCo2 = piezasDeLaCaja(estado).co2;
+    for (const l of criticosDeCaja(estacionId, ahora_s, catalogo, db)) {
+      if (l.magnitud === "co2" && !conCo2) continue;
+      const valor = medidas[l.magnitud];
+      const donde = valor === null ? "margen" : frenteAlCritico(l.magnitud, valor, l.critico);
+      if (donde === "dentro") continue;
+      if (valor === null || donde === "margen") {
+        sinVeredicto.add(`limite_critico|${l.clave}`);
+        continue;
+      }
+      const esperaMs = l.critico.aguante_min === null ? this.espera("limite_critico")! : l.critico.aguante_min * 60_000;
+      condiciones.push({
+        regla: "limite_critico",
+        clave: l.clave,
+        gravedad: "grave",
+        ...textosCritico(l, donde, valor),
+        esperaMs,
+        desde: recuperar ? Math.min(ahora, fueraDesdeSegunLecturas(estacionId, l, ahora_s, Math.ceil(esperaMs / 1000) + 60, db) * 1000) : undefined,
+      });
+    }
+    return condiciones;
+  }
+
+  private evaluarEstacion({ estacion, vivo, conexion }: EntradaAlertas, ahora: number, catalogo: () => Especie[]): void {
     const db = this.db();
     const condiciones: Condicion[] = [];
     /** Reglas de las que hay veredicto en esta vuelta; las demás se quedan como estén. */
@@ -1264,6 +1366,12 @@ export class MotorAlertas {
       }
     }
 
+    if (!apagada("limite_critico") && hayDatos && (fuera || !enPausa)) {
+      evaluadas.add("limite_critico");
+      // Delante de todas: si coincide con la de consigna de su magnitud, manda ella.
+      if (!fuera) condiciones.unshift(...this.limitesCriticos(db, estacion.id, estado, ahora, catalogo, sinVeredicto));
+    }
+
     if (!apagada("reinicio") && hayDatos) {
       evaluadas.add("reinicio");
       const motivo = estado.diagnostico ? REINICIOS_QUE_ALERTAN[estado.diagnostico.motivo_reinicio] : undefined;
@@ -1481,6 +1589,12 @@ export class MotorAlertas {
     }
     const queCuentan = calladas.size > 0 ? condiciones.filter((c) => !calladas.has(c.regla)) : condiciones;
     const reglasCumplidas = new Set<string>();
+    /** Magnitudes con su límite crítico activo, al empezar la vuelta o desde esta. */
+    const enCritico = new Set<string>();
+    const apuntarCritico = (a: Pick<Alerta, "regla" | "clave">) => {
+      if (a.regla === "limite_critico") enCritico.add(a.clave.split(":")[0]);
+    };
+    activas.forEach(apuntarCritico);
 
     for (const c of queCuentan) {
       const clave = `${prefijo}${c.regla}|${c.clave}`;
@@ -1496,7 +1610,10 @@ export class MotorAlertas {
         this.mensajes.set(activa.id, c.mensaje);
         continue;
       }
-      if (ahora - desde < this.espera(c.regla)!) continue;
+      if (ahora - desde < (c.esperaMs ?? this.espera(c.regla)!)) continue;
+      // Su magnitud ya tiene la grave: la de consigna no nace mientras dure.
+      if (enCritico.has(c.regla)) continue;
+      apuntarCritico(c);
       db.prepare(
         `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en,
                               aviso_pendiente, aviso_desde)
@@ -1508,18 +1625,36 @@ export class MotorAlertas {
     for (const a of activas) {
       if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
       if (sinVeredicto.has(`${a.regla}|${a.clave}`) && !calladas.has(a.regla)) continue;
+      // Resuelta a la vez que la crítica de su magnitud, o con ella aún activa: no manda otro mensaje.
+      const callar = enCritico.has(a.regla);
       db.prepare(
-        `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = 'resuelta', aviso_desde = ?,
+        `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = ?, aviso_desde = ?,
                             canales_hechos = NULL, pospuesta_hasta = NULL, pospuesta_en = NULL, silenciada = 0
           WHERE id = ?`,
-      ).run(ahora_s, ahora_s, a.id);
+      ).run(ahora_s, callar ? null : "resuelta", callar ? null : ahora_s, a.id);
       this.mensajes.delete(a.id);
       avisarCambio({ tipo: "alerta", estacion: estacion.id });
     }
 
-    // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero.
-    for (const clave of this.pendientes.keys()) {
-      if (clave.startsWith(prefijo) && !cumplidas.has(clave)) this.pendientes.delete(clave);
+    // El mensaje de consigna que aún esperaba a salir cuando salta la crítica de su magnitud se da
+    // por hecho: sale solo el grave.
+    for (const magnitud of enCritico) {
+      db.prepare(
+        `UPDATE alertas SET aviso_pendiente = NULL, aviso_desde = NULL, canales_hechos = NULL, notificada_en = ?
+          WHERE estacion_id = ? AND regla = ? AND estado = 'activa' AND aviso_pendiente IS NOT NULL`,
+      ).run(ahora_s, estacion.id, magnitud);
+    }
+
+    // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero. La espera
+    // del límite crítico, si no hay veredicto, se queda como estaba: se le suma lo que ha pasado.
+    const transcurrido = Math.max(0, ahora - (this.ultimaVuelta.get(estacion.id) ?? ahora));
+    this.ultimaVuelta.set(estacion.id, ahora);
+    for (const [clave, desde] of this.pendientes) {
+      if (!clave.startsWith(prefijo) || cumplidas.has(clave)) continue;
+      const suya = clave.slice(prefijo.length);
+      const enEspera = suya.startsWith("limite_critico|") && (!evaluadas.has("limite_critico") || sinVeredicto.has(suya));
+      if (enEspera) this.pendientes.set(clave, desde + transcurrido);
+      else this.pendientes.delete(clave);
     }
     // Lo mismo con el «desde» de una regla que se volvió a avisar: vale mientras se cumpla.
     for (const [clave, desde] of this.calladas) {
@@ -1556,7 +1691,10 @@ export class MotorAlertas {
           WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL
             AND notificada_en <= CASE regla WHEN 'co2_peligroso' THEN ? ELSE ? END
             -- Pospuesta y silenciada: el recordatorio espera a que venza el plazo.
-            AND NOT (silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?)`,
+            AND NOT (silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?)
+            -- La de consigna, mientras la crítica de su magnitud siga activa: ya se recuerda esa.
+            AND NOT EXISTS (SELECT 1 FROM alertas c WHERE c.estacion_id = alertas.estacion_id AND c.estado = 'activa'
+                               AND c.regla = 'limite_critico' AND c.clave LIKE alertas.regla || ':%')`,
       )
       .all(
         Math.floor((ahora - cadaPeligro) / 1000),

@@ -234,7 +234,7 @@ export function FichaEspecie({
           </div>
           <p className="meta">
             «La daña» es el límite crítico de la especie, no la consigna de la caja; «aguanta», el tiempo que tolera fuera de él.
-            Lo que no se sabe va con una raya.
+            Lo que no se sabe va con una raya. Si un cultivo en curso en esa fase pasa del crítico ese tiempo, salta una alerta grave.
           </p>
           {conLimites.some(({ fase }) => fase.fuente) ? (
             <p className="meta" data-fuente-limites>
