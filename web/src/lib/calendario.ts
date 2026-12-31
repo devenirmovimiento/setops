@@ -21,7 +21,8 @@
 // mismo en cada consulta), que el iCal usa para que un calendario suscrito no lo duplique.
 
 import type { DatabaseSync } from "node:sqlite";
-import { aclimatacionesEntre } from "./aclimatacion";
+import { aclimatacionesEntre, haciaDonde } from "./aclimatacion";
+import { buscarEstacion } from "./estaciones";
 import { inicioDelPaso, pasoEn, pasosDe, planDeFase, textoPaso, textoPlan } from "./aclimatacion-pasos";
 import { DIAS_AVISO_COMPANERO, avisosDeCompaneros, detalleAvisoCompanero, tituloAvisoCompanero } from "./companeros-caja";
 import { db as dbCompartida } from "./db";
@@ -329,8 +330,11 @@ function cambiosDeFase(
 /** Los días que cada caja pasa poco a poco a un perfil: un evento del primer paso al último (o hasta donde se paró). */
 function aclimataciones(desde_s: number, hasta_s: number, cultivos: Map<number, FilaCultivo>, zona: string, ahora_s: number, db: DatabaseSync): EventoCalendario[] {
   return aclimatacionesEntre(desde_s - 86_400, hasta_s + 86_400, db).flatMap((a): EventoCalendario[] => {
-    const c = cultivos.get(a.cultivo_id);
-    if (!c) return [];
+    // Una suelta (sin cultivo) es de la caja: lleva a su página.
+    const c = a.cultivo_id === null ? null : cultivos.get(a.cultivo_id);
+    const caja = a.cultivo_id === null ? buscarEstacion(a.estacion_id, db) : null;
+    if (!c && !caja) return [];
+    const hacia = haciaDonde(a);
     const plan = { dias: a.dias, cada_h: a.cada_h };
     const ultimo = inicioDelPaso(plan, a.inicio, pasosDe(plan));
     const como =
@@ -344,13 +348,13 @@ function aclimataciones(desde_s: number, hasta_s: number, cultivos: Map<number, 
         uid: `aclimatacion-${a.id}`,
         tipo: "fase",
         clase: "aclimatacion",
-        titulo: `Aclimatación al perfil «${a.perfil_nombre}»: ${c.nombre}`,
-        detalle: `La caja pasa poco a poco ${a.origen_nombre ? `de «${a.origen_nombre}» ` : ""}al perfil «${a.perfil_nombre}», ${textoPlan(plan)}. ${como}`,
+        titulo: `Aclimatación ${hacia}: ${(c ?? caja)!.nombre}`,
+        detalle: `La caja pasa poco a poco ${a.origen_nombre ? `de «${a.origen_nombre}» ` : ""}${hacia}, ${textoPlan(plan)}. ${como}`,
         dia_s: inicioDelDia(a.inicio, zona),
         hasta_dia_s: inicioDelDia(a.fin ?? ultimo, zona),
         hora_s: null,
-        href: `/cultivos/${c.id}`,
-        cultivo_id: c.id,
+        href: c ? `/cultivos/${c.id}` : `/estaciones/${a.estacion_id}`,
+        cultivo_id: c?.id ?? null,
         estacion_id: a.estacion_id,
         estado: "normal",
         tarea_movible: null,

@@ -20,6 +20,12 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   cajas que la tienen, con lo que cuesta: gasto, ruido y un sustrato que se seca antes. Sus horas no dan ningún aviso. El
   simulador hace lo mismo (`--sin-recirculacion-continua` para un firmware anterior). Sin probar en banco.
   Tamaño: 1463824 bytes de 1966080 (74,5 %).
+- (web) **«Aplicar poco a poco» también al cambiar las consignas de una estación**, sin cultivo ni perfil. El
+  formulario de consignas tiene «Aplicar poco a poco, en N días» (hasta 21, con un paso al día o cada pocas horas): la
+  caja pasa por pasos de las consignas que tiene a las escritas, con las mismas reglas que la aclimatación de un cultivo
+  (cambio a mano respetado hasta el paso siguiente, «Saltar al final», «Parar aquí», su barra en el calendario). El
+  primer paso se pone al aplicar; lo que no va por pasos cambia entonces. En una caja que alterna consignas de día y de
+  noche no se ofrece. Migración 80.
 
 - (web) **Aclimatar también el brillo de la luz común.** Un perfil propio puede llevar ahora el brillo de la luz de la
   caja (de 5 a 100 %; vacío, no lo toca), no solo el de cada luz de color. Se pone con el horario, o solo, al cambiar de

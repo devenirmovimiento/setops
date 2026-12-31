@@ -3984,6 +3984,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     aclimatación es ella, y no el ciclo, quien pone cada tramo (o los dos en la placa, con la
     capacidad `ciclo`); al acabar sigue el ciclo con el perfil entero. Si el cultivo deja de mandar,
     se cierra o se traslada, o se borra el perfil, se para sola (`aclimatacion_parada`).
+  - **Sin cultivo ni perfil**: «Cambiar consignas» de una estación tiene también «Aplicar poco a
+    poco, en N días» (`aplicarPocoAPoco`, en `src/lib/acciones-caja.ts`). Va de las consignas que
+    tiene la caja a las del formulario: el primer paso se pone al aplicar y los demás los lleva el
+    planificador, con las mismas reglas. Antes de escribir nada se comprueban el final y todos los
+    pasos. La renovación, los tiempos máximos, las ráfagas, el CO₂ mínimo y el VPD objetivo cambian al empezar, y si
+    se cargó un perfil, también su horario de luz y su riego; el brillo de sus luces va por pasos.
+    El destino se guarda en la propia aclimatación (`destino`, con `cultivo_id` a `NULL`), así que
+    borrar o editar el perfil cargado no la cambia. No depende de ningún cultivo; un cambio de fase
+    la cierra. En una caja que alterna día y noche no se ofrece, y se para si empieza a hacerlo.
   - Un evento por paso (`aclimatacion_paso`), el calendario marca sus días y el cambio de fase
     programado dice que va poco a poco. Viaja en el archivo de receta (`aclimatar_dias`,
     `aclimatar_cada_h`).
