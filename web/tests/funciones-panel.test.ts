@@ -84,6 +84,20 @@ describe("acción de las funciones", () => {
     expect(peticiones).toEqual([]);
   });
 
+  it("deja la recirculación siempre encendida y lo cuenta en el evento", async () => {
+    await arrancar();
+    const { cambiarFunciones } = await acciones();
+    const campos = { grupo: "recirculacion", periodo_min: "30", duracion_s: "120", con_niebla: "on" };
+    const original = JSON.stringify(sim.estacion.funciones);
+    const r = await cambiarFunciones(null, formulario({ ...campos, original, continua: "on" }));
+    expect(r).toMatchObject({ ok: true, funciones: { recirculacion: { periodo_s: 1800, duracion_s: 120, continua: true } } });
+    expect(eventos("funciones")[0].mensaje).toMatch(/recirculación siempre encendida/);
+    // Y sin la casilla se vuelve a los ciclos.
+    const s = await cambiarFunciones(null, formulario({ ...campos, original: JSON.stringify(sim.estacion.funciones) }));
+    expect(s.mensaje).toMatch(/recirculación 120 s cada 30 min y mientras nebuliza/);
+    expect(sim.estacion.funciones.recirculacion.continua).toBe(false);
+  });
+
   it("sin la capacidad no hace nada", async () => {
     await arrancar({ sinHora: true });
     const { cambiarFunciones } = await acciones();

@@ -40,6 +40,11 @@ export function admiteLuzApagada(f: Pick<FuncionesEstacion, "luz">): boolean {
   return f.luz.apagada !== undefined;
 }
 
+/** `true` si esas funciones son de un firmware con la capacidad `recirculacion_continua`. */
+export function admiteRecirculacionContinua(f: Pick<FuncionesEstacion, "recirculacion">): boolean {
+  return f.recirculacion.continua !== undefined;
+}
+
 /**
  * El horario que sigue la luz con ese id (`horario_de_luz` del firmware): el suyo o, si no tiene, el
  * común con su `apagada`. El corte por temperatura es siempre el común.
@@ -390,6 +395,11 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
       const ruta = `${g}.${campo}`;
       if (g === "recirculacion" && campo === "con_niebla") {
         if (typeof valor === "boolean") nuevas.recirculacion.con_niebla = valor;
+        else errores.push({ campo: ruta, motivo: "debe ser true o false" });
+        continue;
+      }
+      if (g === "recirculacion" && campo === "continua" && admiteRecirculacionContinua(actual)) {
+        if (typeof valor === "boolean") nuevas.recirculacion.continua = valor;
         else errores.push({ campo: ruta, motivo: "debe ser true o false" });
         continue;
       }

@@ -232,6 +232,7 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"recirculacion\":{\"duracion_s\":1800}}", "recirculacion.duracion_s"},
       {"{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":901}}", "recirculacion.duracion_s"},
       {"{\"recirculacion\":{\"con_niebla\":1}}", "recirculacion.con_niebla"},
+      {"{\"recirculacion\":{\"continua\":1}}", "recirculacion.continua"},
       {"{\"recirculacion\":{\"periodo_s\":59}}", "recirculacion.periodo_s"},
       {"{\"rellenado\":{\"max_s\":4}}", "rellenado.max_s"},
       {"{\"rellenado\":{\"max_s\":301}}", "rellenado.max_s"},
@@ -267,6 +268,7 @@ void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
   f.luz.encender_min = 1320;
   f.luz.apagar_min = 600;
   f.recirculacion.con_niebla = false;
+  f.recirculacion.continua = true;
   f.rellenado.max_s = 45;
   f.secado.orden = OrdenSecado::ALaVez;
   f.secado.max_s = 1800;
@@ -309,7 +311,7 @@ void test_get_y_put_de_funciones() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200,\"brillo_pct\":100,\"rampa_min\":0,\"corte_c\":35,\"apagada\":false},"
-      "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
+      "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true,\"continua\":false},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"riego\":{\"modo\":\"apagado\",\"sonda\":\"suelo_1\",\"umbral_pct\":30,\"dosis_s\":30,"
       "\"pausa_s\":1800,\"max_dia_s\":600,\"horas_min\":[]},"
@@ -542,6 +544,210 @@ void test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador() {
   TEST_ASSERT_EQUAL(300, aire(tope).bloqueo_restante_s);
 }
 
+// --- Recirculación continua ---
+
+void test_continua_la_recirculacion_no_para_en_24_horas() {
+  // Un ciclo que sin `continua` se corta, y un máximo que también la cortaría.
+  consignas.max_ventilador_s = 60;
+  entradas.funciones.recirculacion.duracion_s = 60;
+  entradas.funciones.recirculacion.continua = true;
+  for (uint32_t t = 0; t <= 86400; t++) {
+    // Con los sensores que van y vienen, y con niebla o sin ella.
+    entradas.sht45_ok = (t / 1000) % 2 == 0;
+    entradas.temperatura_c = 21;
+    entradas.humedad_pct = (t / 500) % 2 == 0 ? 60 : 97;
+    const EstadoActuador& a = aire(ciclo(t));
+    if (!a.encendido || std::strcmp(a.motivo, motivo::CONTINUA) != 0 || a.encendido_s != t ||
+        a.bloqueo_restante_s != 0 || lazo->salidas().extras[AIRE].potencia_pct != 100) {
+      TEST_FAIL_MESSAGE("la recirculación continua ha parado");
+    }
+  }
+  // Al quitarla decide de nuevo, sin bloqueo por lo que llevaba: un ciclo y para.
+  entradas.funciones.recirculacion.continua = false;
+  entradas.funciones.recirculacion.duracion_s = 30;
+  entradas.funciones.recirculacion.con_niebla = false;
+  espera(aire(ciclo(86401)), true, motivo::RECIRCULACION);
+  espera(aire(ciclo(86430)), true, motivo::RECIRCULACION);
+  espera(aire(ciclo(86431)), false, motivo::EN_CONSIGNA);
+}
+
+void test_continua_enciende_aunque_estuviera_en_su_pausa_de_seguridad() {
+  consignas.max_ventilador_s = 30;
+  ciclo(0);
+  espera(aire(ciclo(30)), false, motivo::TIEMPO_MAXIMO);
+  entradas.funciones.recirculacion.continua = true;
+  const SalidasControl& s = ciclo(31);
+  espera(aire(s), true, motivo::CONTINUA);
+  TEST_ASSERT_EQUAL(0, aire(s).bloqueo_restante_s);
+}
+
+void test_continua_gira_a_su_potencia_si_se_regula() {
+  ConfigExtraLazo extra;
+  extra.id = "aire";
+  extra.funcion = Funcion::Recirculacion;
+  extra.regulable = true;
+  lazo->configurar_extras(&extra, 1);
+  entradas.funciones.cuantas_potencias = 1;
+  std::strcpy(entradas.funciones.potencias[0].id, "aire");
+  entradas.funciones.potencias[0].pct = 45;
+  entradas.funciones.recirculacion.continua = true;
+  TEST_ASSERT_EQUAL(45, ciclo(0).extras[0].potencia_pct);
+  entradas.en_pausa = true;
+  TEST_ASSERT_EQUAL(0, ciclo(1).extras[0].potencia_pct);
+}
+
+void test_continua_se_apaga_en_pausa_y_fuera_de_servicio_y_vuelve() {
+  entradas.funciones.recirculacion.continua = true;
+  espera(aire(ciclo(0)), true, motivo::CONTINUA);
+  entradas.en_pausa = true;
+  espera(aire(ciclo(5000)), false, motivo::PAUSA);
+  espera(aire(ciclo(5600)), false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  const SalidasControl& s = ciclo(5601);
+  espera(aire(s), true, motivo::CONTINUA);
+  TEST_ASSERT_EQUAL(0, aire(s).encendido_s);
+  entradas.fuera_de_servicio = true;
+  espera(aire(ciclo(5700)), false, motivo::FUERA_DE_SERVICIO);
+  espera(aire(ciclo(90000)), false, motivo::FUERA_DE_SERVICIO);
+  entradas.fuera_de_servicio = false;
+  espera(aire(ciclo(90001)), true, motivo::CONTINUA);
+}
+
+void test_continua_sin_montar_no_enciende() {
+  ConfigExtraLazo extra;
+  extra.id = "aire";
+  extra.funcion = Funcion::Recirculacion;
+  extra.instalada = false;
+  lazo->configurar_extras(&extra, 1);
+  entradas.funciones.recirculacion.continua = true;
+  espera(ciclo(0).extras[0].estado, false, motivo::NO_INSTALADO);
+}
+
+void test_continua_y_la_prueba_de_salidas() {
+  entradas.funciones.recirculacion.continua = true;
+  ciclo(0);
+  // La suya manda mientras dura, también para apagarla entre dos repeticiones, y luego sigue.
+  entradas.prueba = ACT_AIRE;
+  entradas.prueba_encendida = true;
+  espera(aire(ciclo(4000)), true, motivo::PRUEBA);
+  entradas.prueba_encendida = false;
+  espera(aire(ciclo(4005)), false, motivo::PRUEBA);
+  entradas.prueba = Actuador::Ninguno;
+  espera(aire(ciclo(4010)), true, motivo::CONTINUA);
+  // La de otra salida no la toca, como antes.
+  entradas.prueba = ACT_LUZ;
+  entradas.prueba_encendida = true;
+  const SalidasControl& s = ciclo(4011);
+  espera(luz(s), true, motivo::PRUEBA);
+  espera(aire(s), true, motivo::CONTINUA);
+}
+
+// Dos lazos iguales salvo `continua`, 24 h con lo que haga falta para que todo agote sus tiempos:
+// ninguna otra salida cambia ni un segundo, y ninguna pasa seguida de su máximo.
+void comparar_con_y_sin_continua(const Funcion* funciones, int cuantas, bool humeda_y_caliente) {
+  ConfigExtraLazo extras[MAX_EXTRAS];
+  const char* const ids[MAX_EXTRAS] = {"e0", "e1", "e2", "e3", "e4", "e5"};
+  TEST_ASSERT_TRUE(cuantas <= MAX_EXTRAS);
+  for (int i = 0; i < cuantas; i++) {
+    extras[i].id = ids[i];
+    extras[i].funcion = funciones[i];
+  }
+  LazoControl* con = new LazoControl();
+  LazoControl* sin = new LazoControl();
+  con->configurar_extras(extras, cuantas);
+  sin->configurar_extras(extras, cuantas);
+  consignas.max_ventilador_s = 300;
+  consignas.renovacion_periodo_s = 7200;
+  consignas.humedad_maxima_pct = 95.5;
+  consignas.temperatura_maxima_c = 26;
+  EntradasControl e;
+  e.sht45_ok = true;
+  e.scd40_ok = true;
+  e.humedad_pct = humeda_y_caliente ? 98 : 50;
+  e.temperatura_c = humeda_y_caliente ? 30 : 12;
+  e.co2_ppm = 3000;
+  e.hora_valida = true;
+  e.deposito_sensor = true;
+  e.sin_agua = humeda_y_caliente;
+  e.suelo_ok[0] = true;
+  e.suelo_pct[0] = 10;
+  e.funciones.riego.modo = ModoRiego::Humedad;
+  // Sin esto no apagaría nunca: el tope de la luz es de 20 h seguidas.
+  e.funciones.luz.encender_min = 0;
+  e.funciones.luz.apagar_min = 1200;
+  uint32_t maximos_extraccion = 0;
+  bool antes_bloqueado = false;
+  for (uint32_t t = 0; t < 86400; t++) {
+    e.ahora_s = t;
+    e.minuto_del_dia = static_cast<int>(t / 60);
+    e.utc_s = 1800000000 + static_cast<int64_t>(t);
+    e.funciones.recirculacion.continua = true;
+    const SalidasControl& a = con->actualizar(e, consignas);
+    e.funciones.recirculacion.continua = false;
+    const SalidasControl& b = sin->actualizar(e, consignas);
+    auto iguales = [](const EstadoActuador& x, const EstadoActuador& y) {
+      return x.encendido == y.encendido && std::strcmp(x.motivo, y.motivo) == 0 &&
+             x.encendido_s == y.encendido_s && x.bloqueo_restante_s == y.bloqueo_restante_s;
+    };
+    bool vale = iguales(a.atomizador_a, b.atomizador_a) && iguales(a.atomizador_b, b.atomizador_b) &&
+                iguales(a.ventilador, b.ventilador) && iguales(a.calentador, b.calentador) &&
+                a.ventilador.encendido_s < 300 && a.atomizador_a.encendido_s < 120 &&
+                a.calentador.encendido_s < 600;
+    for (int i = 0; i < cuantas; i++) {
+      if (funciones[i] == Funcion::Recirculacion) {
+        vale = vale && a.extras[i].estado.encendido;
+      } else {
+        vale = vale && iguales(a.extras[i].estado, b.extras[i].estado);
+      }
+      if (funciones[i] == Funcion::Extraccion) vale = vale && a.extras[i].estado.encendido_s < 300;
+    }
+    if (!vale) TEST_FAIL_MESSAGE("la recirculación continua ha cambiado otra salida");
+    const bool bloqueado = std::strcmp(a.ventilador.motivo, motivo::TIEMPO_MAXIMO) == 0;
+    if (bloqueado && !antes_bloqueado) maximos_extraccion++;
+    antes_bloqueado = bloqueado;
+  }
+  // 300 s encendido y 300 s de pausa, con el CO2 siempre alto: uno cada 10 min.
+  TEST_ASSERT_UINT32_WITHIN(1, 144, maximos_extraccion);
+  delete con;
+  delete sin;
+}
+
+void test_continua_ninguna_otra_funcion_se_salta_su_maximo_ni_su_pausa() {
+  const Funcion fria[] = {Funcion::Recirculacion, Funcion::Extraccion, Funcion::Humedad,
+                          Funcion::Calor,         Funcion::Luz,        Funcion::Riego};
+  comparar_con_y_sin_continua(fria, 6, false);
+  setUp();
+  const Funcion caliente[] = {Funcion::Extraccion, Funcion::Secado, Funcion::Frio,
+                              Funcion::Rellenado,  Funcion::Co2,    Funcion::Recirculacion};
+  comparar_con_y_sin_continua(caliente, 6, true);
+}
+
+void test_continua_volver_a_un_firmware_anterior_deja_parametros_validos() {
+  Funciones f = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":60,\"continua\":true}}",
+                            f, f, errores));
+  JsonDocument d;
+  deserializeJson(d, serializar_funciones_para_anterior(f));
+  // El ciclo que tenía va entero al lado, y el campo nuevo es uno que no conoce: los ignora todos
+  // al leer la NVS (como aquí `otro`), sin tirar el grupo.
+  JsonObject r = d["recirculacion"];
+  TEST_ASSERT_TRUE(r["continua"].as<bool>());
+  r.remove("continua");
+  r["otro"] = true;
+  std::string texto;
+  serializeJson(d, texto);
+  Funciones anterior;
+  TEST_ASSERT_TRUE(leer_texto(texto.c_str(), anterior));
+  TEST_ASSERT_EQUAL(600, anterior.recirculacion.periodo_s);
+  TEST_ASSERT_EQUAL(60, anterior.recirculacion.duracion_s);
+  TEST_ASSERT_TRUE(anterior.recirculacion.con_niebla);
+  // Y lo que ese guarde, sin el campo, vuelve por ciclos.
+  TEST_ASSERT_FALSE(anterior.recirculacion.continua);
+  // Con `continua` el ciclo se sigue validando: no puede quedar guardado uno que aquel rechace.
+  TEST_ASSERT_FALSE(combinar("{\"recirculacion\":{\"duracion_s\":600}}", f, f, errores));
+}
+
 // --- Ciclo día y noche de las consignas ---
 
 void test_ciclo_de_fabrica_apagado_y_tramo_de_dia() {
@@ -721,7 +927,7 @@ void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
   Funciones f = funciones_de_fabrica();
   f.luz.encender_min = 1439;
   f.luz.apagar_min = 1000;
-  f.recirculacion = {86400, 3600, false};
+  f.recirculacion = {86400, 3600, false, false};
   f.rellenado = {300, 86400, 48};
   f.ciclo.activo = false;
   f.ciclo.dia_desde_min = 1438;
@@ -911,6 +1117,14 @@ int main(int, char**) {
   RUN_TEST(test_la_recirculacion_acompana_a_la_niebla);
   RUN_TEST(test_la_recirculacion_se_apaga_en_pausa_y_fuera_de_servicio);
   RUN_TEST(test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador);
+  RUN_TEST(test_continua_la_recirculacion_no_para_en_24_horas);
+  RUN_TEST(test_continua_enciende_aunque_estuviera_en_su_pausa_de_seguridad);
+  RUN_TEST(test_continua_gira_a_su_potencia_si_se_regula);
+  RUN_TEST(test_continua_se_apaga_en_pausa_y_fuera_de_servicio_y_vuelve);
+  RUN_TEST(test_continua_sin_montar_no_enciende);
+  RUN_TEST(test_continua_y_la_prueba_de_salidas);
+  RUN_TEST(test_continua_ninguna_otra_funcion_se_salta_su_maximo_ni_su_pausa);
+  RUN_TEST(test_continua_volver_a_un_firmware_anterior_deja_parametros_validos);
   RUN_TEST(test_ciclo_de_fabrica_apagado_y_tramo_de_dia);
   RUN_TEST(test_ciclo_cambia_de_tramo_a_su_hora_y_cruza_la_medianoche);
   RUN_TEST(test_ciclo_sin_hora_o_con_un_minuto_absurdo_es_de_dia);

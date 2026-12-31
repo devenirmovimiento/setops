@@ -19,6 +19,7 @@ import {
   textoMinuto,
   tieneLuzRegulable,
   admiteLuzApagada,
+  admiteRecirculacionContinua,
   combinarFunciones,
   validarFunciones,
 } from "./api-estacion/funciones";
@@ -60,6 +61,8 @@ export interface ValoresRecirculacion {
   periodo_min: string;
   duracion_s: string;
   con_niebla: boolean;
+  /** Siempre encendida; solo con la capacidad `recirculacion_continua`. */
+  continua?: boolean;
 }
 export interface ValoresRellenado {
   max_s: string;
@@ -151,6 +154,7 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       periodo_min: minutos(f.recirculacion.periodo_s),
       duracion_s: String(f.recirculacion.duracion_s),
       con_niebla: f.recirculacion.con_niebla,
+      ...(admiteRecirculacionContinua(f) ? { continua: f.recirculacion.continua } : {}),
     },
     rellenado: {
       max_s: String(f.rellenado.max_s),
@@ -197,6 +201,7 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "recirculacion.periodo_s": "Cada",
   "recirculacion.duracion_s": "Durante",
   "recirculacion.con_niebla": "También mientras nebuliza",
+  "recirculacion.continua": "Siempre encendida",
   "rellenado.max_s": "Tiempo máximo de un llenado",
   "rellenado.pausa_s": "Pausa entre llenados",
   "rellenado.rellenados_dia_max": "Llenados al día",
@@ -375,6 +380,7 @@ export function leerGrupoFunciones(
       if (s !== null) cambio.duracion_s = s;
     }
     if (tocado("con_niebla")) cambio.con_niebla = v.con_niebla === true;
+    if (admiteRecirculacionContinua(vistos) && tocado("continua")) cambio.continua = v.continua === true;
   } else if (grupo === "riego") {
     if (tocado("modo")) cambio.modo = v.modo;
     if (tocado("sonda")) cambio.sonda = v.sonda;
@@ -469,6 +475,12 @@ export function resumenLuces(f: Pick<FuncionesEstacion, "luz" | "luces">): strin
     .join("; ");
 }
 
+/** «120 s cada 30 min y mientras nebuliza» o «siempre encendida». */
+export function resumenRecirculacion(r: FuncionesEstacion["recirculacion"]): string {
+  if (r.continua) return "siempre encendida";
+  return `${r.duracion_s} s cada ${r.periodo_s / 60} min${r.con_niebla ? " y mientras nebuliza" : ""}`;
+}
+
 /** «30 s si la sonda 1 baja del 30 %», «30 s a las 08:00 y 20:00» o «apagado». */
 export function resumenRiego(r: NonNullable<FuncionesEstacion["riego"]>): string {
   if (r.modo === "humedad") return `${r.dosis_s} s si ${textoSondaRiego(r.sonda)} baja del ${r.umbral_pct} %`;
@@ -515,6 +527,8 @@ export const AYUDAS_FUNCIONES = {
   luz: `Puede cruzar la medianoche (de 20:00 a 08:00). Encendida como mucho ${LUZ_TRAMO_MAXIMO_MIN / 60} h al día.`,
   periodo: `De ${RANGOS_FUNCIONES.recirculacion.periodo_s[0] / 60} a ${RANGOS_FUNCIONES.recirculacion.periodo_s[1] / 60} min.`,
   duracion: `De ${RANGOS_FUNCIONES.recirculacion.duracion_s[0]} a ${RANGOS_FUNCIONES.recirculacion.duracion_s[1]} s, menos que el periodo y que el máximo del ventilador.`,
+  continua:
+    "No para nunca, salvo en la pausa y fuera de servicio. Gasta y suena todo el día, y un aire que no para seca antes el sustrato: vigila el riego y, si el ventilador se regula, bájale la potencia.",
   max: `De ${RANGOS_FUNCIONES.rellenado.max_s[0]} a ${RANGOS_FUNCIONES.rellenado.max_s[1]} s.`,
   pausa: `De ${RANGOS_FUNCIONES.rellenado.pausa_s[0] / 60} a ${RANGOS_FUNCIONES.rellenado.pausa_s[1] / 60} min.`,
   brillo: `De ${RANGOS_LUZ_REGULABLE.brillo_pct[0]} a ${RANGOS_LUZ_REGULABLE.brillo_pct[1]} %. Solo en las luces reguladas por PWM; las demás van a tope.`,
