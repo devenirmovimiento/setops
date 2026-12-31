@@ -74,6 +74,7 @@ import {
   type MuestraHistorial,
   type LecturaBh1750,
   type EstadoAireExterior,
+  type EstadoDesacuerdoClima,
   type LecturaClima2,
   type ModeloClima2,
   type SitioClima,
@@ -690,6 +691,28 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo viene con la capacidad `desacuerdo_clima` y el segundo sensor de clima dentro de la caja.
+    let desacuerdoClima: EstadoDesacuerdoClima | undefined;
+    if ("desacuerdo_clima" in v && v.desacuerdo_clima !== null) {
+      const d = objeto(v, "desacuerdo_clima");
+      const variable = <U extends "pct" | "c">(nombre: "humedad" | "temperatura", unidad: U) => {
+        const o = objeto(d, nombre, "desacuerdo_clima.");
+        const prefijo = `desacuerdo_clima.${nombre}.`;
+        const siONulo = (campo: string) => (o[campo] === null ? null : booleano(o, campo, prefijo));
+        return {
+          en_desacuerdo: siONulo("en_desacuerdo"),
+          frena: siONulo("frena"),
+          [`diferencia_${unidad}`]: numeroONulo(o, `diferencia_${unidad}`, prefijo),
+          [`umbral_${unidad}`]: numeroONulo(o, `umbral_${unidad}`, prefijo),
+        } as EstadoDesacuerdoClima[typeof nombre];
+      };
+      desacuerdoClima = {
+        ok: booleano(d, "ok", "desacuerdo_clima."),
+        humedad: variable("humedad", "pct") as EstadoDesacuerdoClima["humedad"],
+        temperatura: variable("temperatura", "c") as EstadoDesacuerdoClima["temperatura"],
+      };
+    }
+
     return {
       nombre: texto(v, "nombre"),
       ...(mac ? { mac } : {}),
@@ -752,6 +775,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(ciclo ? { ciclo } : {}),
       ...(humedadObjetivo ? { humedad_objetivo: humedadObjetivo } : {}),
       ...(aireExterior ? { aire_exterior: aireExterior } : {}),
+      ...(desacuerdoClima ? { desacuerdo_clima: desacuerdoClima } : {}),
     };
   });
 }
