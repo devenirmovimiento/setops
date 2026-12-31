@@ -28,7 +28,7 @@ export function CatalogoTramosDia() {
       origen={
         <>
           <code>TramosDia</code> (<code>tramos-dia.tsx</code>, con las cuentas de <code>src/lib/tramos.ts</code>): el día
-          partido en los tramos del ciclo de consignas, día, noche y hasta cuatro de más (firmware 0.51.0). Una barra de 0 a
+          partido en los tramos del ciclo de consignas, día, noche y hasta cuatro de más (firmware 0.52.0). Una barra de 0 a
           24 h con un trozo por tramo, el que cruza la medianoche en dos, y debajo la lista que dice lo mismo con palabras.
           Cada trozo lleva el número de su tramo y la noche va rayada: no se lee solo por el color. Sin JavaScript.
         </>

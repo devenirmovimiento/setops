@@ -64,7 +64,8 @@ class GuardaTiempo {
   // La salida en modo manual (manual.h): encendida o apagada sin tiempo máximo. Mientras
   // dure no cuenta tiempo ni hay bloqueo, y la siguiente llamada a actualizar() empieza
   // desde apagado, con el tiempo a cero y sin bloqueo: al volver a `auto` el lazo decide de
-  // nuevo, como si la salida acabara de arrancar.
+  // nuevo, como si la salida acabara de arrancar. También la usa la recirculación continua
+  // (`recirculacion.continua`), y ninguna otra función añadida.
   void manual(bool encendido, uint32_t ahora_s);
 
   bool encendido() const { return encendido_; }

@@ -10,7 +10,7 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
-- (firmware 0.51.0 y web) **Más de dos tramos al día en las consignas.** El ciclo de las consignas ya no distingue solo
+- (firmware 0.52.0 y web) **Más de dos tramos al día en las consignas.** El ciclo de las consignas ya no distingue solo
   día y noche: además de esos dos, admite hasta 4 tramos de más (seis momentos al día), cada uno con su hora de inicio y
   sus consignas completas, de 30 min como poco. Sirve para el destete de un injerto (abrir media hora, luego una, luego
   seis) o para una niebla más frecuente a mediodía. La placa cambia sola de tramo con su hora de pared, también al
@@ -25,8 +25,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   tramo en vigor. Una caja con un firmware anterior recibe solo el día y la noche del perfil, y la web lo dice. Quien no
   use más de dos tramos no nota ningún cambio. El paquete de perfiles pasa a la versión 7 solo si alguno lleva tramos; el
   simulador los imita (`--sin-tramos` para una caja sin ellos). Migraciones 81 y 82.
-  Tamaño: 1473808 bytes de 1966080 (75,0 %).
+  Tamaño: 1474160 bytes de 1966080 (75,0 %).
 
+- (firmware 0.51.0 y web) **Recirculación continua del aire interior.** El ventilador interior puede quedarse ahora
+  siempre encendido, en vez de ir por ciclos: un aire que se mueve despacio y sin parar reparte mejor la humedad y deja
+  menos hojas mojadas. Es `recirculacion.continua` en `/api/funciones`, `false` de fábrica, con el motivo `continua` y la
+  capacidad `recirculacion_continua`; gira a su potencia si se regula por PWM. Con este modo la recirculación va sin
+  tiempo máximo ni pausa de seguridad, y es la única: la extracción y todo lo demás siguen con los suyos. Se apaga
+  igual en la pausa, fuera de servicio y al actualizar. El ciclo que tenía se conserva: es lo que sigue al quitarla y lo
+  que sigue un firmware anterior si se vuelve a él. En la web, «Siempre encendida» en «Luz, aire y bomba», solo en las
+  cajas que la tienen, con lo que cuesta: gasto, ruido y un sustrato que se seca antes. Sus horas no dan ningún aviso. El
+  simulador hace lo mismo (`--sin-recirculacion-continua` para un firmware anterior). Sin probar en banco.
+  Tamaño: 1463824 bytes de 1966080 (74,5 %).
 - (web) **«Aplicar poco a poco» también al cambiar las consignas de una estación**, sin cultivo ni perfil. El
   formulario de consignas tiene «Aplicar poco a poco, en N días» (hasta 21, con un paso al día o cada pocas horas): la
   caja pasa por pasos de las consignas que tiene a las escritas, con las mismas reglas que la aclimatación de un cultivo

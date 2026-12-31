@@ -736,7 +736,8 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   va a `brillo_pct`, con rampa de amanecer y atardecer (`brillo_luz_pct()`), y **toda luz se apaga
   por encima de `corte_c`** (35 °C de tope fijo) hasta bajar 2 °C; una declarada `calienta`, también
   con el SHT45 caído (0.34.0). La recirculación
-  va por ciclos y con la niebla, sin sensores. La bomba (`rellenado.*`) para con 2 s de agua
+  va por ciclos y con la niebla, sin sensores, o siempre encendida con `recirculacion.continua` (0.51.0):
+  solo entonces, y solo esa función, va sin tiempo máximo ni pausa. La bomba (`rellenado.*`) para con 2 s de agua
   en el flotador (`NivelDeposito::agua_confirmada()`) o al agotar su máximo, y se **bloquea**
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite
   diario o si la placa se reinicia a medio llenado, hasta `POST /api/rellenado/rearmar`.
@@ -791,7 +792,7 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   `/api/estado` dice el tramo en vigor (`ciclo`). Tests en `test_funciones` (grupo, validación,
   NVS, tamaño del cuerpo y estado) y `test_control` (cambio de tramo, medianoche, sin hora y
   salvaguardas).
-- **Más de dos tramos al día** (0.51.0, capacidad `tramos`): `CicloDiaNoche` lleva además hasta
+- **Más de dos tramos al día** (0.52.0, capacidad `tramos`): `CicloDiaNoche` lleva además hasta
   4 `TramoExtra` (`ciclo.tramos`: hora de inicio y consignas completas), con 30 min como poco por
   tramo. `tramo_extra_en_vigor()` dice cuál rige (el que empezó el último, o ninguno: día o noche) y
   `consignas_en_vigor()` da sus consignas al lazo, que no cambia: ni tiempos máximos, ni pausas, ni

@@ -465,6 +465,11 @@ function explicarFuncion(id: string, c: "luz" | "recirculacion" | "bomba", a: Es
       };
     case "niebla":
       return { frase: `Recirculando el aire${desde(a)} mientras nebulizan los atomizadores`, tono: "activo" };
+    case "continua":
+      return {
+        frase: `Recirculando el aire${desde(a)}: está puesta en «siempre encendida»${a.potencia_pct !== undefined && a.potencia_pct < 100 ? `, al ${a.potencia_pct} %` : ""}`,
+        tono: "activo",
+      };
     case "rellenando": {
       const max = ctx.funciones?.rellenado.max_s;
       return {
@@ -883,6 +888,8 @@ export function motivoBreve(
       return "su ciclo";
     case "niebla":
       return "con la niebla";
+    case "continua":
+      return "siempre encendida";
     case "rellenando":
       return "llenando el depósito";
     case "regando":

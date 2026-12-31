@@ -959,6 +959,8 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
         periodo_s: numero(r, "periodo_s", "recirculacion."),
         duracion_s: numero(r, "duracion_s", "recirculacion."),
         con_niebla: booleano(r, "con_niebla", "recirculacion."),
+        // Opcional: solo con la capacidad `recirculacion_continua`.
+        ...("continua" in r ? { continua: booleano(r, "continua", "recirculacion.") } : {}),
       },
       rellenado: {
         max_s: numero(b, "max_s", "rellenado."),

@@ -375,7 +375,7 @@ export function FormularioPerfil({
               Hasta {MAX_TRAMOS_EXTRA} tramos además del día y la noche, cada uno con su hora de empezar y sus consignas: una niebla de
               madrugada, el bajón del mediodía. Cada tramo dura hasta que empieza el siguiente, y entre dos inicios tiene que haber
               {" "}{TRAMO_MINIMO_MIN} minutos como poco. Un tramo sin hora no se guarda; para quitar uno, borra su hora. Solo cuentan con
-              la variante de noche activada, y la caja necesita el firmware 0.51.0 o posterior: con uno anterior se queda con el día y
+              la variante de noche activada, y la caja necesita el firmware 0.52.0 o posterior: con uno anterior se queda con el día y
               la noche, y la web lo dice al aplicar el perfil.
             </p>
             {error("noche.tramos") ? (

@@ -2696,7 +2696,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ventiladores añadidos** (capacidad `potencia_propia`): una por cada uno de extracción o
   recirculación; la del de siempre sigue en «Instalación».
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
-  el tiempo máximo del ventilador de las consignas) y si también mientras nebuliza. **Bomba de
+  el tiempo máximo del ventilador de las consignas) y si también mientras nebuliza. Con
+  `recirculacion_continua` (firmware 0.51.0), «Siempre encendida», que conserva el ciclo y dice lo que
+  cuesta: gasto, ruido y un sustrato que se seca antes; sus horas no dan ningún aviso (no pasa por
+  `tiempo_maximo` y el filtro solo cuenta las de extracción). **Bomba de
   rellenado**: tiempo máximo de un llenado, pausa entre llenados y llenados al día, con su
   estado (`rellenado` de `/api/estado`) y, bloqueada, el botón **«Rearmar la bomba»**: su
   confirmación dice la causa del bloqueo (`sin_nivel`, `limite_diario`, `reinicio`), qué mirar
@@ -3950,7 +3953,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Más tramos al día» del formulario; columna `perfiles.noche_tramos`, migración 81). Cada tramo
   dura 30 min como poco y rige desde su hora hasta que empieza el siguiente. Se llaman `dia`,
   `noche` o `t<minuto>` (`t690` es el que empieza a las 11:30; la migración 82 deja apuntarlo en
-  `ciclos.tramo`). Los lleva la placa con la capacidad `tramos` (firmware 0.51.0, `ciclo.tramos`
+  `ciclos.tramo`). Los lleva la placa con la capacidad `tramos` (firmware 0.52.0, `ciclo.tramos`
   de `/api/funciones`); lo que se lee y se cambia desde la web siguen siendo las consignas del
   tramo en vigor, y las franjas de las gráficas, las alertas de consigna, el tiempo en consigna,
   el VPD y la aclimatación (que parte de las del tramo que toque) salen de él. **Una caja sin esa
@@ -5699,7 +5702,7 @@ npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /a
 npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
 npm run simulador -- --sin-diagnostico-red # firmware anterior al 0.26.0: la ficha sin las caídas de la WiFi, los fallos por tipo ni las recuperaciones del bus
 npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el ciclo día y noche en la placa (la web escribe las consignas de cada tramo)
-npm run simulador -- --sin-tramos          # firmware anterior al 0.51.0: el ciclo de la placa solo tiene día y noche (sin la capacidad tramos)
+npm run simulador -- --sin-tramos          # firmware anterior al 0.52.0: el ciclo de la placa solo tiene día y noche (sin la capacidad tramos)
 npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware anterior al 0.28.0: sin la corrección de la sonda del sustrato
 npm run simulador -- --sin-rafagas-caja    # firmware anterior al 0.29.0: la ráfaga y el reposo en las consignas (capacidad rafagas), no en los ajustes
 npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PUT /api/clave (cambiar o quitar la contraseña de actualización)
@@ -5711,6 +5714,7 @@ npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no con
 npm run simulador -- --clima-2 sht31:caja  # con segundo sensor de clima (sht31 o bme280; caja o exterior): «f clima2» lo suelta y «f desvio» lo hace leer 8 puntos de humedad de menos y 1,5 °C de más (alerta `clima_discrepa`)
 npm run simulador -- --clima-2 sht31:caja --escenario sensor-deriva  # el segundo sensor deriva un punto de humedad cada 2 min hasta 10: a los 10 min de pasarse del umbral la caja queda «en desacuerdo» y frena la niebla (alerta grave `clima_en_desacuerdo`)
 npm run simulador -- --sin-desacuerdo-clima  # firmware anterior al 0.50.0: con los dos sensores en desacuerdo solo avisa (`clima_discrepa`)
+npm run simulador -- --sin-recirculacion-continua --salida-extra aire:recirculacion:16  # firmware anterior al 0.51.0: el ventilador interior solo va por ciclos
 npm run simulador -- --sin-clima-2         # firmware anterior al 0.48.0: no conoce el segundo sensor de clima
 npm run simulador -- --clima-2 bme280:exterior --exterior 65,30  # con el sensor fuera y un aire de fuera con más agua que el de la caja: por encima de la humedad máxima no ventila («exterior_no_ayuda»)
 npm run simulador -- --escenario exterior-variable  # el aire de fuera cambia cada 20 min entre fresco y seco y caluroso y húmedo: solo ventila por sus máximos cuando ayuda
@@ -5795,7 +5799,8 @@ rangos de siempre, y `humedad_objetivo` en el estado. El aire de fuera es el de 
 bajaría, como la placa: humedad absoluta, margen e histéresis (`simulador/aire-exterior.ts`). Con `desacuerdo_clima` (firmware 0.50.0; sin ella con
 `--sin-desacuerdo-clima`) y el segundo sensor en la caja, compara los dos como la placa (`simulador/desacuerdo-clima.ts`: umbral por modelos, 10 min
 de espera, histéresis) y, en desacuerdo, la niebla y el calor solo encienden si los dos lo piden, con el motivo `sensores_en_desacuerdo` y sin contar
-ese ciclo como `sin_efecto`. Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
+ese ciclo como `sin_efecto`. Con `recirculacion_continua` (firmware 0.51.0; sin ella con
+`--sin-recirculacion-continua`) la recirculación puede no parar, sin tiempo máximo. Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
 `--sin-luz-regulable`) la luz va con su brillo y su rampa y se corta por temperatura, cada ventilador
 añadido gira a su potencia (`simulador/luz-regulable.ts`) y la luz encendida calienta la caja según su
 brillo, bastante más si está declarada `calienta`. Con la física de juguete ventilar baja la humedad pero no la temperatura: para

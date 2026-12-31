@@ -142,6 +142,7 @@ import {
   resumenCo2,
   resumenFrio,
   resumenLuz,
+  resumenRecirculacion,
   resumenRiego,
   resumenSecado,
   type GrupoFuncion,
@@ -1813,7 +1814,7 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
       }),
     );
   }
-  if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
+  if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null, continua: datos.get("continua") !== null };
   if (grupo === "riego") {
     const { hora_1, hora_2, hora_3, hora_4 } = Object.fromEntries(CAMPOS_HORA_RIEGO.map((k) => [k, t(k)]));
     return { modo: t("modo"), sonda: t("sonda"), umbral: t("umbral"), dosis_s: t("dosis_s"), pausa_min: t("pausa_min"), dia_min: t("dia_min"), hora_1, hora_2, hora_3, hora_4 };
@@ -1877,7 +1878,7 @@ export async function cambiarFunciones(
       grupo === "luz"
         ? `luz ${[resumenLuz(nuevas.luz), resumenBrillo(nuevas.luz)].filter(Boolean).join(", ")}${nuevas.luz.corte_c !== undefined ? `, corte a ${nuevas.luz.corte_c} °C` : ""}`
         : grupo === "recirculacion"
-          ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
+          ? `recirculación ${resumenRecirculacion(nuevas.recirculacion)}`
           : grupo === "luces"
           ? `luces: ${resumenLuces(nuevas)}`
           : grupo === "potencias"

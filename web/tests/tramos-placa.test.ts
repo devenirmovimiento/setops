@@ -1,4 +1,4 @@
-// Más de dos tramos al día en el ciclo de las consignas (firmware 0.51.0, capacidad `tramos`):
+// Más de dos tramos al día en el ciclo de las consignas (firmware 0.52.0, capacidad `tramos`):
 // `ciclo.tramos` de /api/funciones y `ciclo.extra` de /api/estado en la copia de las reglas del
 // firmware (src/lib/api-estacion/funciones.ts), en el simulador, en el cliente y en el recolector.
 // Los casos de las reglas son los de firmware/test/test_funciones.
@@ -243,7 +243,7 @@ describe("tramos de más en el simulador y en el cliente", () => {
     expect([await cliente.consignasDeDia(), (await cliente.funciones()).ciclo]).toEqual(antes);
   });
 
-  it("imitando un firmware anterior al 0.51.0 no hay capacidad, ni tramos, ni extra, y el cuerpo no pasa de 2 KiB", async () => {
+  it("imitando un firmware anterior al 0.52.0 no hay capacidad, ni tramos, ni extra, y el cuerpo no pasa de 2 KiB", async () => {
     const cliente = await arrancar({ sinTramos: true });
     const info = await cliente.info();
     expect(info.capacidades).toContain(CAPACIDADES.ciclo);

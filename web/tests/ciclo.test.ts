@@ -56,7 +56,7 @@ const ponerHoraDeMadrid = (s: SimuladorEnMarcha, t_s: number) => s.estacion.relo
 const DIA_C = { humedad: { objetivo_pct: 90, banda_pct: 4 }, co2: { maximo_ppm: 900 }, temperatura: { objetivo_c: 20, banda_c: 1.5 }, renovacion: { periodo_s: 900, duracion_s: 60 } };
 const NOCHE_C = { humedad: { objetivo_pct: 92, banda_pct: 4 }, co2: { maximo_ppm: 1200 }, temperatura: { objetivo_c: 16, banda_c: 1.5 }, renovacion: { periodo_s: 1800, duracion_s: 60 } };
 
-/** El grupo `ciclo` de fábrica de hoy: sin la ráfaga (0.29.0), que va en los ajustes de la caja, y sin tramos de más (0.51.0). */
+/** El grupo `ciclo` de fábrica de hoy: sin la ráfaga (0.29.0), que va en los ajustes de la caja, y sin tramos de más (0.52.0). */
 const CICLO_0_29 = { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche), tramos: [] };
 
 describe("tramoEn", () => {

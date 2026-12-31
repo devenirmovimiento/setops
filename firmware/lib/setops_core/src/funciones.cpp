@@ -476,6 +476,14 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
         }
         continue;
       }
+      if (std::strcmp(nombre_grupo, "recirculacion") == 0 && std::strcmp(nombre, "continua") == 0) {
+        if (valor.is<bool>()) {
+          f.recirculacion.continua = valor.as<bool>();
+        } else {
+          errores.push_back({ruta(nombre_grupo, nombre), "debe ser true o false"});
+        }
+        continue;
+      }
       if (std::strcmp(nombre_grupo, "luz") == 0 && std::strcmp(nombre, "apagada") == 0) {
         if (valor.is<bool>()) {
           f.luz.apagada = valor.as<bool>();
@@ -619,6 +627,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
          a.recirculacion.periodo_s == b.recirculacion.periodo_s &&
          a.recirculacion.duracion_s == b.recirculacion.duracion_s &&
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
+         a.recirculacion.continua == b.recirculacion.continua &&
          a.rellenado.max_s == b.rellenado.max_s && a.rellenado.pausa_s == b.rellenado.pausa_s &&
          a.rellenado.rellenados_dia_max == b.rellenado.rellenados_dia_max &&
          a.riego == b.riego && a.secado == b.secado && a.frio == b.frio &&
@@ -876,6 +885,7 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   recirculacion["periodo_s"] = funciones.recirculacion.periodo_s;
   recirculacion["duracion_s"] = funciones.recirculacion.duracion_s;
   recirculacion["con_niebla"] = funciones.recirculacion.con_niebla;
+  recirculacion["continua"] = funciones.recirculacion.continua;
   JsonObject rellenado = destino["rellenado"].to<JsonObject>();
   rellenado["max_s"] = funciones.rellenado.max_s;
   rellenado["pausa_s"] = funciones.rellenado.pausa_s;

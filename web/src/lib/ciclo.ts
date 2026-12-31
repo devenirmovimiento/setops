@@ -31,7 +31,7 @@
 // - Mientras una caja pasa poco a poco a su perfil (src/lib/aclimatacion.ts), el ciclo no la toca:
 //   los tramos los pone la aclimatación, con las consignas de cada paso.
 // - Un perfil puede llevar, además del día y la noche, tramos de más (src/lib/tramos.ts). Solo los
-//   sigue una caja con la capacidad `tramos` (firmware 0.51.0), que los lleva en su placa con el día
+//   sigue una caja con la capacidad `tramos` (firmware 0.52.0), que los lleva en su placa con el día
 //   y la noche. Las demás (con el horario en la placa o en la web) siguen el día y la noche del
 //   perfil, y la web lo dice: todo lo que calcula el tramo de una caja pasa por `perfilParaCaja`.
 

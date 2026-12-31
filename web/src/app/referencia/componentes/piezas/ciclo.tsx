@@ -21,7 +21,7 @@ const CICLO = (() => {
     en_placa: true,
   };
   // El cambio a mano, en una caja con un firmware anterior: el horario lo lleva la web.
-  // Con dos tramos de más (firmware 0.51.0): el día entero de un vistazo y un juego por tramo.
+  // Con dos tramos de más (firmware 0.52.0): el día entero de un vistazo y un juego por tramo.
   const conTramos = {
     ...perfil,
     noche: {
@@ -53,7 +53,7 @@ export function CatalogoCiclo() {
           consignas del perfil y quién lleva el horario: la placa (firmware 0.27.0) o, con uno anterior, la web, con
           su límite. Si alguien ha cambiado las consignas a
           mano, cuándo vuelve el ciclo y el botón para volver ya. Con un perfil de más de dos tramos al día, en una caja
-          que los sigue (firmware 0.51.0), el día entero con <code>TramosDia</code> y un juego por tramo; en una que no,
+          que los sigue (firmware 0.52.0), el día entero con <code>TramosDia</code> y un juego por tramo; en una que no,
           el aviso de que solo sigue el día y la noche.
         </>
       }

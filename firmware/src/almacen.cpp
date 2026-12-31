@@ -47,7 +47,7 @@ const char* const CLAVE_FUNCIONES = "funciones";
 // Claves propias: un firmware anterior no las lee.
 const char* const CLAVE_CONSIGNAS_EXACTAS = "consig_exac";
 const char* const CLAVE_NOCHE_EXACTAS = "noche_exac";
-// Los tramos de más del ciclo de las consignas (0.51.0), con la huella del día y la noche con los
+// Los tramos de más del ciclo de las consignas (0.52.0), con la huella del día y la noche con los
 // que se guardaron (funciones.h, serializar_tramos()). Clave propia: un firmware anterior no la lee
 // y encuentra en `funciones` un día y noche que vale.
 const char* const CLAVE_TRAMOS = "tramos";

@@ -1,5 +1,5 @@
 // Los tramos del día del ciclo de las consignas: el día, la noche y, además, hasta
-// MAX_TRAMOS_EXTRA tramos de más, cada uno con su hora de inicio (firmware 0.51.0, capacidad
+// MAX_TRAMOS_EXTRA tramos de más, cada uno con su hora de inicio (firmware 0.52.0, capacidad
 // `tramos`; docs/api.md, «Más de dos tramos al día»). Rige en cada momento el que empezó el
 // último, también cruzando la medianoche. Sin tramos de más todo es como siempre: día y noche.
 //
@@ -177,5 +177,5 @@ export function validarHorasTramos(horas: HorasCiclo): ErrorTramo[] {
 /** El aviso de una caja que no sigue los tramos de más de su perfil; vacío si los sigue o no los hay. */
 export function avisoSinTramos(sinAplicar: number): string {
   if (sinAplicar <= 0) return "";
-  return `Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica ${sinAplicar === 1 ? "su tramo de más" : `sus ${sinAplicar} tramos de más`}. Actualiza su firmware (0.51.0 o posterior) para usarlos.`;
+  return `Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica ${sinAplicar === 1 ? "su tramo de más" : `sus ${sinAplicar} tramos de más`}. Actualiza su firmware (0.52.0 o posterior) para usarlos.`;
 }

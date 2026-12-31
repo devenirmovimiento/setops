@@ -1,7 +1,7 @@
 // Más de dos tramos al día en el ciclo de las consignas, del lado de la web (src/lib/ciclo.ts,
 // programaciones.ts y aclimatacion*.ts): el tramo en vigor con cuatro tramos (la medianoche y los
 // días de cambio de hora), las consignas de cada uno, lo que se le manda a una placa con la
-// capacidad `tramos` (firmware 0.51.0) y a una sin ella, que sigue solo el día y la noche, y los
+// capacidad `tramos` (firmware 0.52.0) y a una sin ella, que sigue solo el día y la noche, y los
 // pasos de una aclimatación a un perfil con tramos de más.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -166,7 +166,7 @@ describe("las consignas de cada tramo y la caja que no los distingue", () => {
     expect(tramoEn(p.noche!, t, ZONA).tramo).toBe("t720");
     expect(tramoEn(recortado.noche!, t, ZONA)).toMatchObject({ tramo: "dia", fin: madridInvierno(2026, 12, 1, 20) });
     expect(avisoSinTramos(2)).toBe(
-      "Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica sus 2 tramos de más. Actualiza su firmware (0.51.0 o posterior) para usarlos.",
+      "Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica sus 2 tramos de más. Actualiza su firmware (0.52.0 o posterior) para usarlos.",
     );
     expect(avisoSinTramos(1)).toContain("no aplica su tramo de más");
   });
@@ -174,7 +174,7 @@ describe("las consignas de cada tramo y la caja que no los distingue", () => {
 
 describe.each([
   ["con la capacidad `tramos`", false],
-  ["con un firmware anterior al 0.51.0", true],
+  ["con un firmware anterior al 0.52.0", true],
 ])("el planificador y un perfil con tramos de más, %s", (_titulo, sinTramos) => {
   let sim: SimuladorEnMarcha;
   let db: DatabaseSync;
