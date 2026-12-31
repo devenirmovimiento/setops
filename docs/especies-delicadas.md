@@ -457,21 +457,29 @@ Ninguna sobra. Cambios que conviene hacer en su enunciado:
 
 ### Lo que falta y no está en la serie
 
-- **Más de dos tramos al día.** El destete de un injerto (abrir 30 min, 1 h, 6–8 h) y la niebla
-  «más frecuente de 10 a 18 h» no caben en día y noche. Se puede cubrir en parte con los escalones
-  de Delicadas 7. Como tarea propia sería de firmware (más tramos en el grupo `ciclo`) y solo
+Al escribir la evaluación, estos puntos no tenían tarea. Con las decisiones del 2026-12-30
+(apartado 5), los que se hacen ya están en la [hoja de ruta](roadmap.md#especies-delicadas).
+
+- **Más de dos tramos al día** (Delicadas 21). El destete de un injerto (abrir 30 min, 1 h, 6–8 h) y
+  la niebla «más frecuente de 10 a 18 h» no caben en día y noche. Se puede cubrir en parte con los
+  escalones de Delicadas 7. Como tarea propia es de firmware (más tramos en el grupo `ciclo`) y solo
   merece la pena si alguien va a injertar: prioridad baja.
-- **Deriva del sensor con humedad alta.** El desvío de +3 % tras 60 h por encima del 80 % afecta a
-  todas las cajas de setas de hoy, no solo a las especies delicadas. Cabe en Delicadas 13.
-- **Recirculación continua.** Bastaría con admitir que la recirculación no pare; es un cambio
-  pequeño de firmware que no calienta ni moja. Prioridad baja.
-- **Calor de fondo**, **frío por debajo de 8 °C**, **más de 30 °C**, **más de 20 h de luz**, **varias
-  bombas** y **dosificar**: van en «Decisiones para la persona».
+- **Deriva del sensor con humedad alta** (Delicadas 13, ya hecha). El desvío de +3 % tras 60 h por
+  encima del 80 % afecta a todas las cajas de setas de hoy, no solo a las especies delicadas. Qué
+  hace la caja cuando los dos sensores no coinciden es Delicadas 16.
+- **Recirculación continua** (Delicadas 20). Bastaría con admitir que la recirculación no pare; es un
+  cambio pequeño de firmware que no calienta ni moja. Prioridad baja.
+- **Varias bombas** (Delicadas 17): dos como mucho, con el tope diario repartido (apartado 5,
+  decisión 3).
+- **Calor de fondo**, **frío por debajo de 8 °C**, **más de 30 °C**, **más de 20 h de luz** y
+  **dosificar**: rechazados, sin tarea (apartado 5 y «Descartado» de la hoja de ruta).
 
 ## 5. Decisiones para la persona
 
-Nada de esto está implementado ni debe implementarse sin una decisión expresa: amplía un límite de
-`CLAUDE.md` o añade algo que calienta, enfría o moja.
+Las nueve se decidieron el 2026-12-30: cada una lleva su respuesta debajo de las opciones y el
+riesgo que se sopesaron. Lo aprobado y sin hacer tiene su tarea en la
+[hoja de ruta](roadmap.md#especies-delicadas); el VPD (9) ya está hecho. Lo rechazado no se implementa sin una decisión nueva: amplía un límite
+de `CLAUDE.md` o añade algo que calienta, enfría o moja.
 
 ### 1. Enfriar por debajo de 8 °C
 
@@ -486,6 +494,8 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
   Delicadas 5. El enoki se queda sin cubrir: es la única especie de la lista que lo necesita de
   verdad, y una nevera con su propio termostato lo hace mejor que la caja.
 
+Decidido el 2026-12-30: no. El suelo se queda en 8 °C.
+
 ### 2. Consigna de temperatura por encima de 30 °C
 
 - **Para qué**: pepino injertado (hasta 32 °C), algunos cactus (25–35 °C).
@@ -494,6 +504,8 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
   35 °C.
 - **Recomendación**: (a). Los rangos con fuente (tomate 25–30 °C, pepino 25–32 °C, cactus con
   óptimo a 25 °C) caben ya.
+
+Decidido el 2026-12-30: no. La consigna sigue llegando hasta 30 °C.
 
 ### 3. Más de una bomba de riego
 
@@ -506,6 +518,9 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
 - **Recomendación**: (c), y solo después de «Riego 3» (la prueba en banco, sin marcar en la hoja de
   ruta): no tiene sentido multiplicar algo que aún no se ha probado con agua.
 
+Decidido el 2026-12-30: sí, dos bombas como mucho, con el tope diario de hoy repartido entre las dos
+(opción c), y solo después de «Riego 3» (la prueba en banco). Es Delicadas 17.
+
 ### 4. Dosificar ácido, base o abono
 
 - **Para qué**: mantener el pH y la conductividad en hidroponía, o abonar orquídeas a 120 µS/cm.
@@ -514,6 +529,8 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
   sondas de pH derivan y necesitan calibración; hay productos corrosivos junto a la electrónica.
 - **Recomendación**: (a). Ninguna de las especies de este documento lo necesita: piden agua limpia,
   no corregida.
+
+Decidido el 2026-12-30: no. El pH y la conductividad siguen solo informando.
 
 ### 5. Agua de la niebla: exigir osmotizada o destilada
 
@@ -530,6 +547,9 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
 - **Recomendación**: (b). La EPA pide vaciar y rellenar a diario y limpiar cada tres días un
   humidificador doméstico [G4]; la caja debería al menos recordarlo. No cambia ningún límite.
 
+Decidido el 2026-12-30: sí (opción b): recordatorio de vaciar y limpiar el depósito y casilla «agua
+de pocas sales». Es Delicadas 18.
+
 ### 6. Luz más de 20 h al día
 
 - **Para qué**: un protocolo de *Cordyceps* usa luz continua [M3].
@@ -537,6 +557,8 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
 - **Riesgo**: una lámpara que no se apaga nunca calienta sin descanso; el corte por temperatura
   seguiría valiendo.
 - **Recomendación**: (a). Hay protocolos con fuente a 8–12 h y a 16 h [M1] [M2].
+
+Decidido el 2026-12-30: no. Se queda en 20 h como mucho.
 
 ### 7. Calor de fondo regulado por la sonda del sustrato
 
@@ -549,6 +571,8 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
 - **Recomendación**: (a) por ahora. Si se quiere, tarea propia, con tiempo máximo, apagado si falla
   la sonda **y** si falla el sensor de aire, y techo fijo.
 
+Decidido el 2026-12-30: no. Se sigue regulando por el aire.
+
 ### 8. Qué hace la caja cuando dos sensores no coinciden (Delicadas 13)
 
 - **Para qué**: con un segundo sensor, hay que decidir a cuál se cree.
@@ -559,12 +583,18 @@ Nada de esto está implementado ni debe implementarse sin una decisión expresa:
   sensor que quizá miente. (c) nunca enciende más de lo que encendería hoy.
 - **Recomendación**: (c), con alerta grave. No amplía ningún límite: solo quita encendidos.
 
+Decidido el 2026-12-30: opción (c): nebulizar y calentar solo si los dos sensores dicen que hace
+falta, con alerta grave. Es Delicadas 16.
+
 ### 9. Regular por VPD (Delicadas 6)
 
 No amplía un límite si se hace como se propone en el apartado 4: la placa traduce el VPD a una
 humedad objetivo dentro de los rangos de siempre. La decisión es confirmar ese alcance. Lo que **no**
 se recomienda es dejar que el VPD pida una humedad por encima del 98 % ni que alargue un tiempo
 máximo.
+
+Decidido el 2026-12-30: confirmado el alcance: el VPD se traduce a una humedad objetivo dentro de
+los rangos de siempre. Hecho en Delicadas 6.
 
 ## Fuentes
 
