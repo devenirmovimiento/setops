@@ -21,7 +21,7 @@ justo debajo, en «Variantes de caja».
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
-| SHT31 con ADDR a 3V3 (I²C 0x45) o BME280 (opcional; «Segundo sensor de temperatura y humedad») | — | Segundo sensor de clima, para ver que el principal miente: solo informa | 1 |
+| SHT31 con ADDR a 3V3 (I²C 0x45) o BME280 (opcional; «Segundo sensor de temperatura y humedad») | — | Segundo sensor de clima, para ver que el principal miente: dentro de la caja, si no coinciden, frena la niebla y el calor | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
 | Sonda de pH y sonda de conductividad K 1,0, cada una con su circuito EZO (Atlas Scientific) y su aislador, y soluciones de calibración (opcional; cultivo en agua) | — | pH y sales del agua: solo informan | 1 de cada |
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
@@ -165,6 +165,11 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       soltarlo sale su aviso y **la caja sigue regulando igual**, y cuánto se separan de verdad
       dos sensores sanos en una caja húmeda. Y hacer una vez la prueba de la sal («Contrastar el
       sensor de humedad») para saber cuánto tarda en estabilizarse.
+- [ ] **Sensores de clima en desacuerdo** (firmware 0.50.0): con los dos sensores en la caja,
+      separar uno a propósito (una bolsa con un paño húmedo sobre el segundo, o calentarlo con la
+      mano) y comprobar que a los 10 minutos la caja dice «sensores en desacuerdo», que la niebla o
+      el calor dejan de encender si uno de los dos no lo pide, que vuelve sola al coincidir y que
+      dos sensores sanos en una caja al 95 % no entran en desacuerdo por su cuenta.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
       así la niebla lo satura, ajustar la nebulización por ráfagas con reposo (los ajustes
@@ -337,10 +342,18 @@ desvío de hasta +3 % tras 60 h seguidas ahí: lee de más, la caja cree que hay
 (`docs/especies-delicadas.md`, apartado 3). Con un solo sensor eso no se ve. Con dos, sí: si dejan
 de coincidir, uno de los dos miente.
 
-**Dentro de la caja, solo informa.** La caja regula siempre con el principal. El segundo no entra
-en el control, no lo sustituye si se cae y ninguna salida lo mira: que falle, se sature o diga otra
-cosa no enciende ni apaga nada. Si el principal se cae, la niebla y el calor se apagan igual que sin
-segundo sensor.
+**Dentro de la caja, nunca enciende nada; solo puede frenar.** La caja regula siempre con el
+principal, y el segundo no lo sustituye si se cae: si el principal se cae, la niebla y el calor se
+apagan igual que sin segundo sensor. Hasta el firmware 0.49.0 el segundo solo informaba. Desde el
+0.50.0, si los dos dejan de coincidir durante 10 minutos seguidos (más que la suma de lo que puede
+errar cada modelo: entre un SHT45 y un SHT31, 4,5 puntos de humedad, 7,5 con los dos por encima
+del 80 %, y 1 °C), la caja pasa a «sensores en desacuerdo» y, mientras dure,
+los atomizadores y el calentador solo encienden si **los dos** lo piden, cada variable por su lado:
+no se sabe cuál miente, y añadir niebla o calor a ciegas es lo que estropea un cultivo. Ventilación,
+frío, deshumidificador, CO₂, riego y máximos siguen solo con el principal. Con el segundo caído, con
+la lectura vieja o sin montar, todo es como antes. La web lo dice con una alerta grave, con las dos
+lecturas; lo que toca es contrastarlos («Contrastar el sensor de humedad») y cambiar o corregir el
+que miente (`docs/api.md`, «Sensores de clima en desacuerdo»).
 
 **Fuera de la caja hace una cosa más** (firmware 0.49.0): antes de ventilar porque la humedad o la
 temperatura pasan de su máximo, la caja mira si el aire de fuera es más seco (en gramos de agua por

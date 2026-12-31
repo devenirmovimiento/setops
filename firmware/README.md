@@ -635,8 +635,21 @@ Salvaguardas, que no se pueden desactivar desde la API:
   Cableado y sitio: `docs/hardware.md`, «Sensor de luz BH1750».
 - El segundo sensor opcional de temperatura y humedad (`sensores.clima_2` de la composición: un
   SHT31 en la 0x45 o un BME280, en el bus de los otros) no sustituye al principal si este se cae
-  y, dentro de la caja, **solo informa**: sirve para ver que el principal miente (la web compara
-  los dos). Con `sitio: "exterior"` mide el aire de fuera, y es lo único suyo que llega a
+  y, dentro de la caja, **nunca enciende nada**: sirve para ver que el principal miente (la web
+  compara los dos) y, desde el 0.50.0, para frenar. Su lectura corregida, válida y reciente
+  (`SensorClima2::aire_de_la_caja()`) llega a `EntradasControl` (`segundo_ok` y lo que mide, con
+  el modelo de cada sensor), y el lazo la compara con la del principal
+  (`lib/setops_core/src/desacuerdo.h`): si la diferencia pasa del umbral (la suma de la exactitud
+  de los dos modelos, más 3 puntos con los dos por encima del 80 %, o más 0,5 °C) durante 10 min
+  seguidos y hacia el mismo lado, esa variable queda en desacuerdo hasta que vuelvan a coincidir
+  2 min seguidos, con histéresis. Mientras dure, los atomizadores (humedad) y el calentador
+  (temperatura) solo encienden si el principal lo pide como siempre **y** el segundo está por
+  debajo del objetivo, y se apagan en cuanto cualquiera de los dos llega a su punto de apagado
+  (motivo `sensores_en_desacuerdo`, grupo `desacuerdo_clima` del estado). Solo quita encendidos:
+  no alarga ningún tiempo, el ciclo frenado no cuenta como `sin_efecto`, y ventilación, frío,
+  deshumidificador, CO₂, riego, máximos, prueba y modo manual no lo miran; caído, con la lectura
+  vieja o fuera de la caja, todo es como sin él. Está en RAM: un reinicio vuelve a contar la
+  espera. Tests nativos: `test_desacuerdo`. Con `sitio: "exterior"` mide el aire de fuera, y es lo único suyo que llega a
   `EntradasControl` (`exterior_ok` y su lectura corregida, desde el 0.49.0): con lectura válida
   y reciente, el lazo no ventila por un máximo que ese aire no bajaría
   (`lib/setops_core/src/aire_exterior.h`: humedad absoluta para `humedad_alta`, temperatura para
@@ -883,4 +896,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_agua`, `test_riego`, `test_secado`, `test_frio`, `test_co2`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_agua`, `test_riego`, `test_secado`, `test_frio`, `test_co2`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra`, `test_desacuerdo` |

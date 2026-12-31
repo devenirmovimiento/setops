@@ -60,6 +60,10 @@ describe("contrastar", () => {
   });
 });
 
+// La caja que solo avisa: un firmware anterior al 0.50.0, sin la capacidad `desacuerdo_clima`. La que
+// además frena da la alerta grave `clima_en_desacuerdo` (tests/desacuerdo-clima.test.ts).
+const SOLO_AVISA = { sinDesacuerdoClima: true } as const;
+
 describe("la regla clima_discrepa", () => {
   let db: DatabaseSync;
   let reloj: number;
@@ -130,7 +134,7 @@ describe("la regla clima_discrepa", () => {
   const reglas = () => delContraste().map((a) => `${a.regla}:${a.clave}`);
 
   it("avisa de una discrepancia sostenida de humedad y no de un pico", async () => {
-    preparar({ clima2: { modelo: "sht31", sitio: "caja" } });
+    preparar({ clima2: { modelo: "sht31", sitio: "caja" }, ...SOLO_AVISA });
     const motor = motorCon();
     // Los dos coinciden dentro de lo que admiten (4,5 puntos por debajo del 80 %).
     await minutos(motor, 40, (i) => estadoCon({ h: 70, t: 21 }, { h: 72 + (i % 2), t: 21.2 }));
@@ -160,7 +164,7 @@ describe("la regla clima_discrepa", () => {
   });
 
   it("por encima del 80 % admite además la deriva de la humedad alta, y la temperatura tiene su umbral", async () => {
-    preparar({ clima2: { modelo: "sht31", sitio: "caja" } });
+    preparar({ clima2: { modelo: "sht31", sitio: "caja" }, ...SOLO_AVISA });
     const motor = motorCon();
     // Seis puntos al 90 %: dentro de los 7,5 (4,5 + 3 de deriva).
     await minutos(motor, 40, () => estadoCon({ h: 92, t: 21 }, { h: 86, t: 21.3 }));
@@ -192,7 +196,7 @@ describe("la regla clima_discrepa", () => {
     expect(configuracionAlertas({ SETOPS_ALERTA_CONTRASTE_MIN: "no" }).config.contrasteMs).toBeNull();
     expect(configuracionAlertas({ SETOPS_ALERTA_CONTRASTE_MIN: "60" }).config.contrasteMs).toBe(60 * MIN);
     expect(esReglaCallable("clima_discrepa")).toBe(true);
-    preparar({ clima2: { modelo: "sht31", sitio: "caja" } });
+    preparar({ clima2: { modelo: "sht31", sitio: "caja" }, ...SOLO_AVISA });
     const discrepa = () => estadoCon({ h: 70, t: 21 }, { h: 80, t: 21 });
     await minutos(motorCon({ env: { SETOPS_ALERTA_CONTRASTE_MIN: "no" } }), 40, discrepa);
     expect(reglas()).toEqual([]);
@@ -205,7 +209,7 @@ describe("la regla clima_discrepa", () => {
   });
 
   it("el fallo del segundo sensor es un aviso, no una alerta grave", async () => {
-    preparar({ clima2: { modelo: "sht31", sitio: "caja" } });
+    preparar({ clima2: { modelo: "sht31", sitio: "caja" }, ...SOLO_AVISA });
     sim.soltarClima2(true);
     sim.paso(120);
     const estado = sim.estado();

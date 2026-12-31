@@ -5,8 +5,9 @@
 // **Casi solo informa.** No sustituye al principal, y que se caiga, se sature o diga otra cosa que
 // el principal no enciende nada. Lo único que hace con el lazo es, con sitio `exterior` y lectura
 // válida, quitar la ventilación por un máximo que el aire de fuera no bajaría (aire_exterior.h,
-// `EntradasControl::exterior_ok`); con sitio `caja` ningún actuador lo mira. Qué hace la caja cuando
-// los dos no coinciden es otra función, con su propia decisión.
+// `EntradasControl::exterior_ok`) y, con sitio `caja`, quitar encendidos a la niebla y al calor
+// cuando no coincide con el principal de forma sostenida y él no los pide (desacuerdo.h,
+// `EntradasControl::segundo_ok`). Nunca enciende nada.
 // Tampoco compensa el sensor de CO2 con su presión, ni cuenta para liberar el bus I2C.
 //
 // Aquí viven su ritmo, su seguimiento y su saturación; a cada modelo le habla el mismo
@@ -52,6 +53,10 @@ class SensorClima2 {
   // si está declarado con sitio `exterior` y su lectura es válida y reciente (seguimiento().ok():
   // ni caído, ni saturado, ni con más de EDAD_MAXIMA_S). Si no, false y `aire` no se toca.
   bool aire_exterior(const CorreccionSht45& correccion, uint32_t ahora_s, LecturaSht45& aire) const;
+  // El aire de la caja medido por segunda vez, para el lazo (desacuerdo.h): lo mismo, pero solo si
+  // está declarado con sitio `caja`.
+  bool aire_de_la_caja(const CorreccionSht45& correccion, uint32_t ahora_s,
+                       LecturaSht45& aire) const;
 
  private:
   SegundoClima declarado_;

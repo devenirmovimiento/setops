@@ -18,6 +18,7 @@
 #include "sensores.h"
 #include "agua.h"
 #include "aire_exterior.h"
+#include "desacuerdo.h"
 #include "suelo.h"
 #include "sustrato.h"
 #include "vpd.h"
@@ -41,6 +42,9 @@ constexpr const char* TEMPERATURA_ALTA = "temperatura_alta";
 // Extracción apagada porque solo se querría ventilar por un máximo y el aire de fuera no lo bajaría
 // (aire_exterior.h): no es más seco, en humedad absoluta, o no es más fresco.
 constexpr const char* EXTERIOR_NO_AYUDA = "exterior_no_ayuda";
+// Atomizador o calentador apagado porque los dos sensores de clima de la caja no coinciden en su
+// variable y el segundo no lo pide (desacuerdo.h). El principal sí lo pide: no es `en_consigna`.
+constexpr const char* SENSORES_EN_DESACUERDO = "sensores_en_desacuerdo";
 // Deshumidificador o aparato de frío apagado porque primero se intenta ventilando (secado.h, frio.h).
 constexpr const char* VENTILANDO = "ventilando";
 // Aparato de frío: encendido solo para cumplir el mínimo de su compresor; apagado porque hay un
@@ -195,8 +199,9 @@ struct Instantanea {
 
   // El segundo sensor de temperatura y humedad (clima_2.h), si la composición del arranque lo
   // declara: su modelo y su sitio, donde contesta, su seguimiento, su última lectura válida sin
-  // corregir y su corrección de calibración. Al lazo solo le llega el de sitio `exterior`
-  // (aire_exterior.h).
+  // corregir y su corrección de calibración. Al lazo le llega el de sitio `exterior` para no
+  // ventilar por un máximo (aire_exterior.h) y el de sitio `caja` para no nebulizar ni calentar si
+  // no coincide con el principal (desacuerdo.h).
   SegundoClima clima_2;
   uint8_t clima_2_direccion = 0;
   SeguimientoSensor seguimiento_clima_2;
@@ -226,6 +231,9 @@ struct Instantanea {
   // Lo que el lazo ha comparado con el aire de fuera (aire_exterior.h): el grupo `aire_exterior`,
   // que solo sale con el segundo sensor de clima declarado con sitio `exterior`.
   EstadoExterior aire_exterior;
+  // Lo que el lazo ha comparado entre los dos sensores de clima de la caja (desacuerdo.h): el grupo
+  // `desacuerdo_clima`, que solo sale con el segundo declarado con sitio `caja`.
+  EstadoDesacuerdo desacuerdo_clima;
 
   // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
   // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).

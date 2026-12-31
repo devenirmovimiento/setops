@@ -24,6 +24,12 @@
 // en los datos, así que sobreviven a un reinicio de la web. Sin lecturas suficientes no
 // hay veredicto: ni saltan ni se resuelven.
 //
+// Sensores de clima en desacuerdo (`clima_en_desacuerdo`, grave, clave `humedad` o `temperatura`):
+// lo mismo que `clima_discrepa` (aviso) en una caja que además frena con ellos la niebla o el calor
+// (capacidad `desacuerdo_clima`, firmware 0.50.0). Dice las dos lecturas, qué se está frenando y
+// qué hacer; salta con la ventana de la web o en cuanto la placa lo da por sostenido, no se puede
+// callar en una caja, y en esas cajas sustituye al aviso.
+//
 // Las que dependen de un actuador van por su función, no por su id: el tiempo máximo una y
 // otra vez vale para cualquier salida (con el texto de lo que hace), y el sensor congelado,
 // el CO₂ que no baja y los atomizadores forzados cuentan también las salidas añadidas de
@@ -132,6 +138,7 @@ import {
   CODIGO_SIN_SENSOR,
   CODIGO_SIN_SONDA,
   MOTIVO_LECTURA_DUDOSA,
+  MOTIVO_SENSORES_EN_DESACUERDO,
   MOTIVO_TOPE_DIARIO,
   ORIGEN_BANDEJA,
   ORIGEN_RELLENADO,
@@ -218,6 +225,8 @@ export type ReglaAlerta =
   | "sensores_discrepan"
   /** El sensor de clima principal y el segundo, los dos en la caja, no coinciden (clave `humedad` o `temperatura`). */
   | "clima_discrepa"
+  /** Lo mismo en una caja que además frena la niebla o el calor con ellos (capacidad `desacuerdo_clima`): grave. */
+  | "clima_en_desacuerdo"
   | "co2_no_baja"
   | "wifi_debil"
   | "sustrato_caliente"
@@ -872,6 +881,7 @@ export class MotorAlertas {
         return c.discrepanciaMs;
       // La ventana va en los datos, como en las que leen `lecturas`.
       case "clima_discrepa":
+      case "clima_en_desacuerdo":
         return c.contrasteMs === null ? null : 0;
       case "wifi_debil":
         return c.wifiMs;
@@ -955,8 +965,13 @@ export class MotorAlertas {
    * modelos, y hacia el mismo lado (src/lib/contraste-clima.ts). Un pico no llega: hace falta
    * la ventana entera. `null` = sin lecturas suficientes de los dos (uno caído, web recién
    * arrancada): sin veredicto, lo activo sigue. Solo avisa: la caja regula con el principal.
+   *
+   * En una caja que además frena con ellos (capacidad `desacuerdo_clima`: `/api/estado` trae el
+   * grupo `desacuerdo_clima`) no es un aviso sino la alerta grave `clima_en_desacuerdo`, que dice
+   * las dos lecturas, qué se está frenando y qué hacer, y salta también en cuanto la placa lo da
+   * por sostenido (diez minutos), sin esperar a la ventana de la web.
    */
-  private climaDiscrepa(db: DatabaseSync, estacionId: number, segundo: LecturaClima2, ahora: number): Condicion[] | null {
+  private climaDiscrepa(db: DatabaseSync, estacionId: number, estado: EstadoEstacion, segundo: LecturaClima2, ahora: number): Condicion[] | null {
     const ventana = this.config.contrasteMs!;
     const desde_s = Math.floor((ahora - ventana) / 1000);
     const hasta_s = Math.floor(ahora / 1000);
@@ -975,10 +990,41 @@ export class MotorAlertas {
     const minutos = ventana / 60_000;
     const humedad = contrastar(pares("humedad", "humedad_2"), minutos, umbralHumedadDe(umbrales));
     const temperatura = contrastar(pares("temperatura", "temperatura_2"), minutos, () => umbrales.temperatura_c);
-    if (humedad.discrepan === null && temperatura.discrepan === null) return null;
+    // La placa que frena con ellos ya da su veredicto en cada sondeo: con él basta.
+    if (humedad.discrepan === null && temperatura.discrepan === null && !estado.desacuerdo_clima?.ok) return null;
     const condiciones: Condicion[] = [];
     const nombres = `El sensor principal (${principal.toUpperCase()}) y el segundo (${segundo.modelo.toUpperCase()})`;
-    if (humedad.discrepan) {
+    // La caja frena con ellos (capacidad `desacuerdo_clima`): la regla grave, con lo que está
+    // frenando. También si lo dice ya la placa (diez minutos) y la ventana de la web aún no.
+    const freno = estado.desacuerdo_clima?.ok ? estado.desacuerdo_clima : null;
+    const conFreno = estado.desacuerdo_clima !== undefined;
+    const frenadas = (funcion: FuncionSalida) =>
+      salidasInstaladas(estado)
+        .filter((s) => s.funcion === funcion && estado.actuadores[s.id]?.motivo === MOTIVO_SENSORES_EN_DESACUERDO)
+        .map((s) => s.nombre);
+    const queFrena = (funcion: FuncionSalida, que: string, pide: string, frena: boolean | null | undefined) => {
+      const salidas = frenadas(funcion);
+      if (salidas.length > 0) return `Ahora mismo está frenando ${que} (${salidas.join(", ")}): el principal ${pide} y el segundo no`;
+      return frena ? `Ahora mismo está frenando ${que}: el principal ${pide} y el segundo no` : `Ahora mismo no está frenando ${que}`;
+    };
+    const humedadGrave = conFreno && (humedad.discrepan === true || freno?.humedad.en_desacuerdo === true);
+    const temperaturaGrave = conFreno && (temperatura.discrepan === true || freno?.temperatura.en_desacuerdo === true);
+    if (humedadGrave) {
+      // Las medias de la ventana si ya la llena; si no, lo que dicen ahora la placa y los dos sensores.
+      const p = humedad.discrepan ? humedad.principal! : estado.control.humedad_pct;
+      const s2 = humedad.discrepan ? humedad.segundo! : segundo.humedad_pct;
+      const diferencia = humedad.discrepan ? Math.abs(humedad.diferencia!) : Math.abs(freno!.humedad.diferencia_pct ?? 0);
+      const umbral = humedad.discrepan ? humedad.umbral! : (freno!.humedad.umbral_pct ?? umbrales.humedad_pct);
+      const lecturas = p === null || s2 === null ? "" : `: ${n(p, 1)} % el principal y ${n(s2, 1)} % el segundo, ${n(diferencia, 1)} puntos de diferencia, más de los ${n(umbral, 1)} que admiten los dos juntos`;
+      condiciones.push({
+        regla: "clima_en_desacuerdo",
+        clave: "humedad",
+        gravedad: "grave",
+        titulo: "sensores en desacuerdo en la humedad: la niebla solo enciende si los dos la piden",
+        mensaje: `${nombres} no coinciden en la humedad${lecturas}. Uno de los dos miente y la caja no sabe cuál: sigue regulando con el principal, pero mientras no coincidan los atomizadores solo nebulizan si los dos dicen que falta humedad. ${queFrena("humedad", "la niebla", "la pide", freno?.humedad.frena)}. Contrasta los dos con la prueba de la sal y corrige o cambia el que se desvíe`,
+        ...(humedad.discrepan ? { desde: ahora - ventana } : {}),
+      });
+    } else if (humedad.discrepan && !conFreno) {
       const alta = humedad.umbral === umbrales.humedad_alta_pct;
       condiciones.push({
         regla: "clima_discrepa",
@@ -989,7 +1035,21 @@ export class MotorAlertas {
         desde: ahora - ventana,
       });
     }
-    if (temperatura.discrepan) {
+    if (temperaturaGrave) {
+      const p = temperatura.discrepan ? temperatura.principal! : estado.control.temperatura_c;
+      const s2 = temperatura.discrepan ? temperatura.segundo! : segundo.temperatura_c;
+      const diferencia = temperatura.discrepan ? Math.abs(temperatura.diferencia!) : Math.abs(freno!.temperatura.diferencia_c ?? 0);
+      const umbral = temperatura.discrepan ? temperatura.umbral! : (freno!.temperatura.umbral_c ?? umbrales.temperatura_c);
+      const lecturas = p === null || s2 === null ? "" : `: ${n(p, 1)} °C el principal y ${n(s2, 1)} °C el segundo, ${n(diferencia, 1)} °C de diferencia, más de los ${n(umbral, 1)} °C que admiten los dos juntos`;
+      condiciones.push({
+        regla: "clima_en_desacuerdo",
+        clave: "temperatura",
+        gravedad: "grave",
+        titulo: "sensores en desacuerdo en la temperatura: el calor solo enciende si los dos lo piden",
+        mensaje: `${nombres} no coinciden en la temperatura${lecturas}. Uno de los dos miente y la caja no sabe cuál: sigue regulando con el principal, pero mientras no coincidan solo calienta si los dos dicen que hace frío. ${queFrena("calor", "el calor", "lo pide", freno?.temperatura.frena)}. Mira que estén juntos y lejos del calentador, y contrástalos con un termómetro de confianza`,
+        ...(temperatura.discrepan ? { desde: ahora - ventana } : {}),
+      });
+    } else if (temperatura.discrepan && !conFreno) {
       condiciones.push({
         regla: "clima_discrepa",
         clave: "temperatura",
@@ -1640,13 +1700,17 @@ export class MotorAlertas {
 
     // El principal y el segundo sensor de clima, si el segundo está dentro de la caja (el de
     // fuera mide otro aire). Sin segundo sensor no hay nada que comparar y lo activo se resuelve.
+    // En la caja que frena con ellos, la grave (`clima_en_desacuerdo`) en vez del aviso.
     if (!apagada("clima_discrepa") && hayDatos) {
       const segundo = estado.sensores.clima_2;
-      if (!segundo || segundo.sitio !== "caja") evaluadas.add("clima_discrepa");
-      else {
-        const veredicto = this.climaDiscrepa(db, estacion.id, segundo, ahora);
+      if (!segundo || segundo.sitio !== "caja") {
+        evaluadas.add("clima_discrepa");
+        evaluadas.add("clima_en_desacuerdo");
+      } else {
+        const veredicto = this.climaDiscrepa(db, estacion.id, estado, segundo, ahora);
         if (veredicto !== null) {
           evaluadas.add("clima_discrepa");
+          evaluadas.add("clima_en_desacuerdo");
           condiciones.push(...veredicto);
         }
       }

@@ -286,6 +286,12 @@ export const CAPACIDADES = {
    * salidas de extracción y el grupo `aire_exterior` de `/api/estado`.
    */
   aire_exterior: "aire_exterior",
+  /**
+   * Con el segundo sensor de clima declarado con sitio `caja` y los dos en desacuerdo sostenido
+   * (firmware 0.50.0), los atomizadores y los calentadores solo encienden si los dos lo piden: el
+   * motivo `sensores_en_desacuerdo` y el grupo `desacuerdo_clima` de `/api/estado`.
+   */
+  desacuerdo_clima: "desacuerdo_clima",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -361,6 +367,7 @@ export type MotivoActuador =
   | "lectura_dudosa"
   | "sin_extraccion"
   | "exterior_no_ayuda"
+  | "sensores_en_desacuerdo"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -421,6 +428,33 @@ export interface EstadoAireExterior {
   ventilar_seca: boolean | null;
   /** Ventilar bajaría su temperatura: fuera hace bastante más fresco. */
   ventilar_enfria: boolean | null;
+}
+
+/**
+ * Motivo de un atomizador o de un calentador que el principal pide y no enciende porque los dos
+ * sensores de clima de la caja no coinciden en su variable y el segundo no lo pide (capacidad
+ * `desacuerdo_clima`). No es `en_consigna`, no cuenta como `sin_efecto` ni bloquea la salida.
+ */
+export const MOTIVO_SENSORES_EN_DESACUERDO = "sensores_en_desacuerdo";
+
+/** Una variable del grupo `desacuerdo_clima`: `Unidad` es `pct` (humedad) o `c` (temperatura). */
+export type DesacuerdoVariable<Unidad extends "pct" | "c"> = {
+  /** Los dos sensores llevan diez minutos seguidos sin coincidir en ella, hacia el mismo lado. */
+  en_desacuerdo: boolean | null;
+  /** En este ciclo el principal pide encender y no se enciende porque el segundo no lo pide. */
+  frena: boolean | null;
+} & Record<`diferencia_${Unidad}` | `umbral_${Unidad}`, number | null>;
+
+/**
+ * El grupo `desacuerdo_clima` de `/api/estado` (capacidad `desacuerdo_clima`): lo que la caja ha
+ * comparado entre sus dos sensores de clima en su último ciclo. Solo viene con el segundo declarado
+ * con sitio `caja`. Sin comparación (`ok: false`: uno de los dos sin lecturas) todo va a `null` y la
+ * caja decide solo con el principal. `diferencia_*` es segundo − principal.
+ */
+export interface EstadoDesacuerdoClima {
+  ok: boolean;
+  humedad: DesacuerdoVariable<"pct">;
+  temperatura: DesacuerdoVariable<"c">;
 }
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas_caja` o `rafagas`). */
@@ -648,9 +682,10 @@ export const ORIGEN_BH1750 = "bh1750";
 
 /**
  * `sensores.clima_2` de `/api/estado` (capacidad `clima_2`): el segundo sensor de temperatura y
- * humedad. No sustituye al principal y dentro de la caja ninguna salida lo mira; fuera (`sitio:
- * "exterior"`, capacidad `aire_exterior`) sirve para no ventilar por un máximo cuando el aire de
- * fuera no lo bajaría. El grupo solo viene
+ * humedad. No sustituye al principal ni enciende nada. Dentro de la caja (capacidad
+ * `desacuerdo_clima`) frena la niebla y el calor si no coincide con el principal y él no los pide;
+ * fuera (`sitio: "exterior"`, capacidad `aire_exterior`) sirve para no ventilar por un máximo cuando
+ * el aire de fuera no lo bajaría. El grupo solo viene
  * si la composición lo declara. Lo publicado lleva su corrección de calibración; `medido`, lo que
  * mide. Con el sensor caído, todo `null`.
  */
@@ -1269,6 +1304,8 @@ export interface EstadoEstacion {
   humedad_objetivo?: EstadoHumedadObjetivo;
   /** Lo comparado con el aire de fuera. Solo con la capacidad `aire_exterior` y el segundo sensor de clima fuera de la caja. */
   aire_exterior?: EstadoAireExterior;
+  /** Lo comparado entre los dos sensores de clima. Solo con la capacidad `desacuerdo_clima` y el segundo dentro de la caja. */
+  desacuerdo_clima?: EstadoDesacuerdoClima;
 }
 
 /**

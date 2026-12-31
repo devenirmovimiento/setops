@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sin-recuperacion-red] [--sensor-clima MODELO] [--clima-2 MODELO[:SITIO]] [--sin-clima-2] [--sin-aire-exterior] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sin-ph-ec] [--sin-luz-apagada] [--sin-luz-por-canal] [--sin-recuperacion-red] [--sensor-clima MODELO] [--clima-2 MODELO[:SITIO]] [--sin-clima-2] [--sin-aire-exterior] [--sin-desacuerdo-clima] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sondas-agua] [--agua-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -200,17 +200,22 @@ Uso: npm run simulador -- [opciones]
                       fábrica), sht31 o bme280, si no tiene otra composición guardada.
   --clima-2 MODELO[:SITIO]
                       La primera estación lleva un segundo sensor de temperatura y humedad:
-                      sht31 o bme280, en la caja (de fábrica; solo informa) o en el exterior
+                      sht31 o bme280, en la caja (de fábrica) o en el exterior
                       («--clima-2 bme280:exterior»), si no tiene otra composición guardada. No
                       vale del mismo modelo que el principal. «f clima2» lo suelta y «f desvio»
                       lo hace leer 8 % menos de humedad y 1,5 °C más que el principal. En el
                       exterior mide el aire de --ambiente y --exterior, y la caja no ventila
-                      por un máximo que ese aire no bajaría («exterior_no_ayuda»).
+                      por un máximo que ese aire no bajaría («exterior_no_ayuda»). En la caja,
+                      si lleva diez minutos sin coincidir con el principal, la niebla y el
+                      calor solo encienden si los dos lo piden («sensores_en_desacuerdo»).
   --sin-clima-2       Imita un firmware anterior al 0.48.0: sin la capacidad «clima_2» (sin segundo
                       sensor de clima). También lo hace --sin-humedad-vpd.
   --sin-aire-exterior Imita un firmware anterior al 0.49.0: sin la capacidad «aire_exterior». Con el
                       segundo sensor fuera, ventila por sus máximos a ciegas. También lo hace
                       --sin-clima-2.
+  --sin-desacuerdo-clima
+                      Imita un firmware anterior al 0.50.0: sin la capacidad «desacuerdo_clima». El
+                      segundo sensor de la caja solo informa. También lo hace --sin-aire-exterior.
   --sensor-co2 MODELO El sensor de CO₂ de la primera estación: scd40 (de fábrica) o scd41.
   --bandeja PIN       La primera estación lleva el flotador de la bandeja del riego en ese GPIO
                       libre, si no tiene otra composición guardada. La bomba de riego se añade con
@@ -387,6 +392,7 @@ const { values } = parseArgs({
     "clima-2": { type: "string" },
     "sin-clima-2": { type: "boolean", default: false },
     "sin-aire-exterior": { type: "boolean", default: false },
+    "sin-desacuerdo-clima": { type: "boolean", default: false },
     "sensor-co2": { type: "string" },
     bandeja: { type: "string" },
     "sin-atomizadores": { type: "boolean", default: false },
@@ -667,6 +673,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinHumedadVpd: values["sin-humedad-vpd"],
     sinClima2: values["sin-clima-2"],
     sinAireExterior: values["sin-aire-exterior"],
+    sinDesacuerdoClima: values["sin-desacuerdo-clima"],
     aguaSinCalibrar: values["agua-sin-calibrar"],
     sondasAgua: i === 0 && (values["sondas-agua"] || values["agua-sin-calibrar"]),
     ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(clima2 ? { clima2 } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),

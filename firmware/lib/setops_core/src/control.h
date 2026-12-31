@@ -11,6 +11,7 @@
 #include "autoajuste.h"
 #include "co2.h"
 #include "consignas.h"
+#include "desacuerdo.h"
 #include "estado.h"
 #include "frio.h"
 #include "funciones.h"
@@ -119,6 +120,10 @@ class VigilanteEfecto {
   void agotado(double valor, uint32_t ahora_s, double subida_minima);
   // La variable llegó a consigna: tuvo efecto. No acorta un bloqueo en curso.
   void en_consigna();
+  // Al actuador se le ha quitado un encendido porque los dos sensores de clima no coinciden
+  // (desacuerdo.h): de este ciclo no se puede decir si tiene efecto. Se olvida la referencia y el
+  // siguiente agotamiento del tiempo máximo ni cuenta como ciclo sin efecto ni borra la cuenta.
+  void dudoso();
   // Olvida todo (el actuador ya no está instalado).
   void reiniciar();
 
@@ -135,6 +140,7 @@ class VigilanteEfecto {
   int ciclos_ = 0;
   bool hay_referencia_ = false;
   double referencia_ = 0;
+  bool dudoso_ = false;
   bool bloqueado_ = false;
   uint32_t bloqueo_desde_s_ = 0;
   bool sin_efecto_ = false;
@@ -341,6 +347,16 @@ struct EntradasControl {
   bool exterior_ok = false;
   double exterior_temperatura_c = 0;
   double exterior_humedad_pct = 0;
+  // El segundo sensor de clima dentro de la caja (desacuerdo.h): declarado con sitio `caja`, con
+  // lectura válida y reciente, ya con su corrección, y los modelos de los dos (de ellos sale el
+  // umbral). Solo sirve para no nebulizar ni calentar si los dos no coinciden y él no lo pide: con
+  // `segundo_ok` a false (sin ese sensor, caído, saturado, con la lectura vieja o fuera de la caja)
+  // sus valores no se miran y el lazo hace exactamente lo de siempre.
+  bool segundo_ok = false;
+  double segundo_temperatura_c = 0;
+  double segundo_humedad_pct = 0;
+  ModeloClima modelo_clima = ModeloClima::Sht45;
+  ModeloClima segundo_modelo = ModeloClima::Sht31;
 };
 
 // La decisión del lazo. Las cuatro de siempre con nombre (los tests del lazo y el resto del
@@ -361,6 +377,8 @@ struct SalidasControl {
   ObjetivoHumedad humedad_objetivo;
   // Lo comparado con el aire de fuera en este ciclo (aire_exterior.h).
   EstadoExterior aire_exterior;
+  // Lo comparado con el segundo sensor de la caja en este ciclo (desacuerdo.h).
+  EstadoDesacuerdo desacuerdo_clima;
 };
 
 // Una salida añadida, para el lazo (LazoControl::configurar_extras()).
@@ -498,6 +516,11 @@ class LazoControl {
   ComparadorExterior exterior_temperatura_;
   bool fuera_no_seca_ = false;
   bool fuera_no_enfria_ = false;
+  // Los dos sensores de clima de la caja no coinciden (desacuerdo.h), y lo que pediría el segundo.
+  DetectorDesacuerdo desacuerdo_humedad_;
+  DetectorDesacuerdo desacuerdo_temperatura_;
+  PeticionSegundo segundo_pide_humedad_;
+  PeticionSegundo segundo_pide_calor_;
   // Reparto del ciclo (repartir_humedad()) y desde cuándo está apagado el deshumidificador: 0, el
   // arranque, porque no se sabe cuándo paró antes de él.
   bool ventila_humedad_ = true;

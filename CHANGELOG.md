@@ -10,6 +10,23 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.50.0 y web) **Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden.**
+  Una caja con segundo sensor de temperatura y humedad dentro (`sensores.clima_2`, sitio `caja`) compara ahora los dos:
+  si se separan más de lo que admite la exactitud de los dos modelos juntos durante 10 minutos seguidos y hacia el mismo
+  lado, pasa a «sensores en desacuerdo» en esa variable, y vuelve sola cuando coinciden 2 minutos, con histéresis. Mientras
+  dura, los atomizadores (humedad) y el calentador (temperatura) solo encienden si el principal lo pide como siempre **y**
+  el segundo está por debajo del objetivo, y se apagan en cuanto cualquiera de los dos llega a su punto de apagado: no se
+  sabe cuál miente, y lo prudente es no añadir niebla ni calor a ciegas. Solo quita encendidos: el segundo no sustituye al
+  principal ni alarga ningún tiempo; ventilación, frío, deshumidificador, CO₂, riego y máximos siguen solo con el
+  principal; la prueba de una salida y el modo manual no se frenan; el ciclo frenado no cuenta como `sin_efecto` ni
+  bloquea nada, y con el segundo caído, con la lectura vieja, sin montar o fuera de la caja todo es como antes. Con el
+  control por VPD se compara con la misma humedad objetivo. Motivo nuevo `sensores_en_desacuerdo`, grupo
+  `desacuerdo_clima` en `GET /api/estado` y capacidad `desacuerdo_clima` (`docs/api.md`, «Sensores de clima en
+  desacuerdo»). En la web, en esas cajas el aviso de que no coinciden pasa a ser la alerta **grave**
+  `clima_en_desacuerdo`, con las dos lecturas, qué se está frenando y qué hacer, y no se puede callar; «Ahora» lo dice
+  junto al segundo sensor y en el atomizador o el calentador frenado. El simulador hace lo mismo que la placa y trae el
+  escenario `sensor-deriva` (y `--sin-desacuerdo-clima` para un firmware anterior). Sin probar con dos sensores reales.
+  Tamaño: 1463520 bytes de 1966080 (74,4 %).
 - (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
   archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
   los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.
