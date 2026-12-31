@@ -358,6 +358,62 @@
             }
           ]
         },
+        "ph": {
+          "description": "pH ideal del agua con la que se riega o en la que vive.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 14
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 14
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ec": {
+          "description": "Conductividad ideal de esa agua, en µS/cm.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500000
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500000
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "criticos": {
           "description": "Lo que la daña. Lo que no se sepa, fuera.",
           "type": "object",
@@ -558,6 +614,116 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 40000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ph": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 14
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 14
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "aguante_min": {
+                      "description": "Minutos que aguanta fuera; `null`, no se sabe.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ec": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "min",
+                    "max",
+                    "aguante_min"
+                  ],
+                  "properties": {
+                    "min": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 500000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "max": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 500000
                         },
                         {
                           "type": "null"

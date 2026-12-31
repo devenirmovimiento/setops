@@ -356,17 +356,17 @@ describe("agua de pocas sales", () => {
   });
 });
 
-describe("migración 77", () => {
+describe("migración 78", () => {
   it("conserva los mantenimientos y las tareas de antes, y admite el tipo nuevo", () => {
     const vieja = new DatabaseSync(":memory:");
     try {
-      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 77));
+      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 78));
       vieja.exec("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')");
       vieja.exec("INSERT INTO mantenimientos (estacion_id, tipo, fecha, nota) VALUES (1, 'contraste_humedad', 100, 'sal')");
       vieja.exec("INSERT INTO tareas (tipo, titulo, estacion_id, mantenimiento, creada_en) VALUES ('mantenimiento', 'Limpiar', 1, 'limpieza', 100)");
       vieja.exec("INSERT INTO especies (nombre, tipo) VALUES ('Menta', 'planta')");
       expect(() => vieja.exec("INSERT INTO mantenimientos (estacion_id, tipo, fecha) VALUES (1, 'limpieza_deposito', 200)")).toThrow();
-      expect(aplicarMigraciones(vieja)).toEqual([77]);
+      expect(aplicarMigraciones(vieja)).toEqual([78]);
       expect(vieja.prepare("SELECT tipo, fecha, nota FROM mantenimientos").all()).toEqual([{ tipo: "contraste_humedad", fecha: 100, nota: "sal" }]);
       expect(vieja.prepare("SELECT titulo, mantenimiento FROM tareas").all()).toEqual([{ titulo: "Limpiar", mantenimiento: "limpieza" }]);
       vieja.exec("INSERT INTO mantenimientos (estacion_id, tipo, fecha) VALUES (1, 'limpieza_deposito', 200)");

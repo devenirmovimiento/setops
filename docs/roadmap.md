@@ -282,7 +282,7 @@ persona (2026-12-30), en [especies-delicadas.md](especies-delicadas.md).
 - [ ] Delicadas 16 — Firmware y web: con dos sensores que no coinciden, nebulizar y calentar solo si los dos lo piden
 - [ ] Delicadas 17 — Firmware y web: dos bombas de riego por caja con el tope diario compartido (después de Riego 3)
 - [x] Delicadas 18 — Agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales
-- [ ] Delicadas 19 — pH y conductividad del agua por especie y fase, con aviso si se salen
+- [x] Delicadas 19 — pH y conductividad del agua por especie y fase, con aviso si se salen
 - [ ] Delicadas 20 — Firmware y web: recirculación continua del aire interior
 - [ ] Delicadas 21 — Firmware y web: más de dos tramos al día en las consignas
 

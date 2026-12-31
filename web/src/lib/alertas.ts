@@ -77,6 +77,17 @@
 // franja, fuera de servicio o sin esa sonda no avisa. Una sin calibrar no dice si está fuera: lo que
 // mide no vale. `agua_fuera` se resuelve al volver a entrar con el margen de su magnitud.
 //
+// Agua fuera del límite crítico de la especie (`agua_critica`, aviso, clave `<ph|ec>:<especie>:<fase>`):
+// el pH o la conductividad pasan de lo que daña a un cultivo de la caja en su fase
+// (`criticosDeAguaDeCaja`, src/lib/limites-caja.ts) durante los minutos que esa fase aguanta, o 60 min
+// (`aguaCriticaMs`) si no lo dice. Es la misma regla del límite crítico (la espera que no se pierde sin
+// veredicto ni al reiniciar la web, el margen para volver), pero con otro nombre y de gravedad «aviso»,
+// a propósito: la sonda mide el agua del depósito y no la que hay en la maceta, el agua cambia despacio
+// y se corrige a mano, y una sonda de pH deriva; una grave no se puede callar y se recuerda cada 6 h.
+// Así se puede callar en una caja o apagar sin tocar la del clima. Solo con la sonda montada, sin fallo
+// y calibrada: en fallo o sin saber aún sus puntos no hay veredicto, y sin calibrar no avisa (lo dice
+// `agua_sin_calibrar`). No depende de la franja del perfil ni de qué cultivo manda.
+//
 // Límite crítico de la especie (`limite_critico`, grave, clave `<magnitud>:<especie>:<fase>`): la
 // temperatura, la humedad, el VPD o el CO₂ pasan de lo que daña a un cultivo de la caja, mande o no,
 // en la fase en la que está (src/lib/limites-caja.ts) durante los minutos que esa fase aguanta, o 15 min
@@ -186,8 +197,8 @@ import { franjaDeCaja } from "./franja-caja";
 import { catalogoEspecies } from "./especies-propias";
 import type { Especie } from "./especies";
 import { anticipar, esAnticipada, hastaDondeDeja, lecturasParaTendencia, tendenciaDe } from "./aviso-anticipado";
-import { criticosDeCaja, frenteAlCritico, fueraDesdeSegunLecturas, lecturasValenDesde, medidasConLimite, type CriticoDeCaja } from "./limites-caja";
-import { textoAguante } from "./limites-especie";
+import { criticosDeAguaDeCaja, criticosDeCaja, frenteAlCritico, fueraDesdeSegunLecturas, lecturasValenDesde, medidasConLimite, type CriticoDeCaja } from "./limites-caja";
+import { textoAguante, type MagnitudAgua } from "./limites-especie";
 import { LUX_CON_LUZ, luzFrenteASalidas } from "./luz-medida";
 import {
   estadoMantenimiento,
@@ -198,7 +209,7 @@ import {
   type TipoMantenimiento,
   type UmbralesMantenimiento,
 } from "./mantenimiento";
-import { CLAVES_REGULADAS, REGISTRO_MAGNITUDES, esClaveRegulada, limitesConsigna, medidasDe, type ClaveRegulada } from "./magnitudes";
+import { CLAVES_REGULADAS, REGISTRO_MAGNITUDES, esClaveRegulada, limitesConsigna, medidasDe, sufijoUnidad, type ClaveRegulada } from "./magnitudes";
 import { piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { fotoVista } from "./composicion";
 import { HUMEDAD_ALTA_PCT, contrastar, umbralHumedadDe, umbralesContraste, type ParContraste } from "./contraste-clima";
@@ -245,6 +256,8 @@ export type ReglaAlerta =
   | "suelo_seco"
   | "agua_fuera"
   | "agua_sin_calibrar"
+  /** El pH o la conductividad, fuera del límite crítico de la especie de un cultivo de la caja. */
+  | "agua_critica"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -345,6 +358,11 @@ export interface ConfiguracionAlertas {
   aguaMs: number | null;
   /** Espera de la sonda de pH o de EC sin calibrar. `null` = regla apagada. */
   aguaSinCalibrarMs: number | null;
+  /**
+   * Espera del pH o la EC fuera del límite crítico de una fase que no dice cuánto aguanta; sin ella,
+   * `AGUA_CRITICA_POR_DEFECTO_MS`. `null` = regla apagada, también en las fases que lo dicen.
+   */
+  aguaCriticaMs?: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -386,6 +404,9 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   // Da tiempo a montarla y calibrarla sin que avise.
   aguaSinCalibrarMs: 60 * 60_000,
 };
+
+/** Más que la del clima: el agua cambia despacio, y rellenar el depósito o mover la sonda la descoloca un rato. */
+export const AGUA_CRITICA_POR_DEFECTO_MS = 60 * 60_000;
 
 /** Menos que la espera de consigna: no es «un poco fuera», es que la especie se está dañando. */
 export const CRITICO_POR_DEFECTO_MS = 15 * 60_000;
@@ -515,6 +536,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sueloPct: numeroDe(env, "SETOPS_ALERTA_SUELO_PCT", d.sueloPct, avisos, { minimo: 1 })!,
     aguaMs: min("SETOPS_ALERTA_AGUA_MIN", d.aguaMs),
     aguaSinCalibrarMs: min("SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN", d.aguaSinCalibrarMs),
+    ...(env.SETOPS_ALERTA_AGUA_CRITICA_MIN?.trim() ? { aguaCriticaMs: min("SETOPS_ALERTA_AGUA_CRITICA_MIN", AGUA_CRITICA_POR_DEFECTO_MS) } : {}),
   };
   return { config, avisos };
 }
@@ -590,6 +612,19 @@ function textosCritico({ magnitud, critico, fase, cultivos }: CriticoDeCaja, lad
   return {
     titulo: `${nombre} fuera del límite crítico de ${quien}`,
     mensaje: `${corto} ${n(valor, decimales)} ${unidad}, por ${lado === "min" ? "debajo" : "encima"} del límite crítico de ${quien}: ${n(critico[lado]!, 3)} ${unidad} en la fase «${fase}»${aguanta}`,
+  };
+}
+
+/** Lo que dice el aviso del agua fuera del límite crítico: cultivo, valor y límite, y que la caja no la corrige. */
+function textosAguaCritica({ magnitud, critico, fase, cultivos }: CriticoDeCaja<MagnitudAgua>, lado: "min" | "max", valor: number): Pick<Condicion, "titulo" | "mensaje"> {
+  const { titulo, unidad, decimales } = REGISTRO_MAGNITUDES[magnitud];
+  const u = sufijoUnidad(unidad);
+  const quien = entreComillas(cultivos.map((c) => c.nombre));
+  const aguanta = critico.aguante_min === null ? "" : `, que aguanta ${textoAguante(critico.aguante_min)}`;
+  return {
+    // «agua:» delante: donde se pinta con la primera letra en mayúscula, «PH» no sería «pH».
+    titulo: `agua: ${magnitud === "ph" ? "pH" : "conductividad"} fuera del límite crítico de ${quien}`,
+    mensaje: `${titulo}: ${n(valor, decimales)}${u}, por ${lado === "min" ? "debajo" : "encima"} del límite crítico de ${quien}: ${n(critico[lado]!, 3)}${u} en la fase «${fase}»${aguanta}. Es el agua del depósito, no la de la maceta, y la caja no la corrige: cámbiala o ajústala a mano`,
   };
 }
 
@@ -744,6 +779,8 @@ export class MotorAlertas {
   private readonly ultimaVuelta = new Map<number, number>();
   /** Estaciones cuya espera del límite crítico ya se ha recuperado de las lecturas guardadas. */
   private readonly criticoRecuperado = new Set<number>();
+  /** Lo mismo para el límite crítico del agua (`agua_critica`). */
+  private readonly aguaCriticaRecuperada = new Set<number>();
   /** Último veredicto de las reglas que leen `lecturas`, por estación. */
   private readonly deLecturas = new Map<number, VeredictoLecturas>();
   /** Último veredicto del aviso anticipado, por estación. */
@@ -822,6 +859,7 @@ export class MotorAlertas {
       if (!ids.has(id)) {
         this.ultimaVuelta.delete(id);
         this.criticoRecuperado.delete(id);
+        this.aguaCriticaRecuperada.delete(id);
       }
     }
     // El catálogo se lee una vez por vuelta, y solo si alguna caja tiene cultivos.
@@ -844,6 +882,7 @@ export class MotorAlertas {
     this.pendientes.clear();
     this.ultimaVuelta.clear();
     this.criticoRecuperado.clear();
+    this.aguaCriticaRecuperada.clear();
     this.calladas.clear();
     this.deLecturas.clear();
     this.deAnticipados.clear();
@@ -914,6 +953,8 @@ export class MotorAlertas {
         return c.aguaMs;
       case "agua_sin_calibrar":
         return c.aguaSinCalibrarMs;
+      case "agua_critica":
+        return c.aguaCriticaMs === undefined ? AGUA_CRITICA_POR_DEFECTO_MS : c.aguaCriticaMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -1236,6 +1277,41 @@ export class MotorAlertas {
         clave: l.clave,
         gravedad: "grave",
         ...textosCritico(l, donde, valor),
+        esperaMs,
+        desde: recuperar ? Math.min(ahora, fueraDesdeSegunLecturas(estacionId, l, ahora_s, Math.ceil(esperaMs / 1000) + 60, db) * 1000) : undefined,
+      });
+    }
+    return condiciones;
+  }
+
+  /**
+   * El pH y la conductividad frente al límite crítico de los cultivos de la caja (`agua_critica`), con
+   * datos y sin pausa. Solo con la sonda montada y calibrada; de lo que no se puede decir (sonda en
+   * fallo, puntos aún sin leer, o dentro sin el margen), a `sinVeredicto`.
+   */
+  private aguaCritica(db: DatabaseSync, estacionId: number, estado: EstadoEstacion, ahora: number, catalogo: () => Especie[], sinVeredicto: Set<string>): Condicion[] {
+    const condiciones: Condicion[] = [];
+    if (!IDS_SONDAS_AGUA.some((id) => estado.sensores[id])) return condiciones;
+    const recuperar = !this.aguaCriticaRecuperada.has(estacionId);
+    this.aguaCriticaRecuperada.add(estacionId);
+    const ahora_s = Math.floor(ahora / 1000);
+    for (const l of criticosDeAguaDeCaja(estacionId, ahora_s, catalogo, db)) {
+      const sonda = estado.sensores[l.magnitud];
+      // Sin esa sonda, o sin calibrar (lo que mide no vale): ni avisa ni espera.
+      if (!sonda || sonda.puntos_calibracion === 0) continue;
+      const valor = sonda.puntos_calibracion === null ? null : aguaMedida(estado, l.magnitud);
+      const donde = valor === null ? "margen" : frenteAlCritico(l.magnitud, valor, l.critico);
+      if (donde === "dentro") continue;
+      if (valor === null || donde === "margen") {
+        sinVeredicto.add(`agua_critica|${l.clave}`);
+        continue;
+      }
+      const esperaMs = l.critico.aguante_min === null ? this.espera("agua_critica")! : l.critico.aguante_min * 60_000;
+      condiciones.push({
+        regla: "agua_critica",
+        clave: l.clave,
+        gravedad: "aviso",
+        ...textosAguaCritica(l, donde, valor),
         esperaMs,
         desde: recuperar ? Math.min(ahora, fueraDesdeSegunLecturas(estacionId, l, ahora_s, Math.ceil(esperaMs / 1000) + 60, db) * 1000) : undefined,
       });
@@ -1841,6 +1917,12 @@ export class MotorAlertas {
       }
     }
 
+    // El agua frente al límite crítico de la especie: como el del clima, en pausa se queda como estaba.
+    if (!apagada("agua_critica") && hayDatos && (fuera || !enPausa)) {
+      evaluadas.add("agua_critica");
+      if (!fuera) condiciones.push(...this.aguaCritica(db, estacion.id, estado, ahora, catalogo, sinVeredicto));
+    }
+
     for (const regla of REGLAS_DE_LECTURAS) apagada(regla);
     if (hayDatos) {
       const veredicto = this.anomaliasDeLecturas(db, estacion.id, fuera, ahora);
@@ -1946,13 +2028,14 @@ export class MotorAlertas {
     }
 
     // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero. La espera
-    // del límite crítico, si no hay veredicto, se queda como estaba: se le suma lo que ha pasado.
+    // del límite crítico (el del clima y el del agua), si no hay veredicto, se queda como estaba: se le suma lo que ha pasado.
     const transcurrido = Math.max(0, ahora - (this.ultimaVuelta.get(estacion.id) ?? ahora));
     this.ultimaVuelta.set(estacion.id, ahora);
     for (const [clave, desde] of this.pendientes) {
       if (!clave.startsWith(prefijo) || cumplidas.has(clave)) continue;
       const suya = clave.slice(prefijo.length);
-      const enEspera = suya.startsWith("limite_critico|") && (!evaluadas.has("limite_critico") || sinVeredicto.has(suya));
+      const conAguante = (["limite_critico", "agua_critica"] as const).find((r) => suya.startsWith(`${r}|`));
+      const enEspera = conAguante !== undefined && (!evaluadas.has(conAguante) || sinVeredicto.has(suya));
       if (enEspera) this.pendientes.set(clave, desde + transcurrido);
       else this.pendientes.delete(clave);
     }

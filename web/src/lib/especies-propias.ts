@@ -29,7 +29,7 @@ import {
   COLUMNAS_LIMITES,
   IDEALES_DE_LIMITES,
   LONGITUD_FUENTE,
-  MAGNITUDES_LIMITE,
+  MAGNITUDES_CRITICAS,
   columnaCritico,
   idealesDe,
   limitesAColumnas,
@@ -168,13 +168,15 @@ function validarRango(r: Rango | null | undefined, limites: Limites, fase: strin
   return { min: r.min, max: r.max };
 }
 
-const ARTICULO = { temperatura: "la temperatura", humedad: "la humedad", vpd: "el VPD", co2: "el CO₂" } as const;
+const ARTICULO = { temperatura: "la temperatura", humedad: "la humedad", vpd: "el VPD", co2: "el CO₂", ph: "el pH del agua", ec: "la conductividad del agua" } as const;
 const NOMBRE_IDEAL: Record<IdealDeLimites["campo"], string> = {
   temperatura_noche: "La temperatura de noche",
   vpd: "El VPD ideal",
   co2: "El CO₂ ideal",
   dli: "La luz diaria (DLI)",
   horas_luz: "Las horas de luz",
+  ph: "El pH ideal del agua",
+  ec: "La conductividad ideal del agua",
 };
 const numero = (v: number) => String(v).replace(".", ",");
 
@@ -185,7 +187,7 @@ const numero = (v: number) => String(v).replace(".", ",");
  */
 function validarCriticos(f: FaseEspecie, i: number): FaseEspecie["criticos"] {
   const criticos: NonNullable<FaseEspecie["criticos"]> = {};
-  for (const m of MAGNITUDES_LIMITE) {
+  for (const m of MAGNITUDES_CRITICAS) {
     const c = f.criticos?.[m];
     if (!c || (c.min === null && c.max === null && c.aguante_min === null)) continue;
     const topes = topesDe(m);

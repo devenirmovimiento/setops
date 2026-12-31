@@ -290,7 +290,7 @@ Juntando las doce tablas, lo que una especie delicada pide y una gírgola no:
 | Saber si ventilar ayuda | No cubierto | La caja no mide el aire de fuera: si ventilar no baja la medida, deja de insistir 30 min | `docs/api.md`, «Máximos que ventilan» |
 | Regar una maceta | Cubierto | Por humedad del suelo o por horario | `docs/hardware.md`, «Riego con una bomba» |
 | Regar varias macetas distintas | No cubierto | Una bomba por caja. «Varias bombas o varios depósitos» sigue sin marcar en la hoja de ruta | `docs/roadmap.md`, «Composición de las estaciones» |
-| pH y sales del agua | A medias | Sondas EZO que informan, franja por perfil y alerta. No hay sonda para el agua de la niebla ni corrección | `docs/hardware.md`, «Sondas de pH y de conductividad»; `web/src/lib/franja-agua.ts` |
+| pH y sales del agua | A medias | Sondas EZO que informan, franja por perfil y alerta. La especie dice por fase su pH y su conductividad ideales y críticos, y pasar del crítico da un aviso (Delicadas 19). No hay sonda para el agua de la niebla ni corrección | `docs/hardware.md`, «Sondas de pH y de conductividad»; `web/src/lib/franja-agua.ts`; `web/src/lib/limites-especie.ts` |
 | Agua de pocas sales | A medias | La guía de construcción recomienda destilada u osmotizada para la niebla. Nada lo comprueba. No se ha mirado si la sonda de conductividad K 1,0 resuelve bien aguas de menos de 100 µS/cm | `web/src/app/referencia/construir/guia.mdx` |
 | Temperatura del sustrato | A medias | Sonda DS18B20 que informa y avisa. El calentador regula por el aire: no hay calor de fondo | `docs/hardware.md`, «Sonda de temperatura del sustrato» |
 | Fases por días | Cubierto | Recetas con fases, ramas, hitos y vueltas | `web/src/lib/recetas.ts`, `web/src/lib/transiciones.ts` |

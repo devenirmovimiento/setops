@@ -5,7 +5,7 @@
 // que con el de una especie completa pide confirmar antes de guardar (especie-completa.tsx).
 // Funcionan sin JavaScript: son formularios con una acción de servidor, el de la especie trae unas
 // filas de fase en blanco (con JavaScript se añaden más) y tras un error vuelve con lo escrito y
-// con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂, luz diaria y críticos:
+// con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂, luz diaria, agua y críticos:
 // src/lib/limites-especie.ts) van plegados: son opcionales.
 
 import { useActionState, useState } from "react";
@@ -19,7 +19,18 @@ import { conLimitesEscritos, type FaseEspecieEscrita, type ValoresEspecie } from
 import { Plegable } from "@/app/componentes/plegable";
 import { TEXTO_SOLO_LECTURA } from "@/lib/demo";
 import { DIFICULTADES, LONGITUD_ESPECIE, MAXIMO_FASES_ESPECIE, RANGOS_ESPECIE } from "@/lib/especies";
-import { AGUANTE_MAXIMO_MIN, COLUMNAS_LIMITES, IDEALES_DE_LIMITES, LONGITUD_FUENTE, MAGNITUDES_LIMITE, columnaCritico, topesDe, topesDeIdeal } from "@/lib/limites-especie";
+import {
+  AGUANTE_MAXIMO_MIN,
+  COLUMNAS_LIMITES,
+  IDEALES_DE_LIMITES,
+  LONGITUD_FUENTE,
+  MAGNITUDES_AGUA,
+  MAGNITUDES_LIMITE,
+  columnaCritico,
+  esMagnitudAgua,
+  topesDe,
+  topesDeIdeal,
+} from "@/lib/limites-especie";
 import { definicion } from "@/lib/magnitudes";
 import { conRutaBase } from "@/lib/ruta-base";
 import { NOMBRES_TIPO, TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
@@ -208,7 +219,7 @@ function Fase({
             días seguidos, salta un aviso.
           </p>
           <div className="campos">
-            {IDEALES_DE_LIMITES.flatMap((i) => {
+            {IDEALES_DE_LIMITES.filter((i) => !esMagnitudAgua(i.campo)).flatMap((i) => {
               const { unidad, ...limites } = topesDeIdeal(i);
               const que = i.campo === "vpd" || i.campo === "co2" ? `${i.nombre} ideal` : i.nombre;
               return (["min", "max"] as const).map((extremo) => cifra(`${i.columna}_${extremo}`, `${que}, ${extremo === "min" ? "de" : "a"}`, unidad, limites));
@@ -223,6 +234,25 @@ function Fase({
                 {cifra(columnaCritico(m, "min"), `Crítico mínimo de ${de}`, unidad, limites)}
                 {cifra(columnaCritico(m, "max"), `Crítico máximo de ${de}`, unidad, limites)}
                 {cifra(columnaCritico(m, "aguante_min"), `Aguanta fuera del crítico de ${de}`, "min", { min: 1, max: AGUANTE_MAXIMO_MIN, entero: true })}
+              </div>
+            );
+          })}
+          <p className="ayuda" data-ayuda-agua>
+            El agua con la que se riega o en la que vive: su pH y su conductividad (EC, en µS/cm; 1 mS/cm son 1000). La caja no
+            la corrige. Si lleva sonda de pH o de conductividad, calibrada, y el agua pasa del crítico el tiempo que aguanta,
+            salta un aviso, no una alerta grave: la sonda mide el depósito, no la maceta, y el agua cambia despacio.
+          </p>
+          {MAGNITUDES_AGUA.map((m) => {
+            const { unidad } = definicion(m);
+            const limites = topesDe(m);
+            const del = m === "ph" ? "del pH" : "de la conductividad";
+            return (
+              <div className="campos" key={m} data-critico={m}>
+                {cifra(`${m}_min`, `${m === "ph" ? "pH del agua ideal" : "Conductividad ideal"}, de`, unidad, limites)}
+                {cifra(`${m}_max`, `${m === "ph" ? "pH del agua ideal" : "Conductividad ideal"}, a`, unidad, limites)}
+                {cifra(columnaCritico(m, "min"), `Crítico mínimo ${del}`, unidad, limites)}
+                {cifra(columnaCritico(m, "max"), `Crítico máximo ${del}`, unidad, limites)}
+                {cifra(columnaCritico(m, "aguante_min"), `Aguanta fuera del crítico ${del}`, "min", { min: 1, max: AGUANTE_MAXIMO_MIN, entero: true })}
               </div>
             );
           })}

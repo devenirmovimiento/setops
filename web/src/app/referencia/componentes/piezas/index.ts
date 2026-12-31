@@ -51,6 +51,7 @@ import { CatalogoBarraProgreso } from "./barra-progreso";
 import { CatalogoActividad } from "./actividad";
 import { CatalogoMicelio } from "./micelio";
 import { CatalogoLuzDiaria } from "./luz-diaria";
+import { CatalogoAguaDeLaFase } from "./agua-de-la-fase";
 import { CatalogoCiclo } from "./ciclo";
 import { CatalogoAclimatacion } from "./aclimatacion";
 import { CatalogoConvivencia } from "./convivencia";
@@ -112,6 +113,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   actividad: CatalogoActividad,
   micelio: CatalogoMicelio,
   "luz-diaria": CatalogoLuzDiaria,
+  "agua-de-la-fase": CatalogoAguaDeLaFase,
   ciclo: CatalogoCiclo,
   aclimatacion: CatalogoAclimatacion,
   convivencia: CatalogoConvivencia,

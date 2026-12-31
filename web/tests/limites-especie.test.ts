@@ -24,7 +24,7 @@ vi.mock("next/navigation", async (original) => ({
 const { ESPECIES, ESPECIES_DELICADAS } = await import("@/lib/especies");
 const { EspecieInvalida, duplicarEspecie, guardarEspecie, listarEspeciesPropias } = await import("@/lib/especies-propias");
 const { archivoDeEspecies, importarEspecies } = await import("@/lib/especies-archivo");
-const { COLUMNAS_LIMITES, MAGNITUDES_LIMITE, avisosDePerfil, filasDeLimites, limitesAColumnas, limitesDeColumnas, textoAguante, textoCritico, tieneLimites } =
+const { COLUMNAS_LIMITES, MAGNITUDES_CRITICAS, MAGNITUDES_LIMITE, avisosDePerfil, filasDeLimites, limitesAColumnas, limitesDeColumnas, textoAguante, textoCritico, tieneLimites } =
   await import("@/lib/limites-especie");
 const { REGISTRO_MAGNITUDES } = await import("@/lib/magnitudes");
 const { abrirBaseDeDatos } = await import("@/lib/db");
@@ -76,7 +76,8 @@ const formulario = (campos: Record<string, string>) => {
 describe("guardar y leer", () => {
   it("las magnitudes son del registro y cada una tiene sus tres columnas de crítico", () => {
     for (const m of MAGNITUDES_LIMITE) expect(REGISTRO_MAGNITUDES[m].plausible).toBeTruthy();
-    expect(COLUMNAS_LIMITES).toHaveLength(10 + 3 * MAGNITUDES_LIMITE.length);
+    // Los ideales (noche, VPD, CO₂, luz diaria, horas de luz, pH y conductividad) y los críticos de clima y de agua.
+    expect(COLUMNAS_LIMITES).toHaveLength(14 + 3 * MAGNITUDES_CRITICAS.length);
     expect(new Set(COLUMNAS_LIMITES).size).toBe(COLUMNAS_LIMITES.length);
   });
 

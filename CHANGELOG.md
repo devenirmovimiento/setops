@@ -23,6 +23,21 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   especies llevan la marca (versión 4 del archivo) y los archivos anteriores se importan igual. Ninguna especie de
   serie la pide todavía. Con la actualización, toda caja con atomizadores avisará de la limpieza a los 3 días de su
   alta o de inmediato si es más antigua: es lo que se busca.
+
+- (web) **pH y conductividad del agua por especie y fase.** Cada fase de una especie propia puede decir ahora qué agua
+  pide: el pH y la conductividad (µS/cm) ideales, lo que la daña y cuánto aguanta fuera, con su fuente, como las demás
+  variables. Van en el formulario de la especie (plegados, opcionales y sin JavaScript), en su ficha, en el
+  `especies.json` (versión 4 solo si alguna fase lo dice; los de las versiones 1 a 3 se importan igual) y en el archivo
+  de una especie completa (`especies/esquema.json`). En una caja con sonda de pH o de conductividad **calibrada**, si el
+  agua pasa del crítico el tiempo que la fase aguanta (60 min si no lo dice; `SETOPS_ALERTA_AGUA_CRITICA_MIN`), salta el
+  aviso `agua_critica` con el cultivo, lo que se mide y el límite. Es un aviso y no una alerta grave, a propósito: la
+  sonda mide el agua del depósito, no la de la maceta, el agua cambia despacio y se corrige a mano; se puede callar en una
+  caja. Con la sonda en fallo no hay veredicto, y sin calibrar no avisa de límites: dice que hay que calibrarla. «Cómo va»
+  del cultivo enseña lo que pide su fase junto a lo que mide la sonda; sin sonda, ofrece apuntar la medida hecha a mano
+  en el diario, como una medida más («pH del agua», «Conductividad del agua»). **No dosifica ni corrige nada.** Las
+  especies de serie no llevan ninguna cifra de agua: las fuentes abiertas dan sólidos disueltos en ppm, el pH del
+  sustrato o lo que abona un cultivador, no el pH o la conductividad del depósito. Migración 77.
+
 - (web) **Especies de clima delicado, de serie.** Ocho fichas nuevas en «Especies y recetas», cada una con su ideal de
   día y de noche, lo que la daña, su luz diaria, sus perfiles, su receta y sus tareas: Cordyceps (*C. militaris*, la seta
   que pide luz para fructificar), orquídea mariposa (*Phalaenopsis*, con la inducción de la vara en otoño por fecha),

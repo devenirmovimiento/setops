@@ -20,7 +20,7 @@
 // `web/README.md`, «Fuentes de los valores de especies delicadas»). Todas se abrieron y se
 // comprobaron; lo que ninguna dice se queda vacío, y la ficha lo cuenta en sus notas.
 
-import type { Critico, MagnitudLimite } from "./limites-especie";
+import type { Critico, MagnitudCritica } from "./limites-especie";
 import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Por debajo de esta temperatura la caja no llega sola: calienta, pero sin un aparato de frío no enfría. */
@@ -60,8 +60,12 @@ export interface FaseEspecie {
   dli?: Rango | null;
   /** Horas de luz al día que pide. */
   horas_luz?: Rango | null;
-  /** Lo que la daña, por magnitud: el mínimo, el máximo y los minutos que aguanta fuera. */
-  criticos?: Partial<Record<MagnitudLimite, Critico>>;
+  /** pH ideal del agua con la que se riega o en la que vive. */
+  ph?: Rango | null;
+  /** Conductividad ideal de esa agua, en µS/cm. */
+  ec?: Rango | null;
+  /** Lo que la daña, por magnitud (las de clima y las del agua): el mínimo, el máximo y los minutos que aguanta fuera. */
+  criticos?: Partial<Record<MagnitudCritica, Critico>>;
   /** De dónde salen esas cifras. */
   fuente?: string;
 }
