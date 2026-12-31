@@ -156,7 +156,8 @@ cajas quitadas (`estaciones-ignoradas.ts`; vuelven con un alta a mano o con «Bu
 un texto los eventos, alertas y reinicios de una caja (o de todas) en unos días, y los errores de la web, que
 guarda `src/lib/errores-web.ts` en `errores_web` (los de `onRequestError` y lo que el servidor escribe con
 `[setops]`; los 200 últimos, los repetidos en una fila). La web no lo envía: ofrece la descarga y un `mailto:`
-con el resumen, que no pasa de 1.900 caracteres. `tapar` quita IP, MAC, direcciones, correos y secretos.
+con el resumen, que no pasa de 1.900 caracteres. En la página, el texto entero va en un bloque con tope de alto que
+se desplaza por dentro (`CopiarOrdenes` con `conTope`). `tapar` quita IP, MAC, direcciones, correos y secretos.
 
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las

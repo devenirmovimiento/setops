@@ -1,8 +1,8 @@
-// Lo que se desplaza de lado se alcanza con el teclado (`npm run test:e2e`): con Chromium de
+// Lo que se desplaza por dentro se alcanza con el teclado (`npm run test:e2e`): con Chromium de
 // Playwright (`playwright-core`) a 390 × 844, en claro y en oscuro, sobre la web en modo demo,
 // pasa la regla `scrollable-region-focusable` de axe-core por las páginas con tablas, esquemas y
 // hojas anchas: el configurador de cableado, el «Armado» de una caja, las etiquetas, la guía de
-// construcción y cada sección del catálogo. Los tests de accesibilidad con jsdom
+// construcción, el registro de errores y cada sección del catálogo. Los tests de accesibilidad con jsdom
 // (accesibilidad.e2e.ts) no la ven: jsdom no calcula el desbordamiento. Si no hay Chromium
 // instalado (`npx playwright install chromium`), se salta.
 
@@ -64,6 +64,7 @@ describe("regiones desplazables con foco de teclado a 390 px", () => {
         "/cultivos/etiquetas",
         `/cultivos/${cultivo}/etiqueta`,
         "/referencia/construir",
+        "/sistema/errores",
         ...SECCIONES_CATALOGO.map((s) => `/referencia/componentes/${s.id}`),
       ];
       const contexto = await navegador!.newContext({

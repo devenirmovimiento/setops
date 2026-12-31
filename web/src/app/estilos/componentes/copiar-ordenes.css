@@ -21,6 +21,17 @@
   line-height: var(--interlinea-media);
 }
 
+/* Un texto que puede crecer sin fin (el registro de errores) se desplaza dentro del bloque. */
+.copiar-ordenes-con-tope pre {
+  max-height: 28rem;
+  overflow-y: auto;
+}
+
+.copiar-ordenes-con-tope pre:focus-visible {
+  outline: var(--grosor-medio) solid var(--foco);
+  outline-offset: 2px;
+}
+
 .copiar-ordenes-pie {
   display: flex;
   align-items: center;
@@ -28,8 +39,12 @@
   gap: var(--espacio-4);
 }
 
-/* Al imprimir, las órdenes sin el botón. */
+/* Al imprimir, las órdenes sin el botón y el texto entero. */
 @media print {
+  .copiar-ordenes-con-tope pre {
+    max-height: none;
+  }
+
   .copiar-ordenes-pie {
     display: none;
   }
