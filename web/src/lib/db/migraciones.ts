@@ -1969,6 +1969,25 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
     `,
   },
+  {
+    id: 77,
+    nombre: "ph y conductividad del agua por fase de especie",
+    sql: `
+      -- Lo que cada fase de una especie propia pide del agua (src/lib/limites-especie.ts): el pH y
+      -- la conductividad (µS/cm) ideales, lo que la daña y los minutos que aguanta fuera. NULL: no
+      -- se sabe, que es lo que vale para todas las fases que ya había. Solo avisa: nada corrige el agua.
+      ALTER TABLE especie_fases ADD COLUMN ph_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN ph_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN ec_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN ec_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN ph_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN ph_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN ph_aguante_min INTEGER;
+      ALTER TABLE especie_fases ADD COLUMN ec_crit_min REAL;
+      ALTER TABLE especie_fases ADD COLUMN ec_crit_max REAL;
+      ALTER TABLE especie_fases ADD COLUMN ec_aguante_min INTEGER;
+    `,
+  },
 ];
 
 /**

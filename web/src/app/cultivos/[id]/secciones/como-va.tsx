@@ -15,6 +15,12 @@ import { conCo2, estacionConCo2 } from "@/lib/co2-historico";
 import { textoMedida } from "@/lib/cosecha";
 import { TIPOS_ANOTACION, paginaAnotaciones } from "@/lib/cultivos";
 import { buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
+import { aguaDeLaFase } from "@/lib/agua-especie";
+import { catalogoEspecies } from "@/lib/especies-propias";
+import { faseEnCursoDeCultivo } from "@/lib/limites-caja";
+import { pideAgua } from "@/lib/limites-especie";
+import { ultimasMedidas } from "@/lib/medidas-cultivo-datos";
+import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enSuCajaDesde, resumenDli } from "@/lib/dli-datos";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
@@ -32,6 +38,7 @@ import { rutaInformeCultivo, rutaPaginaCultivo, tituloPaginaCultivo } from "@/li
 import { AlertasActivas } from "../../../componentes/alertas";
 import { AutoRefresco } from "../../../componentes/auto-refresco";
 import { Avisos, EstadoConexion } from "../../../componentes/avisos";
+import { AguaDeLaFase } from "../../../componentes/agua-de-la-fase";
 import { BloqueDli } from "../../../componentes/bloque-dli";
 import { BarraProgreso } from "../../../componentes/barra-progreso";
 import { NoDisponible, Seccion } from "../../../componentes/compartidos";
@@ -72,6 +79,9 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   const dli = caja && cultivo.fuera_desde === null
     ? resumenDli(cultivo.estacion_id, { estado: estadoCaja, funciones: vivoCaja?.vivo.funciones, ahora_s, zona, cultivoId: cultivo.id, desde_s: enSuCajaDesde(cultivo) })
     : null;
+  // El agua que pide su fase (pH y conductividad), frente a la sonda de su caja o a lo apuntado a mano.
+  const faseEspecie = caja && cultivo.fuera_desde === null && cultivo.especie ? faseEnCursoDeCultivo(cultivo, ahora_s, catalogoEspecies()) : null;
+  const agua = faseEspecie && pideAgua(faseEspecie) ? aguaDeLaFase(faseEspecie, estadoCaja, ultimasMedidas(cultivo.id)) : [];
   return (
     <Seccion
       id="estado"
@@ -162,6 +172,13 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
               </p>
             ) : null}
             <BloqueDli resumen={dli} zona={zona} enlace={`${rutaPlaca(cultivo.estacion_id)}#lamparas`} />
+            <AguaDeLaFase
+              agua={agua}
+              fase={faseEspecie?.nombre ?? ""}
+              zona={zona}
+              mantenimiento={`${rutaSeccion(cultivo.estacion_id, "mantenimiento")}#mantenimiento`}
+              anotar={(m) => `${rutaPaginaCultivo(cultivo.id, "resumen")}?${new URLSearchParams({ panel: "anotar", anotar: "medida", medida: m })}`}
+            />
             <h3>Últimas 24 horas</h3>
             {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
               <ListaDatos data-ultimo-dia>

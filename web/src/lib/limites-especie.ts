@@ -5,6 +5,12 @@
 // la luz diaria (DLI, src/lib/dli.ts) y las horas de luz. Todo opcional: lo que no
 // se sabe se deja vacío (docs/especies-delicadas.md, «Cómo leer las cifras»).
 //
+// Aparte va el agua (`MAGNITUDES_AGUA`: pH y conductividad), con su ideal, su crítico y su aguante
+// como las demás, pero que no es clima: lo mide una sonda en el depósito, no en la maceta, la caja
+// no lo corrige y ningún perfil lo regula. Por eso no entra en `MAGNITUDES_LIMITE` (lo que miran el
+// encaje, los compañeros de caja, las horas fuera de rango y el aviso del perfil) y su aviso es otro
+// (`agua_critica`, src/lib/alertas.ts).
+//
 // La temperatura y la humedad ideales son las de siempre de la ficha (`FaseEspecie.temperatura` y
 // `.humedad`); aquí está lo que se añade, cómo se guarda (una columna por cifra en `especie_fases`,
 // con el mismo nombre que su campo del formulario), cómo se escribe para leerlo y el aviso de un
@@ -24,8 +30,20 @@ import { vpd_kPa } from "./psicrometria";
 export const MAGNITUDES_LIMITE = ["temperatura", "humedad", "vpd", "co2"] as const satisfies readonly ClaveMagnitud[];
 export type MagnitudLimite = (typeof MAGNITUDES_LIMITE)[number];
 
+/** Las del agua del depósito: con ideal y crítico, pero fuera de todo lo que es clima. */
+export const MAGNITUDES_AGUA = ["ph", "ec"] as const satisfies readonly ClaveMagnitud[];
+export type MagnitudAgua = (typeof MAGNITUDES_AGUA)[number];
+
+/** Todas las que pueden llevar un límite crítico: las de clima y, detrás, las del agua. */
+export const MAGNITUDES_CRITICAS = [...MAGNITUDES_LIMITE, ...MAGNITUDES_AGUA] as const;
+export type MagnitudCritica = (typeof MAGNITUDES_CRITICAS)[number];
+
+export function esMagnitudAgua(m: string): m is MagnitudAgua {
+  return (MAGNITUDES_AGUA as readonly string[]).includes(m);
+}
+
 /** Entre qué valores puede estar un límite de esa magnitud: lo que el registro da por plausible. */
-export function topesDe(m: MagnitudLimite | "dli"): { min: number; max: number } {
+export function topesDe(m: MagnitudCritica | "dli"): { min: number; max: number } {
   const { minimo, maximo } = REGISTRO_MAGNITUDES[m].plausible;
   return { min: minimo, max: maximo };
 }
@@ -39,14 +57,14 @@ export interface Critico {
 }
 
 /** Lo que una fase lleva además de sus días y de su temperatura y humedad ideales. */
-export type LimitesFase = Pick<FaseEspecie, "temperatura_noche" | "vpd" | "co2" | "dli" | "horas_luz" | "criticos" | "fuente">;
+export type LimitesFase = Pick<FaseEspecie, "temperatura_noche" | "vpd" | "co2" | "dli" | "horas_luz" | "ph" | "ec" | "criticos" | "fuente">;
 
 /** Como mucho, 30 días: más allá no es un límite crítico. */
 export const AGUANTE_MAXIMO_MIN = 30 * 24 * 60;
 export const LONGITUD_FUENTE = 300;
 
 /** El prefijo de las columnas de cada magnitud en `especie_fases` (`t_min`, `hr_crit_max`…). */
-export const PREFIJO_LIMITE: Record<MagnitudLimite, string> = { temperatura: "t", humedad: "hr", vpd: "vpd", co2: "co2" };
+export const PREFIJO_LIMITE: Record<MagnitudCritica, string> = { temperatura: "t", humedad: "hr", vpd: "vpd", co2: "co2", ph: "ph", ec: "ec" };
 
 /** Los rangos ideales que se añaden a los de siempre, con el prefijo de sus dos columnas. */
 export const IDEALES_DE_LIMITES = [
@@ -56,6 +74,9 @@ export const IDEALES_DE_LIMITES = [
   { campo: "dli", columna: "dli", magnitud: "dli", nombre: REGISTRO_MAGNITUDES.dli.corto },
   // Las horas de luz no son una magnitud de la caja: `magnitud` es `null` y sus topes van en `topesDeIdeal`.
   { campo: "horas_luz", columna: "horas_luz", magnitud: null, nombre: "Horas de luz" },
+  // El agua del depósito (migración 77); la conductividad, en µS/cm.
+  { campo: "ph", columna: "ph", magnitud: "ph", nombre: REGISTRO_MAGNITUDES.ph.titulo },
+  { campo: "ec", columna: "ec", magnitud: "ec", nombre: "Conductividad del agua" },
 ] as const;
 export type IdealDeLimites = (typeof IDEALES_DE_LIMITES)[number];
 
@@ -77,10 +98,10 @@ const PARTES_CRITICO = [
 /** Las columnas numéricas de los límites, que son también los campos del formulario. */
 export const COLUMNAS_LIMITES: readonly string[] = [
   ...IDEALES_DE_LIMITES.flatMap((i) => [`${i.columna}_min`, `${i.columna}_max`]),
-  ...MAGNITUDES_LIMITE.flatMap((m) => PARTES_CRITICO.map((p) => `${PREFIJO_LIMITE[m]}_${p.sufijo}`)),
+  ...MAGNITUDES_CRITICAS.flatMap((m) => PARTES_CRITICO.map((p) => `${PREFIJO_LIMITE[m]}_${p.sufijo}`)),
 ];
 
-export const columnaCritico = (m: MagnitudLimite, parte: keyof Critico): string =>
+export const columnaCritico = (m: MagnitudCritica, parte: keyof Critico): string =>
   `${PREFIJO_LIMITE[m]}_${PARTES_CRITICO.find((p) => p.parte === parte)!.sufijo}`;
 
 /** Los límites de una fase como una cifra por columna; lo que no hay, `null`. */
@@ -90,7 +111,7 @@ export function limitesAColumnas(f: LimitesFase): Record<string, number | null> 
     fila[`${i.columna}_min`] = f[i.campo]?.min ?? null;
     fila[`${i.columna}_max`] = f[i.campo]?.max ?? null;
   }
-  for (const m of MAGNITUDES_LIMITE) for (const p of PARTES_CRITICO) fila[columnaCritico(m, p.parte)] = f.criticos?.[m]?.[p.parte] ?? null;
+  for (const m of MAGNITUDES_CRITICAS) for (const p of PARTES_CRITICO) fila[columnaCritico(m, p.parte)] = f.criticos?.[m]?.[p.parte] ?? null;
   return fila;
 }
 
@@ -105,8 +126,8 @@ export function limitesDeColumnas(fila: Record<string, unknown>, fuente: unknown
     const [min, max] = [n(`${i.columna}_min`), n(`${i.columna}_max`)];
     if (min !== null || max !== null) limites[i.campo] = { min: (min ?? max)!, max: (max ?? min)! };
   }
-  const criticos: Partial<Record<MagnitudLimite, Critico>> = {};
-  for (const m of MAGNITUDES_LIMITE) {
+  const criticos: Partial<Record<MagnitudCritica, Critico>> = {};
+  for (const m of MAGNITUDES_CRITICAS) {
     const c: Critico = { min: n(columnaCritico(m, "min")), max: n(columnaCritico(m, "max")), aguante_min: n(columnaCritico(m, "aguante_min")) };
     if (c.min !== null || c.max !== null || c.aguante_min !== null) criticos[m] = c;
   }
@@ -121,7 +142,7 @@ export function tieneLimites(f: LimitesFase): boolean {
 }
 
 /** Los rangos ideales de una magnitud en una fase: el de día y, en la temperatura, el de noche. */
-export function idealesDe(f: FaseEspecie, m: MagnitudLimite): { rango: Rango; tramo: "dia" | "noche" | null }[] {
+export function idealesDe(f: FaseEspecie, m: MagnitudCritica): { rango: Rango; tramo: "dia" | "noche" | null }[] {
   if (m === "temperatura") {
     const noche = f.temperatura_noche ?? null;
     return [
@@ -151,14 +172,17 @@ export function textoAguante(minutos: number): string {
 }
 
 /** «menos de 10 °C o más de 32 °C»; vacío si no dice ninguno de los dos. */
-export function textoCritico(m: MagnitudLimite, c: Pick<Critico, "min" | "max">): string {
+export function textoCritico(m: MagnitudCritica, c: Pick<Critico, "min" | "max">): string {
   const u = sufijoUnidad(definicion(m).unidad);
   return [c.min === null ? null : `menos de ${cifra(c.min)}${u}`, c.max === null ? null : `más de ${cifra(c.max)}${u}`].filter(Boolean).join(" o ");
 }
 
+/** Cómo se llama cada magnitud del agua en la ficha y en el formulario. */
+export const NOMBRE_AGUA: Record<MagnitudAgua, string> = { ph: "pH del agua", ec: "Conductividad del agua" };
+
 export interface FilaLimites {
-  magnitud: MagnitudLimite | "dli" | "horas_luz";
-  /** «Temperatura», «VPD»… */
+  magnitud: MagnitudCritica | "dli" | "horas_luz";
+  /** «Temperatura», «VPD», «pH del agua»… */
   nombre: string;
   /** «24-29 °C de día, 16-18 °C de noche»; vacío si no se sabe. */
   ideal: string;
@@ -175,8 +199,9 @@ export function filasDeLimites(f: FaseEspecie): FilaLimites[] {
     const rango = i.campo === "dli" || i.campo === "horas_luz" ? f[i.campo] : null;
     return rango ? [{ magnitud: i.campo as "dli" | "horas_luz", nombre: i.nombre, ideal: `${intervalo(rango)}${sufijoUnidad(topesDeIdeal(i).unidad)}`, critico: "", aguante: "" }] : [];
   });
-  const conCritico = MAGNITUDES_LIMITE.flatMap((m): FilaLimites[] => {
-    const { corto, unidad } = definicion(m);
+  const conCritico = MAGNITUDES_CRITICAS.flatMap((m): FilaLimites[] => {
+    const { unidad } = definicion(m);
+    const corto = esMagnitudAgua(m) ? NOMBRE_AGUA[m] : definicion(m).corto;
     const ideales = idealesDe(f, m);
     const c = f.criticos?.[m];
     if (ideales.length === 0 && !c) return [];
@@ -190,7 +215,13 @@ export function filasDeLimites(f: FaseEspecie): FilaLimites[] {
       },
     ];
   });
-  return [...conCritico, ...deLuz];
+  // El agua, detrás de la luz: es lo último que se añadió y no es clima.
+  return [...conCritico.filter((f) => !esMagnitudAgua(f.magnitud)), ...deLuz, ...conCritico.filter((f) => esMagnitudAgua(f.magnitud))];
+}
+
+/** `true` si la fase dice algo del agua: su ideal o su crítico de pH o de conductividad. */
+export function pideAgua(f: FaseEspecie): boolean {
+  return MAGNITUDES_AGUA.some((m) => Boolean(f[m]) || f.criticos?.[m]?.min != null || f.criticos?.[m]?.max != null);
 }
 
 // ------------------------------------------------------------ el perfil frente a la especie

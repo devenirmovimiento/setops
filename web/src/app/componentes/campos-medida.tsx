@@ -30,6 +30,7 @@ export function CamposMedidaCultivo({
   propias = [],
   como,
   editada,
+  pedida,
   plegado = false,
 }: {
   /** Para los `id` de los campos: uno por formulario. */
@@ -40,13 +41,16 @@ export function CamposMedidaCultivo({
   propias?: readonly string[];
   /** De cuál de `ultimas` se parte (su id); sin ella, la primera. */
   como?: number;
+  /** La medida con la que se abre, con su unidad, si no se corrige otra: gana a la última apuntada. */
+  pedida?: { medida: string; unidad: string };
   /** La medida que se corrige: sus campos, con su valor. */
   editada?: CamposMedida;
   /** Qué se mide, la unidad y el ejemplar van plegados detrás del número. */
   plegado?: boolean;
 }) {
   const lista = useId();
-  const partida: CamposMedida | undefined = editada ?? ultimas.find((m) => m.id === como) ?? ultimas[0];
+  const dePedida: CamposMedida | undefined = pedida && (ultimas.find((m) => m.medida === pedida.medida) ?? { medida: pedida.medida, unidad_medida: pedida.unidad || null });
+  const partida: CamposMedida | undefined = editada ?? dePedida ?? ultimas.find((m) => m.id === como) ?? ultimas[0];
   const [medida, setMedida] = useState(partida?.medida ?? "altura");
   const [unidad, setUnidad] = useState(partida ? (partida.unidad_medida ?? "") : MEDIDAS_CULTIVO.altura.unidades[0]);
   const [ejemplar, setEjemplar] = useState(partida?.ejemplar ?? "");

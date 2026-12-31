@@ -811,6 +811,7 @@ export function FormularioAnotacion({
   etiquetasUsadas = [],
   ultimasMedidas = [],
   medidasPropias = [],
+  medidaPedida,
   anotacion,
   volver,
 }: {
@@ -826,6 +827,8 @@ export function FormularioAnotacion({
   ultimasMedidas?: MedidaApuntada[];
   /** Las medidas con nombre propio que ya hay. */
   medidasPropias?: string[];
+  /** La medida con la que se abre, ya elegida (la del agua hecha a mano, src/lib/agua-especie.ts). */
+  medidaPedida?: { medida: string; unidad: string };
   /** La anotación que se edita. */
   anotacion?: AnotacionEnFormulario;
   /** Al editar, la página a la que volver tras guardar (la misma, sin el panel). */
@@ -918,7 +921,7 @@ export function FormularioAnotacion({
             {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} tipo={tipoCultivo} />}
           </div>
         ) : tipo === "medida" ? (
-          <CamposMedidaCultivo id="anotacion" ultimas={ultimasMedidas} propias={medidasPropias} editada={anotacion} />
+          <CamposMedidaCultivo id="anotacion" ultimas={ultimasMedidas} propias={medidasPropias} editada={anotacion} pedida={medidaPedida} />
         ) : null}
         {texto}
       </div>
