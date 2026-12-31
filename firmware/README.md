@@ -736,7 +736,8 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   va a `brillo_pct`, con rampa de amanecer y atardecer (`brillo_luz_pct()`), y **toda luz se apaga
   por encima de `corte_c`** (35 °C de tope fijo) hasta bajar 2 °C; una declarada `calienta`, también
   con el SHT45 caído (0.34.0). La recirculación
-  va por ciclos y con la niebla, sin sensores. La bomba (`rellenado.*`) para con 2 s de agua
+  va por ciclos y con la niebla, sin sensores, o siempre encendida con `recirculacion.continua` (0.51.0):
+  solo entonces, y solo esa función, va sin tiempo máximo ni pausa. La bomba (`rellenado.*`) para con 2 s de agua
   en el flotador (`NivelDeposito::agua_confirmada()`) o al agotar su máximo, y se **bloquea**
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite
   diario o si la placa se reinicia a medio llenado, hasta `POST /api/rellenado/rearmar`.

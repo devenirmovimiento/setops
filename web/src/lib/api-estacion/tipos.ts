@@ -292,6 +292,11 @@ export const CAPACIDADES = {
    * motivo `sensores_en_desacuerdo` y el grupo `desacuerdo_clima` de `/api/estado`.
    */
   desacuerdo_clima: "desacuerdo_clima",
+  /**
+   * Recirculación siempre encendida (firmware 0.51.0): `recirculacion.continua` en
+   * `/api/funciones` y el motivo `continua` en sus salidas.
+   */
+  recirculacion_continua: "recirculacion_continua",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -352,6 +357,7 @@ export type MotivoActuador =
   | "sin_hora"
   | "recirculacion"
   | "niebla"
+  | "continua"
   | "rellenando"
   | "manual"
   | "sin_regular"
@@ -377,6 +383,8 @@ export const MOTIVO_SIN_HORA = "sin_hora";
 /** Motivos de la recirculación (capacidad `recirculacion`): su ciclo y mientras nebuliza. */
 export const MOTIVO_RECIRCULACION = "recirculacion";
 export const MOTIVO_NIEBLA = "niebla";
+/** Motivo de la recirculación puesta para no parar (capacidad `recirculacion_continua`). */
+export const MOTIVO_CONTINUA = "continua";
 /** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
 export const MOTIVO_RELLENANDO = "rellenando";
 /** Motivos del riego (capacidad `riego`): regando, sin sitio para otra dosis hoy y con agua en la bandeja. */
@@ -1172,7 +1180,13 @@ export interface FuncionesEstacion {
     /** Siempre apagada: no enciende ningún minuto y el tramo se conserva. Solo con la capacidad `luz_apagada`. */
     apagada?: boolean;
   };
-  recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
+  recirculacion: {
+    periodo_s: number;
+    duracion_s: number;
+    con_niebla: boolean;
+    /** Siempre encendida, sin tiempo máximo ni pausa; el ciclo se conserva. Solo con la capacidad `recirculacion_continua`. */
+    continua?: boolean;
+  };
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
   /** El riego del suelo. Solo con la capacidad `riego`. */
   riego?: ParamRiego;

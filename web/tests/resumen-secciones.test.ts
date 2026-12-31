@@ -50,6 +50,8 @@ describe("resúmenes de los paneles de Configuración", () => {
     const todas = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado];
     expect(resumenSeccion("funciones", datos({ funciones }, todas))).toBe("luz de 08:00 a 20:00 · aire 60 s cada 30 min · bomba hasta 1 llenado al día");
     expect(resumenSeccion("funciones", datos({ funciones }, [CAPACIDADES.luz]))).toBe("luz de 08:00 a 20:00");
+    const continua = { ...funciones, recirculacion: { ...funciones.recirculacion, continua: true } };
+    expect(resumenSeccion("funciones", datos({ funciones: continua }, [CAPACIDADES.recirculacion]))).toBe("aire siempre en marcha");
     expect(resumenSeccion("funciones", datos({}, todas))).toBe("horario de la luz, recirculación y bomba de rellenado");
   });
 

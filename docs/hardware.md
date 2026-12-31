@@ -170,6 +170,10 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       mano) y comprobar que a los 10 minutos la caja dice «sensores en desacuerdo», que la niebla o
       el calor dejan de encender si uno de los dos no lo pide, que vuelve sola al coincidir y que
       dos sensores sanos en una caja al 95 % no entran en desacuerdo por su cuenta.
+- [ ] **Recirculación continua** (firmware 0.51.0): dejar el ventilador interior siempre encendido
+      24 h y comprobar que no para, que ni él ni su MOSFET se calientan, que arranca y sigue girando a
+      la potencia más baja que se vaya a usar, que se apaga en la pausa y fuera de servicio, y cuánto
+      antes se seca el sustrato.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
       así la niebla lo satura, ajustar la nebulización por ráfagas con reposo (los ajustes
@@ -724,6 +728,12 @@ niebla y evita que se estratifique la humedad. Va en una salida de función
 «recirculación»: gira unos segundos cada cierto tiempo y, si se marca, mientras nebulizan
 los atomizadores. No depende de ningún sensor; usa el tiempo máximo del ventilador. Lleva
 su diodo en antiparalelo, como el de renovación.
+
+Desde el firmware 0.51.0 también puede ir **siempre encendido** («Siempre encendida», en
+«Configuración» → «Luz, aire y bomba»): un aire que se mueve despacio y sin parar reparte mejor la
+humedad y deja menos hojas mojadas. A cambio gasta y suena todo el día y seca antes el sustrato.
+Pon un ventilador pensado para marcha continua y, si va con un MOSFET, regúlalo por PWM y bájale la
+potencia. Solo este ventilador puede ir sin parar: el de renovación sigue con su tiempo máximo.
 
 ### Bomba de rellenado (opcional)
 

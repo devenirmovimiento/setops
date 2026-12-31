@@ -75,6 +75,8 @@ constexpr const char* SIN_HORA = "sin_hora";
 // motivo del deshumidificador apagado porque nebuliza alguno.
 constexpr const char* RECIRCULACION = "recirculacion";
 constexpr const char* NIEBLA = "niebla";
+// Recirculación siempre encendida (`recirculacion.continua` de /api/funciones).
+constexpr const char* CONTINUA = "continua";
 // Bomba de rellenado llenando el depósito (rellenado.h).
 constexpr const char* RELLENANDO = "rellenando";
 // Riego (riego.h): regando, sin sitio para otra dosis en el tope diario y con agua en la bandeja.

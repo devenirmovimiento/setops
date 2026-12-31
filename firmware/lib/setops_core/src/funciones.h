@@ -60,11 +60,14 @@ struct LuzSalida {
 };
 
 // Recirculación del aire de dentro (ventilador interior): `duracion_s` cada `periodo_s` y, con
-// `con_niebla`, también mientras nebuliza algún atomizador.
+// `con_niebla`, también mientras nebuliza algún atomizador. Con `continua` no para: ni el ciclo ni
+// la niebla cuentan, y no lleva el tiempo máximo ni la pausa del ventilador (control.h). Los otros
+// tres se conservan y se siguen validando: son lo que sigue un firmware anterior al 0.51.0.
 struct ParamRecirculacion {
   int periodo_s = 1800;
   int duracion_s = 120;
   bool con_niebla = true;
+  bool continua = false;
 };
 
 // Bomba de rellenado del depósito (rellenado.h). Los del riego están en riego.h (ParamRiego) y los

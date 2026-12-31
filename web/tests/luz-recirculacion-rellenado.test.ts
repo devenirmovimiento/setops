@@ -170,6 +170,88 @@ describe("simulador: recirculación", () => {
   });
 });
 
+describe("recirculación continua", () => {
+  const conContinua = (opciones: Partial<OpcionesSimulador> = {}) => {
+    const e = estacion({ salidasExtra: [AIRE], ...opciones });
+    e.funciones.recirculacion.continua = true;
+    return e;
+  };
+
+  it("no para en 24 h y, al quitarla, vuelve a sus ciclos sin bloqueo", () => {
+    const e = conContinua();
+    let parada = 0;
+    let ventiladorSeguido_s = 0;
+    for (let s = 0; s < 86_400; s++) {
+      e.paso(1);
+      const a = salida(e, "aire");
+      if (!a.encendido || a.motivo !== "continua" || a.bloqueo_restante_s !== 0) parada++;
+      ventiladorSeguido_s = Math.max(ventiladorSeguido_s, salida(e, "ventilador").encendido_s);
+    }
+    expect(parada).toBe(0);
+    // El ventilador de extracción sigue con el suyo.
+    expect(ventiladorSeguido_s).toBeLessThanOrEqual(CONSIGNAS_DE_FABRICA.tiempos_maximos.ventilador_s);
+    e.funciones.recirculacion.continua = false;
+    e.paso(1);
+    expect(salida(e, "aire")).toMatchObject({ encendido: true, motivo: "recirculacion", encendido_s: 0 });
+    e.funciones.recirculacion.con_niebla = false;
+    avanzar(e, 121);
+    expect(salida(e, "aire")).toMatchObject({ encendido: false, motivo: "en_consigna", bloqueo_restante_s: 0 });
+  });
+
+  it("se apaga en la pausa y fuera de servicio, y su prueba no choca con el tiempo que llevaba", () => {
+    const e = conContinua({ claveOta: "clave-de-prueba-1" });
+    avanzar(e, 5000);
+    e.probar("aire", 3);
+    e.paso(1);
+    expect(salida(e, "aire")).toMatchObject({ encendido: true, motivo: "prueba" });
+    avanzar(e, 5);
+    expect(salida(e, "aire")).toMatchObject({ encendido: true, motivo: "continua" });
+    e.pausar(300);
+    e.paso(1);
+    expect(salida(e, "aire")).toMatchObject({ encendido: false, motivo: "pausa" });
+    e.reanudar();
+    e.paso(1);
+    expect(salida(e, "aire").motivo).toBe("continua");
+    e.cambiarServicio(true);
+    e.paso(1);
+    expect(salida(e, "aire")).toMatchObject({ encendido: false, motivo: "fuera_de_servicio" });
+  });
+
+  it("solo con la capacidad: un firmware anterior no la trae ni la admite", () => {
+    const nueva = estacion();
+    expect(nueva.info().capacidades).toContain("recirculacion_continua");
+    expect(comprobarFunciones(nueva.funciones).recirculacion.continua).toBe(false);
+    for (const opciones of [{ sinRecirculacionContinua: true }, { sinDesacuerdoClima: true }]) {
+      const vieja = estacion(opciones);
+      expect(vieja.info().capacidades).not.toContain("recirculacion_continua");
+      expect(comprobarFunciones(vieja.funciones).recirculacion).not.toHaveProperty("continua");
+      expect(combinarFunciones(vieja.funciones, { recirculacion: { continua: true } }, 600)).toMatchObject({
+        ok: false,
+        detalles: [{ campo: "recirculacion.continua", motivo: "campo desconocido" }],
+      });
+      // El formulario tampoco la manda.
+      const v = valoresFuncionesDe(vieja.funciones).recirculacion;
+      expect(leerGrupoFunciones("recirculacion", { ...v, continua: true }, vieja.funciones)).toMatchObject({ ok: true, cambio: {} });
+    }
+    expect(combinarFunciones(nueva.funciones, { recirculacion: { continua: "si" } }, 600)).toMatchObject({ ok: false });
+    const v = valoresFuncionesDe(nueva.funciones).recirculacion;
+    expect(leerGrupoFunciones("recirculacion", { ...v, continua: true }, nueva.funciones)).toMatchObject({
+      ok: true,
+      cambio: { recirculacion: { continua: true } },
+    });
+  });
+
+  it("se explica sin alarma y con su potencia", () => {
+    const e = conContinua();
+    avanzar(e, 7201);
+    const ctx = contextoDe(e.estado(), CONSIGNAS_DE_FABRICA, e.funciones);
+    expect(explicarActuador("aire", { ...salida(e, "aire"), potencia_pct: 40 }, ctx)).toEqual({
+      frase: expect.stringMatching(/^Recirculando el aire desde hace 2 h.*«siempre encendida», al 40 %$/),
+      tono: "activo",
+    });
+  });
+});
+
 describe("simulador: bomba de rellenado", () => {
   const conBomba = (opciones: Partial<OpcionesSimulador> = {}) =>
     estacion({ salidasExtra: [BOMBA], sensorDeposito: true, sinAgua: true, ...opciones });
@@ -275,6 +357,7 @@ describe("por HTTP", () => {
     expect((await cliente.info()).capacidades).toEqual(expect.arrayContaining(["hora", "luz", "recirculacion", "rellenado"]));
     expect(await cliente.funciones()).toEqual({
       ...FUNCIONES_DE_FABRICA,
+      recirculacion: { ...FUNCIONES_DE_FABRICA.recirculacion, continua: false },
       luz: { ...FUNCIONES_DE_FABRICA.luz, ...LUZ_REGULABLE_DE_FABRICA, apagada: false },
       ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) },
       potencias: {},
@@ -470,6 +553,19 @@ describe("alertas", () => {
     expect(bomba?.mensaje).toMatch(/flotador/);
     expect(activas.some((a) => a.regla === "fallo_sensor" && a.clave === "rellenado")).toBe(false);
   });
+
+  it("la recirculación continua no da ningún aviso por sus horas de uso", async () => {
+    const avisos = async (continua: boolean) => {
+      db.close();
+      db = abrirBaseDeDatos(":memory:");
+      const sim = estacion({ salidasExtra: [AIRE] });
+      sim.funciones.recirculacion.continua = continua;
+      return (await evaluar(sim, 24 * 60)).map((a) => `${a.regla}|${a.clave}`);
+    };
+    const con = await avisos(true);
+    expect(con.filter((a) => a.includes("aire") || a.startsWith("tiempo_maximo"))).toEqual([]);
+    expect(con).toEqual(await avisos(false));
+  }, 60_000);
 
   it("sin hora y con luces montadas avisa a los 15 min; sin luces, no", async () => {
     const conLuz = await evaluar(estacion({ salidasExtra: [LUZ] }), 20);

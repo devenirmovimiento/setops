@@ -94,8 +94,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   que es aproximado. Además, al volver a ver una caja tras más de 30 minutos sin lecturas, la web anota en su registro
   cuánto duró el corte, lo que recuperó del historial de la placa y el valor peor.
 
-## Firmware 0.50.0 — 2026-12-31
+## Firmware 0.51.0 — 2026-12-31
 
+- (firmware 0.51.0 y web) **Recirculación continua del aire interior.** El ventilador interior puede quedarse ahora
+  siempre encendido, en vez de ir por ciclos: un aire que se mueve despacio y sin parar reparte mejor la humedad y deja
+  menos hojas mojadas. Es `recirculacion.continua` en `/api/funciones`, `false` de fábrica, con el motivo `continua` y la
+  capacidad `recirculacion_continua`; gira a su potencia si se regula por PWM. Con este modo la recirculación va sin
+  tiempo máximo ni pausa de seguridad, y es la única: la extracción y todo lo demás siguen con los suyos. Se apaga
+  igual en la pausa, fuera de servicio y al actualizar. El ciclo que tenía se conserva: es lo que sigue al quitarla y lo
+  que sigue un firmware anterior si se vuelve a él. En la web, «Siempre encendida» en «Luz, aire y bomba», solo en las
+  cajas que la tienen, con lo que cuesta: gasto, ruido y un sustrato que se seca antes. Sus horas no dan ningún aviso. El
+  simulador hace lo mismo (`--sin-recirculacion-continua` para un firmware anterior). Sin probar en banco.
+  Tamaño: 1463824 bytes de 1966080 (74,5 %).
 - (firmware 0.50.0 y web) **Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden.**
   Una caja con segundo sensor de temperatura y humedad dentro (`sensores.clima_2`, sitio `caja`) compara ahora los dos:
   si se separan más de lo que admite la exactitud de los dos modelos juntos durante 10 minutos seguidos y hacia el mismo
