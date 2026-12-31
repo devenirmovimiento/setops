@@ -302,6 +302,21 @@ describe.each([
     expect(sim.estacion.funciones.ciclo!.activo).toBe(false);
     expect(sim.estacion.consignas).toMatchObject(sinTramos ? DIA_C : TARDE_C);
     expect(enVigor()).toEqual(antes);
+    // Los tramos de más se van con el ciclo: ya no son de ningún perfil.
+    expect(sim.estacion.funciones.ciclo!.tramos).toEqual(sinTramos ? undefined : []);
+  });
+
+  it("un perfil sin ciclo apaga el de la placa y le quita los tramos de más que tuviera", async () => {
+    await vuelta(madridInvierno(2026, 12, 1, 13));
+    const sinCiclo: Perfil = { id: "propio:9", nombre: "Sin ciclo", descripcion: "", propio: true, consignas: DIA_C, noche: null, luz: null };
+    const plan = await prepararPerfilEnPlaca(cliente(), sinCiclo);
+    expect(plan.ok && plan.pendiente).toBe(true);
+    if (plan.ok) await plan.aplicar();
+    expect(sim.estacion.funciones.ciclo!.activo).toBe(false);
+    expect(sim.estacion.funciones.ciclo!.tramos).toEqual(sinTramos ? undefined : []);
+    // Y ya no queda nada que escribir.
+    const otra = await prepararPerfilEnPlaca(cliente(), sinCiclo);
+    expect(otra.ok && otra.pendiente).toBe(false);
   });
 });
 

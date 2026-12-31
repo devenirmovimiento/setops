@@ -84,7 +84,7 @@ export function SeccionConsignas({
               {objetivoVpd}.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} />
+          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} conTramos={tieneCapacidad(estacion, CAPACIDADES.tramos)} />
         </>
       ) : (
         <NoDisponible>

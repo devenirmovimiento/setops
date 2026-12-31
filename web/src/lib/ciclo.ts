@@ -51,7 +51,7 @@ import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 /** El día, la noche o un tramo de más (`t720`, el que empieza a las 12:00): src/lib/tramos.ts. */
 export type Tramo = IdTramo;
 
-export { nombreTramo, deTramo, empiezaTramo } from "./tramos";
+export { avisoSinTramos, nombreTramo, deTramo, empiezaTramo } from "./tramos";
 
 /** «día», «noche» o «las 12:00»: para «las consignas de …» y «el tramo de …». */
 const deQue = (t: Tramo): string => (t === "dia" ? "día" : t === "noche" ? "noche" : `las ${textoHora(minutoDeExtra(t) ?? 0)}`);
@@ -129,12 +129,6 @@ export function perfilParaCaja<P extends Perfil>(estacion: Pick<Estacion, "capac
 export function tramosSinAplicar(estacion: Pick<Estacion, "capacidades"> | null, perfil: Perfil | null): number {
   if (!conCiclo(perfil) || (estacion && conTramosEnPlaca(estacion))) return 0;
   return perfil.noche.tramos?.length ?? 0;
-}
-
-/** El aviso de una caja que no sigue los tramos de más de su perfil; vacío si los sigue o no los hay. */
-export function avisoSinTramos(sinAplicar: number): string {
-  if (sinAplicar <= 0) return "";
-  return `Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica ${sinAplicar === 1 ? "su tramo de más" : `sus ${sinAplicar} tramos de más`}. Actualiza su firmware (0.51.0 o posterior) para usarlos.`;
 }
 
 /** Tramo en vigor de un perfil con ciclo, o `null` si no lo tiene. */
@@ -365,8 +359,10 @@ export async function prepararPerfilEnPlaca(
         ...(conTramos ? { tramos: structuredClone(tramos) } : {}),
       };
     }
-  } else if (enPlaca.activo) {
-    cambioCiclo = { activo: false };
+  } else if (enPlaca.activo || (enPlaca.tramos?.length ?? 0) > 0) {
+    // Sin ciclo en el perfil: apagado, y sin tramos de más guardados que ya no son de nadie (la
+    // placa los seguiría validando contra el reposo de la niebla y las horas del día y la noche).
+    cambioCiclo = { activo: false, ...(enPlaca.tramos?.length ? { tramos: [] } : {}) };
   }
   const cambioDia = coinciden(dia, perfil.consignas) ? null : cambioParaCaja(dia, perfil.consignas);
   return {
@@ -400,7 +396,8 @@ export async function congelarCicloDePlaca(cliente: ClienteEstacion): Promise<bo
     const noche = (await cliente.funciones()).ciclo?.noche;
     if (noche) await cliente.cambiarConsignasDeDia(structuredClone(noche));
   }
-  await cliente.cambiarFunciones({ ciclo: { activo: false } });
+  // Los tramos de más se quitan con el ciclo: ya no son de ningún perfil (capacidad `tramos`).
+  await cliente.cambiarFunciones({ ciclo: { activo: false, ...(ciclo.extra !== undefined ? { tramos: [] } : {}) } });
   return true;
 }
 

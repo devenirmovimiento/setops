@@ -173,3 +173,9 @@ export function validarHorasTramos(horas: HorasCiclo): ErrorTramo[] {
   });
   return errores;
 }
+
+/** El aviso de una caja que no sigue los tramos de más de su perfil; vacío si los sigue o no los hay. */
+export function avisoSinTramos(sinAplicar: number): string {
+  if (sinAplicar <= 0) return "";
+  return `Esta caja solo distingue día y noche: sigue el día y la noche del perfil y no aplica ${sinAplicar === 1 ? "su tramo de más" : `sus ${sinAplicar} tramos de más`}. Actualiza su firmware (0.51.0 o posterior) para usarlos.`;
+}

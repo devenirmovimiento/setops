@@ -55,6 +55,7 @@ import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { avisoSinTramos } from "@/lib/tramos";
 import { AvisoSeguridadCo2 } from "./aviso-co2";
 import Link from "./enlace";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -181,6 +182,7 @@ export function FormularioConsignas({
   conValvulaCo2 = false,
   tiposLuz = [],
   luzRegulable = false,
+  conTramos = true,
 }: {
   estacionId: number;
   consignas: Consignas;
@@ -191,6 +193,8 @@ export function FormularioConsignas({
   tiposLuz?: readonly TipoLuz[];
   /** La caja lleva luz y su firmware la regula: el brillo del perfil cuenta. */
   luzRegulable?: boolean;
+  /** El firmware de la caja lleva los tramos de más de un perfil (capacidad `tramos`); si no, solo su día y su noche. */
+  conTramos?: boolean;
 }) {
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
@@ -605,6 +609,11 @@ export function FormularioConsignas({
                 (desde {tramosDeMas.map((t) => `las ${hora(t.desde_min).replace(/^0/, "")}`).join(", ")}): se guardan con el perfil tal como
                 están, si la variante de noche sigue activada. Se cambian en la página «Perfiles».
               </p>
+            ) : null}
+            {tramosDeMas.length > 0 && !conTramos ? (
+              <Aviso tono="aviso" como="p" data-aviso-sin-tramos>
+                {avisoSinTramos(tramosDeMas.length)}
+              </Aviso>
             ) : null}
             <CampoCasilla etiqueta="Usar la variante de noche">
               <input
