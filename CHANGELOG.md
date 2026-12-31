@@ -15,7 +15,14 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   caja pasa por pasos de las consignas que tiene a las escritas, con las mismas reglas que la aclimatación de un cultivo
   (cambio a mano respetado hasta el paso siguiente, «Saltar al final», «Parar aquí», su barra en el calendario). El
   primer paso se pone al aplicar; lo que no va por pasos cambia entonces. En una caja que alterna consignas de día y de
-  noche no se ofrece. Migración 79.
+  noche no se ofrece. Migración 80.
+
+- (web) **Aclimatar también el brillo de la luz común.** Un perfil propio puede llevar ahora el brillo de la luz de la
+  caja (de 5 a 100 %; vacío, no lo toca), no solo el de cada luz de color. Se pone con el horario, o solo, al cambiar de
+  fase, a mano o por lotes, en las cajas cuyo firmware regula la luz. Al aclimatar, ese brillo pasa por pasos del que
+  tenía la caja (o su perfil anterior) al nuevo, igual que las luces de color: antes, en una caja con una sola luz
+  regulable, no cambiaba. Los perfiles de serie no lo llevan y los que ya había siguen igual. El paquete de perfiles pasa
+  a la versión 6; los anteriores se importan igual. Migración 79.
 
 - (web) **El agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales.** Los
   atomizadores echan al aire lo que haya en el agua del depósito, minerales y microbios, y eso lo respira quien abre la

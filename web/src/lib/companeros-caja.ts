@@ -106,13 +106,13 @@ export function baseDeCaja(
   ahora_s: number,
   leidas: Consignas | null,
   db: DatabaseSync = dbCompartida(),
-): BasePropuesta & Pick<Perfil, "luz" | "luces" | "riego_umbral_pct" | "agua"> & { origen: string } {
+): BasePropuesta & Pick<Perfil, "luz" | "luz_brillo_pct" | "luces" | "riego_umbral_pct" | "agua"> & { origen: string } {
   const manda = db.prepare("SELECT id FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND fuera_desde IS NULL AND manda = 1").get(estacionId) as { id: number } | undefined;
   const id = manda ? perfilEn(programacionesDeCultivos([manda.id], db).get(manda.id)!, ahora_s) : null;
   const perfil = id ? listarPerfiles(db).find((p) => p.id === id) : undefined;
   if (perfil) {
-    const { consignas, noche, luz, luces, riego_umbral_pct, agua, nombre } = perfil;
-    return { consignas, noche, luz, luces, riego_umbral_pct, agua, origen: `el perfil «${nombre}», que lleva ahora el que manda` };
+    const { consignas, noche, luz, luz_brillo_pct, luces, riego_umbral_pct, agua, nombre } = perfil;
+    return { consignas, noche, luz, luz_brillo_pct, luces, riego_umbral_pct, agua, origen: `el perfil «${nombre}», que lleva ahora el que manda` };
   }
   const { humedad, co2, temperatura, renovacion } = leidas ?? CONSIGNAS_DE_FABRICA;
   return {

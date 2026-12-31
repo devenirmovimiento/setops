@@ -219,7 +219,7 @@ function revalidarPaneles() {
  * respecto a lo que vio al cargar el formulario (`original`), así no pisa un cambio
  * hecho entretanto en otro campo. Valida antes con las reglas de docs/api.md y la
  * estación vuelve a validar: si algo no vale, no cambia nada. `perfil_luz` es el perfil cargado
- * en el formulario, si lleva horario de luz o umbral de riego: se ponen con las consignas. Para
+ * en el formulario, si lleva horario o brillo de luz o umbral de riego: se ponen con las consignas. Para
  * empezar a enriquecer con CO₂ hace falta `acepta_co2` (`AvisoSeguridadCo2`). Con `aclimatar_dias`
  * va poco a poco: el primer paso ya y los demás, uno cada `aclimatar_cada_h` horas.
  */
@@ -256,7 +256,7 @@ export async function cambiarConsignas(
   const conLuz = String(datos.get("perfil_luz") ?? "");
   const perfil = conLuz ? buscarPerfil(conLuz) : null;
   if (conLuz && !perfil) return fallo("El perfil cargado ya no existe: recarga la página.");
-  if (Object.keys(cambio).length === 0 && !perfil?.luz && !perfil?.luces && perfil?.riego_umbral_pct == null) {
+  if (Object.keys(cambio).length === 0 && !perfil?.luz && perfil?.luz_brillo_pct == null && !perfil?.luces && perfil?.riego_umbral_pct == null) {
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
@@ -281,7 +281,7 @@ export async function guardarPerfilPropio(
   const leido = leerPerfilDeFormulario(datos);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua, leido.luces);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua, leido.luces, leido.luz_brillo_pct);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`

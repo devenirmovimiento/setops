@@ -4,9 +4,11 @@
 
 import { cicloEnLaWeb } from "@/lib/aclimatacion";
 import { porVpd, textoMotivoObjetivo } from "@/lib/api-estacion/consignas";
+import { tieneLuzRegulable } from "@/lib/api-estacion/funciones";
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { tiposDeLuces } from "@/lib/luces-perfil";
+import { tieneLuz } from "@/lib/luz-caja";
 import { listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
@@ -42,6 +44,7 @@ export function SeccionConsignas({
   const tiposLuz = tiposDeLuces(Object.keys(vivo?.funciones?.luces ?? {}));
   // Con día y noche no se ofrece «Aplicar poco a poco» (src/lib/acciones-caja.ts lo rechaza).
   const conCiclo = vivo?.estado?.ciclo?.activo === true || cicloEnLaWeb(estacion.id);
+  const luzRegulable = Boolean(vivo?.funciones && tieneLuzRegulable(vivo.funciones) && tieneLuz(vivo.estado));
   // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
   const sinEfecto = [
     ...(piezas.atomizadores ? [] : ["la de humedad (no lleva atomizadores)"]),
@@ -84,7 +87,7 @@ export function SeccionConsignas({
               {objetivoVpd}.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} conCiclo={conCiclo} />
+          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} conCiclo={conCiclo} />
         </>
       ) : (
         <NoDisponible>

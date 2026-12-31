@@ -2859,6 +2859,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   cultivo; «Ahora» y el resumen del cultivo dicen las que tiene la caja y cuánto falta para el
   cambio («luz 18 h (06:00–00:00), se apaga en 3 h 20 min»). El ciclo día y noche no la cambia, y
   trasladar un cultivo de caja tampoco.
+- **Brillo de la luz común de un perfil** (`src/lib/brillo-luz.ts`; columna `luz_brillo_pct` de
+  `perfiles`, migración 79): de 5 a 100 %, el `luz.brillo_pct` de la placa, que es el de todas las luces
+  que no van por su cuenta. Vacío, el perfil no toca el que tenga la caja, y ninguno de serie lo lleva. Va
+  con el horario o sin él, solo en una caja con salida de luz y firmware con `luz_regulable`; no enciende
+  una luz apagada, y con «Siempre apagada» no se guarda.
 - **Brillo de cada luz de un perfil** (`src/lib/luces-perfil.ts`; columna `luces` de `perfiles`,
   migración 68): qué brillo lleva la luz azul, la roja, la cálida y la fría en esa fase (de 5 a 100 %, o
   0, apagada) y, si el perfil no lleva horario de luz, a qué horas. Solo se aplica, junto al horario, en
@@ -2927,7 +2932,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
   abreviadas). `luz` (desde la versión 2; un archivo de la 1 se sigue leyendo, sin horario) es el
   tramo en minutos, `"apagada"` o `null` si el perfil no toca la luz. `riego_umbral_pct` (desde la versión 3) es el
-  umbral del riego, o `null` si no lo toca. `agua` (desde la versión 4) es la franja, `{"ph": {"minimo": 6, "maximo": 7}, "ec": null}`, o `null`. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
+  umbral del riego, o `null` si no lo toca. `luces` (desde la versión 5) es el brillo de cada tipo de luz y `luz_brillo_pct` (desde la 6), el de la luz común, o `null`. `agua` (desde la versión 4) es la franja, `{"ph": {"minimo": 6, "maximo": 7}, "ec": null}`, o `null`. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
   ventila, `"maxima_pct"` (humedad) o `"maxima_c"` (temperatura). `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
   `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
   con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
@@ -3948,8 +3953,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   puede elegir uno cada 12, 8, 6 o 4 horas. No es una rampa continua ni hay lógica en la placa: la
   web le escribe las consignas de cada paso, que son consignas como otras cualesquiera.
   - **Qué cambia por pasos**: la humedad (objetivo, banda y máxima), la temperatura (objetivo,
-    banda y máxima), el CO₂ máximo y el brillo de cada tipo de luz del perfil (en una caja con
-    luces con tipo y la capacidad `luz_por_canal`; una sola luz regulable también puede llevar tipo),
+    banda y máxima), el CO₂ máximo y el brillo que lleve el perfil: el de la luz común (capacidad
+    `luz_regulable`) y el de cada tipo de luz (en una caja con luces con tipo y `luz_por_canal`),
     de día y de noche. El paso `k` de `n` pone el origen más `k/n` del camino: el primero ya se
     mueve y el último es el perfil entero. **Qué cambia al empezar**: la renovación, el horario de
     luz, el umbral de riego y todo lo que es sí o no (si un lazo regula, si hay máximo, si una luz

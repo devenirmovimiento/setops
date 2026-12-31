@@ -5,6 +5,7 @@
 // (`humedad.rafaga_s` y `humedad.reposo_s`): dependen de cómo reparte la niebla cada caja
 // y de dónde está su sensor, y no todos los firmwares los tienen.
 // Puede llevar un horario de luz (src/lib/horario-luz.ts); sin él, no toca la luz de la caja.
+// Y el brillo de la luz común (src/lib/brillo-luz.ts); sin él, no toca el que tenga la caja.
 // Y el brillo de cada tipo de luz (src/lib/luces-perfil.ts), en las cajas con luces de varios colores.
 // Y el umbral de humedad del suelo con el que riega (src/lib/umbral-riego.ts); sin él, no toca el riego.
 // Y la franja deseada de pH y de conductividad del agua (src/lib/franja-agua.ts), que solo avisa.
@@ -12,6 +13,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { CONSIGNAS_DE_FABRICA, LAZOS, RANGOS, combinarYValidar, regula, sinLazos, sinMinimoCo2, sinRafagas } from "./api-estacion/consignas";
 import type { DetalleError } from "./api-estacion/tipos";
+import { validarBrilloLuz } from "./brillo-luz";
 import { GRUPOS_PERFIL, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { validarHorarioLuz, type HorarioLuz } from "./horario-luz";
@@ -35,6 +37,8 @@ export interface Perfil {
   noche: VarianteNoche | null;
   /** Horario de luz que se pone en la caja con las consignas (src/lib/luz-caja.ts); `null`: no la toca. */
   luz: HorarioLuz | null;
+  /** El brillo de la luz común, en % (src/lib/brillo-luz.ts); `null` o sin decir, no lo toca. */
+  luz_brillo_pct?: number | null;
   /** El brillo de cada tipo de luz (src/lib/luces-perfil.ts); `null` o sin decir, no las distingue. */
   luces?: LucesPerfil | null;
   /** Humedad del suelo por debajo de la que riega la caja (src/lib/riego-caja.ts); `null` o sin él: no toca el riego. */
@@ -896,6 +900,7 @@ interface FilaPerfil {
   luz_apagada: number;
   luz_encender_min: number | null;
   luz_apagar_min: number | null;
+  luz_brillo_pct: number | null;
   riego_umbral_pct: number | null;
   /** JSON de `LucesPerfil`. */
   luces: string | null;
@@ -1016,6 +1021,7 @@ function deFila(f: FilaPerfil): Perfil {
     },
     noche: nocheDeFila(f),
     luz: luzDeFila(f),
+    luz_brillo_pct: f.luz_apagada === 1 ? null : f.luz_brillo_pct,
     luces: lucesDeFila(f),
     riego_umbral_pct: f.riego_umbral_pct,
     agua: aguaDeFila(f),
@@ -1082,7 +1088,7 @@ function propioLlamado(nombre: string, db: DatabaseSync): { id: number; nombre: 
 }
 
 /**
- * Valida las consignas de día, el horario de luz, el brillo de cada tipo, el umbral de riego, la franja
+ * Valida las consignas de día, el horario de luz, su brillo, el de cada tipo, el umbral de riego, la franja
  * del agua y la variante de noche. La noche desactivada y con valores que no valen (el formulario sin rellenar) no es un error: se queda sin variante.
  */
 function consignasValidas(
@@ -1092,10 +1098,12 @@ function consignasValidas(
   riego: number | null | undefined,
   agua: FranjaAgua | null | undefined,
   luces: LucesPerfil | null | undefined,
+  brillo: number | null | undefined,
 ): {
   consignas: ConsignasPerfil;
   noche: VarianteNoche | null;
   luz: HorarioLuz | null;
+  brillo: number | null;
   luces: LucesPerfil | null;
   riego: number | null;
   agua: FranjaAgua | null;
@@ -1106,17 +1114,19 @@ function consignasValidas(
   const rr = validarUmbralRiego(riego);
   const ra = validarFranjaAgua(agua);
   const rc = validarLucesPerfil(luces, rl.ok ? rl.luz : null);
-  if (!r.ok || (rn && !rn.ok && noche?.activa) || !rl.ok || !rr.ok || !ra.ok || !rc.ok) {
+  const rb = validarBrilloLuz(brillo, rl.ok ? rl.luz : null);
+  if (!r.ok || (rn && !rn.ok && noche?.activa) || !rl.ok || !rr.ok || !ra.ok || !rc.ok || !rb.ok) {
     throw new PerfilInvalido("El perfil tiene valores fuera de rango; no se ha guardado.", [
       ...(r.ok ? [] : r.detalles),
       ...(rn && !rn.ok ? rn.detalles : []),
       ...(rl.ok ? [] : rl.detalles),
+      ...(rb.ok ? [] : rb.detalles),
       ...(rc.ok ? [] : rc.detalles),
       ...(rr.ok ? [] : rr.detalles),
       ...(ra.ok ? [] : ra.detalles),
     ]);
   }
-  return { consignas: r.consignas, noche: rn?.ok ? rn.noche : null, luz: rl.luz, luces: rc.luces, riego: rr.umbral, agua: ra.franja };
+  return { consignas: r.consignas, noche: rn?.ok ? rn.noche : null, luz: rl.luz, brillo: rb.brillo, luces: rc.luces, riego: rr.umbral, agua: ra.franja };
 }
 
 function valoresDia(c: ConsignasPerfil): (number | null)[] {
@@ -1202,6 +1212,10 @@ function escribirLuz(id: number, luz: HorarioLuz | null, db: DatabaseSync): void
   );
 }
 
+function escribirBrillo(id: number, brillo: number | null, db: DatabaseSync): void {
+  db.prepare("UPDATE perfiles SET luz_brillo_pct = ? WHERE id = ?").run(brillo, id);
+}
+
 function escribirLuces(id: number, luces: LucesPerfil | null, db: DatabaseSync): void {
   db.prepare("UPDATE perfiles SET luces = ? WHERE id = ?").run(luces ? JSON.stringify(luces) : null, id);
 }
@@ -1229,7 +1243,7 @@ function leerPropio(id: number, db: DatabaseSync): Perfil {
  * formulario de consignas de una estación. Si ya hay uno con ese nombre (sin distinguir
  * mayúsculas), lo sustituye. No deja usar el nombre de un predefinido. La variante de noche:
  * `undefined` deja la que tuviera, `null` la quita; desactivada se guarda igual si sus valores
- * valen. El horario de luz, el brillo de cada tipo, el umbral de riego y la franja del agua, igual: `undefined` deja el que tuviera. La descripción no se toca. Para crear o cambiar uno concreto (también su nombre), la
+ * valen. El horario de luz, su brillo, el de cada tipo, el umbral de riego y la franja del agua, igual: `undefined` deja el que tuviera. La descripción no se toca. Para crear o cambiar uno concreto (también su nombre), la
  * página «Perfiles» usa `crearPerfil` y `actualizarPerfil`.
  */
 export function guardarPerfil(
@@ -1241,9 +1255,10 @@ export function guardarPerfil(
   riego?: number | null,
   agua?: FranjaAgua | null,
   luces?: LucesPerfil | null,
+  brillo?: number | null,
 ): { perfil: Perfil; nuevo: boolean } {
   const nombre = nombreValido(nombreEntrada);
-  const v = consignasValidas(consignas, noche, luz, riego, agua, luces);
+  const v = consignasValidas(consignas, noche, luz, riego, agua, luces, brillo);
   const existente = propioLlamado(nombre, db);
   let id: number;
   if (existente) {
@@ -1257,6 +1272,8 @@ export function guardarPerfil(
   if (riego !== undefined) escribirRiego(id, v.riego, db);
   if (agua !== undefined) escribirAgua(id, v.agua, db);
   if (luces !== undefined) escribirLuces(id, v.luces, db);
+  // Pasar a «siempre apagada» quita el que tuviera, aunque no se diga.
+  if (brillo !== undefined || luz === "apagada") escribirBrillo(id, v.brillo, db);
   return { perfil: leerPropio(id, db), nuevo: !existente };
 }
 
@@ -1269,6 +1286,8 @@ export interface DatosPerfil {
   noche: EntradaNoche | null;
   /** Horario de luz; `null`, no toca la luz. Sin decirlo, un perfil que ya existe conserva el suyo. */
   luz?: HorarioLuz | null;
+  /** Brillo de la luz común, en %; `null`, no lo toca. Sin decirlo, un perfil que ya existe conserva el suyo. */
+  luz_brillo_pct?: number | null;
   /** Umbral de riego, en %; `null`, no toca el riego. Sin decirlo, un perfil que ya existe conserva el suyo. */
   riego_umbral_pct?: number | null;
   /** Franja de pH y EC; `null`, sin ella. Sin decirlo, un perfil que ya existe conserva la suya. */
@@ -1310,7 +1329,7 @@ export function enTransaccion<T>(db: DatabaseSync, tarea: () => T): T {
 export function crearPerfil(datos: DatosPerfil, db: DatabaseSync = dbCompartida()): Perfil {
   const nombre = nombreValido(datos.nombre);
   const descripcion = descripcionValida(datos.descripcion);
-  const v = consignasValidas(datos.consignas, datos.noche, datos.luz, datos.riego_umbral_pct, datos.agua, datos.luces);
+  const v = consignasValidas(datos.consignas, datos.noche, datos.luz, datos.riego_umbral_pct, datos.agua, datos.luces, datos.luz_brillo_pct);
   if (propioLlamado(nombre, db)) throw new PerfilInvalido(`Ya tienes un perfil que se llama «${nombre}»; elige otro nombre.`);
   return enTransaccion(db, () => {
     const id = insertar(nombre, v.consignas, db);
@@ -1320,6 +1339,7 @@ export function crearPerfil(datos: DatosPerfil, db: DatabaseSync = dbCompartida(
     if (datos.riego_umbral_pct !== undefined) escribirRiego(id, v.riego, db);
     if (datos.agua !== undefined) escribirAgua(id, v.agua, db);
     if (datos.luces !== undefined) escribirLuces(id, v.luces, db);
+    if (datos.luz_brillo_pct !== undefined || datos.luz === "apagada") escribirBrillo(id, v.brillo, db);
     return leerPropio(id, db);
   });
 }
@@ -1333,7 +1353,7 @@ export function actualizarPerfil(id: number, datos: DatosPerfil, db: DatabaseSyn
   if (!db.prepare("SELECT 1 FROM perfiles WHERE id = ?").get(id)) throw new PerfilInvalido("Ese perfil ya no existe.");
   const nombre = nombreValido(datos.nombre);
   const descripcion = descripcionValida(datos.descripcion);
-  const v = consignasValidas(datos.consignas, datos.noche, datos.luz, datos.riego_umbral_pct, datos.agua, datos.luces);
+  const v = consignasValidas(datos.consignas, datos.noche, datos.luz, datos.riego_umbral_pct, datos.agua, datos.luces, datos.luz_brillo_pct);
   const otro = propioLlamado(nombre, db);
   if (otro && otro.id !== id) throw new PerfilInvalido(`Ya tienes otro perfil que se llama «${otro.nombre}»; elige otro nombre.`);
   return enTransaccion(db, () => {
@@ -1344,6 +1364,7 @@ export function actualizarPerfil(id: number, datos: DatosPerfil, db: DatabaseSyn
     if (datos.riego_umbral_pct !== undefined) escribirRiego(id, v.riego, db);
     if (datos.agua !== undefined) escribirAgua(id, v.agua, db);
     if (datos.luces !== undefined) escribirLuces(id, v.luces, db);
+    if (datos.luz_brillo_pct !== undefined || datos.luz === "apagada") escribirBrillo(id, v.brillo, db);
     return leerPropio(id, db);
   });
 }

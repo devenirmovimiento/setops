@@ -4,7 +4,7 @@
 // lanzan: devuelven el resultado con un mensaje para la persona. Quien llama ha comprobado la
 // sesión y revalida sus páginas.
 
-import { abrirAclimatacion, brillosDeCaja, cicloEnLaWeb, haciaDonde, necesitaBrillos, perfilSuelto, soloDePerfil, textoValores } from "./aclimatacion";
+import { abrirAclimatacion, brilloComunDeCaja, brillosDeCaja, cicloEnLaWeb, haciaDonde, necesitaBrillos, perfilSuelto, soloDePerfil, textoValores } from "./aclimatacion";
 import { pasosDe, pasosDeAclimatacion, textoPaso, textoPlan, type OrigenAclimatacion, type PlanAclimatacion } from "./aclimatacion-pasos";
 import { MENSAJE_FALTA_ACEPTAR_CO2 } from "./api-estacion/co2";
 import { LAZOS, avisoSinVpd, cambioParaCaja, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
@@ -15,7 +15,7 @@ import { CAMPOS, CONMUTADORES, etiquetaDe, mensajeDeDetalle, valorConUnidad } fr
 import { db } from "./db";
 import { avisoIncompatible, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarCambioConsignas, anotarEvento, anotarFinPausa, anotarPausa } from "./eventos";
-import { prepararLuz, type ResultadoLuz } from "./luz-caja";
+import { prepararLuz, tieneLuz, type ResultadoLuz } from "./luz-caja";
 import { prepararRiego, type ResultadoRiego } from "./riego-caja";
 import type { Perfil } from "./perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "./recolector";
@@ -60,7 +60,7 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
-  perfil: (Pick<Perfil, "id" | "nombre" | "luz" | "luces" | "riego_umbral_pct"> & Partial<Pick<Perfil, "consignas">>) | null = null,
+  perfil: (Pick<Perfil, "id" | "nombre" | "luz" | "luz_brillo_pct" | "luces" | "riego_umbral_pct"> & Partial<Pick<Perfil, "consignas">>) | null = null,
   { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
@@ -147,16 +147,26 @@ export async function aplicarPocoAPoco(
   let primero: Perfil;
   let pedido: ConsignasParciales;
   try {
-    if (cicloEnLaWeb(estacion.id) || (await cliente.estado()).ciclo?.activo) return no(MENSAJE_POCO_A_POCO_CON_CICLO);
+    const estado = await cliente.estado();
+    if (cicloEnLaWeb(estacion.id) || estado.ciclo?.activo) return no(MENSAJE_POCO_A_POCO_CON_CICLO);
     const actuales = await cliente.consignas();
     const final = combinarYValidar(actuales, cambio);
     if (!final.ok) return no("Hay consignas fuera de rango; no se ha cambiado nada.", final.detalles);
-    const luces = perfil?.luces && necesitaBrillos(estacion, perfil) ? perfil.luces : null;
-    origen = { dia: soloDePerfil(actuales), noche: null, luces: luces ? brillosDeCaja(await cliente.funciones()) : null };
-    destino = perfilSuelto({ consignas: soloDePerfil(final.consignas), luz: perfil?.luz ?? null, luces: origen.luces ? luces : null }, perfil);
+    const funciones = perfil && necesitaBrillos(estacion, perfil) && tieneLuz(estado) ? await cliente.funciones() : null;
+    origen = { dia: soloDePerfil(actuales), noche: null, luces: funciones && brillosDeCaja(funciones), luz_brillo_pct: funciones && brilloComunDeCaja(funciones) };
+    destino = perfilSuelto(
+      {
+        consignas: soloDePerfil(final.consignas),
+        luz: perfil?.luz ?? null,
+        // Solo los brillos que la caja puede poner.
+        luz_brillo_pct: origen.luz_brillo_pct != null ? (perfil?.luz_brillo_pct ?? null) : null,
+        luces: origen.luces ? (perfil?.luces ?? null) : null,
+      },
+      perfil,
+    );
     const pasos = pasosDeAclimatacion(origen, destino, plan);
     primero = pasos[0].perfil;
-    const igual = (p: Perfil) => JSON.stringify([p.consignas, p.luces]) === JSON.stringify([destino.consignas, destino.luces]);
+    const igual = (p: Perfil) => JSON.stringify([p.consignas, p.luz_brillo_pct, p.luces]) === JSON.stringify([destino.consignas, destino.luz_brillo_pct, destino.luces]);
     if (igual(primero)) {
       return no("Nada de lo que has cambiado va por pasos (solo la humedad, la temperatura, el CO₂ máximo y el brillo de las luces), o es tan poco que cabe en uno. No se ha cambiado nada: déjalo en 0 días para aplicarlo ya.");
     }
@@ -181,7 +191,7 @@ export async function aplicarPocoAPoco(
     return no("No se han podido cambiar las consignas por un error de la web.");
   }
 
-  const r = await aplicarConsignas(estacion, pedido, perfil && { ...perfil, luces: primero.luces ?? null }, { aceptaCo2 });
+  const r = await aplicarConsignas(estacion, pedido, perfil && { ...perfil, luz_brillo_pct: primero.luz_brillo_pct ?? null, luces: primero.luces ?? null }, { aceptaCo2 });
   if (!r.ok) return r;
   const ahora_s = Math.floor(Date.now() / 1000);
   try {

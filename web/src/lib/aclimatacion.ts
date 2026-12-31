@@ -33,7 +33,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { cambioParaCaja, combinarYValidar, regula, sinVpd, tieneVpd } from "./api-estacion/consignas";
-import { luzDeSalida } from "./api-estacion/funciones";
+import { luzDeSalida, tieneLuzRegulable } from "./api-estacion/funciones";
 import { CAPACIDADES, fueraDeServicio, type Consignas, type FuncionesEstacion } from "./api-estacion/tipos";
 import {
   diaDelPaso,
@@ -64,6 +64,7 @@ import { buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
+import { horarioDePlaca } from "./horario-luz";
 import { prepararLuz } from "./luz-caja";
 import { buscarPerfil, type Perfil } from "./perfiles";
 import { TIPOS_LUZ, tipoDeLuz, type TipoLuz } from "./tipos-luz";
@@ -109,11 +110,11 @@ function origenDe(f: Pick<FilaAclimatacion, "origen">): OrigenAclimatacion {
 }
 
 /** A dónde va una aclimatación suelta: las consignas del formulario y las luces del perfil cargado, si llevaba. */
-type DestinoSuelto = Pick<Perfil, "consignas" | "luz" | "luces">;
+type DestinoSuelto = Pick<Perfil, "consignas" | "luz" | "luz_brillo_pct" | "luces">;
 
 /** Un perfil que solo existe para la aclimatación suelta: sus consignas, sin noche ni riego. */
 export function perfilSuelto(d: DestinoSuelto, deCargado: { id: string; nombre: string } | null): Perfil {
-  return { id: deCargado?.id ?? "", nombre: deCargado?.nombre ?? "", descripcion: "", propio: false, consignas: d.consignas, noche: null, luz: d.luz, luces: d.luces ?? null };
+  return { id: deCargado?.id ?? "", nombre: deCargado?.nombre ?? "", descripcion: "", propio: false, consignas: d.consignas, noche: null, luz: d.luz, luz_brillo_pct: d.luz_brillo_pct ?? null, luces: d.luces ?? null };
 }
 
 /** El perfil al que va, guardado en la web o en la propia fila; `null` si ya no existe. */
@@ -181,28 +182,36 @@ export function brillosDeCaja(f: FuncionesEstacion): Record<TipoLuz, number> | n
   return Object.fromEntries(TIPOS_LUZ.map((t) => [t, brillos[t] ?? 0])) as Record<TipoLuz, number>;
 }
 
+/** El brillo que tiene ahora la luz común de la caja (0, apagada), o `null` si su firmware no la regula. */
+export function brilloComunDeCaja(f: FuncionesEstacion): number | null {
+  if (!tieneLuzRegulable(f)) return null;
+  return horarioDePlaca(f.luz) === "apagada" ? 0 : f.luz.brillo_pct!;
+}
+
 const brillosDePerfil = (p: Perfil): Record<TipoLuz, number> | null =>
   p.luces ? (Object.fromEntries(TIPOS_LUZ.map((t) => [t, p.luces![t]])) as Record<TipoLuz, number>) : null;
 
 function origenDePerfil(p: Perfil): OrigenAclimatacion {
-  return { dia: structuredClone(p.consignas), noche: conCiclo(p) ? structuredClone(p.noche.consignas) : null, luces: brillosDePerfil(p) };
+  return { dia: structuredClone(p.consignas), noche: conCiclo(p) ? structuredClone(p.noche.consignas) : null, luces: brillosDePerfil(p), luz_brillo_pct: p.luz_brillo_pct ?? null };
 }
 
 /**
  * De qué parte una caja que va a empezar a aclimatarse, sin hablar con ella: del paso por el que
  * va la aclimatación que ya tuviera, o del perfil que le puso su último cambio de fase; si no se
- * sabe ninguno de los dos, de las consignas que tiene (`actuales`). `brillos` son los de sus luces
- * (`brillosDeCaja`), por si el perfil de partida no los dice.
+ * sabe ninguno de los dos, de las consignas que tiene (`actuales`). De `funciones`, si se han
+ * leído, salen los brillos de sus luces, por si el perfil de partida no los dice.
  */
 export function origenDeCaja(
   estacionId: number,
   cultivoId: number,
   actuales: Consignas,
-  brillos: Record<TipoLuz, number> | null,
+  funciones: FuncionesEstacion | null,
   ahora_s: number,
   db: DatabaseSync = dbCompartida(),
 ): { origen: OrigenAclimatacion; nombre: string } {
-  const conBrillos = (o: OrigenAclimatacion): OrigenAclimatacion => ({ ...o, luces: o.luces ?? brillos });
+  const brillos = funciones && brillosDeCaja(funciones);
+  const comun = funciones && brilloComunDeCaja(funciones);
+  const conBrillos = (o: OrigenAclimatacion): OrigenAclimatacion => ({ ...o, luces: o.luces ?? brillos, luz_brillo_pct: o.luz_brillo_pct ?? comun });
   const enCurso = aclimatacionDe(estacionId, db);
   if (enCurso && enCurso.cultivo_id === cultivoId && enCurso.paso > 0) {
     const destino = buscarPerfil(enCurso.perfil, db);
@@ -214,12 +223,15 @@ export function origenDeCaja(
   const ciclo = enCurso ? null : cicloDe(estacionId, db);
   const anterior = ciclo && ciclo.cultivo_id === cultivoId ? buscarPerfil(ciclo.perfil, db) : null;
   if (anterior) return { origen: conBrillos(origenDePerfil(anterior)), nombre: anterior.nombre };
-  return { origen: { dia: soloDePerfil(actuales), noche: null, luces: brillos }, nombre: "" };
+  return { origen: { dia: soloDePerfil(actuales), noche: null, luces: brillos, luz_brillo_pct: comun }, nombre: "" };
 }
 
-/** ¿Hay que leer las luces de la caja para saber de qué brillo parte? Solo si el perfil nuevo los reparte y la caja los programa. */
-export function necesitaBrillos(estacion: Pick<Estacion, "capacidades">, destino: Pick<Perfil, "luces">): boolean {
-  return Boolean(destino.luces) && tieneCapacidad(estacion, CAPACIDADES.luz_por_canal);
+/** ¿Hay que leer las luces de la caja para saber de qué brillo parte? Solo si el perfil nuevo dice alguno y la caja lo admite. */
+export function necesitaBrillos(estacion: Pick<Estacion, "capacidades">, destino: Pick<Perfil, "luz_brillo_pct" | "luces">): boolean {
+  return (
+    (destino.luz_brillo_pct != null && tieneCapacidad(estacion, CAPACIDADES.luz_regulable)) ||
+    (Boolean(destino.luces) && tieneCapacidad(estacion, CAPACIDADES.luz_por_canal))
+  );
 }
 
 const n = (v: number) => String(v).replace(".", ",");
@@ -266,7 +278,7 @@ export function abrirAclimatacion(
       datos.cultivoId,
       datos.destino.id,
       datos.destino.nombre,
-      datos.cultivoId === null ? JSON.stringify({ consignas: datos.destino.consignas, luz: datos.destino.luz, luces: datos.destino.luces ?? null } satisfies DestinoSuelto) : null,
+      datos.cultivoId === null ? JSON.stringify({ consignas: datos.destino.consignas, luz: datos.destino.luz, luz_brillo_pct: datos.destino.luz_brillo_pct ?? null, luces: datos.destino.luces ?? null } satisfies DestinoSuelto) : null,
       JSON.stringify(datos.origen),
       datos.origenNombre,
       ahora_s,
@@ -612,7 +624,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
       // El brillo de las luces, una vez por paso: después, lo que se cambie a mano se respeta.
       const pasoNuevo = paso !== fila.paso;
       let avisoLuz = "";
-      if (pasoNuevo && perfil.luces) {
+      if (pasoNuevo && (perfil.luces || perfil.luz_brillo_pct != null)) {
         const planLuz = await prepararLuz(estacion, cliente, perfil);
         const luz = planLuz && (await planLuz.aplicar({ ahora_s: ahora, db }));
         if (luz?.estado === "puesta") opciones.alPonerLuz?.(estacion.id, luz.funciones);

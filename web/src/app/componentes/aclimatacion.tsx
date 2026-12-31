@@ -8,7 +8,7 @@ import { AYUDA_WEB_PARADA, textoPaso, textoPlan } from "@/lib/aclimatacion-pasos
 import { sinVpd } from "@/lib/api-estacion/consignas";
 import { NOMBRE_TRAMO, horaDe } from "@/lib/ciclo";
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
-import { textoLucesPerfil } from "@/lib/luces-perfil";
+import { extrasDePerfil } from "@/lib/umbral-riego";
 import { pararAclimatacionAhora, saltarAclimatacion, volverALaAclimatacionAhora } from "../estaciones/[id]/acciones";
 import { Aviso } from "./aviso";
 import { Boton } from "./boton";
@@ -49,7 +49,7 @@ export function Aclimatacion({
   const suelta = a.cultivo_id === null;
   const noche = a.tramo?.tramo === "noche";
   const conNoche = a.tramo !== null && a.hoy.noche !== null && a.perfil.noche !== null;
-  const luces = (p: EstadoAclimatacion["hoy"]) => (p.luces ? textoLucesPerfil(p.luces) : "");
+  const luces = (p: EstadoAclimatacion["hoy"]) => extrasDePerfil({ luz_brillo_pct: p.luz_brillo_pct, luces: p.luces });
   const siguiente = a.siguiente_s === null ? null : momento(a.siguiente_s, ahora_s, zona);
   const oculto = <input type="hidden" name="estacion_id" value={a.estacion_id} />;
   return (

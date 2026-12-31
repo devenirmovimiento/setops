@@ -942,6 +942,19 @@
             }
           ]
         },
+        "luz_brillo_pct": {
+          "description": "El brillo de la luz común, en %; `null` o sin él, no lo toca.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "luces": {
           "description": "El brillo de cada tipo de luz, en %; `null`, no las distingue.",
           "anyOf": [

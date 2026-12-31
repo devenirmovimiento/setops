@@ -166,6 +166,25 @@ describe("aplicar poco a poco unas consignas sueltas", () => {
     expect(await humedad()).toBe(70);
   });
 
+  it("el brillo de la luz común del perfil cargado va por los mismos pasos", async () => {
+    await sim.parar();
+    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, puerto: 0, salidasExtra: [{ id: "luz_1", funcion: "luz" as const, pin: 13 }] });
+    estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
+    await clienteDe(estacion, {}, db).cambiarFunciones({ luz: { brillo_pct: 20 } });
+    const { humedad: h, co2, temperatura, renovacion } = await consignas();
+    const de = { humedad: { objetivo_pct: h.objetivo_pct, banda_pct: h.banda_pct }, co2: { maximo_ppm: co2.maximo_ppm }, temperatura: { objetivo_c: temperatura.objetivo_c, banda_c: temperatura.banda_c }, renovacion };
+    const { id } = guardarPerfil("Más luz", de, db, undefined, undefined, undefined, undefined, undefined, 100).perfil;
+    expect(await enviar({}, { aclimatar_dias: "4", perfil_luz: id })).toMatchObject({ ok: true });
+    const brillo = () => sim.estacion.funciones.luz.brillo_pct;
+    expect(brillo()).toBe(40);
+    const { inicio } = aclimatacionDe(estacion.id, db)!;
+    await revisar(inicio + DIA);
+    expect(brillo()).toBe(60);
+    await revisar(inicio + 3 * DIA);
+    expect(brillo()).toBe(100);
+    expect(aclimatacionDe(estacion.id, db)).toBeNull();
+  });
+
   it("si nada va por pasos, o el final no vale, lo dice y no cambia nada", async () => {
     const antes = await consignas();
     const r = await enviar({ "renovacion.duracion_s": "45" });
@@ -210,19 +229,19 @@ describe("aplicar poco a poco unas consignas sueltas", () => {
   });
 });
 
-describe("migración 79", () => {
+describe("migración 80", () => {
   it("conserva las aclimataciones de antes y admite una sin cultivo, solo con su destino", () => {
     const vieja = new DatabaseSync(":memory:");
     try {
       vieja.exec("PRAGMA foreign_keys = ON;");
-      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 79));
+      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 80));
       vieja.exec("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')");
       const cultivo = crearCultivo(1, { nombre: "Esquejes", inicio: 100 }, vieja).id;
       vieja
         .prepare("INSERT INTO aclimataciones (estacion_id, cultivo_id, perfil, perfil_nombre, origen, inicio, dias, cada_h, paso, clave, actualizada_en) VALUES (1, ?, 'propio:1', 'Baja', '{}', 100, 6, 24, 2, '2', 100)")
         .run(cultivo);
       const antes = vieja.prepare("SELECT * FROM aclimataciones").get() as object;
-      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id <= 79));
+      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id <= 80));
       expect(vieja.prepare("SELECT * FROM aclimataciones").get()).toEqual({ ...antes, destino: null });
       const poner = (destino: string | null) =>
         vieja.prepare("INSERT INTO aclimataciones (estacion_id, perfil, perfil_nombre, destino, origen, inicio, dias, cada_h, estado, actualizada_en) VALUES (1, '', '', ?, '{}', 100, 6, 24, 'parada', 100)").run(destino);

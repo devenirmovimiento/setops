@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LAZOS, avisoSinVpd, minimoCo2, objetivoPorVpd, regula, tieneLazos, tieneVpd, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
+import { CAMPO_BRILLO_LUZ, textoBrilloLuz } from "@/lib/brillo-luz";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { camposDeLuces, textoLucesPerfil, type LucesPerfil } from "@/lib/luces-perfil";
 import { AYUDA_POCO_A_POCO_SUELTA, DIAS_ACLIMATAR, HORAS_DE_FABRICA, HORAS_ENTRE_PASOS, leerPlan, textoCadaHoras, textoPlan } from "@/lib/aclimatacion-pasos";
@@ -69,6 +70,8 @@ export interface PerfilFormulario {
   noche?: VarianteNoche | null;
   /** Horario de luz del perfil: se pone en la caja al aplicarlo. Sin él, no la toca. */
   luz?: HorarioLuz | null;
+  /** El brillo de la luz común, igual: en una caja que la regule. */
+  luz_brillo_pct?: number | null;
   /** El brillo de cada tipo de luz, igual: en una caja con luces de esos tipos. */
   luces?: LucesPerfil | null;
   /** Su umbral de riego, igual: se pone al aplicarlo; sin él, no toca el riego. */
@@ -178,6 +181,7 @@ export function FormularioConsignas({
   conValvulaCo2 = false,
   tiposLuz = [],
   conCiclo = false,
+  luzRegulable = false,
 }: {
   estacionId: number;
   consignas: Consignas;
@@ -188,6 +192,8 @@ export function FormularioConsignas({
   tiposLuz?: readonly TipoLuz[];
   /** La caja alterna consignas de día y de noche: no se ofrece «Aplicar poco a poco». */
   conCiclo?: boolean;
+  /** La caja lleva luz y su firmware la regula: el brillo del perfil cuenta. */
+  luzRegulable?: boolean;
 }) {
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
@@ -285,7 +291,7 @@ export function FormularioConsignas({
     }
     setValores((v) => ({ ...v, ...delPerfil }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
-    setPerfilLuz(perfil.luz || (perfil.luces && tiposLuz.length > 0) || perfil.riego_umbral_pct != null ? perfil.id : null);
+    setPerfilLuz(perfil.luz || (perfil.luz_brillo_pct != null && luzRegulable) || (perfil.luces && tiposLuz.length > 0) || perfil.riego_umbral_pct != null ? perfil.id : null);
     const sinVpd = avisoSinVpd(base, perfil.consignas);
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».${sinVpd ? ` ${sinVpd}` : ""}`);
   }
@@ -349,9 +355,10 @@ export function FormularioConsignas({
   const perfilActual = perfiles.find((p) => p.id === perfilElegido);
   const conExtras = perfiles.find((p) => p.id === perfilLuz);
   const luzPendiente = conExtras?.luz ?? null;
+  const brilloPendiente = luzRegulable ? (conExtras?.luz_brillo_pct ?? null) : null;
   const lucesPendientes = tiposLuz.length > 0 ? (conExtras?.luces ?? null) : null;
   const riegoPendiente = conExtras?.riego_umbral_pct ?? null;
-  const cuantos = pendientes.length + (luzPendiente ? 1 : 0) + (lucesPendientes ? 1 : 0) + (riegoPendiente !== null ? 1 : 0);
+  const cuantos = pendientes.length + (luzPendiente ? 1 : 0) + (brilloPendiente !== null ? 1 : 0) + (lucesPendientes ? 1 : 0) + (riegoPendiente !== null ? 1 : 0);
 
   function grupo(g: (typeof GRUPOS)[number]) {
     const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
@@ -509,6 +516,7 @@ export function FormularioConsignas({
                   <li key={p.ruta}>{p.texto}</li>
                 ))}
                 {luzPendiente ? <li data-luz-pendiente>Horario del perfil: {textoHorarioLuz(luzPendiente)}, si la caja tiene luz</li> : null}
+                {brilloPendiente !== null ? <li data-brillo-pendiente>Brillo del perfil: {textoBrilloLuz(brilloPendiente)}</li> : null}
                 {lucesPendientes ? <li data-luces-pendientes>Luces del perfil: {textoLucesPerfil(lucesPendientes, tiposLuz)}</li> : null}
                 {riegoPendiente !== null ? <li data-riego-pendiente>Umbral del perfil: {textoUmbralRiego(riegoPendiente)}, si la caja tiene riego</li> : null}
               </ul>
@@ -555,7 +563,7 @@ export function FormularioConsignas({
           enviando={cambiando}
           bloqueado={guardando || (conAvisoCo2 && !aceptaCo2)}
           motivo={conAvisoCo2 && !aceptaCo2 ? "Acepta el aviso de seguridad del CO₂ para poder aplicarlo." : planPoco ? `Va poco a poco, ${textoPlan(planPoco)}: al aplicar se pone el primero.` : undefined}
-          modificado={modificado || luzPendiente !== null || lucesPendientes !== null}
+          modificado={modificado || cuantos > 0}
           cambios={cuantos}
           errores={!validacion.ok || planPoco === undefined}
           deshacer={deshacer}
@@ -595,6 +603,7 @@ export function FormularioConsignas({
           {perfilActual?.luz
             ? Object.entries(camposDeLuz(perfilActual.luz)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
             : null}
+          {perfilActual?.luz_brillo_pct != null ? <input type="hidden" name={CAMPO_BRILLO_LUZ} value={perfilActual.luz_brillo_pct} /> : null}
           {perfilActual?.luces
             ? Object.entries(camposDeLuces(perfilActual.luces)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
             : null}
