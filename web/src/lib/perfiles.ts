@@ -58,6 +58,18 @@ export interface VarianteNoche {
   dia_desde_min: number;
   noche_desde_min: number;
   consignas: ConsignasPerfil;
+  /**
+   * Tramos de más del día (src/lib/tramos.ts), ordenados por su hora: además del día y la noche,
+   * hasta 4, cada uno con sus consignas. Sin decir o vacío, el ciclo es el de día y noche de
+   * siempre. Solo los aplica una caja con la capacidad `tramos`; las demás siguen el día y la noche.
+   */
+  tramos?: TramoPerfil[];
+}
+
+/** Un tramo de más de un perfil: desde qué hora rige (minutos desde la medianoche de `SETOPS_TZ`) y con qué consignas. */
+export interface TramoPerfil {
+  desde_min: number;
+  consignas: ConsignasPerfil;
 }
 
 /** Horas por defecto de una variante de noche: de 8:00 a 20:00 es de día. */
