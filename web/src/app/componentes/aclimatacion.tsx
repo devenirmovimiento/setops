@@ -54,6 +54,7 @@ export function Aclimatacion({
     hoy: t.consignas,
     final: a.perfil.noche?.tramos?.find((f) => f.desde_min === t.desde_min)?.consignas ?? t.consignas,
   }));
+  const suelta = a.cultivo_id === null;
   const conNoche = a.tramo !== null && a.hoy.noche !== null && a.perfil.noche !== null;
   const luces = (p: EstadoAclimatacion["hoy"]) => extrasDePerfil({ luz_brillo_pct: p.luz_brillo_pct, luces: p.luces });
   const siguiente = a.siguiente_s === null ? null : momento(a.siguiente_s, ahora_s, zona);
@@ -65,12 +66,14 @@ export function Aclimatacion({
           Aclimatando: {textoPaso(a.plan, a.paso)}
         </Chip>{" "}
         <span className="meta">
-          {a.origen_nombre ? `De «${a.origen_nombre}» al` : "Hacia el"} perfil «{a.perfil.nombre}»
-          {conCultivo ? ` de «${a.cultivo_nombre}»` : ""}, {textoPlan(a.plan)}.{" "}
+          {suelta
+            ? "Hacia las consignas elegidas en «Cambiar consignas»"
+            : `${a.origen_nombre ? `De «${a.origen_nombre}» al` : "Hacia el"} perfil «${a.perfil.nombre}»`}
+          {conCultivo && !suelta ? ` de «${a.cultivo_nombre}»` : ""}, {textoPlan(a.plan)}.{" "}
           {a.saltando
             ? "Pedido saltar al final: se pone en la próxima vuelta."
             : siguiente
-              ? `Paso siguiente, ${siguiente}; el perfil entero, ${momento(a.final_s, ahora_s, zona)}.`
+              ? `Paso siguiente, ${siguiente}; ${suelta ? "las del final" : "el perfil entero"}, ${momento(a.final_s, ahora_s, zona)}.`
               : "Es el último paso."}
         </span>
       </p>

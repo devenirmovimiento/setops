@@ -2,6 +2,7 @@
 // subpágina de configuración de la estación y el panel derecho (panel-derecho.tsx) desde
 // donde se controla el cultivo: el panel de inicio, la estación y la página de un cultivo.
 
+import { cicloEnLaWeb } from "@/lib/aclimatacion";
 import { porVpd, textoMotivoObjetivo } from "@/lib/api-estacion/consignas";
 import { tieneLuzRegulable } from "@/lib/api-estacion/funciones";
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
@@ -41,6 +42,8 @@ export function SeccionConsignas({
   const objetivoVpd = guardadas && porVpd(guardadas) ? textoMotivoObjetivo(vivo?.estado?.humedad_objetivo) : null;
   // Solo las que se programan por separado (capacidad `luz_por_canal`).
   const tiposLuz = tiposDeLuces(Object.keys(vivo?.funciones?.luces ?? {}));
+  // Con día y noche no se ofrece «Aplicar poco a poco» (src/lib/acciones-caja.ts lo rechaza).
+  const conCiclo = vivo?.estado?.ciclo?.activo === true || cicloEnLaWeb(estacion.id);
   const luzRegulable = Boolean(vivo?.funciones && tieneLuzRegulable(vivo.funciones) && tieneLuz(vivo.estado));
   // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
   const sinEfecto = [
@@ -84,7 +87,7 @@ export function SeccionConsignas({
               {objetivoVpd}.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} conTramos={tieneCapacidad(estacion, CAPACIDADES.tramos)} />
+          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} conCiclo={conCiclo} conTramos={tieneCapacidad(estacion, CAPACIDADES.tramos)} />
         </>
       ) : (
         <NoDisponible>

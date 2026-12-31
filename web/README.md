@@ -3947,9 +3947,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   media noche, la web lo toma por un cambio a mano y retoma el ciclo en el tramo siguiente.
   **Más de dos tramos al día** (`src/lib/tramos.ts`). Un perfil propio puede llevar, además del
   día y la noche, hasta 4 tramos de más, cada uno con su hora de inicio y sus consignas (plegable
-  «Más tramos al día» del formulario; columna `perfiles.noche_tramos`, migración 80). Cada tramo
+  «Más tramos al día» del formulario; columna `perfiles.noche_tramos`, migración 81). Cada tramo
   dura 30 min como poco y rige desde su hora hasta que empieza el siguiente. Se llaman `dia`,
-  `noche` o `t<minuto>` (`t690` es el que empieza a las 11:30; la migración 81 deja apuntarlo en
+  `noche` o `t<minuto>` (`t690` es el que empieza a las 11:30; la migración 82 deja apuntarlo en
   `ciclos.tramo`). Los lleva la placa con la capacidad `tramos` (firmware 0.51.0, `ciclo.tramos`
   de `/api/funciones`); lo que se lee y se cambia desde la web siguen siendo las consignas del
   tramo en vigor, y las franjas de las gráficas, las alertas de consigna, el tiempo en consigna,
@@ -3999,6 +3999,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     aclimatación es ella, y no el ciclo, quien pone cada tramo (o los dos en la placa, con la
     capacidad `ciclo`); al acabar sigue el ciclo con el perfil entero. Si el cultivo deja de mandar,
     se cierra o se traslada, o se borra el perfil, se para sola (`aclimatacion_parada`).
+  - **Sin cultivo ni perfil**: «Cambiar consignas» de una estación tiene también «Aplicar poco a
+    poco, en N días» (`aplicarPocoAPoco`, en `src/lib/acciones-caja.ts`). Va de las consignas que
+    tiene la caja a las del formulario: el primer paso se pone al aplicar y los demás los lleva el
+    planificador, con las mismas reglas. Antes de escribir nada se comprueban el final y todos los
+    pasos. La renovación, los tiempos máximos, las ráfagas, el CO₂ mínimo y el VPD objetivo cambian al empezar, y si
+    se cargó un perfil, también su horario de luz y su riego; el brillo de sus luces va por pasos.
+    El destino se guarda en la propia aclimatación (`destino`, con `cultivo_id` a `NULL`), así que
+    borrar o editar el perfil cargado no la cambia. No depende de ningún cultivo; un cambio de fase
+    la cierra. En una caja que alterna día y noche no se ofrece, y se para si empieza a hacerlo.
   - Un evento por paso (`aclimatacion_paso`), el calendario marca sus días y el cambio de fase
     programado dice que va poco a poco. Viaja en el archivo de receta (`aclimatar_dias`,
     `aclimatar_cada_h`).

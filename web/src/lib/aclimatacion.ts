@@ -3,7 +3,8 @@
 // vitro o una plántula necesitan bajar la humedad y subir la luz a lo largo de días, no de golpe.
 //
 // La pide una fase de receta («aclimatar en N días») o un cambio de fase programado a mano
-// («Aplicar poco a poco»). No es una rampa continua ni hay lógica en la placa: la web le escribe
+// («Aplicar poco a poco»). También se puede pedir al cambiar las consignas de una estación, sin
+// cultivo ni perfil («suelta»: src/lib/acciones-caja.ts, `aplicarPocoAPoco`). No es una rampa continua ni hay lógica en la placa: la web le escribe
 // las consignas de cada paso, que son consignas como otras cualesquiera.
 //
 // Reglas, las del ciclo día y noche (src/lib/ciclo.ts), del que hace las veces mientras dura:
@@ -22,6 +23,9 @@
 // - Caja en pausa de mantenimiento o fuera de servicio: no se escribe; al volver, lo que toque.
 // - Si el cultivo deja de mandar en la caja, se cierra o se traslada, o el perfil se borra, la
 //   aclimatación se para y la caja se queda con las consignas que tenía.
+// - Una suelta va de las consignas que tenía la caja a las que se escribieron, guardadas en ella
+//   (`destino`). No depende de ningún cultivo y no toca el ciclo día y noche: ni se abre con uno en
+//   marcha ni sigue si empieza uno. Un cambio de fase la cierra, como a cualquiera.
 // - Se puede saltar al final (`saltarAlFinal`) o parar (`pararAclimatacion`) desde la web.
 // - Un evento en la estación por paso, no por vuelta.
 // - Con la web parada la caja sigue regulando, segura, con el último paso que recibió: el
@@ -75,9 +79,13 @@ export type EstadoFila = "activa" | "terminada" | "parada";
 export interface FilaAclimatacion {
   id: number;
   estacion_id: number;
-  cultivo_id: number;
+  /** `null` en una suelta, la que se pide al cambiar las consignas de la estación. */
+  cultivo_id: number | null;
+  /** El perfil al que va; en una suelta, el que se cargó en el formulario, o vacío. */
   perfil: string;
   perfil_nombre: string;
+  /** Solo en una suelta: `DestinoSuelto` en JSON. */
+  destino: string | null;
   /** `OrigenAclimatacion` en JSON. */
   origen: string;
   /** De qué perfil partía, o vacío si partía de las consignas que tenía la caja. */
@@ -104,6 +112,36 @@ function origenDe(f: Pick<FilaAclimatacion, "origen">): OrigenAclimatacion {
   return JSON.parse(f.origen) as OrigenAclimatacion;
 }
 
+/** A dónde va una aclimatación suelta: las consignas del formulario y las luces del perfil cargado, si llevaba. */
+type DestinoSuelto = Pick<Perfil, "consignas" | "luz" | "luz_brillo_pct" | "luces">;
+
+/** Un perfil que solo existe para la aclimatación suelta: sus consignas, sin noche ni riego. */
+export function perfilSuelto(d: DestinoSuelto, deCargado: { id: string; nombre: string } | null): Perfil {
+  return { id: deCargado?.id ?? "", nombre: deCargado?.nombre ?? "", descripcion: "", propio: false, consignas: d.consignas, noche: null, luz: d.luz, luz_brillo_pct: d.luz_brillo_pct ?? null, luces: d.luces ?? null };
+}
+
+/** El perfil al que va, guardado en la web o en la propia fila; `null` si ya no existe. */
+function destinoDe(f: Pick<FilaAclimatacion, "perfil" | "perfil_nombre" | "destino">, db: DatabaseSync): Perfil | null {
+  if (f.destino === null) return buscarPerfil(f.perfil, db);
+  return perfilSuelto(JSON.parse(f.destino) as DestinoSuelto, f.perfil ? { id: f.perfil, nombre: f.perfil_nombre } : null);
+}
+
+/** «al perfil «Endurecimiento»» · «a las consignas elegidas»: a dónde va, para los textos. */
+export function haciaDonde(f: Pick<FilaAclimatacion, "perfil_nombre" | "destino">): string {
+  return f.destino === null ? `al perfil «${f.perfil_nombre}»` : "a las consignas elegidas";
+}
+
+/** ¿Alterna la web las consignas de día y de noche de esta caja? (Con el horario en la placa lo dice `/api/estado`.) */
+export function cicloEnLaWeb(estacionId: number, db: DatabaseSync = dbCompartida()): boolean {
+  const ciclo = cicloDe(estacionId, db);
+  return ciclo !== null && motivoParada(ciclo, db) === null && conCiclo(buscarPerfil(ciclo.perfil, db));
+}
+
+/** Por qué su cultivo ya no la lleva, o `null`; una suelta no depende de ninguno. */
+function motivoFin(f: FilaAclimatacion, db: DatabaseSync): string | null {
+  return f.cultivo_id === null ? null : motivoParada({ estacion_id: f.estacion_id, cultivo_id: f.cultivo_id }, db);
+}
+
 /** El paso que toca: el último si la persona pidió saltar al final. */
 function pasoQueToca(f: FilaAclimatacion, ahora_s: number): number {
   return f.saltada_en !== null ? pasosDe(planDe(f)) : pasoEn(planDe(f), f.inicio, ahora_s);
@@ -126,7 +164,7 @@ export function aclimatacionesEntre(desde_s: number, hasta_s: number, db: Databa
 }
 
 /** Solo lo que lleva un perfil: sin las ráfagas ni el CO₂ mínimo, que son de la caja. */
-function soloDePerfil(c: Consignas): ConsignasPerfil {
+export function soloDePerfil(c: Consignas): ConsignasPerfil {
   const { humedad, co2, temperatura, renovacion } = structuredClone(c);
   delete humedad.rafaga_s;
   delete humedad.reposo_s;
@@ -135,7 +173,7 @@ function soloDePerfil(c: Consignas): ConsignasPerfil {
 }
 
 /** El brillo que tiene ahora cada tipo de luz de la caja (0, apagada), o `null` si no tiene luces con tipo. */
-function brillosDeCaja(f: FuncionesEstacion): Record<TipoLuz, number> | null {
+export function brillosDeCaja(f: FuncionesEstacion): Record<TipoLuz, number> | null {
   const brillos: Partial<Record<TipoLuz, number>> = {};
   for (const id of Object.keys(f.luces ?? {})) {
     const tipo = tipoDeLuz(id);
@@ -148,7 +186,7 @@ function brillosDeCaja(f: FuncionesEstacion): Record<TipoLuz, number> | null {
 }
 
 /** El brillo que tiene ahora la luz común de la caja (0, apagada), o `null` si su firmware no la regula. */
-function brilloComunDeCaja(f: FuncionesEstacion): number | null {
+export function brilloComunDeCaja(f: FuncionesEstacion): number | null {
   if (!tieneLuzRegulable(f)) return null;
   return horarioDePlaca(f.luz) === "apagada" ? 0 : f.luz.brillo_pct!;
 }
@@ -222,11 +260,12 @@ export function textoValores(c: ConsignasPerfil): string {
 /**
  * Apunta que la caja empieza a aclimatarse hacia `destino`, con el primer paso ya puesto (lo
  * acaba de escribir quien llama). Cierra la que tuviera en curso. `clave` es la de ese paso.
+ * Sin cultivo (`cultivoId`, `null`) es una suelta: guarda en ella las consignas de `destino`.
  */
 export function abrirAclimatacion(
   datos: {
     estacionId: number;
-    cultivoId: number;
+    cultivoId: number | null;
     destino: Perfil;
     plan: PlanAclimatacion;
     origen: OrigenAclimatacion;
@@ -243,14 +282,15 @@ export function abrirAclimatacion(
   ).run(ahora_s, ahora_s, datos.estacionId);
   const r = db
     .prepare(
-      `INSERT INTO aclimataciones (estacion_id, cultivo_id, perfil, perfil_nombre, origen, origen_nombre, inicio, dias, cada_h, paso, clave, actualizada_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      `INSERT INTO aclimataciones (estacion_id, cultivo_id, perfil, perfil_nombre, destino, origen, origen_nombre, inicio, dias, cada_h, paso, clave, actualizada_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     )
     .run(
       datos.estacionId,
       datos.cultivoId,
       datos.destino.id,
       datos.destino.nombre,
+      datos.cultivoId === null ? JSON.stringify({ consignas: datos.destino.consignas, luz: datos.destino.luz, luz_brillo_pct: datos.destino.luz_brillo_pct ?? null, luces: datos.destino.luces ?? null } satisfies DestinoSuelto) : null,
       JSON.stringify(datos.origen),
       datos.origenNombre,
       ahora_s,
@@ -302,7 +342,7 @@ export function pararAclimatacion(estacionId: number, ahora_s: number, db: Datab
     {
       tipo: "aclimatacion_parada",
       gravedad: "info",
-      mensaje: `Aclimatación al perfil «${f.perfil_nombre}» parada desde la web en el ${textoPaso(planDe(f), Math.max(1, f.paso))}: la caja se queda con las consignas que tiene.`,
+      mensaje: `Aclimatación ${haciaDonde(f)} parada desde la web en el ${textoPaso(planDe(f), Math.max(1, f.paso))}: la caja se queda con las consignas que tiene.`,
       datos: { cultivo: f.cultivo_id, perfil: f.perfil, paso: f.paso, pasos: pasosDe(planDe(f)), origen: "web" },
     },
     ahora_s,
@@ -343,9 +383,10 @@ export function volverALaAclimatacion(estacionId: number, ahora_s: number, db: D
 export interface EstadoAclimatacion {
   id: number;
   estacion_id: number;
-  cultivo_id: number;
+  /** `null` en una suelta: no es de ningún cultivo. */
+  cultivo_id: number | null;
   cultivo_nombre: string;
-  /** El perfil al que va. */
+  /** El perfil al que va; en una suelta, uno que solo lleva las consignas elegidas (`perfilSuelto`). */
   perfil: Perfil;
   /** De qué perfil partía; vacío si partía de las consignas que tenía la caja. */
   origen_nombre: string;
@@ -382,8 +423,8 @@ export function estadoAclimatacion(
   db: DatabaseSync = dbCompartida(),
 ): EstadoAclimatacion | null {
   const f = aclimatacionDe(estacionId, db);
-  if (!f || motivoParada(f, db) !== null) return null;
-  const perfil = buscarPerfil(f.perfil, db);
+  if (!f || motivoFin(f, db) !== null) return null;
+  const perfil = destinoDe(f, db);
   const estacion = buscarEstacion(estacionId, db);
   if (!perfil || !estacion) return null;
   const plan = planDe(f);
@@ -392,13 +433,13 @@ export function estadoAclimatacion(
   // En una caja sin la capacidad `tramos`, el perfil sin sus tramos de más: solo su día y su noche.
   const hoy = perfilDelPaso(origenDe(f), perfilParaCaja(estacion, perfil), paso, pasos);
   const tramo = tramoDelPerfil(hoy, ahora_s, zona);
-  const enPlaca = cicloEnPlaca(estacion);
+  const enPlaca = f.cultivo_id !== null && cicloEnPlaca(estacion);
   const clave = claveDe(paso, tramo, enPlaca);
   return {
     id: f.id,
     estacion_id: estacionId,
     cultivo_id: f.cultivo_id,
-    cultivo_nombre: buscarCultivo(f.cultivo_id, db)!.nombre,
+    cultivo_nombre: f.cultivo_id === null ? "" : buscarCultivo(f.cultivo_id, db)!.nombre,
     perfil,
     origen_nombre: f.origen_nombre,
     plan,
@@ -465,33 +506,41 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
       : db.prepare("SELECT * FROM aclimataciones WHERE estado = 'activa' AND estacion_id = ?").all(opciones.estacionId)
   ) as unknown as FilaAclimatacion[];
 
+  /** La da por parada y lo apunta: la caja se queda con las consignas del último paso. */
+  const parar = (fila: FilaAclimatacion, motivo: string) => {
+    const plan = planDe(fila);
+    cerrar(fila, "parada", motivo, ahora, db);
+    anotarEvento(
+      fila.estacion_id,
+      {
+        tipo: "aclimatacion_parada",
+        gravedad: "info",
+        mensaje: `Se para la aclimatación ${haciaDonde(fila)} en el ${textoPaso(plan, Math.max(1, fila.paso))}: ${motivo}. La caja se queda con las consignas que tiene.`,
+        datos: { cultivo: fila.cultivo_id, perfil: fila.perfil, paso: fila.paso, pasos: pasosDe(plan) },
+      },
+      ahora,
+      db,
+    );
+    resultado.parados.push(fila.estacion_id);
+  };
+
   for (const fila of filas) {
     const plan = planDe(fila);
     const pasos = pasosDe(plan);
-    const destino = buscarPerfil(fila.perfil, db);
-    const parada = motivoParada(fila, db) ?? (destino ? null : "el perfil ya no existe");
+    const destino = destinoDe(fila, db);
+    const hacia = haciaDonde(fila);
+    const parada = motivoFin(fila, db) ?? (destino ? null : "el perfil ya no existe");
     const estacion = buscarEstacion(fila.estacion_id, db);
     if (parada !== null || !destino || !estacion) {
-      cerrar(fila, "parada", parada ?? "la caja ya no existe", ahora, db);
-      anotarEvento(
-        fila.estacion_id,
-        {
-          tipo: "aclimatacion_parada",
-          gravedad: "info",
-          mensaje: `Se para la aclimatación al perfil «${fila.perfil_nombre}» en el ${textoPaso(plan, Math.max(1, fila.paso))}: ${parada}. La caja se queda con las consignas que tiene.`,
-          datos: { cultivo: fila.cultivo_id, perfil: fila.perfil, paso: fila.paso, pasos },
-        },
-        ahora,
-        db,
-      );
-      resultado.parados.push(fila.estacion_id);
+      parar(fila, parada ?? "la caja ya no existe");
       continue;
     }
     const paso = pasoQueToca(fila, ahora);
     // En una caja sin la capacidad `tramos`, sin los tramos de más del perfil: su día y su noche.
     const perfil = perfilDelPaso(origenDe(fila), perfilParaCaja(estacion, destino), paso, pasos);
     const tramo = tramoDelPerfil(perfil, ahora, zona);
-    const enPlaca = cicloEnPlaca(estacion);
+    // Una suelta no lleva noche: se escribe como cualquier cambio de consignas, sin tocar el ciclo de la placa.
+    const enPlaca = fila.cultivo_id !== null && cicloEnPlaca(estacion);
     const clave = claveDe(paso, tramo, enPlaca);
     // Cambiadas a mano o rechazadas en este paso: hasta el siguiente no se toca.
     if (fila.clave_manual === clave || fila.clave_fallo === clave) continue;
@@ -504,6 +553,10 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
         resultado.esperando.push(estacion.id);
         continue;
       }
+      if (fila.cultivo_id === null && estado.ciclo?.activo) {
+        parar(fila, "la caja alterna ahora consignas de día y de noche");
+        continue;
+      }
       const puesto = fila.clave === clave;
       const manual = () => {
         db.prepare("UPDATE aclimataciones SET clave_manual = ?, actualizada_en = ? WHERE id = ?").run(clave, ahora, fila.id);
@@ -512,7 +565,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
           {
             tipo: "aclimatacion_manual",
             gravedad: "info",
-            mensaje: `Consignas cambiadas a mano: la aclimatación al perfil «${destino.nombre}» no las toca hasta ${enPlaca || !tramo || paso === pasos ? hastaCuando : `las ${horaDe(tramo.fin, zona)} o ${hastaCuando}`}.`,
+            mensaje: `Consignas cambiadas a mano: la aclimatación ${hacia} no las toca hasta ${enPlaca || !tramo || paso === pasos ? hastaCuando : `las ${horaDe(tramo.fin, zona)} o ${hastaCuando}`}.`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, paso, pasos },
           },
           ahora,
@@ -528,7 +581,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
           {
             tipo: "aclimatacion_fallida",
             gravedad: "aviso",
-            mensaje: `No se ha puesto el ${textoPaso(plan, paso)} de la aclimatación al perfil «${destino.nombre}»: ${motivo}. La caja sigue con las que tenía hasta ${hastaCuando}.`,
+            mensaje: `No se ha puesto el ${textoPaso(plan, paso)} de la aclimatación ${hacia}: ${motivo}. La caja sigue con las que tenía hasta ${hastaCuando}.`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, paso, pasos },
           },
           ahora,
@@ -606,7 +659,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
       if (ultimo) {
         cerrar(fila, "terminada", fila.saltada_en !== null ? "saltada al final desde la web" : "", ahora, db);
         // Desde aquí manda el perfil entero, con su ciclo día y noche si lo tiene.
-        fijarCiclo(estacion.id, fila.cultivo_id, destino, tramo, ahora, db);
+        if (fila.cultivo_id !== null) fijarCiclo(estacion.id, fila.cultivo_id, destino, tramo, ahora, db);
         resultado.terminados.push(estacion.id);
       }
       // Un evento por paso, no por vuelta; con el horario en la web, además, uno por tramo.
@@ -621,8 +674,8 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
             tipo: "aclimatacion_paso",
             gravedad: avisoLuz ? "aviso" : "info",
             mensaje: ultimo
-              ? `Aclimatación terminada${tarde}: la caja ya tiene el perfil «${destino.nombre}» entero (${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}).${avisoLuz}`
-              : `Aclimatación al perfil «${destino.nombre}», ${textoPaso(plan, paso)}${tarde}: ${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
+              ? `Aclimatación terminada${tarde}: la caja ya tiene ${fila.cultivo_id === null ? "las consignas elegidas" : `el perfil «${destino.nombre}» entero`} (${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}).${avisoLuz}`
+              : `Aclimatación ${hacia}, ${textoPaso(plan, paso)}${tarde}: ${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, paso, pasos, ...(tramo ? { tramo: tramo.tramo } : {}), ...(ultimo ? { fin: true } : {}), ...cambiosDeConsignas(antes, nuevas) },
           },
           ahora,

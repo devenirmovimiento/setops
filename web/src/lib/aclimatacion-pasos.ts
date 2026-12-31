@@ -97,9 +97,12 @@ export const AYUDA_ACLIMATAR_FASE = `Para no cambiar el clima de golpe al entrar
 /** Lo que dice «Aplicar poco a poco» al programar un perfil a mano. */
 export const AYUDA_POCO_A_POCO = `En blanco o 0, entero a esa hora. Con días (hasta ${DIAS_ACLIMATAR.max}), la caja pasa de lo que tenga a este perfil por pasos.`;
 
+/** Lo que dice «Aplicar poco a poco» en el formulario de consignas de una estación. */
+export const AYUDA_POCO_A_POCO_SUELTA = `En blanco o 0, de golpe. Con días (hasta ${DIAS_ACLIMATAR.max}), por pasos la humedad, la temperatura, el CO₂ máximo y las luces; lo demás (y el VPD), al empezar.`;
+
 /** Lo que pasa con la web parada: se dice junto a cada aclimatación en curso y en la ayuda. */
 export const AYUDA_WEB_PARADA =
-  "Los pasos los pone la web: si está parada, la caja sigue regulando, segura, con el último paso que recibió, y al volver se pone directamente el que toque ese día. «Saltar al final» pone ya el perfil entero; «Parar aquí» deja la caja con las consignas que tiene.";
+  "Los pasos los pone la web: si está parada, la caja sigue regulando, segura, con el último paso que recibió, y al volver se pone directamente el que toque ese día. «Saltar al final» pone ya lo del último paso; «Parar aquí» deja la caja con las consignas que tiene.";
 
 /** Cuántos pasos tiene. */
 export function pasosDe(plan: PlanAclimatacion): number {

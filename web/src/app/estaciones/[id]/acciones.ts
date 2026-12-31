@@ -124,8 +124,9 @@ import {
   renombrarEstacion,
   tieneCapacidad,
 } from "@/lib/estaciones";
-import { aplicarConsignas, cambiarPausa } from "@/lib/acciones-caja";
+import { aplicarConsignas, aplicarPocoAPoco, cambiarPausa } from "@/lib/acciones-caja";
 import { aclimatacionDe, pararAclimatacion, revisarAclimataciones, saltarAlFinal, volverALaAclimatacion } from "@/lib/aclimatacion";
+import { MENSAJE_PLAN_INVALIDO, leerPlan } from "@/lib/aclimatacion-pasos";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
 import { combinarFunciones } from "@/lib/api-estacion/funciones";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
@@ -219,7 +220,8 @@ function revalidarPaneles() {
  * hecho entretanto en otro campo. Valida antes con las reglas de docs/api.md y la
  * estación vuelve a validar: si algo no vale, no cambia nada. `perfil_luz` es el perfil cargado
  * en el formulario, si lleva horario o brillo de luz o umbral de riego: se ponen con las consignas. Para
- * empezar a enriquecer con CO₂ hace falta `acepta_co2` (`AvisoSeguridadCo2`).
+ * empezar a enriquecer con CO₂ hace falta `acepta_co2` (`AvisoSeguridadCo2`). Con `aclimatar_dias`
+ * va poco a poco: el primer paso ya y los demás, uno cada `aclimatar_cada_h` horas.
  */
 export async function cambiarConsignas(
   _previo: EstadoAccionConsignas | null,
@@ -258,7 +260,11 @@ export async function cambiarConsignas(
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
-  const r = await aplicarConsignas(estacion, cambio, perfil, { aceptaCo2: datos.get(CAMPO_ACEPTA_CO2) === "si" });
+  const plan = leerPlan(String(datos.get("aclimatar_dias") ?? "").trim(), String(datos.get("aclimatar_cada_h") ?? "").trim());
+  if (plan === undefined) return fallo(MENSAJE_PLAN_INVALIDO);
+
+  const opciones = { aceptaCo2: datos.get(CAMPO_ACEPTA_CO2) === "si" };
+  const r = plan ? await aplicarPocoAPoco(estacion, cambio, plan, perfil, opciones) : await aplicarConsignas(estacion, cambio, perfil, opciones);
   if (!r.ok) return fallo(r.mensaje, r.detalles);
   revalidarPaneles();
   return { ok: true, mensaje: r.mensaje, errores: [], consignas: r.consignas, marca: Date.now() };
@@ -339,12 +345,13 @@ export async function saltarAclimatacion(datos: FormData): Promise<void> {
   const id = Number(datos.get("estacion_id"));
   if (!Number.isInteger(id)) return;
   const ahora = Math.floor(Date.now() / 1000);
+  const suelta = aclimatacionDe(id)?.cultivo_id === null;
   if (saltarAlFinal(id, ahora)) {
     await revisarAclimatacionDe(id, ahora);
     await ponerAviso(
       aclimatacionDe(id)
-        ? { texto: "Pedido: el perfil entero se pone en cuanto la caja responda y no esté en pausa ni fuera de servicio." }
-        : { texto: "Aclimatación saltada al final: la caja ya tiene el perfil entero." },
+        ? { texto: `Pedido: ${suelta ? "las consignas del final se ponen" : "el perfil entero se pone"} en cuanto la caja responda y no esté en pausa ni fuera de servicio.` }
+        : { texto: `Aclimatación saltada al final: la caja ya tiene ${suelta ? "las consignas elegidas" : "el perfil entero"}.` },
     );
   }
   revalidarPaneles();
@@ -357,7 +364,10 @@ export async function pararAclimatacionAhora(datos: FormData): Promise<void> {
   const id = Number(datos.get("estacion_id"));
   if (!Number.isInteger(id)) return;
   const parada = pararAclimatacion(id, Math.floor(Date.now() / 1000));
-  if (parada) await ponerAviso({ texto: `Aclimatación parada: la caja se queda con las consignas que tiene. Para seguir, programa de nuevo el perfil «${parada.perfil_nombre}» en el cultivo.` });
+  if (parada) {
+    const seguir = parada.cultivo_id === null ? "vuelve a pedirla en «Cambiar consignas»" : `programa de nuevo el perfil «${parada.perfil_nombre}» en el cultivo`;
+    await ponerAviso({ texto: `Aclimatación parada: la caja se queda con las consignas que tiene. Para seguir, ${seguir}.` });
+  }
   revalidarPaneles();
   revalidatePath("/cultivos/[id]", "page");
 }

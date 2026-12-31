@@ -6,6 +6,7 @@ import type { Consignas } from "@/lib/api-estacion/tipos";
 import { CAMPO_BRILLO_LUZ, textoBrilloLuz } from "@/lib/brillo-luz";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { camposDeLuces, textoLucesPerfil, type LucesPerfil } from "@/lib/luces-perfil";
+import { AYUDA_POCO_A_POCO_SUELTA, DIAS_ACLIMATAR, HORAS_DE_FABRICA, HORAS_ENTRE_PASOS, leerPlan, textoCadaHoras, textoPlan } from "@/lib/aclimatacion-pasos";
 import type { TipoLuz } from "@/lib/tipos-luz";
 import { camposDeFranja, type FranjaAgua } from "@/lib/franja-agua";
 import { CAMPO_UMBRAL_RIEGO, extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
@@ -181,6 +182,7 @@ export function FormularioConsignas({
   perfiles,
   conValvulaCo2 = false,
   tiposLuz = [],
+  conCiclo = false,
   luzRegulable = false,
   conTramos = true,
 }: {
@@ -191,6 +193,8 @@ export function FormularioConsignas({
   conValvulaCo2?: boolean;
   /** Los tipos de luz de la caja que se programan por separado: el perfil le pone a cada uno su brillo. */
   tiposLuz?: readonly TipoLuz[];
+  /** La caja alterna consignas de día y de noche: no se ofrece «Aplicar poco a poco». */
+  conCiclo?: boolean;
   /** La caja lleva luz y su firmware la regula: el brillo del perfil cuenta. */
   luzRegulable?: boolean;
   /** El firmware de la caja lleva los tramos de más de un perfil (capacidad `tramos`); si no, solo su día y su noche. */
@@ -202,6 +206,10 @@ export function FormularioConsignas({
   // El perfil cargado, si lleva horario de luz o umbral de riego: va con las consignas hasta que se aplica o se deshace.
   const [perfilLuz, setPerfilLuz] = useState<string | null>(null);
   const [aceptaCo2, setAceptaCo2] = useState(false);
+  // «Aplicar poco a poco» (src/lib/aclimatacion.ts): en blanco o 0, de golpe.
+  const [diasPoco, setDiasPoco] = useState("");
+  const [cadaPoco, setCadaPoco] = useState(String(HORAS_DE_FABRICA));
+  const planPoco = conCiclo ? null : leerPlan(diasPoco.trim(), cadaPoco);
 
   const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas, { casillasControladas: true });
   const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio, { casillasControladas: true });
@@ -218,6 +226,7 @@ export function FormularioConsignas({
         setNota(null);
         setPerfilLuz(null);
         setAceptaCo2(false);
+        setDiasPoco("");
       },
     },
   );
@@ -297,6 +306,7 @@ export function FormularioConsignas({
     setPerfilElegido("");
     setPerfilLuz(null);
     setNota(null);
+    setDiasPoco("");
   }
 
   /** La casilla «no regular» de un grupo con lazo (los tiempos máximos no tienen). */
@@ -523,15 +533,46 @@ export function FormularioConsignas({
           )}
         </div>
 
+        {conCiclo ? null : (
+          <div className="campos" data-poco-a-poco>
+            <Campo
+              etiqueta="Aplicar poco a poco, en"
+              unidad="días"
+              ayuda={AYUDA_POCO_A_POCO_SUELTA}
+              className="campo-explicado"
+              error={planPoco === undefined ? `De ${DIAS_ACLIMATAR.min} a ${DIAS_ACLIMATAR.max} días enteros.` : undefined}
+            >
+              <input
+                id="consigna-aclimatar-dias"
+                name="aclimatar_dias"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                value={diasPoco}
+                onChange={(e) => setDiasPoco(e.target.value)}
+              />
+            </Campo>
+            <Campo etiqueta="Un paso">
+              <select id="consigna-aclimatar-cada" name="aclimatar_cada_h" value={cadaPoco} onChange={(e) => setCadaPoco(e.target.value)}>
+                {HORAS_ENTRE_PASOS.map((h) => (
+                  <option key={h} value={h}>
+                    {textoCadaHoras(h)}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+        )}
+
         {conAvisoCo2 ? <AvisoSeguridadCo2 id="consigna-acepta-co2" aceptado={aceptaCo2} cambiar={setAceptaCo2} /> : null}
 
         <BarraAplicar
           enviando={cambiando}
           bloqueado={guardando || (conAvisoCo2 && !aceptaCo2)}
-          motivo={conAvisoCo2 && !aceptaCo2 ? "Acepta el aviso de seguridad del CO₂ para poder aplicarlo." : undefined}
+          motivo={conAvisoCo2 && !aceptaCo2 ? "Acepta el aviso de seguridad del CO₂ para poder aplicarlo." : planPoco ? `Va poco a poco, ${textoPlan(planPoco)}: al aplicar se pone el primero.` : undefined}
           modificado={modificado || cuantos > 0}
           cambios={cuantos}
-          errores={!validacion.ok}
+          errores={!validacion.ok || planPoco === undefined}
           deshacer={deshacer}
         />
 
