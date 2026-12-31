@@ -5,9 +5,9 @@
 // «Lo último» y el centro de actividad, la vista de pared y «Mantenimiento». No cambia lo
 // guardado ni lo que se manda por los canales de aviso.
 
-/** «toca rellenar el depósito» → «Toca rellenar el depósito». Vacío, vacío. */
+/** «toca rellenar el depósito» → «Toca rellenar el depósito». Vacío, vacío; «pH…» se queda: «PH» está mal escrito. */
 export function tituloAlerta(titulo: string): string {
-  if (!titulo) return titulo;
+  if (!titulo || /^pH(?![\p{L}\p{N}])/u.test(titulo)) return titulo;
   const [primera] = titulo;
   return primera.toLocaleUpperCase("es-ES") + titulo.slice(primera.length);
 }
