@@ -5,6 +5,7 @@
 
 import { momento, textoValores, type EstadoAclimatacion } from "@/lib/aclimatacion";
 import { AYUDA_WEB_PARADA, textoPaso, textoPlan } from "@/lib/aclimatacion-pasos";
+import { sinVpd } from "@/lib/api-estacion/consignas";
 import { NOMBRE_TRAMO, horaDe } from "@/lib/ciclo";
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
 import { textoLucesPerfil } from "@/lib/luces-perfil";
@@ -34,13 +35,17 @@ export function Aclimatacion({
   zona,
   ahora_s,
   conCultivo = true,
+  conVpd = true,
 }: {
   aclimatacion: EstadoAclimatacion;
   zona: string;
   ahora_s: number;
   /** Decir de qué cultivo es (en la página del propio cultivo sobra). */
   conCultivo?: boolean;
+  /** La caja regula por VPD (capacidad `humedad_vpd`); si no, un perfil por VPD va por su humedad. */
+  conVpd?: boolean;
 }) {
+  const enCaja = (c: ConsignasPerfil) => (conVpd ? c : sinVpd(c));
   const noche = a.tramo?.tramo === "noche";
   const conNoche = a.tramo !== null && a.hoy.noche !== null && a.perfil.noche !== null;
   const luces = (p: EstadoAclimatacion["hoy"]) => (p.luces ? textoLucesPerfil(p.luces) : "");
@@ -94,15 +99,15 @@ export function Aclimatacion({
       <div className="juegos-ciclo">
         {conNoche ? (
           <>
-            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.dia.toLowerCase()}`} consignas={a.hoy.consignas} luces={luces(a.hoy)} vigente={!noche} />
-            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.noche.toLowerCase()}`} consignas={a.hoy.noche!.consignas} luces="" vigente={noche} />
-            <Juego titulo="Al final, de día" consignas={a.perfil.consignas} luces={luces(a.perfil)} vigente={false} />
-            <Juego titulo="Al final, de noche" consignas={a.perfil.noche!.consignas} luces="" vigente={false} />
+            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.dia.toLowerCase()}`} consignas={enCaja(a.hoy.consignas)} luces={luces(a.hoy)} vigente={!noche} />
+            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.noche.toLowerCase()}`} consignas={enCaja(a.hoy.noche!.consignas)} luces="" vigente={noche} />
+            <Juego titulo="Al final, de día" consignas={enCaja(a.perfil.consignas)} luces={luces(a.perfil)} vigente={false} />
+            <Juego titulo="Al final, de noche" consignas={enCaja(a.perfil.noche!.consignas)} luces="" vigente={false} />
           </>
         ) : (
           <>
-            <Juego titulo="Hoy" consignas={a.hoy.consignas} luces={luces(a.hoy)} vigente />
-            <Juego titulo="Al final" consignas={a.perfil.consignas} luces={luces(a.perfil)} vigente={false} />
+            <Juego titulo="Hoy" consignas={enCaja(a.hoy.consignas)} luces={luces(a.hoy)} vigente />
+            <Juego titulo="Al final" consignas={enCaja(a.perfil.consignas)} luces={luces(a.perfil)} vigente={false} />
           </>
         )}
       </div>
