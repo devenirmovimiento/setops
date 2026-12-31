@@ -115,7 +115,7 @@ export default async function RegistroErrores({ searchParams }: { searchParams?:
             Si no se abre tu programa de correo, copia el texto y pégalo en un correo nuevo. Van tapadas las IP, las MAC, las
             direcciones y las contraseñas; los nombres de tus cajas sí salen.
           </p>
-          <CopiarOrdenes ordenes={registro.texto} etiqueta="El registro que se envía" />
+          <CopiarOrdenes ordenes={registro.texto} etiqueta="El registro que se envía" conTope />
           </div>
         </Seccion>
       ) : null}

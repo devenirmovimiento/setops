@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El registro de errores ya no alarga la página.** En Sistema, «Registro de errores», el texto que se envía va en
+  un bloque con tope de alto que se desplaza por dentro, también con el teclado. Se copia, se descarga y se imprime entero.
 - (web) **La limpieza del depósito, también de un toque en el móvil y desde su tarea.** «Rellené el depósito», en las
   acciones rápidas, ofrece «Vacié y limpié el depósito» en las cajas con atomizadores. Ahí y al hacer la tarea de ese
   aviso, un segundo botón apunta también el relleno si la caja lleva la cuenta de su depósito.
