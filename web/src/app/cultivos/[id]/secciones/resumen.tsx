@@ -10,6 +10,8 @@ import { Plegable } from "@/app/componentes/plegable";
 import { costeCultivo, hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { costeEnergiaDeCultivo } from "@/lib/coste-cultivo-datos";
 import { enlaceComparar } from "@/lib/comparar";
+import { faltaAguaPocasSales } from "@/lib/agua-pocas-sales";
+import { Aviso } from "@/app/componentes/aviso";
 import { motivoCorto } from "@/lib/cierre-cultivo";
 import { textoReparto, textoTotales } from "@/lib/cosecha";
 import { diasTranscurridos, gramos } from "@/lib/cultivos";
@@ -388,8 +390,19 @@ export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
 
 export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, enCurso, companeros, queManda, estancias, fechaHora, ruta, parametros } = ctx;
+  // La especie pide agua de pocas sales y la caja no la declara: se dice mientras siga ahí.
+  const sinAgua = enCurso ? faltaAguaPocasSales(cultivo, cultivo.estacion_id) : null;
   return (
     <Seccion id="caja" data-caja={cultivo.estacion_nombre} titulo="Caja">
+      {sinAgua ? (
+        <Aviso tono="aviso" titulo="Pide agua de pocas sales" data-falta-agua-pocas-sales>
+          <p>
+            {sinAgua.nombre} pide agua de pocas sales (destilada, de ósmosis o de lluvia) y «{cultivo.estacion_nombre}» no la
+            declara: la niebla deja en las hojas las sales del agua. Si ya la usas, márcalo en{" "}
+            <Link href={`/estaciones/${cultivo.estacion_id}/mantenimiento#mantenimiento`}>Mantenimiento de la caja</Link>.
+          </p>
+        </Aviso>
+      ) : null}
       {enCurso ? (
         <p className="fila hueco-2">
           <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">

@@ -289,6 +289,12 @@ export function FichaEspecie({
           })}
         </dl>
       ) : null}
+      {notas.aguaPocasSales ? (
+        <p data-pide-agua-pocas-sales={especie.clave}>
+          Pide <strong>agua de pocas sales</strong> (destilada, de ósmosis o de lluvia): la niebla deja en las hojas las sales del
+          agua. Se declara en «Mantenimiento» de cada caja.
+        </p>
+      ) : null}
       {notas.co2Alto || notas.luz || notas.otras ? (
         <Plegable forma="titulo" resumen={notas.co2Alto ? "Notas de cultivo: CO₂ alto, luz y más" : "Notas de cultivo: luz y más"} data-notas-especie={especie.clave}>
           <dl className="ficha-especie pila">

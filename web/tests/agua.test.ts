@@ -303,7 +303,7 @@ describe("en la web", () => {
       }
     }
     const motorCon = (env: Record<string, string> = {}) =>
-      new MotorAlertas({ db, ahora: () => reloj, env: { SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS: "no", SETOPS_MANTENIMIENTO_CALIBRACION_DIAS: "no", SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS: "no", ...env } });
+      new MotorAlertas({ db, ahora: () => reloj, env: { SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS: "no", SETOPS_MANTENIMIENTO_CALIBRACION_DIAS: "no", SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS: "no", SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS: "no", ...env } });
     const activas = () => alertasActivas(estacion.id, db);
     const reglas = () => activas().map((a) => (a.clave ? `${a.regla}:${a.clave}` : a.regla)).sort();
     const lechuga = () => crearCultivoConReceta(estacion.id, { nombre: "Lechugas", inicio: AHORA_S - 5 * DIA_S }, "predefinida:lechuga", ZONA, AHORA_S - 5 * DIA_S, db).cultivo;

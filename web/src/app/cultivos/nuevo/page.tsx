@@ -32,6 +32,7 @@ import type { Convivencia as DatosConvivencia } from "@/lib/companeros";
 import { ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
 import { buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
 import { catalogoEspecies } from "@/lib/especies-propias";
+import { especieQuePideAgua, estacionesConAguaPocasSales } from "@/lib/agua-pocas-sales";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { faseQueToca, previsualizar } from "@/lib/grafo-receta";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
@@ -135,6 +136,10 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   // Y si la caja puede con la especie, por lo que ha conseguido hasta ahora: ordena las cajas y lo explica.
   const especie = conCajas ? especieDeCultivo(nuevo, catalogo) : null;
   const encajes = especie ? encajeDeCajas(fasesEnLaCaja(especie, receta), cajas.map((c) => c.id), ahora_s, zona) : new Map<number, EncajeCaja>();
+  // Y si la especie pide agua de pocas sales: en las cajas que no la declaran se avisa, sin impedirlo.
+  const pideAgua = conCajas ? especieQuePideAgua(nuevo, catalogo) : null;
+  const conAgua = pideAgua ? estacionesConAguaPocasSales() : new Set<number>();
+  const sinAgua = (id: number | null) => (pideAgua && id !== null && !conAgua.has(id) ? pideAgua.nombre : null);
   const i = indicePaso(paso);
   const anterior = i > 0 ? PASOS_ASISTENTE[i - 1] : null;
   const siguiente = i < PASOS_ASISTENTE.length - 1 ? PASOS_ASISTENTE[i + 1] : null;
@@ -168,7 +173,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : null}
 
         {paso === "resumen" ? (
-          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos} encaje={estado.estacion === null ? null : (encajes.get(estado.estacion) ?? null)} juntos={estado.estacion === null ? null : (juntos.get(estado.estacion) ?? null)} propuesta={estado.estacion === null ? null : rutaPropuesta(estado.estacion, { ...nuevo, fase: primeraFase })}>
+          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos} encaje={estado.estacion === null ? null : (encajes.get(estado.estacion) ?? null)} sinAgua={sinAgua(estado.estacion)} juntos={estado.estacion === null ? null : (juntos.get(estado.estacion) ?? null)} propuesta={estado.estacion === null ? null : rutaPropuesta(estado.estacion, { ...nuevo, fase: primeraFase })}>
             <div className="botones-paso">
               <form action={crearConAsistente} data-formulario="asistente-alta">
                 {ocultos()}
@@ -188,7 +193,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             {paso === "tipo" ? <PasoTipo estado={estado} /> : null}
             {paso === "que" ? <PasoQue estado={estado} especies={especies} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} recetas={recetas} /> : null}
-            {paso === "donde" ? <PasoDonde estado={estado} cajas={ordenarPorEncaje(cajas, encajes)} juntos={juntos} encajes={encajes} /> : null}
+            {paso === "donde" ? <PasoDonde estado={estado} cajas={ordenarPorEncaje(cajas, encajes)} juntos={juntos} encajes={encajes} sinAgua={sinAgua} /> : null}
             {paso === "con-que" ? <PasoConQue estado={estado} origenes={origenes} insumos={insumos} /> : null}
             <BotonesPaso
               anterior={anterior}
@@ -397,6 +402,19 @@ function TextoCompatibilidad({ c }: { c: Compatibilidad }) {
 const TONO_COMPATIBILIDAD = { manda: "exito", compatible: "exito", distinta: "aviso", "sin-datos": "neutro" } as const;
 const TEXTO_COMPATIBILIDAD = { manda: "manda", compatible: "consignas compatibles", distinta: "consignas distintas", "sin-datos": "sin datos" } as const;
 
+/** La especie pide agua de pocas sales y la caja no la declara: se explica, no impide elegirla. */
+function FaltaAgua({ especie }: { especie: string | null }) {
+  if (especie === null) return null;
+  return (
+    <span className="faltas-caja" data-falta-agua-pocas-sales>
+      <span>
+        <Chip tono="aviso">agua sin declarar</Chip> {especie} pide agua de pocas sales (destilada, de ósmosis o de lluvia) y
+        esta caja no la declara. Si ya la usas, márcalo en «Mantenimiento» de la caja.
+      </span>
+    </span>
+  );
+}
+
 /** Lo que la receta pide y la caja no lleva: se explica, no impide elegirla. */
 function FaltasCaja({ faltas }: { faltas: CajaAsistente["faltas"] }) {
   if (faltas.length === 0) return null;
@@ -424,9 +442,12 @@ function PasoDonde({
   cajas,
   juntos,
   encajes,
+  sinAgua,
 }: {
   estado: EstadoAsistente;
   cajas: CajaAsistente[];
+  /** El nombre de la especie si pide agua de pocas sales y esa caja no la declara; si no, `null`. */
+  sinAgua: (id: number) => string | null;
   juntos: ReadonlyMap<number, DatosConvivencia | null>;
   /** Si cada caja puede con la especie; vacío, no hay especie o su ficha no dice límites. */
   encajes: ReadonlyMap<number, EncajeCaja>;
@@ -491,6 +512,7 @@ function PasoDonde({
                 ) : null}
                 {encajes.get(c.id) ? <TextoEncaje e={encajes.get(c.id)!} /> : null}
                 {c.libre ? <FaltasCaja faltas={c.faltas} /> : null}
+                {c.libre ? <FaltaAgua especie={sinAgua(c.id)} /> : null}
               </span>
             </label>
           </li>
@@ -615,6 +637,7 @@ function Resumen({
   origenes,
   insumos,
   encaje,
+  sinAgua,
   juntos,
   propuesta,
   children,
@@ -629,6 +652,8 @@ function Resumen({
   insumos: { id: number; nombre: string; unidad: "g" | "kg" | "ml" | "l" | "unidades" }[];
   /** Si la caja elegida puede con la especie; `null`, no hay con qué compararla. */
   encaje: EncajeCaja | null;
+  /** El nombre de la especie si pide agua de pocas sales y la caja elegida no la declara; si no, `null`. */
+  sinAgua: string | null;
   /** Si conviviría con los que ya hay en la caja elegida; `null`, no comparte. */
   juntos: DatosConvivencia | null;
   /** Dónde se ven las consignas propuestas para todos. */
@@ -755,6 +780,7 @@ function Resumen({
       <h3>Consignas de la caja</h3>
       {encaje ? <TextoEncaje e={encaje} /> : null}
       <FaltasCaja faltas={caja.faltas} />
+      <FaltaAgua especie={sinAgua} />
       {juntos ? <Convivencia c={juntos} propuesta={propuesta} /> : null}
       {!receta ? (
         <p data-resumen="consignas">No cambian: sin receta, las consignas de «{caja.nombre}» se quedan como están.</p>

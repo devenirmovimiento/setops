@@ -130,13 +130,13 @@ describe("horas de uso", () => {
 
   it("umbrales por defecto, por variable y el del depósito de cada caja", () => {
     expect(umbralesMantenimiento({})).toEqual({ umbrales: UMBRALES_POR_DEFECTO, avisos: [] });
-    expect(UMBRALES_POR_DEFECTO).toEqual({ filtro_h: 500, discos_h: 3_000, calibracion_dias: 180, sondas_agua_dias: 60, contraste_humedad_dias: 180, limpieza_dias: 30 });
+    expect(UMBRALES_POR_DEFECTO).toEqual({ filtro_h: 500, discos_h: 3_000, calibracion_dias: 180, sondas_agua_dias: 60, contraste_humedad_dias: 180, limpieza_dias: 30, limpieza_deposito_dias: 3 });
     const { umbrales, avisos } = umbralesMantenimiento({
       SETOPS_MANTENIMIENTO_FILTRO_H: "250,5",
       SETOPS_MANTENIMIENTO_DISCOS_H: "no",
       SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS: "-3",
     });
-    expect(umbrales).toEqual({ filtro_h: 250.5, discos_h: null, calibracion_dias: 180, sondas_agua_dias: 60, contraste_humedad_dias: 180, limpieza_dias: 30 });
+    expect(umbrales).toEqual({ filtro_h: 250.5, discos_h: null, calibracion_dias: 180, sondas_agua_dias: 60, contraste_humedad_dias: 180, limpieza_dias: 30, limpieza_deposito_dias: 3 });
     expect(avisos).toEqual(["SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS no es un valor válido: se usa el de por defecto (30)."]);
 
     const ahora = (ALTA + DIA) * 1000;
@@ -167,7 +167,7 @@ describe("alerta de mantenimiento", () => {
       env: {},
       canales: [],
       ahora: () => reloj.t,
-      mantenimiento: { filtro_h: 3, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null },
+      mantenimiento: { filtro_h: 3, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null, limpieza_deposito_dias: null },
     });
 
   it("salta al pasar el umbral y se resuelve al marcar «Hecho hoy»", async () => {
@@ -272,7 +272,7 @@ describe("con la estación", () => {
     expect(html).toMatch(/>Faltan 140 días</);
     expect(html).toContain(" · aviso a los 180 días");
     expect(html).toContain("Sin recordatorio: define abajo lo que aguanta el depósito.");
-    expect(html.match(/>Hecho hoy</g)).toHaveLength(6);
+    expect(html.match(/>Hecho hoy</g)).toHaveLength(7);
     expect(html).toMatch(/data-tipo="contraste_humedad"/);
     const avisos = renderToStaticMarkup(AvisosMantenimiento({ estado, enlace: "/estaciones/1?vista=profundo#mantenimiento" }));
     expect(avisos).toMatch(/<strong[^>]*>Toca limpiar la caja<\/strong>/);

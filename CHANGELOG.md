@@ -10,6 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales.** Los
+  atomizadores echan al aire lo que haya en el agua del depósito, minerales y microbios, y eso lo respira quien abre la
+  caja. Las cajas con atomizadores tienen un mantenimiento nuevo, «Limpieza del depósito», distinto de rellenarlo y de
+  limpiar la caja: avisa cada 3 días (el plazo de limpieza que la EPA da para un humidificador doméstico; se cambia o se
+  apaga con `SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS`), con su alerta, su «Hecho hoy», su tarea y su sitio en el
+  calendario, y explica plegado por qué importa y cómo se limpia, solo con lo que dicen la EPA y los CDC y sin prometer
+  que limpiar quite el riesgo. Al apuntarla ofrece apuntar también el relleno, para no hacerlo dos veces. Cada caja
+  tiene la casilla «Agua de pocas sales (destilada, de ósmosis o de lluvia)», que declara la persona («no se sabe» de
+  fábrica), y una especie propia puede marcar que la pide: al elegir caja, al empezar o trasladar un cultivo suyo a una
+  caja que no la declara, y en la página del cultivo mientras siga ahí, se avisa sin impedirlo. Exportar e importar
+  especies llevan la marca (versión 4 del archivo) y los archivos anteriores se importan igual. Ninguna especie de
+  serie la pide todavía. Con la actualización, toda caja con atomizadores avisará de la limpieza a los 3 días de su
+  alta o de inmediato si es más antigua: es lo que se busca.
+
 - (web) **pH y conductividad del agua por especie y fase.** Cada fase de una especie propia puede decir ahora qué agua
   pide: el pH y la conductividad (µS/cm) ideales, lo que la daña y cuánto aguanta fuera, con su fuente, como las demás
   variables. Van en el formulario de la especie (plegados, opcionales y sin JavaScript), en su ficha, en el

@@ -105,6 +105,10 @@
               "type": "string",
               "maxLength": 500,
               "pattern": "^(?![\\s\\S]*<[a-zA-Z!/?])"
+            },
+            "aguaPocasSales": {
+              "description": "Pide agua de pocas sales (destilada, de ósmosis o de lluvia). Se omite si no la pide o no se sabe.",
+              "type": "boolean"
             }
           }
         },

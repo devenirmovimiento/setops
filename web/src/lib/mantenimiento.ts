@@ -4,6 +4,9 @@
 // - deposito: rellenar el agua. Horas de atomizador desde el último relleno; el umbral es
 //   de cada caja (`estaciones.deposito_horas`, lo que aguanta su depósito) y sin él no hay
 //   recordatorio.
+// - limpieza_deposito: vaciar y limpiar el depósito de la niebla. Días desde la última vez, se
+//   haya nebulizado o no: el agua quieta es justo lo que se quiere evitar. Es otra cosa que
+//   rellenarlo (`deposito`) y que limpiar la caja (`limpieza`); ver `UMBRALES_POR_DEFECTO`.
 // - filtro: cambiar el HEPA. Horas de ventilador desde el último cambio.
 // - discos: cambiar los discos de los atomizadores. Horas de atomizador.
 // - calibracion_co2: días desde la última calibración, contando también las
@@ -22,7 +25,7 @@
 // que nunca se ha apuntado cuenta desde el alta de la estación.
 //
 // Lo que la caja declara no llevar (firmware 0.31.0, src/lib/piezas-caja.ts) no pide
-// mantenimiento: sin atomizadores no hay depósito ni discos, sin ventilador no hay filtro y
+// mantenimiento: sin atomizadores no hay depósito (ni que rellenar ni que limpiar) ni discos, sin ventilador no hay filtro y
 // sin SCD40 no hay calibración del CO₂. Y las sondas del agua, solo en las cajas que las llevan.
 //
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
@@ -39,7 +42,7 @@ import type { PiezasCaja } from "./piezas-caja";
 import { piezasDeEstaciones } from "./piezas-estacion";
 import { HORA_S, estacionesConAnadidas, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora } from "./historico";
 
-export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "contraste_humedad" | "limpieza";
+export type TipoMantenimiento = "deposito" | "limpieza_deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "contraste_humedad" | "limpieza";
 
 export type UnidadUso = "h_atomizador" | "h_ventilador" | "dias";
 
@@ -55,6 +58,7 @@ export interface DefinicionMantenimiento {
 /** Los tipos, en el orden en que se pintan. */
 export const TIPOS_MANTENIMIENTO: readonly DefinicionMantenimiento[] = [
   { tipo: "deposito", nombre: "Depósito de agua", accion: "rellenar el depósito", unidad: "h_atomizador" },
+  { tipo: "limpieza_deposito", nombre: "Limpieza del depósito", accion: "vaciar y limpiar el depósito", unidad: "dias" },
   { tipo: "filtro", nombre: "Filtro HEPA", accion: "cambiar el filtro HEPA", unidad: "h_ventilador" },
   { tipo: "discos", nombre: "Discos de los atomizadores", accion: "cambiar los discos de los atomizadores", unidad: "h_atomizador" },
   { tipo: "calibracion_co2", nombre: "Calibración del CO₂", accion: "calibrar el sensor de CO₂", unidad: "dias" },
@@ -85,6 +89,8 @@ export interface UmbralesMantenimiento {
   /** Contrastar el sensor de humedad (la prueba de la sal). */
   contraste_humedad_dias: number | null;
   limpieza_dias: number | null;
+  /** Vaciar y limpiar el depósito de la niebla. */
+  limpieza_deposito_dias: number | null;
 }
 
 export const UMBRALES_POR_DEFECTO: UmbralesMantenimiento = {
@@ -98,6 +104,12 @@ export const UMBRALES_POR_DEFECTO: UmbralesMantenimiento = {
   // SHT45): cada 6 meses, como dice docs/problemas.md («Mantenimiento periódico»).
   contraste_humedad_dias: 180,
   limpieza_dias: 30,
+  // La niebla ultrasónica echa al aire lo que haya en el agua. Para un humidificador doméstico la
+  // EPA pide vaciarlo a diario y limpiarlo cada tres días, y los CDC, vaciarlo y limpiarlo a diario
+  // ([G4] y [G5] de docs/especies-delicadas.md). Aquí va el plazo de limpieza de la EPA: el más
+  // largo que tiene una fuente detrás. Un aviso diario se acabaría callando, y uno más largo no lo
+  // respalda ninguna de las dos. No es un plazo que garantice nada: quien quiera el de los CDC pone 1.
+  limpieza_deposito_dias: 3,
 };
 
 const VARIABLES: Record<keyof UmbralesMantenimiento, string> = {
@@ -107,6 +119,7 @@ const VARIABLES: Record<keyof UmbralesMantenimiento, string> = {
   sondas_agua_dias: "SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS",
   contraste_humedad_dias: "SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS",
   limpieza_dias: "SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS",
+  limpieza_deposito_dias: "SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS",
 };
 
 /**
@@ -179,6 +192,8 @@ export function umbralDe(tipo: TipoMantenimiento, umbrales: UmbralesMantenimient
   switch (tipo) {
     case "deposito":
       return deposito_h;
+    case "limpieza_deposito":
+      return umbrales.limpieza_deposito_dias;
     case "filtro":
       return umbrales.filtro_h;
     case "discos":
@@ -379,6 +394,7 @@ export interface OpcionesMantenimiento {
 /** La pieza de la que es cada tipo; la limpieza es de cualquier caja. */
 const PIEZA_DE: Record<TipoMantenimiento, keyof PiezasCaja | null> = {
   deposito: "atomizadores",
+  limpieza_deposito: "atomizadores",
   filtro: "ventilador",
   discos: "atomizadores",
   calibracion_co2: "co2",
@@ -579,6 +595,38 @@ export function textosVencido(e: EstadoMantenimiento): { titulo: string; mensaje
 }
 
 // ------------------------------------------------------------ registrar
+
+/** La nota del relleno que se apunta junto con la limpieza del depósito. */
+export const NOTA_RELLENO_CON_LIMPIEZA = "Con la limpieza del depósito.";
+
+/**
+ * Si al apuntar este mantenimiento se ofrece apuntar también el relleno: quien vacía y limpia el
+ * depósito casi siempre lo rellena, y así no tiene que apuntar dos cosas. Solo con el
+ * recordatorio del relleno puesto en la caja (`deposito_h`); sin él no hay nada que reiniciar.
+ */
+export function ofreceRelleno(tipo: TipoMantenimiento, deposito_h: number | null): boolean {
+  return tipo === "limpieza_deposito" && deposito_h !== null;
+}
+
+/**
+ * `registrarMantenimiento` y, si se pide (`conRelleno`) y toca ofrecerlo (`ofreceRelleno`), también
+ * el relleno del depósito, con su nota. `relleno` dice si se apuntó. `null` si la estación no existe.
+ */
+export function registrarConRelleno(
+  estacionId: number,
+  tipo: TipoMantenimiento,
+  nota: string,
+  conRelleno: boolean,
+  opciones: { db?: DatabaseSync; ahora?: number } = {},
+): { id: number; relleno: boolean } | null {
+  const id = registrarMantenimiento(estacionId, tipo, nota, opciones);
+  if (id === null) return null;
+  const relleno =
+    conRelleno &&
+    ofreceRelleno(tipo, duracionDeposito(estacionId, opciones.db ?? dbCompartida())) &&
+    registrarMantenimiento(estacionId, "deposito", NOTA_RELLENO_CON_LIMPIEZA, opciones) !== null;
+  return { id, relleno };
+}
 
 /**
  * Apunta un mantenimiento hecho ahora: la fila, un evento en el registro de la estación y,

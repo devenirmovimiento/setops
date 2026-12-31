@@ -45,6 +45,7 @@ export const VARIABLES_DESPLIEGUE: readonly VariableDespliegue[] = [
   { nombre: "SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS", para: "Días entre calibraciones de las sondas de pH y de conductividad.", grupo: "avisos" },
   { nombre: "SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS", para: "Días entre contrastes del sensor de humedad con la prueba de la sal.", grupo: "avisos" },
   { nombre: "SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS", para: "Días entre limpiezas de la caja.", grupo: "avisos" },
+  { nombre: "SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS", para: "Días entre vaciados y limpiezas del depósito de la niebla.", grupo: "avisos" },
   { nombre: "SETOPS_DB", para: "Archivo de la base de datos.", grupo: "datos" },
   { nombre: "SETOPS_RETENCION_DIAS", para: "Días que se guardan las lecturas de cada minuto.", grupo: "datos" },
   { nombre: "SETOPS_COPIAS_DIR", para: "Carpeta de la copia automática de cada día.", grupo: "datos" },

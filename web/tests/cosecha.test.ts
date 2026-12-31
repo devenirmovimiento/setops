@@ -232,7 +232,7 @@ describe("migración 57 sobre una base sembrada", () => {
       paso.mockRestore();
     }
     // Lo que solo existe desde la 57 o después (la siembra lo usa en las cajas de plantas) no cabe en la vieja.
-    db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL; DELETE FROM anotaciones WHERE tipo = 'medida'");
+    db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL; DELETE FROM anotaciones WHERE tipo = 'medida'; DELETE FROM mantenimientos WHERE tipo = 'limpieza_deposito'");
     const vieja = new DatabaseSync(":memory:");
     aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 57));
     vieja.exec("PRAGMA foreign_keys = OFF");

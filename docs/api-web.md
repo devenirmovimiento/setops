@@ -377,7 +377,7 @@ resumen de cuántas tocan, el mismo del contador de la barra lateral.
 - `cultivo` y `estacion`: a qué va ligada (la de un cultivo es también de su caja), o `null`.
 - `origen`: `receta` (la creó una fase de la receta del cultivo, que va en `fase`),
   `mantenimiento` (la creó un aviso de mantenimiento vencido, cuyo tipo va en
-  `mantenimiento`: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`),
+  `mantenimiento`: `deposito`, `limpieza_deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec`, `contraste_humedad` o `limpieza`),
   `inventario` (la tarea de compra de un insumo que bajó de su mínimo, cuyo id va en
   `insumo`; su ficha es `/inventario/<insumo>`) o `manual`.
 - `resumen.pendientes` cuenta todas las pendientes; `vencidas` y `hoy`, las que tocan.

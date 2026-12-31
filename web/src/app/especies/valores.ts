@@ -27,6 +27,8 @@ export interface ValoresEspecie {
   co2_alto: string;
   luz: string;
   notas: string;
+  /** La casilla «Pide agua de pocas sales». */
+  agua_pocas_sales: boolean;
   fases: FaseEspecieEscrita[];
 }
 
@@ -38,6 +40,7 @@ export const ESPECIE_VACIA: ValoresEspecie = {
   co2_alto: "",
   luz: "",
   notas: "",
+  agua_pocas_sales: false,
   fases: [],
 };
 
@@ -51,6 +54,7 @@ export function valoresDeEspecie(e: Especie): ValoresEspecie {
     co2_alto: e.notas.co2Alto ?? "",
     luz: e.notas.luz ?? "",
     notas: e.notas.otras ?? "",
+    agua_pocas_sales: e.notas.aguaPocasSales === true,
     fases: e.fases.map((f) => {
       const [dias_min, dias_max] = extremos(f.dias);
       const [t_min, t_max] = extremos(f.temperatura);

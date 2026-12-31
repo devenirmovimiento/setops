@@ -1988,6 +1988,40 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especie_fases ADD COLUMN ec_aguante_min INTEGER;
     `,
   },
+  {
+    id: 78,
+    nombre: "limpieza del depósito de la niebla y agua de pocas sales",
+    sql: `
+      -- Vaciar y limpiar el depósito de la niebla es un mantenimiento más, por días. SQLite no
+      -- cambia un CHECK: como en la 65 y la 76, mantenimientos se rehace con las mismas columnas
+      -- (nada la referencia) y en tareas se cambia solo la columna.
+      CREATE TABLE mantenimientos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        tipo TEXT NOT NULL CHECK (tipo IN ('deposito', 'limpieza_deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'contraste_humedad', 'limpieza')),
+        -- Segundos Unix en que se hizo.
+        fecha INTEGER NOT NULL,
+        nota TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO mantenimientos_nueva (id, estacion_id, tipo, fecha, nota)
+        SELECT id, estacion_id, tipo, fecha, nota FROM mantenimientos;
+      DROP TABLE mantenimientos;
+      ALTER TABLE mantenimientos_nueva RENAME TO mantenimientos;
+      CREATE INDEX mantenimientos_estacion ON mantenimientos (estacion_id, tipo, fecha DESC);
+      DROP INDEX tareas_mantenimiento;
+      ALTER TABLE tareas RENAME COLUMN mantenimiento TO mantenimiento_antes;
+      ALTER TABLE tareas ADD COLUMN mantenimiento TEXT
+        CHECK (mantenimiento IS NULL OR mantenimiento IN ('deposito', 'limpieza_deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'contraste_humedad', 'limpieza'));
+      UPDATE tareas SET mantenimiento = mantenimiento_antes WHERE mantenimiento_antes IS NOT NULL;
+      ALTER TABLE tareas DROP COLUMN mantenimiento_antes;
+      CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
+      -- «Agua de pocas sales (destilada, de ósmosis o de lluvia)»: lo declara la persona en cada
+      -- caja. 0 es «no se sabe», lo de fábrica; la web no lo mide.
+      ALTER TABLE estaciones ADD COLUMN agua_pocas_sales INTEGER NOT NULL DEFAULT 0;
+      -- Y la especie propia que la pide (las de serie lo dicen en src/lib/especies.ts).
+      ALTER TABLE especies ADD COLUMN agua_pocas_sales INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /**

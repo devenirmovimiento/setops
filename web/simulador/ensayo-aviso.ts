@@ -62,7 +62,7 @@ export function ensayar({ dias, opciones, limites, mover }: Ensayo): ResultadoEn
       db,
     );
     crearCultivo(estacion.id, { nombre: "Delicada 1", especie: "Delicada", tipo: "planta", inicio: INICIO_S - 86_400 }, db);
-    const motor = new MotorAlertas({ db, env: SOLO_ESTA, canales: [], mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null } });
+    const motor = new MotorAlertas({ db, env: SOLO_ESTA, canales: [], mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null, limpieza_deposito_dias: null } });
 
     const r: ResultadoEnsayo = { avisos: 0, aciertos: 0, llegadas: 0, avisadas: 0, antelacion_min: [], mensajes: [] };
     const dentroDesde = new Map<string, number>();

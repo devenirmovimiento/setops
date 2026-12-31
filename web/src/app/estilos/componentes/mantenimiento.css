@@ -24,6 +24,14 @@
   font-weight: var(--peso-medio);
 }
 
+/* Los pasos para vaciar y limpiar el depósito («Por qué y cómo», seccion-mantenimiento.tsx):
+   numerados, que el orden importa. */
+.mantenimientos ol {
+  margin: 0;
+  padding-left: var(--espacio-6);
+  list-style: decimal;
+}
+
 .formulario-mantenimiento {
   display: grid;
   /* Su columna no se ensancha con el texto de la opción más larga de «Descontar del

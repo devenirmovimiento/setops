@@ -32,6 +32,7 @@ import { BotonEnlace } from "../../../componentes/boton";
 import { Aclimatacion } from "../../../componentes/aclimatacion";
 import { CicloDiaNoche, textoConsignas } from "../../../componentes/ciclo-dia-noche";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
+import { duracionDeposito } from "@/lib/mantenimiento";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
@@ -305,6 +306,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
       <AvisosMantenimiento
         estacionId={estacion.id}
         estado={ctx.mantenimiento}
+        deposito_h={ctx.mantenimiento.some((e) => e.vencido && e.tipo === "limpieza_deposito") ? duracionDeposito(estacion.id) : null}
         pospuestos={ctx.mantenimientoPospuesto}
         zona={zona}
         enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")}

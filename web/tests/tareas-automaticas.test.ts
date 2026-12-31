@@ -20,7 +20,7 @@ import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { cambiarFase } from "@/lib/flujo";
-import { estadoMantenimiento, listarMantenimientos, registrarMantenimiento } from "@/lib/mantenimiento";
+import { UMBRALES_POR_DEFECTO, estadoMantenimiento, listarMantenimientos, registrarMantenimiento } from "@/lib/mantenimiento";
 import { entradasNav, insigniaTareas, ordenarNav } from "@/lib/navegacion";
 import { Planificador, listarProgramaciones } from "@/lib/programaciones";
 import {
@@ -380,7 +380,8 @@ describe("del mantenimiento a las tareas", () => {
   });
 
   it("el aviso de un mantenimiento vencido ofrece «Crear tarea» y, si ya la tiene, enlaza con ella", () => {
-    const estado = estadoMantenimiento(estacion.id, { db, ahora: ahoraMs() });
+    // Solo la limpieza de la caja vencida: la del depósito, con su plazo de tres días, lo estaría también.
+    const estado = estadoMantenimiento(estacion.id, { db, ahora: ahoraMs(), umbrales: { ...UMBRALES_POR_DEFECTO, limpieza_deposito_dias: null } });
     expect(estado.find((e) => e.tipo === "limpieza")!.vencido).toBe(true);
     const aviso = () =>
       renderToStaticMarkup(createElement(AvisosMantenimiento, { estado, enlace: "/x", estacionId: estacion.id }));

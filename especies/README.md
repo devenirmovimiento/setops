@@ -36,7 +36,7 @@ Son valores de otra persona, con otra caja y otra variedad: revísalos antes de 
 `formato` es siempre `setops-especie` y `version`, `1`. Lo demás:
 
 - `fuentes`: texto libre, opcional. La web lo enseña al importar y no lo guarda.
-- `especie`: su nombre, su tipo, sus notas y sus fases, con el rango ideal y lo que la daña.
+- `especie`: su nombre, su tipo, sus notas (y si pide agua de pocas sales) y sus fases, con el rango ideal y lo que la daña.
 - `perfiles`: las consignas de cada perfil propio que usan la especie o sus recetas.
 - `recetas`: sus fases, con sus tareas, y cómo se pasa de una a otra.
 
