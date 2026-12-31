@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { leerFecha } from "@/lib/cultivos";
-import { registrarMantenimiento } from "@/lib/mantenimiento";
+import { registrarConRelleno } from "@/lib/mantenimiento";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import {
   TareaInvalida,
@@ -157,7 +157,8 @@ export async function deshacerHecha(datos: FormData): Promise<void> {
 
 /**
  * Marca hecha la tarea de un aviso de mantenimiento y apunta también el mantenimiento en su
- * estación (como «Hecho hoy»: resuelve la alerta y el uso vuelve a contar desde ahora).
+ * estación (como «Hecho hoy»: resuelve la alerta y el uso vuelve a contar desde ahora). El botón
+ * «…y rellenado» de la limpieza del depósito (`con_relleno`) apunta también el relleno.
  */
 export async function completarConMantenimiento(datos: FormData): Promise<void> {
   await exigirSesion();
@@ -166,9 +167,9 @@ export async function completarConMantenimiento(datos: FormData): Promise<void> 
     if (tarea.mantenimiento !== null && tarea.estacion_id !== null) {
       // Apuntarlo ya deja hecha la tarea del aviso. Sin «Deshacer»: reabrirla no quitaría el
       // mantenimiento apuntado.
-      registrarMantenimiento(tarea.estacion_id, tarea.mantenimiento, "Desde su tarea.");
+      const apuntado = registrarConRelleno(tarea.estacion_id, tarea.mantenimiento, "Desde su tarea.", datos.get("con_relleno") === "1");
       completarTarea(tarea.id, zonaHoraria());
-      await ponerAviso({ texto: `Hecha: «${tarea.titulo}». Mantenimiento apuntado.` });
+      await ponerAviso({ texto: `Hecha: «${tarea.titulo}». ${apuntado?.relleno ? "Mantenimiento y relleno apuntados" : "Mantenimiento apuntado"}.` });
     } else {
       const hecho = completarTarea(tarea.id, zonaHoraria());
       if (hecho) await avisarHecha(hecho);

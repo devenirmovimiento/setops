@@ -6,6 +6,7 @@
 // menos 44 px y que sin JavaScript el botón lleve a /rapido. Si no hay Chromium instalado
 // (`npx playwright install chromium`), se salta.
 
+import { DatabaseSync } from "node:sqlite";
 import { type Browser, type BrowserContext, type Page } from "playwright-core";
 import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,7 +14,7 @@ import { guardarClaveOta } from "../../src/lib/estaciones";
 import { crearCultivo } from "../../src/lib/cultivos";
 import { crearInsumo } from "../../src/lib/inventario";
 import { guardarDuracionDeposito } from "../../src/lib/mantenimiento";
-import { crearTarea } from "../../src/lib/tareas";
+import { crearTarea, crearTareaDeMantenimiento } from "../../src/lib/tareas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
@@ -378,6 +379,50 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.getByRole("button", { name: "Rellené el depósito" }).click();
     await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Apuntado en caja1: rellenar el depósito, hoy.");
     await p.close();
+  });
+
+  it("vacié y limpié el depósito: con su relleno de un toque, y sin JavaScript también desde su tarea", async () => {
+    const carpeta = process.env.SETOPS_E2E_CAPTURAS;
+    const base = new DatabaseSync(e.base);
+    const apuntados = () =>
+      (base.prepare("SELECT tipo FROM mantenimientos WHERE estacion_id = ? ORDER BY tipo").all(caja1) as { tipo: string }[]).map((m) => m.tipo);
+    const vaciar = () => base.prepare("DELETE FROM mantenimientos WHERE estacion_id = ?").run(caja1);
+    const sinJs = await navegador!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+    try {
+      vaciar();
+      const p = await abrir(`/rapido?accion=deposito&estacion=${caja1}`);
+      if (carpeta) await p.screenshot({ path: `${carpeta}/rapido-deposito.png`, fullPage: true });
+      await p.getByRole("button", { name: "Vacié y limpié el depósito" }).click();
+      await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Apuntado en caja1: vaciar y limpiar el depósito, hoy.");
+      expect(apuntados()).toEqual(["limpieza_deposito"]);
+      vaciar();
+      await p.getByRole("button", { name: "Lo vacié, lo limpié y lo rellené" }).click();
+      await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("vaciar y limpiar el depósito y rellenarlo, hoy.");
+      expect(apuntados()).toEqual(["deposito", "limpieza_deposito"]);
+      await p.close();
+
+      vaciar();
+      const q = await sinJs.newPage();
+      await q.goto(`${e.url}/rapido?accion=deposito&estacion=${caja1}`);
+      await q.getByRole("button", { name: "Lo vacié, lo limpié y lo rellené" }).click();
+      await expect.poll(apuntados).toEqual(["deposito", "limpieza_deposito"]);
+
+      // Su tarea, en las tres listas que la enseñan.
+      for (const ruta of ["/rapido?accion=tarea", "/tareas", "/"]) {
+        vaciar();
+        const ahora = Math.floor(Date.now() / 1000);
+        crearTareaDeMantenimiento(caja1, "limpieza_deposito", "Vaciar y limpiar el depósito", "", "Europe/Madrid", ahora, base);
+        // En el móvil, el inicio solo enseña los tres primeros asuntos: ahí, en pantalla ancha.
+        await q.setViewportSize(ruta === "/" ? { width: 1280, height: 900 } : { width: 390, height: 844 });
+        await q.goto(`${e.url}${ruta}`);
+        if (carpeta) await q.screenshot({ path: `${carpeta}/limpieza-tarea-${ruta.replace(/\W+/g, "-")}.png`, fullPage: true });
+        await q.locator("[data-con-relleno]:visible").first().click();
+        await expect.poll(apuntados, { message: ruta }).toEqual(["deposito", "limpieza_deposito"]);
+      }
+    } finally {
+      await sinJs.close();
+      base.close();
+    }
   });
 
   it("sin luces en ninguna caja, «Encender la luz» no sale ni se abre por su dirección", async () => {

@@ -51,14 +51,27 @@ export function accionesDisponibles(hayDeposito: boolean, hayLuces: boolean): re
   return ACCIONES_RAPIDAS.filter((a) => (a.id !== "deposito" || hayDeposito) && (a.id !== "luz" || hayLuces));
 }
 
+/** Un mantenimiento que se apunta de un toque, con el texto de su botón. */
+export interface MantenimientoDeUnToque {
+  tipo: "deposito" | "limpieza_deposito" | "filtro" | "discos" | "limpieza";
+  texto: string;
+  /** El texto del segundo botón, que apunta también el relleno del depósito. Sin él no se ofrece. */
+  conRelleno?: string;
+}
+
 /**
  * Los mantenimientos que se apuntan de un toque desde «Rellené el depósito»: el depósito
  * primero, solo si la caja tiene apuntado lo que aguanta, y los otros que se hacen con la caja
- * abierta. La calibración del CO₂ no: se hace desde su sección, con la placa.
+ * abierta. Vaciar y limpiar el depósito, solo si lleva atomizadores (sin ellos no hay depósito); con
+ * `conRelleno` lleva un segundo botón que apunta también el relleno, si la caja lleva su cuenta.
+ * La calibración del CO₂ no: se hace desde su sección, con la placa.
  */
-export function mantenimientosRapidos(conDeposito: boolean): { tipo: "deposito" | "filtro" | "discos" | "limpieza"; texto: string }[] {
+export function mantenimientosRapidos({ conDeposito, conAtomizadores }: { conDeposito: boolean; conAtomizadores: boolean }): MantenimientoDeUnToque[] {
   return [
     ...(conDeposito ? [{ tipo: "deposito" as const, texto: "Rellené el depósito" }] : []),
+    ...(conAtomizadores
+      ? [{ tipo: "limpieza_deposito" as const, texto: "Vacié y limpié el depósito", ...(conDeposito ? { conRelleno: "Lo vacié, lo limpié y lo rellené" } : {}) }]
+      : []),
     { tipo: "filtro", texto: "Cambié el filtro HEPA" },
     { tipo: "discos", texto: "Cambié los discos" },
     { tipo: "limpieza", texto: "Limpié la caja" },

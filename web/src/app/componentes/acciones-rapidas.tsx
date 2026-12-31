@@ -5,7 +5,7 @@
 // confirmación clara («Anotado en Bloque A») con «Deshacer» cuando existe. Llaman a las
 // acciones de servidor de siempre; no hay ninguna propia.
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   COOKIE_RAPIDO,
   codificarUltimos,
@@ -14,6 +14,7 @@ import {
   mensajeHecho,
   type Contexto,
   type IdAccionRapida,
+  type MantenimientoDeUnToque,
 } from "@/lib/acciones-rapidas";
 import { DURACION_LUZ_S, detalleLuzAMano, resumenLucesAMano } from "@/lib/api-estacion/luces-a-mano";
 import type { LuzAMano } from "@/lib/api-estacion/tipos";
@@ -230,6 +231,8 @@ export interface TareaRapida {
   deQue: string | null;
   /** Es la de un aviso de mantenimiento: al marcarla se apunta también el mantenimiento. */
   mantenimiento: boolean;
+  /** Y es la de limpiar el depósito, en una caja que lleva la cuenta del relleno: un segundo botón lo apunta también. */
+  conRelleno: boolean;
 }
 
 /**
@@ -254,11 +257,16 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
                   {t.deQue ? ` · ${t.deQue}` : ""}
                 </span>
               </div>
-              <form action={t.mantenimiento ? completarConMantenimiento : completar}>
+              <form action={t.mantenimiento ? completarConMantenimiento : completar} className="pila">
                 <input type="hidden" name="id" value={t.id} />
                 <Boton type="submit" aria-label={`Marcar hecha: ${t.titulo}`}>
                   Hecha
                 </Boton>
+                {t.conRelleno ? (
+                  <Boton type="submit" variante="secundario" name="con_relleno" value="1" aria-label={`Marcar hecha, y rellenado: ${t.titulo}`} data-con-relleno>
+                    Y rellenado
+                  </Boton>
+                ) : null}
               </form>
             </Tarjeta>
           ))}
@@ -271,6 +279,8 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
 /**
  * «Rellené el depósito» y los otros mantenimientos rápidos de una caja: la acción «Hecho hoy»
  * de su sección «Mantenimiento» (`marcarMantenimiento`), un botón por tipo.
+ * La limpieza del depósito puede llevar otro que apunta también el relleno: como un botón solo
+ * envía un campo, el tipo va en un formulario aparte (vale sin JavaScript).
  */
 export function MantenimientoRapido({
   estacion,
@@ -278,36 +288,53 @@ export function MantenimientoRapido({
 }: {
   estacion: { id: number; nombre: string };
   /** El depósito primero (si la caja lo tiene apuntado) y después los otros mantenimientos rápidos. */
-  tipos: { tipo: string; texto: string }[];
+  tipos: readonly MantenimientoDeUnToque[];
 }) {
   const [estado, enviar, enviando] = useAccionFormulario<EstadoAccionMantenimiento>(marcarMantenimiento);
   // El depósito, si está, es el botón grande; los demás, debajo.
   const principal = tipos[0]?.tipo === "deposito" ? tipos[0] : null;
   const otros = principal ? tipos.slice(1) : tipos;
+  const idConRelleno = "mantenimiento-con-relleno";
+  const conRelleno = otros.find((t) => t.conRelleno);
   return (
-    <form {...enviar} className="formulario-rapido" data-accion-rapida="deposito">
-      <input type="hidden" name="estacion_id" value={estacion.id} />
-      {principal ? (
-        <Boton type="submit" name="tipo" value={principal.tipo} className="boton-enviar-rapido" disabled={enviando}>
-          {principal.texto}
-        </Boton>
+    <>
+      <form {...enviar} className="formulario-rapido" data-accion-rapida="deposito">
+        <input type="hidden" name="estacion_id" value={estacion.id} />
+        {principal ? (
+          <Boton type="submit" name="tipo" value={principal.tipo} className="boton-enviar-rapido" disabled={enviando}>
+            {principal.texto}
+          </Boton>
+        ) : null}
+        {otros.length > 0 ? (
+          <fieldset className="otros-mantenimientos">
+            <legend>Otro mantenimiento, hecho hoy</legend>
+            {otros.map((t) => (
+              <Fragment key={t.tipo}>
+                <Boton type="submit" name="tipo" value={t.tipo} variante="secundario" disabled={enviando}>
+                  {t.texto}
+                </Boton>
+                {t.conRelleno ? (
+                  <Boton type="submit" form={idConRelleno} name="con_relleno" value="1" variante="secundario" disabled={enviando} data-con-relleno>
+                    {t.conRelleno}
+                  </Boton>
+                ) : null}
+              </Fragment>
+            ))}
+          </fieldset>
+        ) : null}
+        {estado?.ok ? (
+          <Hecho key={estado.marca} mensaje={`Apuntado en ${estacion.nombre}: ${estado.mensaje.replace(/^Apuntado: /, "")}`} />
+        ) : (
+          <MensajeResultado resultado={estado} />
+        )}
+      </form>
+      {conRelleno ? (
+        <form {...enviar} id={idConRelleno} hidden>
+          <input type="hidden" name="estacion_id" value={estacion.id} />
+          <input type="hidden" name="tipo" value={conRelleno.tipo} />
+        </form>
       ) : null}
-      {otros.length > 0 ? (
-        <fieldset className="otros-mantenimientos">
-          <legend>Otro mantenimiento, hecho hoy</legend>
-          {otros.map((t) => (
-            <Boton key={t.tipo} type="submit" name="tipo" value={t.tipo} variante="secundario" disabled={enviando}>
-              {t.texto}
-            </Boton>
-          ))}
-        </fieldset>
-      ) : null}
-      {estado?.ok ? (
-        <Hecho key={estado.marca} mensaje={`Apuntado en ${estacion.nombre}: ${estado.mensaje.replace(/^Apuntado: /, "")}`} />
-      ) : (
-        <MensajeResultado resultado={estado} />
-      )}
-    </form>
+    </>
   );
 }
 

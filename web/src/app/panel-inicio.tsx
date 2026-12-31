@@ -95,6 +95,7 @@ import { GrupoMedidas, Medida, MedidaFila } from "./componentes/medida";
 import { BotonHecha } from "./componentes/formulario-tarea";
 import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
+import { tareaOfreceRelleno } from "@/lib/mantenimiento";
 import { completar, completarConMantenimiento, posponer } from "./tareas/acciones";
 import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueTocan, textoResumenTareas, textoVence, textoVenceSinEstado, TIPOS_TAREA } from "@/lib/tareas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
@@ -833,11 +834,16 @@ function ElementoCola({ e, demas, conRotulo, ahora_s, zona }: { e: ElementoQueTo
           <>
             {t.mantenimiento !== null ? (
               // Hacer la tarea de un aviso de mantenimiento lo apunta a la vez.
-              <form action={t.estacion_id !== null ? completarConMantenimiento : completar}>
+              <form action={t.estacion_id !== null ? completarConMantenimiento : completar} className="fila hueco-4">
                 <input type="hidden" name="id" value={t.id} />
                 <Boton type="submit" variante="secundario" tamano="pequeno" data-hecha-y-apuntada={t.estacion_id !== null || undefined}>
                   {t.estacion_id !== null ? "Hecha y apuntar" : "Hecha"}
                 </Boton>
+                {tareaOfreceRelleno(t) ? (
+                  <Boton type="submit" variante="secundario" tamano="pequeno" name="con_relleno" value="1" data-con-relleno>
+                    Hecha, y rellenado
+                  </Boton>
+                ) : null}
               </form>
             ) : null}
             <form action={posponer}>
