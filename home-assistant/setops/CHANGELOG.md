@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.43.0 — 2026-12-31
+
+- Sin cambios propios de la app: más de dos tramos al día en los perfiles, la limpieza del depósito de un toque y una
+  librería actualizada por seguridad.
+
 ## 0.42.0 — 2026-12-31
 
 - Sin cambios propios de la app: especies de clima delicado de serie, horas fuera de rango, si una caja puede con una

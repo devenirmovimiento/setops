@@ -10,6 +10,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.43.0 — 2026-12-31
+
 - (web) **El registro de errores ya no alarga la página.** En Sistema, «Registro de errores», el texto que se envía va en
   un bloque con tope de alto que se desplaza por dentro, también con el teclado. Se copia, se descarga y se imprime entero.
 - (web) **La limpieza del depósito, también de un toque en el móvil y desde su tarea.** «Rellené el depósito», en las
@@ -17,6 +19,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   aviso, un segundo botón apunta también el relleno si la caja lleva la cuenta de su depósito.
 - (web) El título «pH del agua fuera de su franja» ya no sale como «PH del agua…», ni en la web ni en el aviso que
   agrupa varias cajas.
+- (web) Seguridad: la librería `ws` sube a la 8.23.4, que corrige dos fallos con los que se podía dejar un servidor sin
+  responder.
+
+## Firmware 0.52.0 — 2026-12-31
+
 - (firmware 0.52.0 y web) **Más de dos tramos al día en las consignas.** El ciclo de las consignas ya no distingue solo
   día y noche: además de esos dos, admite hasta 4 tramos de más (seis momentos al día), cada uno con su hora de inicio y
   sus consignas completas, de 30 min como poco. Sirve para el destete de un injerto (abrir media hora, luego una, luego
