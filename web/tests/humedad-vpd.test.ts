@@ -10,9 +10,12 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Aclimatacion } from "@/app/componentes/aclimatacion";
+import { CicloDiaNoche, textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { FormularioConsignas } from "@/app/componentes/formulario-consignas";
 import { FormularioPerfil } from "@/app/perfiles/formulario-perfil";
 import { valoresDeFabrica } from "@/app/perfiles/valores";
+import { textoValores, type EstadoAclimatacion } from "@/lib/aclimatacion";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import {
   CONSIGNAS_DE_FABRICA,
@@ -28,12 +31,14 @@ import {
   tieneVpd,
 } from "@/lib/api-estacion/consignas";
 import { CAPACIDADES, type Consignas, type ConsignasParciales } from "@/lib/api-estacion/tipos";
-import { RUTA_POR_VPD, RUTA_VPD_OBJETIVO, avisoVpdBajo, leerValores, validarFormulario, valoresDesde } from "@/lib/consignas-formulario";
+import { RUTA_POR_VPD, RUTA_VPD_OBJETIVO, avisoVpdBajo, leerValores, textoHumedad, validarFormulario, valoresDesde } from "@/lib/consignas-formulario";
+import type { EstadoCiclo } from "@/lib/ciclo";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion } from "@/lib/estaciones";
 import { guardarPerfil, listarPerfiles, validarPerfil } from "@/lib/perfiles";
 import { archivoDePerfiles, leerArchivoPerfiles } from "@/lib/perfiles-archivo";
 import { humedadParaVpd_pct } from "@/lib/psicrometria";
+import { resumenSeccion } from "@/lib/resumen-secciones";
 import { Recolector, consignasPuestas } from "@/lib/recolector";
 import { EstacionSimulada, VPD_SUAVIZADO_S, arrancarSimulador, type OpcionesSimulador } from "../simulador/estacion-simulada";
 
@@ -364,5 +369,48 @@ describe("formulario y perfiles", () => {
     expect(texto).toContain(`name="noche.${RUTA_POR_VPD}"`);
     expect(texto).toContain(`name="${RUTA_VPD_OBJETIVO}"`);
     expect(texto).toContain("el perfil pone su HR objetivo");
+  });
+});
+
+describe("los resúmenes de una línea dicen el VPD y no solo la humedad de reserva", () => {
+  const VPD = "VPD 0,8 kPa (HR 75 % de reserva)";
+  const { tiempos_maximos: _tiempos, ...dia } = con({ humedad: { objetivo_pct: 75, banda_pct: 5, modo: "vpd", vpd_objetivo_kpa: 0.8 } });
+  void _tiempos;
+  const noche = { activa: true, dia_desde_min: 480, noche_desde_min: 1200, consignas: sinVpd(dia) };
+  const perfil = { id: "propio:1", nombre: "Tropical", descripcion: "", propio: true, consignas: dia, noche, luz: null };
+
+  it("textoHumedad: por VPD, por humedad y sin regular", () => {
+    expect(textoHumedad(dia)).toBe(VPD);
+    expect(textoHumedad(dia, false)).toBe(VPD);
+    expect(textoHumedad(sinVpd(dia))).toBe("HR 75 ± 5 %");
+    expect(textoHumedad(sinVpd(dia), false)).toBe("HR 75 %");
+    // Con el modo por humedad, un VPD guardado no cuenta.
+    expect(textoHumedad({ humedad: { ...dia.humedad, modo: "humedad" } })).toBe("HR 75 ± 5 %");
+    expect(textoHumedad({ humedad: { ...dia.humedad, regular: false } })).toBe("HR sin regular");
+  });
+
+  it("perfiles y recetas, aclimatación, panel de consignas y el selector de perfil", () => {
+    expect(textoConsignas(dia)).toMatch(/^VPD 0,8 kPa \(HR 75 % de reserva\) · CO₂ máx\. /);
+    expect(textoValores(dia)).toContain(`${VPD}, `);
+    const datos = { estacion: { nombre: "caja1", nombre_red: "caja1", capacidades: [], plazas: 1, tiene_token: false }, estado: null, funciones: null, calladas: 0, loPide: false };
+    expect(resumenSeccion("consignas", { ...datos, consignas: con({ humedad: { objetivo_pct: 75, modo: "vpd", vpd_objetivo_kpa: 0.8 } }) })).toContain(`${VPD} · `);
+    const formulario = renderToStaticMarkup(createElement(FormularioConsignas, { estacionId: 1, consignas: CONSIGNAS_DE_FABRICA, perfiles: [perfil] }));
+    expect(formulario).toContain(`Tropical: ${VPD}`);
+  });
+
+  it("el ciclo y la aclimatación, en una caja que no regula por VPD, dicen la humedad que se le pone", () => {
+    const tramo = { tramo: "dia" as const, inicio: 0, fin: 3600 };
+    const comun = { estacion_id: 1, cultivo_id: 1, cultivo_nombre: "Orquídeas", perfil, aplicado: true, manual: false, fallo: null };
+    const ciclo = { ...comun, tramo } as unknown as EstadoCiclo;
+    const aclimatacion = { ...comun, id: 1, origen_nombre: "", plan: { dias: 6, cada_h: 24 }, inicio: 0, paso: 1, dia: 1, pasos: 6, hoy: perfil, tramo: null, siguiente_s: 86_400, final_s: 432_000, saltando: false, en_placa: false } as unknown as EstadoAclimatacion;
+    const html = (conVpd: boolean) => [
+      renderToStaticMarkup(createElement(CicloDiaNoche, { ciclo, zona: "UTC", conVpd })),
+      renderToStaticMarkup(createElement(Aclimatacion, { aclimatacion, zona: "UTC", ahora_s: 0, conVpd })),
+    ];
+    for (const h of html(true)) expect(h).toContain(VPD);
+    for (const h of html(false)) {
+      expect(h).toContain("HR 75 ± 5 %");
+      expect(h).not.toContain("kPa");
+    }
   });
 });

@@ -80,6 +80,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   junto al segundo sensor y en el atomizador o el calentador frenado. El simulador hace lo mismo que la placa y trae el
   escenario `sensor-deriva` (y `--sin-desacuerdo-clima` para un firmware anterior). Sin probar con dos sensores reales.
   Tamaño: 1463520 bytes de 1966080 (74,4 %).
+- (web) **Los resúmenes de un perfil por VPD dicen su VPD.** Donde ponía «HR 75 ± 5 %» pone ahora «VPD 0,8 kPa (HR 75 %
+  de reserva)»: en «Perfiles», las recetas, el ciclo día y noche, la aclimatación y sus eventos, y la línea del panel de
+  consignas, que con VPD enseñaba la humedad equivalente del momento. En una caja cuyo firmware no regula por VPD, su
+  ciclo y su aclimatación siguen diciendo la humedad, que es lo que se le pone.
 - (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
   archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
   los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.

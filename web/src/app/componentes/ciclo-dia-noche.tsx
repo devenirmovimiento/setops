@@ -4,9 +4,9 @@
 // con su límite. Lo usan el panel de la estación y «Cómo va»
 // de un cultivo.
 
-import { regula } from "@/lib/api-estacion/consignas";
+import { regula, sinVpd } from "@/lib/api-estacion/consignas";
 import { AVISO_CICLO_EN_PLACA, AVISO_LIMITE_CICLO, horaDe, textoTramo, type EstadoCiclo } from "@/lib/ciclo";
-import { textosMaximo, type ConsignasPerfil } from "@/lib/consignas-formulario";
+import { textoHumedad, textosMaximo, type ConsignasPerfil } from "@/lib/consignas-formulario";
 import { duracion } from "@/lib/duracion";
 import { textoHora } from "@/lib/perfiles";
 import { PIEZAS_COMPLETAS, type PiezasCaja } from "@/lib/piezas-caja";
@@ -32,12 +32,12 @@ function Juego({ titulo, desde, consignas, vigente, piezas }: { titulo: string; 
 
 /**
  * Los valores de un juego de consignas en una línea: «HR 90 ± 4 % · CO₂ máx. 900 ppm · 22 ± 1,5 °C
- * · renovación 1 min cada 15 min». Lo usan los dos juegos del ciclo y la página «Perfiles». Con
- * `piezas`, sin lo que esa caja no lleva: el CO₂ sin su sensor y la renovación sin ventilador.
+ * · renovación 1 min cada 15 min»; por VPD, «VPD 0,8 kPa (HR 75 % de reserva)» (`textoHumedad`).
+ * Lo usan los dos juegos del ciclo y la página «Perfiles». Con `piezas`, sin lo que esa caja no lleva: el CO₂ sin su sensor y la renovación sin ventilador.
  */
 export function textoConsignas(consignas: ConsignasPerfil, piezas: PiezasCaja = PIEZAS_COMPLETAS): string {
   return [
-    regula(consignas, "humedad") ? `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} %` : "HR sin regular",
+    textoHumedad(consignas),
     ...textosMaximo(consignas, "humedad"),
     ...(piezas.co2 ? [regula(consignas, "co2") ? `CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm` : "CO₂ sin límite"] : []),
     regula(consignas, "temperatura")
@@ -59,6 +59,7 @@ export function CicloDiaNoche({
   zona,
   conPerfil = true,
   piezas = PIEZAS_COMPLETAS,
+  conVpd = true,
 }: {
   ciclo: EstadoCiclo;
   zona: string;
@@ -66,8 +67,11 @@ export function CicloDiaNoche({
   conPerfil?: boolean;
   /** Qué lleva la caja: las consignas de lo que no lleva no salen. */
   piezas?: PiezasCaja;
+  /** La caja regula por VPD (capacidad `humedad_vpd`); si no, un perfil por VPD va por su humedad. */
+  conVpd?: boolean;
 }) {
   const { perfil, tramo } = ciclo;
+  const enCaja = (c: ConsignasPerfil) => (conVpd ? c : sinVpd(c));
   const siguiente = tramo.tramo === "dia" ? "empieza la noche" : "empieza el día";
   return (
     <Tarjeta className="ciclo-dia-noche" data-ciclo={tramo.tramo} data-manual={ciclo.manual ? "si" : undefined}>
@@ -112,8 +116,8 @@ export function CicloDiaNoche({
         </p>
       ) : null}
       <div className="juegos-ciclo">
-        <Juego titulo="Día" desde={perfil.noche.dia_desde_min} consignas={perfil.consignas} vigente={tramo.tramo === "dia"} piezas={piezas} />
-        <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={perfil.noche.consignas} vigente={tramo.tramo === "noche"} piezas={piezas} />
+        <Juego titulo="Día" desde={perfil.noche.dia_desde_min} consignas={enCaja(perfil.consignas)} vigente={tramo.tramo === "dia"} piezas={piezas} />
+        <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={enCaja(perfil.noche.consignas)} vigente={tramo.tramo === "noche"} piezas={piezas} />
       </div>
       <p className="meta" data-aviso-ciclo>
         {ciclo.en_placa ? AVISO_CICLO_EN_PLACA : AVISO_LIMITE_CICLO}

@@ -24,6 +24,7 @@ import { historicoEnCache } from "@/lib/historico";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { piezasDeLaCaja } from "@/lib/piezas-caja";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
+import { consignasPuestas } from "@/lib/recolector";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { AlertasActivas } from "../../../componentes/alertas";
@@ -278,6 +279,7 @@ export async function regulablesDeLaCaja(ctx: ContextoPanel): Promise<Regulables
 export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null; regulables?: Regulables }) {
   const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera, hasta_s } = ctx;
   const estado = vivo.estado;
+  const conVpd = tieneCapacidad(estacion, CAPACIDADES.humedad_vpd);
   const piezas = estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id);
   const contexto = estado ? { ...contextoDe(estado, c, vivo.funciones), rafagaCaja } : null;
   const esquema = estado && contexto ? esquemaDeEstado(estado, contexto, nombresSensoresDelBus(estacion.id)) : null;
@@ -356,14 +358,14 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
         </Tarjeta>
       ) : null}
 
-      {ctx.aclimatacion ? <Aclimatacion aclimatacion={ctx.aclimatacion} zona={zona} ahora_s={hasta_s} /> : null}
-      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} /> : null}
+      {ctx.aclimatacion ? <Aclimatacion aclimatacion={ctx.aclimatacion} zona={zona} ahora_s={hasta_s} conVpd={conVpd} /> : null}
+      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} conVpd={conVpd} /> : null}
 
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}
       {c && !vivo.estado ? (
         <p className="meta">
-          Consignas: {textoConsignas(c, piezas)}
+          Consignas: {textoConsignas(consignasPuestas(vivo) ?? c, piezas)}
         </p>
       ) : c && !fuera && piezas.ventilador && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
         <p className="meta">

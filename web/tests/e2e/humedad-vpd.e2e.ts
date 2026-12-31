@@ -70,6 +70,8 @@ describe.skipIf(!navegador)("regular la humedad por VPD", () => {
     const g = otra.locator('[data-formulario="aplicar"]');
     expect(await g.locator('[name="humedad.objetivo_pct"]').inputValue()).toBe("90");
     expect(await g.locator('[name="humedad.vpd_objetivo_kpa"]').inputValue()).toBe("0,8");
+    // El resumen del panel, con la guardada y no con la equivalente de ahora.
+    expect(await otra.locator("main").textContent()).toContain("VPD 0,8 kPa (HR 90 % de reserva)");
     await sinDesborde(otra);
     await captura(otra, "vpd-consignas-390");
   });
@@ -93,6 +95,8 @@ describe.skipIf(!navegador)("regular la humedad por VPD", () => {
     await nuevo.getByRole("button", { name: "Crear el perfil" }).click();
     await p.waitForLoadState();
     expect(await p.locator('[data-perfil="Tropical por VPD"]').count()).toBeGreaterThan(0);
+    expect(await p.locator('[data-perfil="Tropical por VPD"] [data-valores]').first().textContent()).toContain("VPD 0,8 kPa (HR 75 % de reserva)");
+    await captura(p, "vpd-resumen-perfil-1280", '[data-perfil="Tropical por VPD"]');
 
     const { id, sim } = e.estaciones.caja2;
     const q = await abrir(`/estaciones/${id}/configuracion`);

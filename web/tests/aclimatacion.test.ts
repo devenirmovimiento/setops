@@ -285,6 +285,19 @@ describe.each([
     expect(await humedad()).toBe(60);
   });
 
+  it("los eventos de un perfil por VPD dicen el VPD, y en una caja que no lo hace, la humedad que se le pone", async () => {
+    const porVpd = consignas(60);
+    porVpd.humedad = { ...porVpd.humedad, modo: "vpd", vpd_objetivo_kpa: 1 };
+    const perfil = guardarPerfil("Endurecida por VPD", porVpd, db).perfil;
+    const inicio = await empezar(6, 24, perfil);
+    // Este bloque corre con las dos cajas: la del firmware anterior al ciclo tampoco regula por VPD.
+    const texto = (hr: number) => (sim.estacion.conHumedadVpd ? `VPD 1 kPa (HR ${hr} % de reserva)` : `HR ${hr} ± 5 %`);
+    expect(eventos("fase_programada")[0].mensaje).toContain(`día 1 de 6: ${texto(85)}`);
+    ahora = inicio + DIA;
+    await planificador.vuelta();
+    expect(eventos("aclimatacion_paso")[0].mensaje).toContain(`día 2 de 6: ${texto(80)}`);
+  });
+
   it("tras dos días con la web parada se pone directamente el paso de hoy", async () => {
     const inicio = await empezar();
     // La web se para y vuelve dos días y medio después: toca el paso 3.

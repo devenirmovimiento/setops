@@ -28,7 +28,7 @@
 //   control vive en el ESP32. Lo que no hace es avanzar.
 
 import type { DatabaseSync } from "node:sqlite";
-import { cambioParaCaja, combinarYValidar, regula } from "./api-estacion/consignas";
+import { cambioParaCaja, combinarYValidar, regula, sinVpd, tieneVpd } from "./api-estacion/consignas";
 import { luzDeSalida, tieneLuzRegulable } from "./api-estacion/funciones";
 import { CAPACIDADES, fueraDeServicio, type Consignas, type FuncionesEstacion } from "./api-estacion/tipos";
 import {
@@ -55,7 +55,7 @@ import {
   NOMBRE_TRAMO,
   type TramoEnVigor,
 } from "./ciclo";
-import { mensajeDeDetalle, textosMaximo, type ConsignasPerfil } from "./consignas-formulario";
+import { mensajeDeDetalle, textoHumedad, textosMaximo, type ConsignasPerfil } from "./consignas-formulario";
 import { buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
@@ -201,7 +201,7 @@ const n = (v: number) => String(v).replace(".", ",");
 /** «HR 85 ± 5 %, 22 ± 1,5 °C, CO₂ máx. 900 ppm»: lo que un paso cambia, en una línea. */
 export function textoValores(c: ConsignasPerfil): string {
   return [
-    ...(regula(c, "humedad") ? [`HR ${n(c.humedad.objetivo_pct)} ± ${n(c.humedad.banda_pct)} %`, ...textosMaximo(c, "humedad")] : []),
+    ...(regula(c, "humedad") ? [textoHumedad(c), ...textosMaximo(c, "humedad")] : []),
     ...(regula(c, "temperatura") ? [`${n(c.temperatura.objetivo_c)} ± ${n(c.temperatura.banda_c)} °C`, ...textosMaximo(c, "temperatura")] : []),
     ...(regula(c, "co2") ? [`CO₂ máx. ${n(c.co2.maximo_ppm)} ppm`] : []),
   ].join(", ");
@@ -594,6 +594,8 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
       // Un evento por paso, no por vuelta; con el horario en la web, además, uno por tramo.
       if (pasoNuevo) {
         const saltados = paso - fila.paso - 1;
+        // En una caja que no regula por VPD va la humedad del perfil: es lo que se ha puesto.
+        const enCaja = tieneVpd(antes) ? deseadas : sinVpd(deseadas);
         const tarde = fila.saltada_en !== null ? " (se salta al final desde la web)" : saltados > 0 ? ` (${saltados === 1 ? "un paso anterior no se llegó a poner" : `${saltados} pasos anteriores no se llegaron a poner`})` : "";
         anotarEvento(
           estacion.id,
@@ -601,8 +603,8 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
             tipo: "aclimatacion_paso",
             gravedad: avisoLuz ? "aviso" : "info",
             mensaje: ultimo
-              ? `Aclimatación terminada${tarde}: la caja ya tiene el perfil «${destino.nombre}» entero (${textoValores(deseadas)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}).${avisoLuz}`
-              : `Aclimatación al perfil «${destino.nombre}», ${textoPaso(plan, paso)}${tarde}: ${textoValores(deseadas)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
+              ? `Aclimatación terminada${tarde}: la caja ya tiene el perfil «${destino.nombre}» entero (${textoValores(enCaja)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}).${avisoLuz}`
+              : `Aclimatación al perfil «${destino.nombre}», ${textoPaso(plan, paso)}${tarde}: ${textoValores(enCaja)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, paso, pasos, ...(tramo ? { tramo: tramo.tramo } : {}), ...(ultimo ? { fin: true } : {}), ...cambiosDeConsignas(antes, nuevas) },
           },
           ahora,
