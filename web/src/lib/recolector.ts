@@ -721,7 +721,9 @@ export class Recolector {
     const conCiclo = capacidades.includes(CAPACIDADES.ciclo);
     const otroTramo =
       conCiclo &&
-      (anterior?.estado?.ciclo?.tramo !== estado.ciclo?.tramo || anterior?.estado?.ciclo?.activo !== estado.ciclo?.activo);
+      (anterior?.estado?.ciclo?.tramo !== estado.ciclo?.tramo ||
+        (anterior?.estado?.ciclo?.extra ?? null) !== (estado.ciclo?.extra ?? null) ||
+        anterior?.estado?.ciclo?.activo !== estado.ciclo?.activo);
     if (otroTramo || vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
       try {
         vivo.consignasPuestas = conCiclo ? await cliente.consignasEnVigor(estado) : await cliente.consignas();

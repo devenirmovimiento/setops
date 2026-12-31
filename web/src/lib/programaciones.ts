@@ -55,7 +55,8 @@ import {
   revisarCiclos,
   tramoDelPerfil,
   consignasDelTramo,
-  NOMBRE_TRAMO,
+  deTramo,
+  perfilParaCaja,
   type ResultadoCiclos,
 } from "./ciclo";
 import {
@@ -520,7 +521,8 @@ export class Planificador {
 
     // Solo los grupos del perfil: nunca tiempos_maximos. Con ciclo día y noche, los del
     // tramo en que cae el cambio.
-    const tramo = tramoDelPerfil(perfil, ahora, this.opciones.zona ?? zonaHoraria());
+    // En una caja sin la capacidad `tramos`, el del día y la noche del perfil: no sigue los de más.
+    const tramo = tramoDelPerfil(perfilParaCaja(estacion, perfil), ahora, this.opciones.zona ?? zonaHoraria());
     const plan = planDeProgramacion(p);
     try {
       // Con la misma base que el resto de la vuelta (el token de la estación está en ella).
@@ -538,6 +540,7 @@ export class Planificador {
         partida = origenDeCaja(estacion.id, cultivo.id, actuales, funciones, ahora, db);
         puesto = perfilDelPaso(partida.origen, perfil, 1, pasosDe(plan));
       }
+      puesto = perfilParaCaja(estacion, puesto);
       const delPerfil: ConsignasParciales = consignasDelTramo(puesto, tramo?.tramo ?? "dia");
       const planLuz = await prepararLuz(estacion, cliente, puesto);
       const planRiego = await prepararRiego(estacion.id, cliente, perfil);
@@ -559,7 +562,7 @@ export class Planificador {
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
         extras = await ponerExtras();
         await enPlaca.aplicar();
-        nuevas = tramo?.tramo === "noche" && enPlaca.noche ? enPlaca.noche : enPlaca.dia;
+        nuevas = enPlaca.delTramo(tramo?.tramo);
       } else {
         const cambio = cambioParaCaja(actuales, delPerfil);
         const previa = combinarYValidar(actuales, cambio);
@@ -594,7 +597,7 @@ export class Planificador {
       fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
       const pocoAPoco = plan ? `, poco a poco: ${textoPlan(plan)} (${textoPaso(plan, 1)}: ${textoValores(tieneVpd(actuales) ? (delPerfil as ConsignasPerfil) : sinVpd(delPerfil as ConsignasPerfil))})` : "";
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
-      const conTramo = tramo ? `, con las consignas de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : "";
+      const conTramo = tramo ? `, con las consignas ${deTramo(tramo.tramo)}` : "";
       anotar(
         cultivo.id,
         { tipo: "fase", texto: `${p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : ""}${perfil.nombre} (programado${plan ? `, aclimatando ${textoPlan(plan)}` : ""})`, ts: momento },

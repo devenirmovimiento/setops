@@ -272,6 +272,9 @@ struct Instantanea {
   // y el grupo lo dice (`sin_hora`).
   bool ciclo_activo = false;
   bool ciclo_noche = false;
+  // El tramo de más del ciclo con el que regula el lazo (su índice en `ciclo.tramos` de
+  // /api/funciones), o -1 si regula con las de día o las de noche: el campo `ciclo.extra`.
+  int ciclo_extra = -1;
 
   InfoOta ota;
   Diagnostico diagnostico;

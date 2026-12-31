@@ -23,7 +23,9 @@
 namespace setops {
 
 constexpr int VERSION_API = 1;
-constexpr size_t CUERPO_MAXIMO = 2048;  // 2 KiB
+// 4 KiB (2 hasta el 0.51.0): el grupo `ciclo` de PUT /api/funciones con sus cuatro tramos de más
+// lleva seis consignas completas.
+constexpr size_t CUERPO_MAXIMO = 4096;
 constexpr const char* TIPO_JSON = "application/json; charset=utf-8";
 
 // Cadenas de `capacidades` en /api/info (y en el TXT de mDNS, separadas por comas):
@@ -196,6 +198,10 @@ constexpr const char* DESACUERDO_CLIMA = "desacuerdo_clima";
 // Recirculación siempre encendida: `recirculacion.continua` (true o false) en /api/funciones y el
 // motivo `continua` en las salidas de la función `recirculacion`
 constexpr const char* RECIRCULACION_CONTINUA = "recirculacion_continua";
+// Más de dos tramos al día en el ciclo de las consignas: `ciclo.tramos` en GET y PUT
+// /api/funciones (hasta 4 tramos de más, cada uno con su `desde_min` y sus `consignas`) y
+// `ciclo.extra` en GET /api/estado
+constexpr const char* TRAMOS = "tramos";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -249,7 +255,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CLIMA_2,
                                              capacidad::AIRE_EXTERIOR,
                                              capacidad::DESACUERDO_CLIMA,
-                                             capacidad::RECIRCULACION_CONTINUA};
+                                             capacidad::RECIRCULACION_CONTINUA,
+                                             capacidad::TRAMOS};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

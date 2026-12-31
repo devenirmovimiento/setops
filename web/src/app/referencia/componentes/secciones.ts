@@ -55,6 +55,7 @@ export const SECCIONES_CATALOGO = [
   { id: "luz-diaria", titulo: "Luz diaria (DLI)" },
   { id: "agua-de-la-fase", titulo: "Agua que pide la fase" },
   { id: "ciclo", titulo: "Ciclo día y noche" },
+  { id: "tramos-dia", titulo: "Tramos del día" },
   { id: "aclimatacion", titulo: "Aclimatación" },
   { id: "convivencia", titulo: "Compañeros de caja" },
   { id: "encaje-caja", titulo: "¿Puede esta caja con esta especie?" },

@@ -10,6 +10,23 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.52.0 y web) **Más de dos tramos al día en las consignas.** El ciclo de las consignas ya no distingue solo
+  día y noche: además de esos dos, admite hasta 4 tramos de más (seis momentos al día), cada uno con su hora de inicio y
+  sus consignas completas, de 30 min como poco. Sirve para el destete de un injerto (abrir media hora, luego una, luego
+  seis) o para una niebla más frecuente a mediodía. La placa cambia sola de tramo con su hora de pared, también al
+  cruzar la medianoche y en los cambios de hora; **sin hora regula con las de día**, como siempre. Cada tramo se valida
+  entero con los rangos y las reglas de las consignas de hoy: ningún límite cambia, y cambiar de tramo no pone a cero
+  tiempos máximos, pausas ni bloqueos. Capacidad `tramos`: `ciclo.tramos` en `/api/funciones` y `ciclo.extra` en
+  `GET /api/estado`; el día y la noche siguen con el mismo formato, y una caja sin tramos de más se comporta y se
+  configura igual que antes. En la NVS van en su propia clave (`tramos`, 1,8 KiB como mucho): al volver a un firmware
+  anterior queda un día y noche que vale. El cuerpo de una petición pasa de 2 a 4 KiB para que quepa el ciclo entero.
+  En la web, un perfil propio puede llevar esos tramos («Más tramos al día» en su formulario), el día se ve en una barra
+  de 24 h con su lista de horas, y las gráficas, las alertas de consigna, el tiempo en consigna y la aclimatación usan el
+  tramo en vigor. Una caja con un firmware anterior recibe solo el día y la noche del perfil, y la web lo dice. Quien no
+  use más de dos tramos no nota ningún cambio. El paquete de perfiles pasa a la versión 7 solo si alguno lleva tramos; el
+  simulador los imita (`--sin-tramos` para una caja sin ellos). Migraciones 81 y 82.
+  Tamaño: 1474160 bytes de 1966080 (75,0 %).
+
 ## Web 0.42.0 — 2026-12-31
 
 - (web) **«Aplicar poco a poco» también al cambiar las consignas de una estación**, sin cultivo ni perfil. El

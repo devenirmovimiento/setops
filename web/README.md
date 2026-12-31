@@ -3948,6 +3948,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dicen el formulario del perfil y el panel. Al actualizar el firmware de una caja con ciclo,
   la web le pasa el horario en la vuelta siguiente; si se vuelve a un firmware anterior a
   media noche, la web lo toma por un cambio a mano y retoma el ciclo en el tramo siguiente.
+  **Más de dos tramos al día** (`src/lib/tramos.ts`). Un perfil propio puede llevar, además del
+  día y la noche, hasta 4 tramos de más, cada uno con su hora de inicio y sus consignas (plegable
+  «Más tramos al día» del formulario; columna `perfiles.noche_tramos`, migración 81). Cada tramo
+  dura 30 min como poco y rige desde su hora hasta que empieza el siguiente. Se llaman `dia`,
+  `noche` o `t<minuto>` (`t690` es el que empieza a las 11:30; la migración 82 deja apuntarlo en
+  `ciclos.tramo`). Los lleva la placa con la capacidad `tramos` (firmware 0.52.0, `ciclo.tramos`
+  de `/api/funciones`); lo que se lee y se cambia desde la web siguen siendo las consignas del
+  tramo en vigor, y las franjas de las gráficas, las alertas de consigna, el tiempo en consigna,
+  el VPD y la aclimatación (que parte de las del tramo que toque) salen de él. **Una caja sin esa
+  capacidad** (firmware anterior, o sin ciclo en la placa) recibe solo el día y la noche del
+  perfil (`perfilParaCaja()` en `src/lib/ciclo.ts`), y lo dicen el panel de la caja, «Cómo va»
+  del cultivo y el formulario de sus consignas: «Esta caja solo distingue día y noche…». Lo que
+  es de la especie (su ideal de noche, el estrés, el encaje, los compañeros de caja) y la luz
+  diaria siguen contando día y noche. El día se dibuja con `TramosDia`
+  (`componentes/tramos-dia.tsx`, hoja `componentes/tramos-dia.css`): una barra de 24 h con una
+  franja por tramo y, debajo, la lista con sus horas, que es la que se lee en un móvil. Un perfil
+  sin tramos de más se guarda, se aplica y se ve igual que antes; el paquete de perfiles solo
+  pasa a la versión 7 si alguno los lleva.
 - **Aclimatación: pasar de un perfil a otro poco a poco** (`src/lib/aclimatacion.ts`, con los
   escalones en `src/lib/aclimatacion-pasos.ts`): un esqueje enraizado, una planta in vitro o una
   plántula necesitan bajar la humedad y subir la luz a lo largo de días, no de golpe. Una fase de
@@ -5684,6 +5702,7 @@ npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /a
 npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
 npm run simulador -- --sin-diagnostico-red # firmware anterior al 0.26.0: la ficha sin las caídas de la WiFi, los fallos por tipo ni las recuperaciones del bus
 npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el ciclo día y noche en la placa (la web escribe las consignas de cada tramo)
+npm run simulador -- --sin-tramos          # firmware anterior al 0.52.0: el ciclo de la placa solo tiene día y noche (sin la capacidad tramos)
 npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware anterior al 0.28.0: sin la corrección de la sonda del sustrato
 npm run simulador -- --sin-rafagas-caja    # firmware anterior al 0.29.0: la ráfaga y el reposo en las consignas (capacidad rafagas), no en los ajustes
 npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PUT /api/clave (cambiar o quitar la contraseña de actualización)

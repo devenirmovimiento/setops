@@ -359,7 +359,7 @@ describe("por HTTP", () => {
       ...FUNCIONES_DE_FABRICA,
       recirculacion: { ...FUNCIONES_DE_FABRICA.recirculacion, continua: false },
       luz: { ...FUNCIONES_DE_FABRICA.luz, ...LUZ_REGULABLE_DE_FABRICA, apagada: false },
-      ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) },
+      ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche), tramos: [] },
       potencias: {},
       luces: {},
       riego: RIEGO_DE_FABRICA,

@@ -2,7 +2,8 @@
 
 // Alta y edición de un perfil propio en la página «Perfiles»: nombre, descripción, las
 // consignas que lleva un perfil (humedad, CO₂, temperatura y renovación, con los mismos campos
-// y rangos que el formulario de consignas de una estación) y la variante de noche. Funciona sin
+// y rangos que el formulario de consignas de una estación) y la variante de noche, con sus tramos
+// de más (hasta cuatro huecos, siempre pintados y vacíos los que no se usan). Funciona sin
 // JavaScript: es un formulario con una acción de servidor y, tras un error, vuelve con lo que se
 // había escrito y cada error junto a su campo.
 
@@ -16,6 +17,7 @@ import {
   GRUPOS,
   GRUPOS_PERFIL,
   RUTA_POR_VPD,
+  campoTramo,
   esDePerfil,
   rutaNoRegular,
   textoRango,
@@ -27,6 +29,7 @@ import { AYUDA_BRILLO_LUZ, CAMPO_BRILLO_LUZ } from "@/lib/brillo-luz";
 import { AYUDA_LUCES_PERFIL, CAMPOS_LUCES, campoLuz } from "@/lib/luces-perfil";
 import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "@/lib/tipos-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
+import { MAX_TRAMOS_EXTRA, TRAMO_MINIMO_MIN } from "@/lib/tramos";
 import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import { AyudaTermino } from "../componentes/ayuda-termino";
 import { BotonAyudaBloque, TextoAyudaBloque } from "../componentes/ayuda-bloque";
@@ -40,6 +43,8 @@ import { guardarPerfilDePagina, type EstadoPerfil, type ValoresPerfil } from "./
 const GRUPOS_DEL_PERFIL = GRUPOS.filter((g) => (GRUPOS_PERFIL as readonly string[]).includes(g.grupo));
 const LAZOS_DEL_PERFIL: readonly Lazo[] = GRUPOS_PERFIL;
 const CAMPOS_DEL_PERFIL = CAMPOS.filter(esDePerfil);
+/** Los huecos del formulario para los tramos de más: siempre los cuatro, vacíos los que no se usan. */
+const RANURAS_TRAMOS = Array.from({ length: MAX_TRAMOS_EXTRA }, (_, n) => n);
 
 const CAMPOS_AGUA: { campo: string; etiqueta: string; unidad?: string }[] = [
   { campo: CAMPOS_FRANJA.ph.minimo, etiqueta: "pH mínimo" },
@@ -68,7 +73,16 @@ export function FormularioPerfil({
   const conNoche = v.noche_activa === "si";
   const errorDeNoche = [...errores.keys()].some((c) => c.startsWith("noche."));
 
-  const camposDe = (grupo: string, prefijo: "" | "noche.") =>
+  /** Los huecos de «Más tramos al día» que traen hora, y si alguno tiene un error. */
+  const tramosPuestos = RANURAS_TRAMOS.filter((n) => (v[campoTramo(n, "desde")] ?? "") !== "").length;
+  const errorDeTramos = [...errores.keys()].some((c) => c.startsWith("noche.tramos"));
+  /** « de noche» o « del tramo 2»: lo que se añade a la etiqueta para quien no ve dónde está el campo. */
+  const deQue = (prefijo: string) => {
+    const m = /^noche\.tramos\.(\d+)\.$/.exec(prefijo);
+    return m ? ` del tramo ${Number(m[1]) + 1}` : " de noche";
+  };
+
+  const camposDe = (grupo: string, prefijo: string) =>
     CAMPOS_DEL_PERFIL.filter((c) => c.grupo === grupo).map((c) => (
       <Campo
         key={c.ruta}
@@ -76,7 +90,7 @@ export function FormularioPerfil({
           prefijo ? (
             <>
               {c.etiqueta}
-              <span className="solo-lector"> de noche</span>
+              <span className="solo-lector">{deQue(prefijo)}</span>
             </>
           ) : (
             c.etiqueta
@@ -87,7 +101,7 @@ export function FormularioPerfil({
         ayuda={c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
       >
         <input
-          id={`${sufijo}-${prefijo.replace(".", "-")}${c.ruta.replace(".", "-")}`}
+          id={`${sufijo}-${prefijo.replaceAll(".", "-")}${c.ruta.replace(".", "-")}`}
           name={`${prefijo}${c.ruta}`}
           inputMode="decimal"
           autoComplete="off"
@@ -97,7 +111,7 @@ export function FormularioPerfil({
     ));
 
   /** La casilla «no regular» de un lazo, de día o de noche. */
-  const casillaDe = (lazo: Lazo, prefijo: "" | "noche.") => {
+  const casillaDe = (lazo: Lazo, prefijo: string) => {
     const ruta = `${prefijo}${rutaNoRegular(lazo)}`;
     return (
       <CampoCasilla
@@ -106,7 +120,7 @@ export function FormularioPerfil({
           prefijo ? (
             <>
               {CONMUTADORES[lazo].etiqueta}
-              <span className="solo-lector"> de noche</span>
+              <span className="solo-lector">{deQue(prefijo)}</span>
             </>
           ) : (
             CONMUTADORES[lazo].etiqueta
@@ -127,7 +141,7 @@ export function FormularioPerfil({
   };
 
   /** La casilla «Regular por VPD», de día o de noche. */
-  const casillaVpd = (prefijo: "" | "noche.") => {
+  const casillaVpd = (prefijo: string) => {
     const ruta = `${prefijo}${RUTA_POR_VPD}`;
     return (
       <CampoCasilla
@@ -136,7 +150,7 @@ export function FormularioPerfil({
           prefijo ? (
             <>
               {CONMUTADOR_VPD.etiqueta}
-              <span className="solo-lector"> de noche</span>
+              <span className="solo-lector">{deQue(prefijo)}</span>
             </>
           ) : (
             CONMUTADOR_VPD.etiqueta
@@ -345,6 +359,54 @@ export function FormularioPerfil({
             {LAZOS_DEL_PERFIL.map((lazo) => casillaDe(lazo, "noche."))}
             {casillaVpd("noche.")}
           </div>
+          <Plegable
+            className="variante-noche"
+            forma="titulo"
+            abierto={tramosPuestos > 0 || errorDeTramos}
+            data-mas-tramos={tramosPuestos}
+            resumen={
+              <>
+                Más tramos al día
+                <span className="ayuda">{tramosPuestos > 0 ? ` · ${tramosPuestos} de ${MAX_TRAMOS_EXTRA}` : " · ninguno"}</span>
+              </>
+            }
+          >
+            <p className="ayuda">
+              Hasta {MAX_TRAMOS_EXTRA} tramos además del día y la noche, cada uno con su hora de empezar y sus consignas: una niebla de
+              madrugada, el bajón del mediodía. Cada tramo dura hasta que empieza el siguiente, y entre dos inicios tiene que haber
+              {" "}{TRAMO_MINIMO_MIN} minutos como poco. Un tramo sin hora no se guarda; para quitar uno, borra su hora. Solo cuentan con
+              la variante de noche activada, y la caja necesita el firmware 0.52.0 o posterior: con uno anterior se queda con el día y
+              la noche, y la web lo dice al aplicar el perfil.
+            </p>
+            {error("noche.tramos") ? (
+              <p className="error" role="alert">
+                {error("noche.tramos")}
+              </p>
+            ) : null}
+            {RANURAS_TRAMOS.map((n) => {
+              const prefijo = campoTramo(n, "");
+              return (
+                <fieldset key={n} data-tramo-de-mas={n}>
+                  <legend>Tramo {n + 1}</legend>
+                  <div className="campos">
+                    <Campo etiqueta="Empieza a las" ayuda={n === 0 ? "Vacío, el tramo no se usa." : undefined} error={error(campoTramo(n, "desde"))}>
+                      <input
+                        id={`${sufijo}-noche-tramos-${n}-desde`}
+                        name={campoTramo(n, "desde")}
+                        type="time"
+                        defaultValue={v[campoTramo(n, "desde")] ?? ""}
+                      />
+                    </Campo>
+                    {GRUPOS_DEL_PERFIL.flatMap((g) => camposDe(g.grupo, prefijo))}
+                  </div>
+                  <div className="campos">
+                    {LAZOS_DEL_PERFIL.map((lazo) => casillaDe(lazo, prefijo))}
+                    {casillaVpd(prefijo)}
+                  </div>
+                </fieldset>
+              );
+            })}
+          </Plegable>
         </Plegable>
       </div>
 

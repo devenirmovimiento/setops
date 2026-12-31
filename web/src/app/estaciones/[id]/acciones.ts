@@ -164,7 +164,7 @@ import {
 } from "@/lib/eventos";
 import { actualizarAlDisponible } from "@/lib/firmware-disponible";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware, comprobarClaveOta } from "@/lib/ota";
-import { PerfilInvalido, buscarPerfil, guardarPerfil, textoHora } from "@/lib/perfiles";
+import { PerfilInvalido, buscarPerfil, guardarPerfil, textoHora, textoTramosDeMas } from "@/lib/perfiles";
 import { borrarPerfilSinUso } from "@/lib/perfiles-usos";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
@@ -285,7 +285,7 @@ export async function guardarPerfilPropio(
     const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct, leido.agua, leido.luces, leido.luz_brillo_pct);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
-      ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
+      ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}${textoTramosDeMas(perfil.noche)}.`
       : "";
     return {
       ok: true,

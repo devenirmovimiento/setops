@@ -47,6 +47,10 @@ const char* const CLAVE_FUNCIONES = "funciones";
 // Claves propias: un firmware anterior no las lee.
 const char* const CLAVE_CONSIGNAS_EXACTAS = "consig_exac";
 const char* const CLAVE_NOCHE_EXACTAS = "noche_exac";
+// Los tramos de más del ciclo de las consignas (0.52.0), con la huella del día y la noche con los
+// que se guardaron (funciones.h, serializar_tramos()). Clave propia: un firmware anterior no la lee
+// y encuentra en `funciones` un día y noche que vale.
+const char* const CLAVE_TRAMOS = "tramos";
 // La bomba de rellenado bloqueada (o a medio llenado): un reinicio no la vuelve a intentar.
 const char* const CLAVE_RELLENADO = "rell_bloq";
 // Los dos puntos de cada sonda de humedad del suelo. Clave propia: un firmware anterior no la lee.
@@ -262,14 +266,24 @@ setops::Funciones leer_funciones() {
     Serial.println("[nvs] Los parámetros de las funciones guardados no valen; se usan los de fábrica");
     return funciones;
   }
+  // Los tramos de más, antes que las de noche exactas: su huella es la del día y la noche de la
+  // clave de siempre.
+  setops::aplicar_tramos(leer_texto(CLAVE_TRAMOS), funciones);
   setops::aplicar_exactas(leer_texto(CLAVE_NOCHE_EXACTAS), funciones.ciclo.noche);
   return funciones;
 }
 
+// Los tramos van primero, como las exactas: si se va la luz antes de escribir `funciones`, su
+// huella no cuadra con el ciclo guardado y manda el día y noche de siempre, que vale. Todo o nada.
 bool guardar_funciones(const setops::Funciones& funciones) {
-  return guardar_con_exactas(CLAVE_NOCHE_EXACTAS, setops::serializar_exactas(funciones.ciclo.noche),
-                             CLAVE_FUNCIONES,
-                             setops::serializar_funciones_para_anterior(funciones));
+  std::string tramos_antes = leer_texto(CLAVE_TRAMOS);
+  if (poner_texto(CLAVE_TRAMOS, setops::serializar_tramos(funciones)) &&
+      guardar_con_exactas(CLAVE_NOCHE_EXACTAS, setops::serializar_exactas(funciones.ciclo.noche),
+                          CLAVE_FUNCIONES, setops::serializar_funciones_para_anterior(funciones))) {
+    return true;
+  }
+  poner_texto(CLAVE_TRAMOS, tramos_antes);
+  return false;
 }
 
 setops::CalibracionesSuelo leer_calibraciones_suelo() {

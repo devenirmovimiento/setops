@@ -281,6 +281,13 @@ export const CAPACIDADES = {
    */
   clima_2: "clima_2",
   /**
+   * Más de dos tramos al día en el ciclo de las consignas (firmware 0.52.0): `ciclo.tramos` en
+   * `/api/funciones` (hasta 4 tramos de más, cada uno con su `desde_min` y sus `consignas`
+   * completas) y `ciclo.extra` en `/api/estado` (el que rige, o `null`). Sin ella la caja solo
+   * distingue día y noche: la web le manda esos dos tramos del perfil y lo dice.
+   */
+  tramos: "tramos",
+  /**
    * No ventilar por un máximo cuando el aire de fuera no lo bajaría (firmware 0.49.0), con el
    * segundo sensor de clima declarado con sitio `exterior`: el motivo `exterior_no_ayuda` en las
    * salidas de extracción y el grupo `aire_exterior` de `/api/estado`.
@@ -1233,6 +1240,17 @@ export interface CicloPlaca {
   dia_desde_min: number;
   noche_desde_min: number;
   noche: Consignas;
+  /**
+   * Tramos de más del día, ordenados por su hora. Solo con la capacidad `tramos`: rige en cada
+   * momento el tramo que empezó el último, sea el día, la noche o uno de estos.
+   */
+  tramos?: TramoPlaca[];
+}
+
+/** Un tramo de más del ciclo (`ciclo.tramos`): desde qué minuto de la hora local rige y con qué consignas, completas. */
+export interface TramoPlaca {
+  desde_min: number;
+  consignas: Consignas;
 }
 
 /** El grupo `ciclo` de `/api/estado` (capacidad `ciclo`): con qué consignas regula la placa. */
@@ -1242,11 +1260,20 @@ export interface EstadoCicloPlaca {
   tramo: "dia" | "noche";
   /** El ciclo está activo pero la placa no tiene hora: regula con las de día. */
   sin_hora: boolean;
+  /**
+   * Solo con la capacidad `tramos`: el índice en `ciclo.tramos` de `/api/funciones` del tramo de
+   * más con el que regula ahora, o `null` si regula con las de día o las de noche (`tramo`).
+   */
+  extra?: number | null;
 }
 
 /** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
 export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEstacion[G]> } & {
-  ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
+  ciclo?: Partial<Omit<CicloPlaca, "noche" | "tramos">> & {
+    noche?: ConsignasParciales;
+    /** La lista entera, que sustituye a la que hubiera. A cada tramo, lo que le falte lo pone la placa de las de día. */
+    tramos?: { desde_min: number; consignas?: ConsignasParciales }[];
+  };
   riego?: Partial<ParamRiego>;
   secado?: Partial<ParamSecado>;
   frio?: Partial<ParamFrio>;

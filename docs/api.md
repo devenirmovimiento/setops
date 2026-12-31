@@ -36,8 +36,8 @@ escribe en la flash (desde el 0.26.1): solo se escribe en la NVS lo que cambia.
   rango que entiende (`API_MINIMA`..`VERSION_API` en `web/src/lib/api-estacion/tipos.ts`):
   una estación fuera de él se puede dar de alta, pero queda marcada como incompatible y
   no se le envían escrituras.
-- **Tamaño**: el cuerpo de una petición no pasa de 2 KiB (salvo el firmware de
-  `POST /api/ota`).
+- **Tamaño**: el cuerpo de una petición no pasa de 4 KiB (2 KiB hasta el 0.51.0; salvo el
+  firmware de `POST /api/ota`).
 - **CORS**: no se envían cabeceras CORS. La web llama a las estaciones desde su servidor
   (rutas o acciones de Next.js), nunca desde el navegador.
 - **Frecuencia**: el SCD40 da un dato cada 5 s. La web no debe consultar `/api/estado`
@@ -220,6 +220,7 @@ para que la web no tenga que deducirlo de `version`:
 | `aire_exterior` | No ventilar por un máximo cuando el aire de fuera no lo bajaría (desde el 0.49.0): con `sensores.clima_2` declarado con `sitio: "exterior"` y dando lecturas, la extracción por `humedad_alta` o `temperatura_alta` no enciende si fuera el aire no es más seco (en humedad absoluta) o más fresco. El motivo `exterior_no_ayuda` en las salidas de extracción y el grupo `aire_exterior` de `GET /api/estado` (ver «Aire de fuera» en `GET /api/consignas`). **Solo quita encendidos por un máximo**: el CO₂, la renovación y todo lo demás siguen igual, y sin ese sensor, con él caído o con su lectura vieja la caja hace lo de siempre. Sin ella, el sensor de fuera solo informa |
 | `desacuerdo_clima` | Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden (desde el 0.50.0): con `sensores.clima_2` declarado con `sitio: "caja"` y dando lecturas, si la humedad (o la temperatura) de los dos discrepa de forma sostenida, los atomizadores (o los calentadores) solo encienden si el principal lo pide como siempre **y** el segundo está por debajo del objetivo. El motivo `sensores_en_desacuerdo` en esas salidas y el grupo `desacuerdo_clima` de `GET /api/estado` (ver «Sensores de clima en desacuerdo» en las salvaguardas). **Solo quita encendidos**: el segundo no enciende nada ni sustituye al principal, la ventilación, el frío, el deshumidificador, el CO₂, el riego, el modo manual y la prueba de salidas no lo miran, y sin ese sensor, con él caído o con su lectura vieja la caja hace lo de siempre. Sin ella, el segundo sensor de la caja solo informa |
 | `recirculacion_continua` | Recirculación siempre encendida (desde el 0.51.0): `recirculacion.continua` en `GET` y `PUT /api/funciones` y el motivo `continua` en las salidas de esa función. Sin ella el campo no sale y responde `422`: solo va por ciclos, con el tiempo máximo y la pausa del ventilador |
+| `tramos` | Más de dos tramos al día en el ciclo de las consignas (desde el 0.52.0): `ciclo.tramos` en `GET` y `PUT /api/funciones` (hasta 4 tramos de más, cada uno con su `desde_min` y sus `consignas` completas; con el día y la noche, 6 al día) y `ciclo.extra` en `GET /api/estado` (el tramo de más que rige, o `null`). Sin tramos de más, el ciclo es el de día y noche de siempre. Sin ella la caja solo distingue día y noche: la web le manda esos dos tramos del perfil y lo dice |
 
 Reglas:
 
@@ -487,10 +488,11 @@ fallo:
 | `prueba.activa` | booleano | `true` mientras dura: ese actuador hace lo que diga la prueba, con `motivo: "prueba"` |
 | `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
 | `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
-| `ciclo` | objeto | El ciclo día y noche de las consignas (grupo `ciclo` de `/api/funciones`), detrás de `hora` y de `rellenado`. Solo con la capacidad `ciclo` (desde el 0.27.0). Ejemplos: `{"activo": false, "tramo": "dia", "sin_hora": false}`, `{"activo": true, "tramo": "noche", "sin_hora": false}` |
+| `ciclo` | objeto | El ciclo día y noche de las consignas (grupo `ciclo` de `/api/funciones`), detrás de `hora` y de `rellenado`. Solo con la capacidad `ciclo` (desde el 0.27.0). Ejemplos: `{"activo": false, "tramo": "dia", "sin_hora": false, "extra": null}`, `{"activo": true, "tramo": "noche", "sin_hora": false, "extra": null}` |
 | `ciclo.activo` | booleano | `ciclo.activo` de `/api/funciones` |
-| `ciclo.tramo` | string | Con qué consignas regula el lazo ahora: `noche` (las de `ciclo.noche` de `/api/funciones`) o `dia` (las de `/api/consignas`). Siempre `dia` con el ciclo apagado o sin hora de pared |
+| `ciclo.tramo` | string | Con qué consignas regula el lazo ahora: `noche` (las de `ciclo.noche` de `/api/funciones`) o `dia` (las de `/api/consignas`). Siempre `dia` con el ciclo apagado o sin hora de pared. Con tramos de más (capacidad `tramos`) sigue diciendo solo `dia` o `noche`, lo que toca según las dos horas de siempre, para la web que no los conoce: con cuál se regula de verdad lo dice `ciclo.extra` |
 | `ciclo.sin_hora` | booleano | El ciclo está activo pero la placa no tiene hora (`hora.valida` es `false`): regula con las de día hasta que la web se la ponga. `false` con el ciclo apagado |
+| `ciclo.extra` | entero \| null | Solo con la capacidad `tramos` (desde el 0.52.0). El tramo de más con cuyas consignas regula el lazo ahora: su índice (desde 0) en `ciclo.tramos` de `/api/funciones`. `null` si regula con las de día o las de noche (las que diga `ciclo.tramo`), con el ciclo apagado o sin hora de pared |
 | `humedad_objetivo` | objeto | La humedad con la que regula el lazo ahora y por qué, detrás de `ciclo`. Solo con la capacidad `humedad_vpd` (desde el 0.47.0). Ejemplos: `{"modo": "humedad", "objetivo_pct": 90, "motivo": "consigna", "vpd_objetivo_kpa": null, "temperatura_c": null}`, `{"modo": "vpd", "objetivo_pct": 69.7, "motivo": "vpd", "vpd_objetivo_kpa": 0.8, "temperatura_c": 22}` |
 | `aire_exterior` | objeto | Lo que la caja ha comparado con el aire de fuera en su último ciclo, detrás de `humedad_objetivo`. **Solo sale con la capacidad `aire_exterior` (desde el 0.49.0) y con `sensores.clima_2` declarado con `sitio: "exterior"`**; sin él no hay grupo. `ok`: hay comparación (ese sensor y el principal dan lecturas válidas y recientes). `humedad_absoluta_g_m3` e `interior_humedad_absoluta_g_m3`: gramos de agua por metro cúbico de aire fuera y dentro, con un decimal, calculados con la temperatura y la humedad ya corregidas de cada sensor. `ventilar_seca` y `ventilar_enfria`: si ventilar bajaría la humedad o la temperatura de la caja (con margen e histéresis, ver «Aire de fuera»); se calculan siempre, pase o no la medida de su máximo. Sin comparación (`ok: false`) los cuatro van a `null` y la caja ventila por sus máximos como si no llevara el sensor. Las temperaturas de cada lado están en `sensores`. Ejemplos: `{"ok": true, "humedad_absoluta_g_m3": 14, "interior_humedad_absoluta_g_m3": 12, "ventilar_seca": false, "ventilar_enfria": true}`, `{"ok": false, "humedad_absoluta_g_m3": null, "interior_humedad_absoluta_g_m3": null, "ventilar_seca": null, "ventilar_enfria": null}` |
 | `desacuerdo_clima` | objeto | Lo que la caja ha comparado entre sus dos sensores de clima en su último ciclo, detrás de `aire_exterior`. **Solo sale con la capacidad `desacuerdo_clima` (desde el 0.50.0) y con `sensores.clima_2` declarado con `sitio: "caja"`**; sin él no hay grupo. `ok`: hay comparación (el segundo y el principal dan lecturas válidas y recientes). `humedad` y `temperatura`, cada una con `en_desacuerdo` (llevan diez minutos seguidos sin coincidir en ella, hacia el mismo lado; ver «Sensores de clima en desacuerdo»), `diferencia_pct` o `diferencia_c` (segundo − principal, ya corregidos, con un decimal), `umbral_pct` o `umbral_c` (a partir de cuánto discrepan esos dos modelos) y `frena` (en este ciclo el principal pide niebla, o calor, y no se enciende porque el segundo no la pide). Sin comparación (`ok: false`) todo va a `null` y la caja decide solo con el principal. Las dos lecturas están en `control` y en `sensores.clima_2`. Ejemplos: `{"ok": true, "humedad": {"en_desacuerdo": true, "diferencia_pct": 8.2, "umbral_pct": 4.5, "frena": true}, "temperatura": {"en_desacuerdo": false, "diferencia_c": -0.3, "umbral_c": 1, "frena": false}}`, `{"ok": false, "humedad": {"en_desacuerdo": null, "diferencia_pct": null, "umbral_pct": null, "frena": null}, "temperatura": {"en_desacuerdo": null, "diferencia_c": null, "umbral_c": null, "frena": null}}` |
@@ -2125,7 +2127,7 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
   Cámbialo con las cargas que calientan o mojan desconectadas y compruébalas después con
   `POST /api/prueba`.
 - `500 error_interno` si no quedó guardado: sigue lo anterior.
-- El cuerpo cabe en los 2 KiB de cualquier `PUT`: una composición completa (10 salidas con
+- El cuerpo cabe de sobra en el límite de cualquier `PUT`: una composición completa (10 salidas con
   todos sus campos e ids de 16 caracteres, sensores e I²C) son unos 1,3 KiB en JSON
   compacto.
 
@@ -2325,7 +2327,8 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
       "temperatura": { "objetivo_c": 21, "banda_c": 1.5 },
       "renovacion": { "periodo_s": 900, "duracion_s": 60 },
       "tiempos_maximos": { "atomizadores_s": 120, "ventilador_s": 900, "calentador_s": 600, "pausa_s": 300 }
-    }
+    },
+    "tramos": []
   },
   "potencias": { "extractor": 100, "aire": 60 },
   "luces": {
@@ -2363,6 +2366,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `ciclo.dia_desde_min` | 0–1439 | 480 (08:00) | Minuto de la hora local en que empieza el día |
 | `ciclo.noche_desde_min` | 0–1439 | 1200 (20:00) | Minuto en que empieza la noche. Distinto de `dia_desde_min` (si no, `422` en `ciclo.noche_desde_min`). El tramo de noche va de aquí a `dia_desde_min` y puede cruzar la medianoche |
 | `ciclo.noche` | objeto | las consignas de fábrica | Las consignas de noche: los mismos grupos y campos que `/api/consignas`, con sus mismos rangos, pasos y reglas entre campos |
+| `ciclo.tramos` | lista de hasta 4 | `[]` | Tramos de más del día, además del día y la noche. Solo con la capacidad `tramos` (desde el 0.52.0). Cada uno, `{"desde_min": 0–1439, "consignas": {…}}`. Ver «Más de dos tramos al día» |
 | `riego.modo` | `apagado`, `humedad` u `horario` | `apagado` | Cuándo riega (ver «Riego» en las salvaguardas). Solo con la capacidad `riego`, como los demás de este grupo |
 | `riego.sonda` | `suelo_1` o `suelo_2` | `suelo_1` | La sonda de la maceta que se riega. Por humedad decide; por horario solo comprueba que el riego moja la tierra, y puede faltar |
 | `riego.umbral_pct` | 5–80 | 30 | Por humedad, riega por debajo de este porcentaje |
@@ -2425,7 +2429,7 @@ y cambiar sola de uno a otro, sin que nadie le escriba nada a la hora del cambio
   se descartan.
 - El `PUT` es parcial hasta dentro de `noche`: `{"ciclo": {"noche": {"temperatura":
   {"objetivo_c": 16}}}}` cambia solo ese campo de las de noche. El cuerpo más grande posible
-  (todos los grupos con todos sus campos) cabe en el límite de 2 KiB.
+  (todos los grupos con todos sus campos) cabe en el límite del cuerpo.
 - **Las salvaguardas no cambian**: de noche el lazo es el mismo con otros números. Los
   tiempos máximos, sus pausas, `sin_efecto`, `sin_agua`, el apagado sin SHT45, la pausa de
   mantenimiento y fuera de servicio valen igual en los dos tramos, y un cambio de tramo no
@@ -2438,12 +2442,71 @@ y cambiar sola de uno a otro, sin que nadie le escriba nada a la hora del cambio
   consignas de noche guardadas que este firmware no entienda dejan el ciclo como de fábrica,
   apagado, sin tocar los demás grupos.
 
-**Qué hace la web.** Con la capacidad, la web ya no manda `PUT /api/consignas` en cada cambio
+##### Más de dos tramos al día (`ciclo.tramos`)
+
+Con la capacidad `tramos` (desde el 0.52.0) el ciclo puede llevar, además del día y la noche,
+**hasta 4 tramos de más**: seis momentos al día como mucho (el destete de un injerto, una niebla más
+frecuente a mediodía). El día y la noche son los de siempre, con el mismo formato; quien no pone
+tramos de más no nota ningún cambio.
+
+```json
+{ "ciclo": { "activo": true, "dia_desde_min": 480, "noche_desde_min": 1200,
+    "tramos": [
+      { "desde_min": 720, "consignas": { "humedad": { "objetivo_pct": 95, "banda_pct": 3 } } },
+      { "desde_min": 900, "consignas": { "humedad": { "objetivo_pct": 85 } } } ] } }
+```
+
+- **Cuál rige.** Cada tramo empieza a su hora y dura hasta que empieza el siguiente, sea el día
+  (`dia_desde_min`), la noche (`noche_desde_min`) u otro tramo: rige siempre **el que empezó el
+  último**, también cruzando la medianoche. En el ejemplo: día de 08:00 a 12:00, el primer tramo de
+  12:00 a 15:00, el segundo de 15:00 a 20:00 y noche de 20:00 a 08:00. Se decide en cada ciclo del
+  lazo con el minuto de la hora local, así que sigue el cambio de hora sin que nadie escriba nada:
+  el día que se adelanta el reloj, un tramo que empezaba en la hora que no existe no llega a regir,
+  y el día que se atrasa, el de la hora repetida rige las dos.
+- **Sin hora de pared**, o con el ciclo apagado, rige lo de siempre: **las consignas de día**.
+- **Cada tramo dura 30 min como poco.** Con algún tramo de más, el inicio de cada tramo (también
+  `dia_desde_min` y `noche_desde_min`) tiene que estar al menos a 30 min del de cualquier otro, por
+  el camino corto del reloj; si no, `422` en `ciclo.tramos.<i>.desde_min` (o en
+  `ciclo.noche_desde_min` si son el día y la noche los que se pisan). Sin tramos de más vale lo de
+  siempre: basta con que el día y la noche empiecen a horas distintas.
+- **`consignas` de cada tramo son completas** y se validan **enteras**, con los mismos rangos y
+  las mismas reglas entre campos que las de día y las de noche, tiempos máximos incluidos, y con
+  `tiempos_maximos.pausa_s` mayor que el reposo de la caja. **Ningún límite cambia en un tramo.**
+  Un error lleva el campo detrás de `ciclo.tramos.<i>.consignas.` (`<i>`, el índice del tramo en
+  la lista recibida). Se validan también con el ciclo apagado. Y al revés: `atomizadores_reposo_s`
+  de `/api/ajustes` tiene que ser menor que la pausa de cada tramo.
+- **El `PUT` sustituye la lista entera**: `"tramos": []` los quita todos y deja el día y la noche
+  como estaban. Cada elemento lleva `desde_min` (obligatorio) y `consignas`; a estas, lo que les
+  falte se toma de las de `/api/consignas` en ese momento (la web las manda completas). Cualquier
+  otro campo en un tramo es un `422`. La respuesta y el `GET` los devuelven **ordenados por su
+  hora**, que es el orden al que se refiere `ciclo.extra` de `GET /api/estado`. El grupo `ciclo`
+  completo con sus seis consignas son unos 2,3 KiB: por eso el cuerpo admite 4 KiB desde el 0.52.0.
+- **Cambiar de tramo solo cambia las consignas** con las que se regula. No pone a cero el tiempo
+  que lleva encendido un actuador, no acorta una pausa de seguridad ni levanta un bloqueo
+  (`sin_efecto`, el del riego, el del CO₂, el del rellenado), y todas las salvaguardas valen igual
+  en cualquier tramo, como entre el día y la noche.
+- **`GET /api/estado`**: `ciclo.extra` dice el tramo de más que rige (su índice) o `null`.
+  `ciclo.tramo` sigue diciendo solo `dia` o `noche`.
+- **En la NVS** van en su propia clave (`tramos`, unos 1,8 KiB con cuatro tramos, de los 16 KiB
+  útiles de la partición), no en `funciones`, con la huella del día y la noche con los que se
+  guardaron. **Volver a un firmware anterior al 0.52.0** deja un ciclo de día y noche que vale: ese
+  firmware lee en `funciones` lo mismo que escribía él y no ve los tramos de más, así que regula
+  con las de día desde `dia_desde_min` y con las de noche desde `noche_desde_min`. Si después se
+  vuelve al 0.52.0 sin que el anterior tocara el ciclo, los tramos siguen ahí; si lo cambió (una
+  hora, las de noche o lo apagó), mandan su día y su noche y los tramos guardados se descartan.
+
+**Qué hace la web.** Con la capacidad `ciclo`, la web ya no manda `PUT /api/consignas` en cada cambio
 de tramo: mantiene las consignas de día y este grupo iguales a los del perfil del cultivo que
 manda en la caja (las de noche, con los tiempos máximos y las ráfagas de las de día, que no
 son de ningún perfil) y lo apaga cuando el ciclo se acaba, dejando antes en `/api/consignas`
 las que estaban en vigor. Lo que enseña y deja cambiar como «consignas» son las del tramo en
 vigor. Sin la capacidad sigue escribiendo las consignas de cada tramo, como antes.
+
+Con la capacidad `tramos`, los tramos de más del perfil van en el mismo `PUT` de este grupo, en
+`tramos`, cada uno con sus consignas enteras (lo que el perfil no dice, de las de día), y `[]` si el
+perfil no tiene ninguno; `ciclo.extra` le dice a la web cuál rige. A una caja sin esa capacidad la web
+le aplica solo el día y la noche del perfil, lo avisa en su panel («Esta caja solo distingue día y
+noche…») y no le manda el campo.
 
 ### `POST /api/rellenado/rearmar`
 
@@ -3213,7 +3276,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, en `PUT /api/manual`, en `PUT /api/luces`, en `PUT /api/clave`, en `POST /api/riego/desbloquear`, en `POST /api/co2/desbloquear`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
-| 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
+| 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 4 KiB (de 2 KiB hasta el 0.51.0) |
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |

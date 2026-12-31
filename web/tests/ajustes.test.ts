@@ -108,7 +108,7 @@ describe("cliente contra el simulador: /api/ajustes", () => {
     const json = { "Content-Type": "application/json" };
     const r400 = await fetch(url, { method: "PUT", headers: json, body: "[true]" });
     expect((await r400.json()).error.codigo).toBe("json_invalido");
-    const r413 = await fetch(url, { method: "PUT", headers: json, body: `{"altitud_m":1${" ".repeat(3000)}}` });
+    const r413 = await fetch(url, { method: "PUT", headers: json, body: `{"altitud_m":1${" ".repeat(5000)}}` });
     expect(r413.status).toBe(413);
   });
 

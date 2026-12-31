@@ -7,6 +7,7 @@
 
 #include "control.h"
 #include "deposito.h"
+#include "hora.h"
 #include "sensores.h"
 
 using namespace setops;
@@ -3123,6 +3124,163 @@ void test_el_estado_de_la_api_dice_que_ventilar_no_baja_la_medida() {
   TEST_ASSERT_TRUE(esta);
 }
 
+// --- Más de dos tramos al día (`ciclo.tramos`) ---
+
+// Cuatro tramos: día desde las 08:00 (HR 90 %), uno desde las 12:00 (HR 60 %), noche desde las
+// 20:00 (HR 70 %) y otro desde las 23:30 (HR 80 %), que cruza la medianoche hasta las 08:00.
+void con_cuatro_tramos() {
+  con_ciclo();
+  CicloDiaNoche& c = entradas.funciones.ciclo;
+  c.cuantos_tramos = 2;
+  c.tramos[0].desde_min = 12 * 60;
+  c.tramos[0].consignas = consignas_de_fabrica();
+  c.tramos[0].consignas.humedad_objetivo_pct = 60;
+  c.tramos[1].desde_min = 23 * 60 + 30;
+  c.tramos[1].consignas = consignas_de_fabrica();
+  c.tramos[1].consignas.humedad_objetivo_pct = 80;
+}
+
+// La humedad objetivo con la que regula el lazo a ese minuto del día.
+double objetivo_a_las(int minuto, uint32_t ahora_s) {
+  a_las(minuto);
+  return ciclo(ahora_s).humedad_objetivo.objetivo_pct;
+}
+
+void test_tramos_cuatro_tramos_aplican_las_consignas_que_tocan() {
+  con_cuatro_tramos();
+  uint32_t t = 0;
+  TEST_ASSERT_EQUAL_DOUBLE(90, objetivo_a_las(8 * 60, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(90, objetivo_a_las(11 * 60 + 59, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(60, objetivo_a_las(12 * 60, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(60, objetivo_a_las(19 * 60 + 59, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(70, objetivo_a_las(20 * 60, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(70, objetivo_a_las(23 * 60 + 29, t++));
+  // El de las 23:30 cruza la medianoche.
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(23 * 60 + 30, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(23 * 60 + 59, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(0, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(7 * 60 + 59, t++));
+  TEST_ASSERT_EQUAL_DOUBLE(90, objetivo_a_las(8 * 60, t++));
+  // Y el lazo actúa con ellas: con HR 72 %, a las 23:29 (70 ± 5) no pide y a las 23:30 (80 ± 5) sí.
+  entradas.humedad_pct = 72;
+  a_las(23 * 60 + 29);
+  TEST_ASSERT_FALSE(ciclo(t++).atomizador_a.encendido);
+  a_las(23 * 60 + 30);
+  espera(ciclo(t++).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_tramos_sin_hora_o_con_el_ciclo_apagado_rigen_las_de_dia() {
+  con_cuatro_tramos();
+  // Sin hora de pared, las de día, aunque el último minuto conocido cayera en un tramo de más.
+  entradas.hora_valida = false;
+  entradas.minuto_del_dia = 13 * 60;
+  TEST_ASSERT_EQUAL_DOUBLE(90, ciclo(0).humedad_objetivo.objetivo_pct);
+  entradas.minuto_del_dia = -1;
+  TEST_ASSERT_EQUAL_DOUBLE(90, ciclo(1).humedad_objetivo.objetivo_pct);
+  // En cuanto hay hora, el tramo que toca.
+  TEST_ASSERT_EQUAL_DOUBLE(60, objetivo_a_las(13 * 60, 2));
+  // Con el ciclo apagado no se miran ni la noche ni los tramos de más.
+  entradas.funciones.ciclo.activo = false;
+  TEST_ASSERT_EQUAL_DOUBLE(90, objetivo_a_las(13 * 60, 3));
+  TEST_ASSERT_EQUAL_DOUBLE(90, objetivo_a_las(23 * 60 + 45, 4));
+}
+
+void test_tramos_siguen_el_cambio_de_hora_sin_la_web() {
+  con_cuatro_tramos();
+  entradas.funciones.ciclo.tramos[0].desde_min = 3 * 60;  // HR 60 % desde las 03:00
+  entradas.funciones.ciclo.tramos[1].desde_min = 2 * 60;  // HR 80 % desde las 02:00
+  // 29 de marzo de 2026: a las 01:00 UTC, en Madrid, las 02:00 pasan a ser las 03:00. El tramo de
+  // las 02:00 no llega a existir ese día y el de las 03:00 entra en el mismo instante del salto.
+  RelojPared reloj;
+  CambioHora cambio;
+  cambio.hay = true;
+  cambio.epoch_s = 1774746000;
+  cambio.desfase_min = 120;
+  reloj.poner(1774746000 - 60, 60, cambio, 0);
+  TEST_ASSERT_EQUAL(119, reloj.minuto_del_dia(59));
+  TEST_ASSERT_EQUAL_DOUBLE(70, objetivo_a_las(reloj.minuto_del_dia(59), 59));
+  TEST_ASSERT_EQUAL(180, reloj.minuto_del_dia(60));
+  TEST_ASSERT_EQUAL_DOUBLE(60, objetivo_a_las(reloj.minuto_del_dia(60), 60));
+  // 25 de octubre de 2026: a las 01:00 UTC las 03:00 vuelven a ser las 02:00. El tramo de las
+  // 02:00 rige dos horas de reloj: el de las 03:00 se va y vuelve a entrar una hora después.
+  cambio.epoch_s = 1792890000;
+  cambio.desfase_min = 60;
+  reloj.poner(1792890000 - 3660, 120, cambio, 1000);  // las 01:59 de verano
+  TEST_ASSERT_EQUAL(119, reloj.minuto_del_dia(1000));
+  TEST_ASSERT_EQUAL_DOUBLE(70, objetivo_a_las(reloj.minuto_del_dia(1000), 1000));
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(reloj.minuto_del_dia(1060), 1060));  // 02:00
+  TEST_ASSERT_EQUAL(179, reloj.minuto_del_dia(1000 + 3600));                       // 02:59
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(reloj.minuto_del_dia(4600), 4600));
+  TEST_ASSERT_EQUAL(120, reloj.minuto_del_dia(1000 + 3660));  // otra vez las 02:00
+  TEST_ASSERT_EQUAL_DOUBLE(80, objetivo_a_las(reloj.minuto_del_dia(4660), 4660));
+  TEST_ASSERT_EQUAL(180, reloj.minuto_del_dia(1000 + 7260));  // las 03:00 de invierno
+  TEST_ASSERT_EQUAL_DOUBLE(60, objetivo_a_las(reloj.minuto_del_dia(8260), 8260));
+}
+
+void test_tramos_cambiar_de_tramo_no_pone_a_cero_el_tiempo_maximo_ni_la_pausa() {
+  con_cuatro_tramos();
+  // A las 11:58, con la humedad muy baja, la niebla agota su tiempo máximo (120 s) a caballo del
+  // cambio al tramo de las 12:00: la cuenta no vuelve a empezar con el tramo nuevo.
+  entradas.humedad_pct = 40;
+  a_las(11 * 60 + 58);
+  const SalidasControl* s = &avanzar(0, 59);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  a_las(11 * 60 + 59);
+  s = &avanzar(60, 110);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  a_las(12 * 60);
+  s = &avanzar(111, 119);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  s = &ciclo(120);
+  espera(s->atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_TRUE(s->atomizador_a.bloqueo_restante_s > 0);
+  // Y la pausa (300 s) tampoco: otro cambio de tramo a media pausa (a la noche) no la levanta.
+  a_las(20 * 60);
+  s = &avanzar(121, 300);
+  espera(s->atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Cumplida la pausa vuelve a nebulizar, ya con las del tramo en vigor.
+  s = &avanzar(301, 430);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_tramos_el_tiempo_maximo_de_un_tramo_es_el_suyo_y_las_salvaguardas_siguen() {
+  con_cuatro_tramos();
+  entradas.funciones.ciclo.tramos[0].consignas.max_atomizadores_s = 40;
+  entradas.humedad_pct = 40;
+  a_las(13 * 60);
+  const SalidasControl* s = &avanzar(0, 39);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(40).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Sin SHT45, en un tramo de más tampoco se nebuliza ni se calienta.
+  entradas.sht45_ok = false;
+  s = &avanzar(41, 600);
+  espera(s->atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(s->calentador, false, motivo::FALLO_SENSOR);
+  // Y la pausa de mantenimiento apaga igual.
+  entradas.sht45_ok = true;
+  entradas.en_pausa = true;
+  espera(ciclo(601).atomizador_a, false, motivo::PAUSA);
+}
+
+void test_tramos_cambiar_de_tramo_no_levanta_el_bloqueo_por_falta_de_efecto() {
+  con_cuatro_tramos();
+  // Tres ciclos al máximo sin que suba la humedad bloquean la niebla 30 min (control.h). El
+  // bloqueo se queda al pasar del tramo de las 12:00 a la noche y de la noche al de las 23:30.
+  entradas.humedad_pct = 40;
+  a_las(13 * 60);
+  const SalidasControl* s = &avanzar(0, 1200);
+  espera(s->atomizador_a, false, motivo::SIN_EFECTO);
+  const uint32_t restante = s->atomizador_a.bloqueo_restante_s;
+  TEST_ASSERT_TRUE(restante > 600);
+  a_las(20 * 60);
+  s = &avanzar(1201, 1260);
+  espera(s->atomizador_a, false, motivo::SIN_EFECTO);
+  a_las(23 * 60 + 30);
+  s = &avanzar(1261, 1320);
+  espera(s->atomizador_a, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(restante - 120, s->atomizador_a.bloqueo_restante_s);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -3279,6 +3437,12 @@ int main(int, char**) {
   RUN_TEST(test_sin_co2_ni_renovacion_el_ventilador_queda_sin_regular);
   RUN_TEST(test_con_los_lazos_apagados_las_salvaguardas_siguen);
   RUN_TEST(test_ciclo_un_lazo_apagado_solo_de_noche);
+  RUN_TEST(test_tramos_cuatro_tramos_aplican_las_consignas_que_tocan);
+  RUN_TEST(test_tramos_sin_hora_o_con_el_ciclo_apagado_rigen_las_de_dia);
+  RUN_TEST(test_tramos_siguen_el_cambio_de_hora_sin_la_web);
+  RUN_TEST(test_tramos_cambiar_de_tramo_no_pone_a_cero_el_tiempo_maximo_ni_la_pausa);
+  RUN_TEST(test_tramos_el_tiempo_maximo_de_un_tramo_es_el_suyo_y_las_salvaguardas_siguen);
+  RUN_TEST(test_tramos_cambiar_de_tramo_no_levanta_el_bloqueo_por_falta_de_efecto);
   RUN_TEST(test_la_humedad_por_encima_del_maximo_ventila_hasta_bajar_una_banda);
   RUN_TEST(test_la_temperatura_por_encima_del_maximo_ventila_hasta_bajar_una_banda);
   RUN_TEST(test_sin_maximos_la_humedad_y_el_calor_no_ventilan);

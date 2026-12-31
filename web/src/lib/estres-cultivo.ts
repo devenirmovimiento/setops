@@ -18,6 +18,7 @@ import { PAUSA_MAXIMA_S } from "./api-estacion/pausa";
 import { CODIGO_SIN_AGUA, CODIGO_SIN_EFECTO, IDS_SENSOR_OPCIONAL, IDS_SENSOR_PLACA, ORIGEN_BANDEJA, ORIGEN_BUS, ORIGEN_DEPOSITO } from "./api-estacion/tipos";
 import { perfilEn } from "./asistente-cultivo";
 import { conCiclo, tramoEn } from "./ciclo";
+import { soloDiaYNoche } from "./tramos";
 import { fechaFormulario, type Anotacion, type Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { duracion } from "./duracion";
@@ -220,7 +221,8 @@ export function estresCultivo(
       continue;
     }
     const delPerfil = suya.temperatura_noche && perfil ? buscarPerfil(perfil, db) : null;
-    const noche = conCiclo(delPerfil) ? delPerfil.noche : null;
+    // El ideal de noche es de la especie: cuenta la noche del perfil, no sus tramos de más.
+    const noche = conCiclo(delPerfil) ? soloDiaYNoche(delPerfil.noche) : null;
     if (suya.temperatura_noche && !noche && intervalos.length > 0) r.noche_sin_horas = true;
 
     const variables = MAGNITUDES_LIMITE.flatMap((magnitud): EstresVariable[] => {

@@ -117,6 +117,7 @@
 @import "./estilos/componentes/encaje.css" layer(componentes);
 @import "./estilos/componentes/rejilla-cajas.css" layer(componentes);
 @import "./estilos/componentes/camara.css" layer(componentes);
+@import "./estilos/componentes/tramos-dia.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,

@@ -37,6 +37,7 @@ import {
   buscarPerfil,
   crearPerfil,
   enTransaccion,
+  entradaDeTramos,
   listarPerfiles,
   textoHora,
   validarPerfil,
@@ -548,7 +549,7 @@ function extrasDeBase(base: Perfil | null): Pick<DatosPerfil, "noche" | "luz" | 
   if (!base) return { noche: null };
   return {
     noche: base.noche
-      ? { activa: base.noche.activa, dia_desde: base.noche.dia_desde_min, noche_desde: base.noche.noche_desde_min, consignas: base.noche.consignas }
+      ? { activa: base.noche.activa, dia_desde: base.noche.dia_desde_min, noche_desde: base.noche.noche_desde_min, consignas: base.noche.consignas, tramos: entradaDeTramos(base.noche) }
       : null,
     luz: base.luz,
     luz_brillo_pct: base.luz_brillo_pct ?? null,

@@ -4,7 +4,7 @@
 
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import { CAMPO_BRILLO_LUZ } from "@/lib/brillo-luz";
-import { CAMPOS, RUTAS_CASILLAS, esDePerfil, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
+import { CAMPOS, RUTAS_CASILLAS, camposDeTramosDeMas, esDePerfil, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
 import { camposDeFranja } from "@/lib/franja-agua";
 import { camposDeLuz } from "@/lib/horario-luz";
 import { camposDeLuces } from "@/lib/luces-perfil";
@@ -46,6 +46,8 @@ export function valoresDePerfil(
     "noche.dia_desde": hora(noche?.dia_desde_min ?? DIA_DESDE_POR_DEFECTO_MIN),
     "noche.noche_desde": hora(noche?.noche_desde_min ?? NOCHE_DESDE_POR_DEFECTO_MIN),
     ...campos(noche?.consignas ?? perfil.consignas, "noche."),
+    // Los cuatro huecos de «Más tramos al día»: los que no se usan, sin hora y con las consignas de la noche.
+    ...camposDeTramosDeMas(noche?.tramos, noche?.consignas ?? perfil.consignas),
   };
 }
 
