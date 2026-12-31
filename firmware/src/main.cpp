@@ -405,6 +405,8 @@ setops::Instantanea instantanea() {
   foto.ciclo_noche = setops::tramo_en_vigor(funciones.ciclo, hora.valida(),
                                             hora.minuto_del_dia(foto.uptime_s)) ==
                      setops::Tramo::Noche;
+  foto.ciclo_extra = setops::tramo_extra_en_vigor(funciones.ciclo, hora.valida(),
+                                                  hora.minuto_del_dia(foto.uptime_s));
   foto.hay_rellenado = hay_rellenado;
   foto.rellenado = lazo.rellenado();
   foto.rellenado_pausa_s = static_cast<uint32_t>(funciones.rellenado.pausa_s);
@@ -417,6 +419,9 @@ setops::Instantanea instantanea() {
   foto.co2_ventila = lazo.ventilando();
   foto.co2_activo = consignas.co2_minimo_ppm > 0 ||
                     (funciones.ciclo.activo && funciones.ciclo.noche.co2_minimo_ppm > 0);
+  for (int i = 0; funciones.ciclo.activo && i < funciones.ciclo.cuantos_tramos; i++) {
+    if (funciones.ciclo.tramos[i].consignas.co2_minimo_ppm > 0) foto.co2_activo = true;
+  }
   foto.co2_autocalibracion = ajustes.co2_autocalibracion;
   foto.bandeja_instalada = bandeja.instalado();
   foto.bandeja_con_agua = bandeja.sin_agua();
@@ -621,6 +626,10 @@ void atender_boton(uint32_t ahora_ms) {
 void pasar_rafaga_a_ajustes(const setops::RafagaAntigua& antigua) {
   bool cambia = antigua.hay ? setops::migrar_rafaga(antigua, consignas, funciones.ciclo.noche, ajustes)
                             : setops::ajustar_reposo_a_pausas(consignas, funciones.ciclo.noche, ajustes);
+  // Y por debajo de la pausa de cada tramo de más del ciclo.
+  if (setops::ajustar_reposo_a_pausa(setops::pausa_minima_s(consignas, funciones.ciclo), ajustes)) {
+    cambia = true;
+  }
   if (cambia && !almacen::guardar_ajustes(ajustes)) {
     Serial.println("[nvs] No se pudieron guardar la ráfaga y el reposo de la niebla");
     return;

@@ -14,6 +14,7 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-
 import { Plegable } from "@/app/componentes/plegable";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { TramosDia } from "@/app/componentes/tramos-dia";
 import { Convivencia } from "@/app/componentes/convivencia";
 import { proponerConsignas, textosDePropuesta } from "@/lib/companeros";
 import { baseDeCaja, companeroDeCultivo, companeroNuevo, companerosPorCaja, convivenciaCon } from "@/lib/companeros-caja";
@@ -29,7 +30,8 @@ import { textoFranjaAgua } from "@/lib/franja-agua";
 import { textoLucesPerfil } from "@/lib/luces-perfil";
 import { hayLucesDeColores } from "@/lib/luces-instaladas";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
-import { PERFILES_DELICADAS, PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import { PERFILES_DELICADAS, PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, etiquetaConNoche, textoHora, type Perfil } from "@/lib/perfiles";
+import { conTramosDeMas, idDeExtra } from "@/lib/tramos";
 import {
   NOMBRE_ARCHIVO_PERFILES,
   RUTA_ARCHIVO_PERFILES,
@@ -74,9 +76,18 @@ function Noche({ perfil }: { perfil: Perfil }) {
   if (!n) return <p className="meta">Sin variante de noche: los mismos valores todo el día.</p>;
   const horas = `de noche desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}`;
   return n.activa ? (
-    <p className="meta" data-con-noche>
-      <strong>Con noche</strong>, {horas}: {textoConsignas(n.consignas)}.
-    </p>
+    <>
+      <p className="meta" data-con-noche>
+        <strong>{etiquetaConNoche(n)}</strong>, {horas}: {textoConsignas(n.consignas)}.
+      </p>
+      {/* Con tramos de más, el día entero a la vista: qué rige a cada hora y con qué consignas. */}
+      {conTramosDeMas(n) ? (
+        <TramosDia
+          horas={n}
+          detalle={(id) => textoConsignas(id === "dia" ? perfil.consignas : id === "noche" ? n.consignas : (n.tramos?.find((t) => idDeExtra(t.desde_min) === id)?.consignas ?? n.consignas))}
+        />
+      ) : null}
+    </>
   ) : (
     <p className="meta" data-noche-desactivada>
       {perfil.propio
@@ -161,7 +172,7 @@ function FichaPerfil({ perfil, usos, notaLuzApagada, deColores }: { perfil: Perf
       id={anclaPerfil(perfil.id)}
       titulo={perfil.nombre}
       nivel={3}
-      junto={perfil.noche?.activa ? <Chip tono="neutro">Con noche</Chip> : null}
+      junto={perfil.noche?.activa ? <Chip tono="neutro">{etiquetaConNoche(perfil.noche)}</Chip> : null}
       data-perfil={perfil.nombre}
       data-propio={perfil.propio ? "" : undefined}
     >

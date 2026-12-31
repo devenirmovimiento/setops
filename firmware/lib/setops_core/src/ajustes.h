@@ -94,10 +94,11 @@ Ajustes ajustes_de_fabrica();
 // devuelve true y rellena `resultado` solo si no hay ningún error. Con `dia` y `noche` (las
 // consignas de /api/consignas y las de `ciclo.noche` de /api/funciones) añade la regla
 // `atomizadores_reposo_s` < `tiempos_maximos.pausa_s` de las dos, con el error en
-// `atomizadores_reposo_s`.
+// `atomizadores_reposo_s`. `pausa_tramos_s` es la pausa más corta de los tramos de más del ciclo
+// (`ciclo.tramos`; negativo = no hay ninguno): la misma regla con ella.
 bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
                       std::vector<DetalleError>& errores, const Consignas* dia = nullptr,
-                      const Consignas* noche = nullptr);
+                      const Consignas* noche = nullptr, int pausa_tramos_s = -1);
 
 // El reposo más largo que admiten esas consignas: la menor de sus dos `pausa_s` menos 1.
 int reposo_maximo_s(const Consignas& dia, const Consignas& noche);
@@ -113,6 +114,9 @@ bool migrar_rafaga(const RafagaAntigua& dia_antigua, const Consignas& dia, const
 
 // Recorta el reposo a reposo_maximo_s() si no cabe en las pausas. true si lo ha cambiado.
 bool ajustar_reposo_a_pausas(const Consignas& dia, const Consignas& noche, Ajustes& ajustes);
+// Lo mismo con la pausa más corta de todas las consignas de la caja, tramos de más incluidos
+// (funciones.h, pausa_minima_s()).
+bool ajustar_reposo_a_pausa(int pausa_minima_s, Ajustes& ajustes);
 
 // La corrección del SHT45 que piden esos ajustes, y la del segundo sensor.
 CorreccionSht45 correccion_sht45(const Ajustes& ajustes);

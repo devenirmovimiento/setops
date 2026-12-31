@@ -10,7 +10,8 @@ import { aplicarCo2, validarCo2 } from "./co2";
 import { aplicarFrio, validarFrio } from "./frio";
 import { aplicarRiego, validarRiego } from "./riego";
 import { aplicarSecado, validarSecado } from "./secado";
-import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones, ProgramaLuz } from "./tipos";
+import { MAX_TRAMOS_EXTRA, TRAMO_MINIMO_MIN, separacionMin } from "../tramos";
+import type { CicloPlaca, Consignas, DetalleError, FuncionesEstacion, GrupoFunciones, ProgramaLuz, TramoPlaca } from "./tipos";
 
 export const MINUTOS_DIA = 1440;
 /** La luz enciende como mucho 20 h seguidas al día (y como poco 1 min). */
@@ -63,7 +64,8 @@ export const FUNCIONES_DE_FABRICA: FuncionesEstacion = {
 
 /**
  * El grupo `ciclo` de fábrica de un firmware con la capacidad `ciclo`: apagado, día desde las
- * 08:00, noche desde las 20:00 y las consignas de noche de fábrica.
+ * 08:00, noche desde las 20:00 y las consignas de noche de fábrica. Sin `tramos`: con la
+ * capacidad `tramos` el grupo lleva además `tramos: []`.
  */
 export const CICLO_DE_FABRICA: CicloPlaca = {
   activo: false,
@@ -279,7 +281,103 @@ export function validarCiclo(ciclo: CicloPlaca): DetalleError[] {
   }
   const noche = combinarYValidar(ciclo.noche, {});
   if (!noche.ok) errores.push(...deNoche(noche.detalles));
+  // Los tramos de más (capacidad `tramos`): cada uno con unas consignas que valen enteras y, con
+  // alguno, ningún tramo del día (tampoco el día ni la noche) de menos de TRAMO_MINIMO_MIN.
+  const tramos = ciclo.tramos ?? [];
+  if (tramos.length > MAX_TRAMOS_EXTRA) {
+    errores.push({ campo: "ciclo.tramos", motivo: MOTIVO_DEMASIADOS_TRAMOS });
+    return errores;
+  }
+  if (
+    tramos.length > 0 &&
+    ciclo.dia_desde_min !== ciclo.noche_desde_min &&
+    separacionMin(ciclo.dia_desde_min, ciclo.noche_desde_min) < TRAMO_MINIMO_MIN
+  ) {
+    errores.push({ campo: "ciclo.noche_desde_min", motivo: MOTIVO_TRAMO_CORTO });
+  }
+  tramos.forEach((tramo, i) => {
+    if (!Number.isInteger(tramo.desde_min) || tramo.desde_min < 0 || tramo.desde_min > MINUTOS_DIA - 1) {
+      errores.push({ campo: `ciclo.tramos.${i}.desde_min`, motivo: `debe estar entre 0 y ${MINUTOS_DIA - 1}` });
+      return;
+    }
+    const cerca =
+      separacionMin(tramo.desde_min, ciclo.dia_desde_min) < TRAMO_MINIMO_MIN ||
+      separacionMin(tramo.desde_min, ciclo.noche_desde_min) < TRAMO_MINIMO_MIN ||
+      tramos.slice(0, i).some((otro) => separacionMin(tramo.desde_min, otro.desde_min) < TRAMO_MINIMO_MIN);
+    if (cerca) errores.push({ campo: `ciclo.tramos.${i}.desde_min`, motivo: MOTIVO_TRAMO_CORTO });
+    const suyas = combinarYValidar(tramo.consignas, {});
+    if (!suyas.ok) errores.push(...deTramo(i, suyas.detalles));
+  });
   return errores;
+}
+
+const MOTIVO_DEMASIADOS_TRAMOS = `como mucho ${MAX_TRAMOS_EXTRA} tramos además del día y la noche`;
+const MOTIVO_TRAMO_CORTO = `cada tramo debe durar al menos ${TRAMO_MINIMO_MIN} min: su inicio debe estar a esa distancia del de los demás`;
+
+function deTramo(indice: number, detalles: DetalleError[]): DetalleError[] {
+  const prefijo = `ciclo.tramos.${indice}.consignas`;
+  return detalles.map((d) => ({ campo: d.campo ? `${prefijo}.${d.campo}` : prefijo, motivo: d.motivo }));
+}
+
+/**
+ * Lee `ciclo.tramos` de un `PUT /api/funciones` (`leer_tramos` del firmware): la lista entera,
+ * que sustituye a la que había. A las consignas de cada tramo, lo que les falte se toma de
+ * `base`. Los errores llevan el índice del tramo en la lista recibida.
+ */
+function leerTramos(valor: unknown, base: Consignas): { tramos: TramoPlaca[]; errores: DetalleError[] } {
+  if (!Array.isArray(valor)) return { tramos: [], errores: [{ campo: "ciclo.tramos", motivo: "debe ser una lista" }] };
+  if (valor.length > MAX_TRAMOS_EXTRA) return { tramos: [], errores: [{ campo: "ciclo.tramos", motivo: MOTIVO_DEMASIADOS_TRAMOS }] };
+  const errores: DetalleError[] = [];
+  const tramos: TramoPlaca[] = valor.map((elemento: unknown, i) => {
+    const ruta = `ciclo.tramos.${i}`;
+    const tramo: TramoPlaca = { desde_min: 0, consignas: structuredClone(base) };
+    if (!esObjeto(elemento)) {
+      errores.push({ campo: ruta, motivo: "debe ser un objeto" });
+      return tramo;
+    }
+    for (const [campo, v] of Object.entries(elemento)) {
+      if (campo === "desde_min") {
+        if (typeof v !== "number" || !Number.isInteger(v)) errores.push({ campo: `${ruta}.desde_min`, motivo: "debe ser un número entero" });
+        else if (v < 0 || v > MINUTOS_DIA - 1) errores.push({ campo: `${ruta}.desde_min`, motivo: `debe estar entre 0 y ${MINUTOS_DIA - 1}` });
+        else tramo.desde_min = v;
+      } else if (campo === "consignas") {
+        if (!esObjeto(v)) {
+          errores.push({ campo: `${ruta}.consignas`, motivo: "debe ser un objeto" });
+          continue;
+        }
+        const r = combinarYValidar(base, v);
+        if (r.ok) tramo.consignas = r.consignas;
+        else errores.push(...deTramo(i, r.detalles));
+      } else {
+        errores.push({ campo: `${ruta}.${campo}`, motivo: "campo desconocido" });
+      }
+    }
+    if (!Object.hasOwn(elemento, "desde_min")) errores.push({ campo: `${ruta}.desde_min`, motivo: "falta" });
+    return tramo;
+  });
+  return { tramos, errores };
+}
+
+/**
+ * El tramo de más con el que regula la placa (`tramo_extra_en_vigor` del firmware): su índice en
+ * `ciclo.tramos`, o `null` si rigen el día o la noche. Siempre `null` con el ciclo apagado, sin
+ * hora (`minutoDelDia` null) o sin tramos de más; si uno empieza a la vez que el día o la noche
+ * (no pasa la validación), ganan ellos.
+ */
+export function extraDeLaPlaca(ciclo: CicloPlaca | undefined, minutoDelDia: number | null): number | null {
+  if (!ciclo?.activo || minutoDelDia === null || !ciclo.tramos?.length) return null;
+  if (!Number.isInteger(minutoDelDia) || minutoDelDia < 0 || minutoDelDia >= MINUTOS_DIA) return null;
+  if (ciclo.dia_desde_min === ciclo.noche_desde_min) return null;
+  const hace = (desde: number) => (((minutoDelDia - desde) % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
+  let mejor = Math.min(hace(ciclo.dia_desde_min), hace(ciclo.noche_desde_min));
+  let indice: number | null = null;
+  ciclo.tramos.forEach((tramo, i) => {
+    if (hace(tramo.desde_min) < mejor) {
+      mejor = hace(tramo.desde_min);
+      indice = i;
+    }
+  });
+  return indice;
 }
 
 /**
@@ -295,18 +393,20 @@ export function tramoDeLaPlaca(ciclo: CicloPlaca | undefined, minutoDelDia: numb
   return mod(minutoDelDia - ciclo.noche_desde_min) < mod(ciclo.dia_desde_min - ciclo.noche_desde_min) ? "noche" : "dia";
 }
 
-export type ResultadoFunciones = { ok: true; funciones: FuncionesEstacion } | { ok: false; detalles: DetalleError[] };
-
 function esObjeto(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+export type ResultadoFunciones = { ok: true; funciones: FuncionesEstacion } | { ok: false; detalles: DetalleError[] };
+
+
 /**
  * Combina un `PUT /api/funciones` (parcial por grupo y campo) con lo actual y valida el
  * resultado, como `combinar_funciones` del firmware: todo o nada, grupos y campos
- * desconocidos rechazados, con los mismos motivos.
+ * desconocidos rechazados, con los mismos motivos. `dia` son las consignas de `/api/consignas`:
+ * lo que le falte a un tramo de más de `ciclo.tramos` (sin ellas, de las de noche).
  */
-export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, maxVentilador_s: number): ResultadoFunciones {
+export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, maxVentilador_s: number, dia?: Consignas): ResultadoFunciones {
   if (!esObjeto(cuerpo)) return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
   const errores: DetalleError[] = [];
   const nuevas: FuncionesEstacion = structuredClone(actual);
@@ -337,6 +437,11 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
             : { ok: false as const, detalles: [{ campo: "", motivo: "debe ser un objeto" }] };
           if (noche.ok) nuevas.ciclo.noche = noche.consignas;
           else errores.push(...deNoche(noche.detalles));
+        } else if (campo === "tramos" && nuevas.ciclo.tramos !== undefined) {
+          // Solo con la capacidad `tramos`. La lista entera sustituye a la que había.
+          const leidos = leerTramos(valor, dia ?? actual.ciclo!.noche);
+          if (leidos.errores.length === 0) nuevas.ciclo.tramos = leidos.tramos;
+          else errores.push(...leidos.errores);
         } else {
           errores.push({ campo: ruta, motivo: "campo desconocido" });
         }
@@ -430,7 +535,10 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
   }
   if (errores.length > 0) return { ok: false, detalles: errores };
   const finales = validarFunciones(nuevas, maxVentilador_s);
-  return finales.length > 0 ? { ok: false, detalles: finales } : { ok: true, funciones: nuevas };
+  if (finales.length > 0) return { ok: false, detalles: finales };
+  // Ya validados, con los errores en el orden en que llegaron: se guardan por su hora.
+  nuevas.ciclo?.tramos?.sort((a, b) => a.desde_min - b.desde_min);
+  return { ok: true, funciones: nuevas };
 }
 
 /** Lo que cambia de `deseadas` respecto a `actuales`, para un `PUT` parcial; `null` si nada. */

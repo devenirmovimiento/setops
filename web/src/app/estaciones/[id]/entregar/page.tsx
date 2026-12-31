@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
-import { CAPACIDADES, type Consignas, type EstadoEstacion, type InfoEstacion } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Consignas, type EstadoEstacion, type InfoEstacion, type TramoPlaca } from "@/lib/api-estacion/tipos";
+import { deTramo, idDeExtra } from "@/lib/tramos";
 import {
   claveRevisada,
   comprobarEntrega,
@@ -63,11 +64,13 @@ interface LecturaPlaca {
   otra: string | null;
   consignas: Consignas | null;
   consignasNoche: Consignas | null;
+  /** Los tramos de más del ciclo de la placa (capacidad `tramos`), si tiene alguno. */
+  tramos: TramoPlaca[];
 }
 
 async function leerPlaca(estacion: Estacion): Promise<LecturaPlaca> {
   const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
-  const lectura: LecturaPlaca = { info: null, estado: null, otra: null, consignas: null, consignasNoche: null };
+  const lectura: LecturaPlaca = { info: null, estado: null, otra: null, consignas: null, consignasNoche: null, tramos: [] };
   try {
     const info = await cliente.info();
     if (info.mac !== estacion.mac) {
@@ -81,10 +84,12 @@ async function leerPlaca(estacion: Estacion): Promise<LecturaPlaca> {
   lectura.estado = await cliente.estado().catch(() => null);
   lectura.consignas = await cliente.consignasDeDia().catch(() => null);
   if (lectura.estado?.ciclo?.activo) {
-    lectura.consignasNoche = await cliente
+    const ciclo = await cliente
       .funciones()
-      .then((f) => f.ciclo?.noche ?? null)
+      .then((f) => f.ciclo ?? null)
       .catch(() => null);
+    lectura.consignasNoche = ciclo?.noche ?? null;
+    lectura.tramos = ciclo?.tramos ?? [];
   }
   return lectura;
 }
@@ -377,6 +382,15 @@ export default async function EntregarEstacion({ params }: Parametros) {
             {placa.consignasNoche ? (
               <Ficha termino="Consignas de noche" data-ficha="consignas-noche" lineas={lineasConsignas(placa.consignasNoche)} vacio="" />
             ) : null}
+            {placa.tramos.map((t) => (
+              <Ficha
+                key={t.desde_min}
+                termino={`Consignas ${deTramo(idDeExtra(t.desde_min))}`}
+                data-ficha={`consignas-${idDeExtra(t.desde_min)}`}
+                lineas={lineasConsignas(t.consignas)}
+                vacio=""
+              />
+            ))}
             <p className="meta">
               Qué hacer al recibirla (ponerle tu WiFi, darla de alta, tu contraseña): <a href={URL_GUIA}>{URL_GUIA}</a>
             </p>

@@ -25,6 +25,7 @@ import type { ConsignasPerfil } from "./consignas-formulario";
 import { RANGOS_ESPECIE, type Especie, type FaseEspecie, type Rango } from "./especies";
 import { REGISTRO_MAGNITUDES, definicion, sufijoUnidad, type ClaveMagnitud } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
+import { deTramo, idDeExtra } from "./tramos";
 
 /** Las magnitudes que llevan límites de especie, en el orden en que se enseñan. */
 export const MAGNITUDES_LIMITE = ["temperatura", "humedad", "vpd", "co2"] as const satisfies readonly ClaveMagnitud[];
@@ -254,7 +255,7 @@ const CON_ARTICULO: Record<MagnitudLimite, string> = { temperatura: "la temperat
 
 const fuera = (a: number, b: number): boolean => Math.round((a - b) * 1000) > 0;
 
-function avisosDeConsignas(consignas: ConsignasPerfil, f: FaseEspecie, especie: string, tramo: "" | " de día" | " de noche"): AvisoLimite[] {
+function avisosDeConsignas(consignas: ConsignasPerfil, f: FaseEspecie, especie: string, tramo: string): AvisoLimite[] {
   const alcance = alcanceDe(consignas);
   return MAGNITUDES_LIMITE.flatMap((m): AvisoLimite[] => {
     const [c, a] = [f.criticos?.[m], alcance[m]];
@@ -272,26 +273,33 @@ function avisosDeConsignas(consignas: ConsignasPerfil, f: FaseEspecie, especie: 
   });
 }
 
-/** Lo que un perfil deja fuera del límite crítico de una fase, de día y, si tiene noche, de noche. `especie`, a quién se nombra. */
+/** La noche de un perfil, en lo que cuenta para los límites: sus consignas y las de sus tramos de más. */
+type NocheConLimites = { activa: boolean; consignas: ConsignasPerfil; tramos?: readonly { desde_min: number; consignas: ConsignasPerfil }[] };
+
+/**
+ * Lo que un perfil deja fuera del límite crítico de una fase, de día y, si tiene noche, de noche y
+ * en cada tramo de más («del tramo de las 12:00»). `especie`, a quién se nombra.
+ */
 export function avisosDePerfilEnFase(
-  perfil: { consignas: ConsignasPerfil; noche?: { activa: boolean; consignas: ConsignasPerfil } | null },
+  perfil: { consignas: ConsignasPerfil; noche?: NocheConLimites | null },
   fase: FaseEspecie,
   especie: string,
 ): AvisoLimite[] {
-  const noche = perfil.noche?.activa ? perfil.noche.consignas : null;
+  const noche = perfil.noche?.activa ? perfil.noche : null;
   return [
     ...avisosDeConsignas(perfil.consignas, fase, especie, noche ? " de día" : ""),
-    ...(noche ? avisosDeConsignas(noche, fase, especie, " de noche") : []),
+    ...(noche ? avisosDeConsignas(noche.consignas, fase, especie, " de noche") : []),
+    ...(noche?.tramos ?? []).flatMap((t) => avisosDeConsignas(t.consignas, fase, especie, ` ${deTramo(idDeExtra(t.desde_min))}`)),
   ];
 }
 
 /**
  * Lo que hay que decirle a quien edita un perfil: las fases de las especies que lo sugieren cuyo
  * límite crítico queda dentro de lo que la consigna ± banda deja pasar, de día y, si el perfil
- * tiene noche, de noche. Avisa; no impide guardar.
+ * tiene noche, de noche y en sus tramos de más. Avisa; no impide guardar.
  */
 export function avisosDePerfil(
-  perfil: { id: string; consignas: ConsignasPerfil; noche?: { activa: boolean; consignas: ConsignasPerfil } | null },
+  perfil: { id: string; consignas: ConsignasPerfil; noche?: NocheConLimites | null },
   catalogo: readonly Pick<Especie, "nombre" | "fases">[],
 ): AvisoLimite[] {
   return catalogo.flatMap((e) => e.fases.filter((f) => f.perfil === perfil.id && f.criticos).flatMap((f) => avisosDePerfilEnFase(perfil, f, e.nombre)));

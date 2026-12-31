@@ -8,7 +8,7 @@ import {
   FORMATO_ARCHIVO_PERFILES,
   MAXIMO_PERFILES_ARCHIVO,
   TAMANO_MAXIMO_ARCHIVO_PERFILES,
-  VERSION_ARCHIVO_PERFILES,
+  VERSION_ARCHIVO_SIN_TRAMOS,
   archivoDePerfiles,
   importarPerfiles,
   leerArchivoPerfiles,
@@ -58,7 +58,8 @@ describe("exportar", () => {
   it("lleva formato, versión, fecha y, por perfil, nombre, descripción, consignas y noche, sin ids", () => {
     const a = paquete();
     expect(a.formato).toBe(FORMATO_ARCHIVO_PERFILES);
-    expect(a.version).toBe(VERSION_ARCHIVO_PERFILES);
+    // Sin tramos de más en ningún perfil, la versión anterior: una web más antigua lo sigue importando.
+    expect(a.version).toBe(VERSION_ARCHIVO_SIN_TRAMOS);
     expect(a.exportado_en).toBe("2026-12-22T10:00:00.000Z");
     expect(a.perfiles).toEqual([
       { nombre: "Colonización lenta", descripcion: "", consignas: { ...DIA, co2: { maximo_ppm: 4000 } }, noche: null, luz: null, luz_brillo_pct: null, riego_umbral_pct: null, agua: null, luces: null },
@@ -193,7 +194,7 @@ describe("importar", () => {
     ["de otro formato", () => JSON.stringify({ formato: "otra-cosa", version: 1, perfiles: [] }), /no es un paquete de perfiles de SetOps/],
     ["que es una receta", () => JSON.stringify({ formato: "setops-receta", version: 1, fases: [] }), /es una receta, no un paquete de perfiles/],
     ["que es una lista", () => "[1, 2]", /no es un paquete de perfiles/],
-    ["de otra versión", () => JSON.stringify({ ...paquete2(), version: 7 }), /otra versión del formato \(7\).*solo lee hasta la 6/],
+    ["de otra versión", () => JSON.stringify({ ...paquete2(), version: 8 }), /otra versión del formato \(8\).*solo lee hasta la 7/],
     ["sin versión", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, perfiles: [] }), /sin versión/],
     ["sin lista de perfiles", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, version: 1, perfiles: {} }), /«perfiles» tiene que ser una lista/],
     ["sin ningún perfil", () => JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, version: 1, perfiles: [] }), /no trae ningún perfil/],

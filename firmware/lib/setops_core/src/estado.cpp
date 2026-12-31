@@ -763,6 +763,11 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   ciclo["activo"] = estado.ciclo_activo;
   ciclo["tramo"] = estado.ciclo_activo && estado.ciclo_noche ? "noche" : "dia";
   ciclo["sin_hora"] = estado.ciclo_activo && !estado.hora.valida();
+  if (estado.ciclo_activo && estado.hora.valida() && estado.ciclo_extra >= 0) {
+    ciclo["extra"] = estado.ciclo_extra;
+  } else {
+    ciclo["extra"] = nullptr;
+  }
   JsonObject objetivo = destino["humedad_objetivo"].to<JsonObject>();
   const ObjetivoHumedad& humedad = estado.humedad_objetivo;
   objetivo["modo"] = humedad.por_vpd ? "vpd" : "humedad";

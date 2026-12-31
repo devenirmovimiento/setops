@@ -359,7 +359,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null, regulables = {} }: { ctx:
       ) : null}
 
       {ctx.aclimatacion ? <Aclimatacion aclimatacion={ctx.aclimatacion} zona={zona} ahora_s={hasta_s} conVpd={conVpd} /> : null}
-      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} conVpd={conVpd} /> : null}
+      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} ahora_s={hasta_s} piezas={piezas} conVpd={conVpd} /> : null}
 
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}

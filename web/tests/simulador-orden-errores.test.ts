@@ -55,9 +55,9 @@ function peticionCruda(
 }
 
 describe("simulador: 413 antes que 415 en las escrituras con JSON", () => {
-  it("un cuerpo de más de 2 KiB sin Content-Type da 413, no 415", async () => {
+  it("un cuerpo de más de 4 KiB sin Content-Type da 413, no 415", async () => {
     const { puerto } = await arrancar();
-    const grande = "x".repeat(3000);
+    const grande = "x".repeat(5000);
     const r = await fetch(`http://127.0.0.1:${puerto}/api/consignas`, { method: "PUT", body: grande });
     expect(r.status).toBe(413);
     expect((await r.json()).error.codigo).toBe("cuerpo_demasiado_grande");

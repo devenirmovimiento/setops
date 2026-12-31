@@ -1,0 +1,136 @@
+/* 4. Componentes · Tramos del día (tramos-dia.tsx): la barra de 0 a 24 h con un trozo por tramo
+   del ciclo de consignas (día, noche y hasta cuatro de más), sus horas y la lista que la lee. */
+
+.tramos-dia {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+}
+
+.tramos-dia figcaption {
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-medio);
+}
+
+.tramos-dia-barra {
+  position: relative;
+  height: 1.5rem;
+  border-radius: var(--radio-pequeno);
+  overflow: hidden;
+  background: var(--superficie-hundida);
+}
+
+/* Cada pieza se coloca con `--i` (dónde empieza, en tanto por ciento del día) y `--l` (lo que dura). */
+.tramos-dia-trozo,
+.tramos-dia-ahora,
+.tramos-dia-horas span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--i) * 1%);
+}
+
+/* Un trozo: el número de su tramo (el de la lista) y su color; un tramo de media hora no deja
+   sitio al número, y se queda con el color y su sitio en la barra. */
+.tramos-dia-trozo {
+  bottom: 0;
+  width: calc(var(--l) * 1%);
+  box-sizing: border-box;
+  overflow: hidden;
+  border-left: var(--grosor-fino) solid var(--superficie-papel);
+  font-size: var(--letra-minima);
+  font-weight: var(--peso-medio);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texto);
+}
+
+/* El tramo en vigor: borde grueso además del «(en vigor)» de la lista. */
+.tramos-dia-trozo[data-vigente] {
+  border: var(--grosor-medio) solid var(--texto);
+  font-weight: var(--peso-fuerte);
+}
+
+/* Los colores de cada tramo, en la barra y en la marca de la lista. La noche, además, rayada. */
+.tramos-dia-dia {
+  background: var(--aviso-fondo);
+}
+
+.tramos-dia-noche {
+  background: repeating-linear-gradient(135deg, var(--borde-sutil) 0 2px, var(--superficie-hundida) 2px 6px);
+}
+
+.tramos-dia-extra-1 {
+  background: color-mix(in srgb, var(--categoria-1) 30%, var(--superficie-papel));
+}
+
+.tramos-dia-extra-2 {
+  background: color-mix(in srgb, var(--categoria-2) 30%, var(--superficie-papel));
+}
+
+.tramos-dia-extra-3 {
+  background: color-mix(in srgb, var(--categoria-3) 30%, var(--superficie-papel));
+}
+
+.tramos-dia-extra-4 {
+  background: color-mix(in srgb, var(--categoria-4) 30%, var(--superficie-papel));
+}
+
+/* La hora de ahora: una raya de arriba abajo. */
+.tramos-dia-ahora {
+  bottom: 0;
+  width: var(--grosor-medio);
+  transform: translateX(-50%);
+  background: var(--acento);
+}
+
+/* Las horas bajo la barra: 0, 6, 12, 18 y 24, cada una en su sitio. */
+.tramos-dia-horas {
+  position: relative;
+  height: 1rem;
+  font-size: var(--letra-minima);
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-secundario);
+}
+
+.tramos-dia-horas span {
+  transform: translateX(-50%);
+}
+
+.tramos-dia-horas span:first-child {
+  transform: none;
+}
+
+.tramos-dia-horas span:last-child {
+  transform: translateX(-100%);
+}
+
+.tramos-dia-lista {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--letra-pequena);
+}
+
+.tramos-dia-lista li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-3);
+}
+
+.tramos-dia-lista li[data-vigente] {
+  font-weight: var(--peso-medio);
+}
+
+.tramos-dia-marca {
+  flex: none;
+  min-width: 1.25rem;
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pequeno);
+  font-size: var(--letra-minima);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--texto);
+}

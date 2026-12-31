@@ -24,6 +24,7 @@ import {
   RUTAS_CASILLAS,
   avisoVpdBajo,
   camposDe,
+  camposDeTramosDeMas,
   cambiosPendientes,
   formatearValor,
   esDePerfil,
@@ -55,6 +56,7 @@ import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { avisoSinTramos } from "@/lib/tramos";
 import { AvisoSeguridadCo2 } from "./aviso-co2";
 import Link from "./enlace";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -182,6 +184,7 @@ export function FormularioConsignas({
   tiposLuz = [],
   conCiclo = false,
   luzRegulable = false,
+  conTramos = true,
 }: {
   estacionId: number;
   consignas: Consignas;
@@ -194,6 +197,8 @@ export function FormularioConsignas({
   conCiclo?: boolean;
   /** La caja lleva luz y su firmware la regula: el brillo del perfil cuenta. */
   luzRegulable?: boolean;
+  /** El firmware de la caja lleva los tramos de más de un perfil (capacidad `tramos`); si no, solo su día y su noche. */
+  conTramos?: boolean;
 }) {
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
@@ -354,6 +359,8 @@ export function FormularioConsignas({
   const propios = perfiles.filter((p) => p.propio);
   const perfilActual = perfiles.find((p) => p.id === perfilElegido);
   const conExtras = perfiles.find((p) => p.id === perfilLuz);
+  /** Los tramos de más del perfil cargado: este formulario no los edita, los conserva al guardar. */
+  const tramosDeMas = perfilActual?.noche?.activa ? (perfilActual.noche.tramos ?? []) : [];
   const luzPendiente = conExtras?.luz ?? null;
   const brilloPendiente = luzRegulable ? (conExtras?.luz_brillo_pct ?? null) : null;
   const lucesPendientes = tiposLuz.length > 0 ? (conExtras?.luces ?? null) : null;
@@ -611,6 +618,11 @@ export function FormularioConsignas({
           {perfilActual?.agua
             ? Object.entries(camposDeFranja(perfilActual.agua)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
             : null}
+          {/* Los tramos de más del perfil cargado (o del propio que se sustituye, si no se carga otro): aquí no
+              se editan, pero se guardan con el nuevo mientras la variante de noche siga activada. */}
+          {Object.entries(camposDeTramosDeMas(tramosDeMas)).map(([campo, valor]) => (
+            <input key={campo} type="hidden" name={campo} value={valor} />
+          ))}
           <Plegable
             className="variante-noche"
             data-variante-noche={noche.activa ? "activa" : "desactivada"}
@@ -632,6 +644,18 @@ export function FormularioConsignas({
             <Aviso tono="aviso" como="p" data-aviso-ciclo>
               {AVISO_LIMITE_CICLO}
             </Aviso>
+            {tramosDeMas.length > 0 ? (
+              <p className="ayuda" data-tramos-conservados={tramosDeMas.length}>
+                «{perfilActual?.nombre}» lleva además {tramosDeMas.length === 1 ? "1 tramo más" : `${tramosDeMas.length} tramos más`} al día
+                (desde {tramosDeMas.map((t) => `las ${hora(t.desde_min).replace(/^0/, "")}`).join(", ")}): se guardan con el perfil tal como
+                están, si la variante de noche sigue activada. Se cambian en la página «Perfiles».
+              </p>
+            ) : null}
+            {tramosDeMas.length > 0 && !conTramos ? (
+              <Aviso tono="aviso" como="p" data-aviso-sin-tramos>
+                {avisoSinTramos(tramosDeMas.length)}
+              </Aviso>
+            ) : null}
             <CampoCasilla etiqueta="Usar la variante de noche">
               <input
                 type="checkbox"
