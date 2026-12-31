@@ -279,7 +279,7 @@ persona (2026-12-30), en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 13 — Firmware y web: segundo sensor de clima para detectar que el principal miente
 - [x] Delicadas 14 — Firmware y web: no ventilar por un máximo cuando el aire de fuera lo empeora
 - [x] Delicadas 15 — Especies delicadas de serie: fichas, perfiles, recetas y simulador
-- [ ] Delicadas 16 — Firmware y web: con dos sensores que no coinciden, nebulizar y calentar solo si los dos lo piden
+- [x] Delicadas 16 — Firmware y web: con dos sensores que no coinciden, nebulizar y calentar solo si los dos lo piden
 - [ ] Delicadas 17 — Firmware y web: dos bombas de riego por caja con el tope diario compartido (después de Riego 3)
 - [x] Delicadas 18 — Agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales
 - [x] Delicadas 19 — pH y conductividad del agua por especie y fase, con aviso si se salen
