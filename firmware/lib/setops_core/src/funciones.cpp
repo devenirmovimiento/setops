@@ -89,6 +89,110 @@ void errores_de_noche(const std::vector<DetalleError>& de_noche,
   }
 }
 
+const char* const CAMPO_TRAMOS = "tramos";
+
+std::string ruta_tramo(int indice) { return "ciclo.tramos." + std::to_string(indice); }
+
+// Pasa a `errores` los de las consignas de un tramo de más, detrás de `ciclo.tramos.<i>.consignas.`.
+void errores_de_tramo(int indice, const std::vector<DetalleError>& de_tramo,
+                      std::vector<DetalleError>& errores) {
+  const std::string prefijo = ruta_tramo(indice) + ".consignas";
+  for (const DetalleError& e : de_tramo) {
+    errores.push_back({e.campo.empty() ? prefijo : prefijo + "." + e.campo, e.motivo});
+  }
+}
+
+int en_el_dia(int minutos) { return (minutos % MINUTOS_DIA + MINUTOS_DIA) % MINUTOS_DIA; }
+
+// Minutos entre dos inicios de tramo, por el camino corto del reloj.
+int separacion_min(int a, int b) {
+  const int d = en_el_dia(a - b);
+  return std::min(d, MINUTOS_DIA - d);
+}
+
+void quitar_tramos(CicloDiaNoche& ciclo) {
+  ciclo.cuantos_tramos = 0;
+  for (TramoExtra& tramo : ciclo.tramos) tramo = TramoExtra();
+}
+
+// Por su hora de inicio. Los huecos sin usar quedan como de fábrica: no cuentan al comparar.
+void ordenar_tramos(CicloDiaNoche& ciclo) {
+  const int cuantos = std::max(0, std::min(ciclo.cuantos_tramos, MAX_TRAMOS_EXTRA));
+  std::stable_sort(ciclo.tramos, ciclo.tramos + cuantos,
+                   [](const TramoExtra& a, const TramoExtra& b) { return a.desde_min < b.desde_min; });
+}
+
+// `ciclo.tramos`: la lista entera, que sustituye a la que había. A las consignas de cada tramo,
+// lo que les falte se toma de `base`. Con `estricto`, lo que no vale es un error (con el índice
+// del tramo en la lista recibida); si no (la NVS), devuelve false y no toca el ciclo.
+bool leer_tramos(CicloDiaNoche& ciclo, JsonVariantConst valor, const Consignas& base, bool estricto,
+                 std::vector<DetalleError>& errores) {
+  const std::string campo = std::string("ciclo.") + CAMPO_TRAMOS;
+  if (!valor.is<JsonArrayConst>()) {
+    if (estricto) errores.push_back({campo, "debe ser una lista"});
+    return false;
+  }
+  JsonArrayConst lista = valor.as<JsonArrayConst>();
+  if (lista.size() > static_cast<size_t>(MAX_TRAMOS_EXTRA)) {
+    if (estricto) {
+      errores.push_back({campo, "como mucho " + std::to_string(MAX_TRAMOS_EXTRA) +
+                                    " tramos además del día y la noche"});
+    }
+    return false;
+  }
+  const size_t antes = errores.size();
+  std::vector<DetalleError> propios;
+  CicloDiaNoche nuevo = ciclo;
+  quitar_tramos(nuevo);
+  int indice = 0;
+  for (JsonVariantConst elemento : lista) {
+    const int i = indice++;
+    TramoExtra& tramo = nuevo.tramos[i];
+    tramo.consignas = base;
+    if (!elemento.is<JsonObjectConst>()) {
+      propios.push_back({ruta_tramo(i), "debe ser un objeto"});
+      continue;
+    }
+    bool hay_desde = false;
+    for (JsonPairConst dato : elemento.as<JsonObjectConst>()) {
+      const char* nombre = dato.key().c_str();
+      JsonVariantConst v = dato.value();
+      if (std::strcmp(nombre, "desde_min") == 0) {
+        double numero = v.is<double>() && !v.is<bool>() ? v.as<double>() : NAN;
+        if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+          propios.push_back({ruta_tramo(i) + ".desde_min", "debe ser un número entero"});
+        } else if (numero < 0 || numero > MINUTOS_DIA - 1) {
+          propios.push_back({ruta_tramo(i) + ".desde_min",
+                             "debe estar entre 0 y " + std::to_string(MINUTOS_DIA - 1)});
+        } else {
+          tramo.desde_min = static_cast<int>(std::lround(numero));
+        }
+        hay_desde = true;
+      } else if (std::strcmp(nombre, "consignas") == 0) {
+        std::vector<DetalleError> de_tramo;
+        Consignas leidas;
+        if (!v.is<JsonObjectConst>()) {
+          propios.push_back({ruta_tramo(i) + ".consignas", "debe ser un objeto"});
+        } else if (combinar_consignas(base, v.as<JsonObjectConst>(), leidas, de_tramo)) {
+          tramo.consignas = leidas;
+        } else {
+          errores_de_tramo(i, de_tramo, propios);
+        }
+      } else if (estricto) {
+        propios.push_back({ruta_tramo(i) + "." + nombre, "campo desconocido"});
+      }
+    }
+    if (!hay_desde) propios.push_back({ruta_tramo(i) + ".desde_min", "falta"});
+  }
+  if (!propios.empty()) {
+    if (estricto) errores.insert(errores.end(), propios.begin(), propios.end());
+    return false;
+  }
+  nuevo.cuantos_tramos = indice;
+  ciclo = nuevo;
+  return errores.size() == antes;
+}
+
 bool es_grupo(const char* grupo) {
   for (const char* g : GRUPOS) {
     if (std::strcmp(g, grupo) == 0) return true;
@@ -338,8 +442,9 @@ bool aplicar_riego(ParamRiego& riego, const char* nombre, JsonVariantConst valor
 }
 
 // Aplica `cambios` sobre `f`. Con `estricto`, lo desconocido es un error; si no, se ignora.
+// `dia` son las consignas de día: lo que le falte a un tramo de más de `ciclo.tramos`.
 void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
-             std::vector<DetalleError>& errores) {
+             std::vector<DetalleError>& errores, const Consignas& dia) {
   // Solo al leer la NVS: unas consignas de noche que no se entienden (de otro firmware) dejan
   // el ciclo como de fábrica, apagado, sin tirar los demás grupos.
   bool noche_ilegible = false;
@@ -404,6 +509,11 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
         }
         continue;
       }
+      if (std::strcmp(nombre_grupo, "ciclo") == 0 && std::strcmp(nombre, CAMPO_TRAMOS) == 0) {
+        // Solo al leer la NVS: unos tramos que no se entienden se quitan; el día y la noche siguen.
+        if (!leer_tramos(f.ciclo, valor, dia, estricto, errores) && !estricto) quitar_tramos(f.ciclo);
+        continue;
+      }
       if (std::strcmp(nombre_grupo, "riego") == 0 &&
           aplicar_riego(f.riego, nombre, valor, errores)) {
         continue;
@@ -455,6 +565,39 @@ bool mismo_horario(const HorarioLuz& a, const HorarioLuz& b) {
          a.apagada == b.apagada;
 }
 
+bool mismos_tramos(const CicloDiaNoche& a, const CicloDiaNoche& b) {
+  if (a.cuantos_tramos != b.cuantos_tramos) return false;
+  for (int i = 0; i < a.cuantos_tramos && i < MAX_TRAMOS_EXTRA; i++) {
+    if (a.tramos[i].desde_min != b.tramos[i].desde_min ||
+        !mismas_consignas(a.tramos[i].consignas, b.tramos[i].consignas)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void tramos_a_json(const CicloDiaNoche& ciclo, JsonArray destino) {
+  for (int i = 0; i < ciclo.cuantos_tramos && i < MAX_TRAMOS_EXTRA; i++) {
+    JsonObject tramo = destino.add<JsonObject>();
+    tramo["desde_min"] = ciclo.tramos[i].desde_min;
+    consignas_a_json(ciclo.tramos[i].consignas, tramo["consignas"].to<JsonObject>());
+  }
+}
+
+// FNV-1a de 32 bits del día y la noche tal como van en la clave de siempre.
+uint32_t huella_del_ciclo(const CicloDiaNoche& ciclo) {
+  const std::string texto = std::string(ciclo.activo ? "1" : "0") + "|" +
+                            std::to_string(ciclo.dia_desde_min) + "|" +
+                            std::to_string(ciclo.noche_desde_min) + "|" +
+                            serializar_para_anterior(ciclo.noche);
+  uint32_t h = 2166136261u;
+  for (char letra : texto) {
+    h ^= static_cast<uint8_t>(letra);
+    h *= 16777619u;
+  }
+  return h;
+}
+
 }  // namespace
 
 bool operator==(const Funciones& a, const Funciones& b) {
@@ -482,7 +625,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
          a.co2 == b.co2 &&
          a.ciclo.activo == b.ciclo.activo && a.ciclo.dia_desde_min == b.ciclo.dia_desde_min &&
          a.ciclo.noche_desde_min == b.ciclo.noche_desde_min &&
-         mismas_consignas(a.ciclo.noche, b.ciclo.noche);
+         mismas_consignas(a.ciclo.noche, b.ciclo.noche) && mismos_tramos(a.ciclo, b.ciclo);
 }
 
 const char* texto_tramo(Tramo tramo) { return tramo == Tramo::Noche ? "noche" : "dia"; }
@@ -499,8 +642,37 @@ Tramo tramo_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_de
   return desde_noche < noche_min ? Tramo::Noche : Tramo::Dia;
 }
 
+int tramo_extra_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_del_dia) {
+  if (!ciclo.activo || !hora_valida || ciclo.cuantos_tramos <= 0) return -1;
+  if (minuto_del_dia < 0 || minuto_del_dia >= MINUTOS_DIA) return -1;
+  if (ciclo.dia_desde_min == ciclo.noche_desde_min) return -1;
+  // Rige el tramo que empezó el último: el de inicio más cercano hacia atrás. Con el mismo
+  // inicio (no pasa la validación), ganan el día y la noche.
+  int mejor = std::min(en_el_dia(minuto_del_dia - ciclo.dia_desde_min),
+                       en_el_dia(minuto_del_dia - ciclo.noche_desde_min));
+  int indice = -1;
+  for (int i = 0; i < ciclo.cuantos_tramos && i < MAX_TRAMOS_EXTRA; i++) {
+    const int hace = en_el_dia(minuto_del_dia - ciclo.tramos[i].desde_min);
+    if (hace < mejor) {
+      mejor = hace;
+      indice = i;
+    }
+  }
+  return indice;
+}
+
+int pausa_minima_s(const Consignas& dia, const CicloDiaNoche& ciclo) {
+  int minima = std::min(dia.max_pausa_s, ciclo.noche.max_pausa_s);
+  for (int i = 0; i < ciclo.cuantos_tramos && i < MAX_TRAMOS_EXTRA; i++) {
+    minima = std::min(minima, ciclo.tramos[i].consignas.max_pausa_s);
+  }
+  return minima;
+}
+
 const Consignas& consignas_en_vigor(const Consignas& dia, const CicloDiaNoche& ciclo,
                                     bool hora_valida, int minuto_del_dia) {
+  const int extra = tramo_extra_en_vigor(ciclo, hora_valida, minuto_del_dia);
+  if (extra >= 0) return ciclo.tramos[extra].consignas;
   return tramo_en_vigor(ciclo, hora_valida, minuto_del_dia) == Tramo::Noche ? ciclo.noche : dia;
 }
 
@@ -637,6 +809,44 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
     pausa_admite_reposo(funciones.ciclo.noche, reposo_caja_s,
                         std::string(PREFIJO_NOCHE) + ".tiempos_maximos.pausa_s", errores);
   }
+  // Los tramos de más: cada uno con unas consignas que valen enteras y, con alguno, ningún
+  // tramo del día (tampoco el día ni la noche) de menos de TRAMO_MINIMO_MIN.
+  const CicloDiaNoche& ciclo = funciones.ciclo;
+  if (ciclo.cuantos_tramos < 0 || ciclo.cuantos_tramos > MAX_TRAMOS_EXTRA) {
+    errores.push_back({std::string("ciclo.") + CAMPO_TRAMOS,
+                       "como mucho " + std::to_string(MAX_TRAMOS_EXTRA) +
+                           " tramos además del día y la noche"});
+    return false;
+  }
+  const std::string motivo_corto =
+      "cada tramo debe durar al menos " + std::to_string(TRAMO_MINIMO_MIN) +
+      " min: su inicio debe estar a esa distancia del de los demás";
+  if (ciclo.cuantos_tramos > 0 &&
+      separacion_min(ciclo.dia_desde_min, ciclo.noche_desde_min) < TRAMO_MINIMO_MIN &&
+      ciclo.dia_desde_min != ciclo.noche_desde_min) {
+    errores.push_back({"ciclo.noche_desde_min", motivo_corto});
+  }
+  for (int i = 0; i < ciclo.cuantos_tramos; i++) {
+    const TramoExtra& tramo = ciclo.tramos[i];
+    if (tramo.desde_min < 0 || tramo.desde_min >= MINUTOS_DIA) {
+      errores.push_back({ruta_tramo(i) + ".desde_min",
+                         "debe estar entre 0 y " + std::to_string(MINUTOS_DIA - 1)});
+      continue;
+    }
+    bool cerca = separacion_min(tramo.desde_min, ciclo.dia_desde_min) < TRAMO_MINIMO_MIN ||
+                 separacion_min(tramo.desde_min, ciclo.noche_desde_min) < TRAMO_MINIMO_MIN;
+    for (int j = 0; j < i && !cerca; j++) {
+      cerca = separacion_min(tramo.desde_min, ciclo.tramos[j].desde_min) < TRAMO_MINIMO_MIN;
+    }
+    if (cerca) errores.push_back({ruta_tramo(i) + ".desde_min", motivo_corto});
+    std::vector<DetalleError> de_tramo;
+    if (!validar_consignas(tramo.consignas, de_tramo)) {
+      errores_de_tramo(i, de_tramo, errores);
+    } else if (reposo_caja_s >= 0) {
+      pausa_admite_reposo(tramo.consignas, reposo_caja_s,
+                          ruta_tramo(i) + ".consignas.tiempos_maximos.pausa_s", errores);
+    }
+  }
   return errores.size() == antes;
 }
 
@@ -645,9 +855,11 @@ bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         std::vector<DetalleError>& errores, int reposo_caja_s) {
   size_t antes = errores.size();
   Funciones nuevas = actuales;
-  aplicar(nuevas, cambios, true, errores);
+  aplicar(nuevas, cambios, true, errores, consignas);
   if (errores.size() != antes) return false;
   if (!validar_funciones(nuevas, &consignas, errores, reposo_caja_s)) return false;
+  // Ya validados, con los errores en el orden en que llegaron: se guardan por su hora.
+  ordenar_tramos(nuevas.ciclo);
   resultado = nuevas;
   return true;
 }
@@ -697,6 +909,7 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   ciclo["dia_desde_min"] = funciones.ciclo.dia_desde_min;
   ciclo["noche_desde_min"] = funciones.ciclo.noche_desde_min;
   consignas_a_json(funciones.ciclo.noche, ciclo["noche"].to<JsonObject>());
+  tramos_a_json(funciones.ciclo, ciclo[CAMPO_TRAMOS].to<JsonArray>());
   JsonObject potencias = destino[GRUPO_POTENCIAS].to<JsonObject>();
   for (int i = 0; i < funciones.cuantas_potencias && i < MAX_EXTRAS; i++) {
     potencias[funciones.potencias[i].id] = funciones.potencias[i].pct;
@@ -728,6 +941,8 @@ std::string serializar_funciones_para_anterior(const Funciones& funciones) {
   JsonDocument documento;
   funciones_a_json(copia, documento.to<JsonObject>());
   quitar_nuevos(documento["ciclo"]["noche"]);
+  // Los tramos de más van en su clave (serializar_tramos()).
+  documento["ciclo"].as<JsonObject>().remove(CAMPO_TRAMOS);
   // Sin repartir todavía (ajustar_potencias()): que se note al volver a leerlo.
   if (!funciones.hay_potencias) documento.remove(GRUPO_POTENCIAS);
   // Solo las que tienen la suya: las demás se vuelven a poner al arrancar (ajustar_luces()).
@@ -754,9 +969,46 @@ bool funciones_desde_texto(const std::string& texto, Funciones& resultado) {
   }
   std::vector<DetalleError> errores;
   Funciones leidas = funciones_de_fabrica();
-  aplicar(leidas, documento.as<JsonObjectConst>(), false, errores);
-  if (!errores.empty() || !validar_funciones(leidas, nullptr, errores)) return false;
+  aplicar(leidas, documento.as<JsonObjectConst>(), false, errores, consignas_de_fabrica());
+  if (!errores.empty()) return false;
+  if (!validar_funciones(leidas, nullptr, errores)) {
+    // Unos tramos de más que no valen con este día y noche no tiran lo demás.
+    if (leidas.ciclo.cuantos_tramos == 0) return false;
+    quitar_tramos(leidas.ciclo);
+    errores.clear();
+    if (!validar_funciones(leidas, nullptr, errores)) return false;
+  }
+  ordenar_tramos(leidas.ciclo);
   resultado = leidas;
+  return true;
+}
+
+std::string serializar_tramos(const Funciones& funciones) {
+  if (funciones.ciclo.cuantos_tramos <= 0) return "";
+  JsonDocument documento;
+  documento["huella"] = huella_del_ciclo(funciones.ciclo);
+  tramos_a_json(funciones.ciclo, documento[CAMPO_TRAMOS].to<JsonArray>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+bool aplicar_tramos(const std::string& texto, Funciones& leidas) {
+  JsonDocument documento;
+  if (texto.empty() || deserializeJson(documento, texto) != DeserializationError::Ok) return false;
+  if (!documento["huella"].is<uint32_t>() ||
+      documento["huella"].as<uint32_t>() != huella_del_ciclo(leidas.ciclo)) {
+    return false;
+  }
+  Funciones con_tramos = leidas;
+  std::vector<DetalleError> errores;
+  if (!leer_tramos(con_tramos.ciclo, documento[CAMPO_TRAMOS], consignas_de_fabrica(), false,
+                   errores) ||
+      !validar_funciones(con_tramos, nullptr, errores)) {
+    return false;
+  }
+  ordenar_tramos(con_tramos.ciclo);
+  leidas = con_tramos;
   return true;
 }
 

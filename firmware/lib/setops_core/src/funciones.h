@@ -76,18 +76,36 @@ struct ParamRellenado {
   int rellenados_dia_max = 4;   // llenados en 24 h; uno más bloquea la bomba
 };
 
+// Tramos de más del ciclo de las consignas (0.51.0, capacidad `tramos`): además del día y la
+// noche, hasta MAX_TRAMOS_EXTRA, cada uno con su hora de inicio y sus consignas completas. Con
+// alguno, ningún tramo del día (tampoco el día ni la noche) dura menos de TRAMO_MINIMO_MIN.
+constexpr int MAX_TRAMOS_EXTRA = 4;  // con el día y la noche, seis tramos al día
+constexpr int TRAMO_MINIMO_MIN = 30;
+
+// Un tramo de más: rige desde `desde_min` (minuto de la hora local) hasta que empieza el
+// siguiente, sea el día, la noche u otro tramo. `consignas` son completas, con los mismos
+// campos, rangos y reglas que las de día (consignas.h).
+struct TramoExtra {
+  int desde_min = 0;
+  Consignas consignas = consignas_de_fabrica();
+};
+
 // Ciclo día y noche de las consignas. Con `activo`, la placa regula con las de `noche` desde
 // `noche_desde_min` hasta `dia_desde_min` (minutos de la hora local; el tramo de noche puede
 // cruzar la medianoche) y con las de `/api/consignas`, que son las de día, el resto. **Sin hora
 // de pared regula con las de día.** `noche` son unas consignas completas, con los mismos campos,
 // rangos y reglas entre campos que las de día (consignas.h): sus tiempos máximos son los que
 // valen de noche, y no pueden salirse de los rangos de siempre. Las salvaguardas del lazo no
-// miran el tramo.
+// miran el tramo. Con tramos de más (`tramos`, ordenados por su hora), rige en cada momento el
+// que empezó el último, sea el día, la noche o uno de ellos: cambiar de tramo solo cambia las
+// consignas con las que se regula, nunca las cuentas de tiempos máximos, pausas ni bloqueos.
 struct CicloDiaNoche {
   bool activo = false;
   int dia_desde_min = 8 * 60;
   int noche_desde_min = 20 * 60;
   Consignas noche = consignas_de_fabrica();
+  int cuantos_tramos = 0;
+  TramoExtra tramos[MAX_TRAMOS_EXTRA];
 };
 
 enum class Tramo : uint8_t { Dia = 0, Noche = 1 };
@@ -95,14 +113,24 @@ enum class Tramo : uint8_t { Dia = 0, Noche = 1 };
 // "dia" o "noche", el campo `ciclo.tramo` de GET /api/estado.
 const char* texto_tramo(Tramo tramo);
 
-// El tramo en vigor: noche solo con el ciclo activo, hora válida y el minuto del día (0 a
-// 1439) dentro de [noche_desde_min, dia_desde_min). En cualquier otro caso, día.
+// El tramo en vigor según las dos horas de siempre, sin mirar los tramos de más: noche solo con
+// el ciclo activo, hora válida y el minuto del día (0 a 1439) dentro de [noche_desde_min,
+// dia_desde_min). En cualquier otro caso, día.
 Tramo tramo_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_del_dia);
 
-// Las consignas con las que regula el lazo: `ciclo.noche` en el tramo de noche y `dia` (las de
-// /api/consignas) en el de día.
+// El tramo de más que rige a ese minuto (su índice en `ciclo.tramos`), o -1 si rigen el día o la
+// noche: siempre -1 con el ciclo apagado, sin hora válida, sin tramos de más o con un ciclo que
+// no vale. El campo `ciclo.extra` de GET /api/estado.
+int tramo_extra_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_del_dia);
+
+// Las consignas con las que regula el lazo: las del tramo de más que rija, `ciclo.noche` en el
+// tramo de noche y `dia` (las de /api/consignas) en el de día.
 const Consignas& consignas_en_vigor(const Consignas& dia, const CicloDiaNoche& ciclo,
                                     bool hora_valida, int minuto_del_dia);
+
+// La pausa de seguridad más corta de todas las consignas con las que puede regular la caja: las
+// de día, las de noche y las de cada tramo de más. El reposo de la niebla tiene que ser menor.
+int pausa_minima_s(const Consignas& dia, const CicloDiaNoche& ciclo);
 
 // Potencia de un ventilador añadido (de extracción o de recirculación), por su id. La del
 // ventilador de siempre es el ajuste `ventilador_potencia_pct`. Con el id en un array: el lazo
@@ -167,9 +195,10 @@ bool ajustar_luces(const Composicion& composicion, Funciones& funciones);
 
 // Rangos (tabla de docs/api.md) y reglas entre campos. `consignas` (puede ser nullptr) añade
 // la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`. Las consignas de noche
-// se validan enteras, con el campo de cada error detrás de `ciclo.noche.`. `reposo_caja_s` (el
-// ajuste `atomizadores_reposo_s`; negativo = no se mira) añade la regla
-// `ciclo.noche.tiempos_maximos.pausa_s` > reposo de la caja.
+// se validan enteras, con el campo de cada error detrás de `ciclo.noche.`, y las de cada tramo de
+// más, detrás de `ciclo.tramos.<i>.consignas.`. `reposo_caja_s` (el ajuste
+// `atomizadores_reposo_s`; negativo = no se mira) añade la regla `tiempos_maximos.pausa_s` >
+// reposo de la caja en las de noche y en las de cada tramo.
 bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
                        std::vector<DetalleError>& errores, int reposo_caja_s = -1);
 
@@ -177,7 +206,9 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
 // resultado. Todo o nada: rellena `resultado` solo si no hay ningún error. Rechaza grupos y
 // campos desconocidos (también `humedad.rafaga_s` y `humedad.reposo_s` en `ciclo.noche`: son
 // ajustes de la caja), en `potencias` los ids que no son de un ventilador añadido y en `luces`
-// los que no son de una luz.
+// los que no son de una luz. `ciclo.tramos` es una lista que sustituye entera a la que había: a
+// las consignas de cada tramo, lo que les falte se toma de `consignas` (las de día). Los errores
+// llevan el índice del tramo en la lista recibida; la que queda va ordenada por hora.
 bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         const Consignas& consignas, Funciones& resultado,
                         std::vector<DetalleError>& errores, int reposo_caja_s = -1);
@@ -187,14 +218,28 @@ std::string serializar_funciones(const Funciones& funciones);
 
 // Lo que se guarda en la NVS: como serializar_funciones(), pero con las consignas de noche que
 // entiende un firmware anterior al 0.32.0 (consignas.h, consignas_para_anterior()); las exactas
-// van en su propia clave. Sin esto, ese firmware apagaría el ciclo día y noche.
+// van en su propia clave. Sin esto, ese firmware apagaría el ciclo día y noche. Sin los tramos
+// de más, que van en la suya (serializar_tramos()): un firmware anterior lee aquí un día y noche
+// que vale, y el texto no crece hasta el límite de una cadena de la NVS.
 std::string serializar_funciones_para_anterior(const Funciones& funciones);
+
+// El texto de la clave propia de los tramos de más, o vacío si no hay ninguno. Lleva la huella
+// del día y la noche con los que se guardaron (horas, si está activo y las de noche tal como van
+// en la clave de siempre): si al leer no cuadra es que un firmware anterior cambió el ciclo
+// después, y esos tramos ya no valen.
+std::string serializar_tramos(const Funciones& funciones);
+
+// `leidas` son las de la clave de siempre y `texto` el de la clave de los tramos. Si se
+// escribieron juntas y el ciclo sigue valiendo con ellos, los pone en `leidas` y devuelve true;
+// si no, no toca nada (queda el día y noche de siempre).
+bool aplicar_tramos(const std::string& texto, Funciones& leidas);
 
 // Lee las guardadas en la NVS. Tolerante con grupos y campos que no conoce (de un firmware
 // posterior); false, sin tocar `resultado`, si no es un objeto o algo conocido no vale. Unas
 // consignas de noche que no se entienden no tiran lo demás: el ciclo queda como de fábrica
 // (apagado) y se regula con las de día. La ráfaga y el reposo que guardaba en las de noche un
-// firmware anterior se descartan (ahora son ajustes de la caja) sin tirar el ciclo.
+// firmware anterior se descartan (ahora son ajustes de la caja) sin tirar el ciclo. Unos tramos
+// de más que no valen se quitan sin tocar el día y la noche.
 bool funciones_desde_texto(const std::string& texto, Funciones& resultado);
 
 }  // namespace setops

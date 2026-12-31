@@ -1,5 +1,6 @@
 #include "api.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -78,7 +79,7 @@ SIN_INCRUSTAR Respuesta info(const Entorno& entorno) {
 bool leer_objeto_json(const Peticion& peticion, JsonDocument& documento, Respuesta& error) {
   if (peticion.longitud_cuerpo > CUERPO_MAXIMO || peticion.cuerpo.size() > CUERPO_MAXIMO) {
     error = respuesta_error(413, "cuerpo_demasiado_grande",
-                            "El cuerpo de la petición no puede pasar de 2 KiB");
+                            "El cuerpo de la petición no puede pasar de 4 KiB");
     return false;
   }
   if (!peticion.tiene_tipo_contenido || !es_json(peticion.tipo_contenido)) {
@@ -125,8 +126,17 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
   std::vector<DetalleError> errores;
   // El reposo de la niebla, más corto que la pausa de seguridad de día y de noche.
   const Consignas* noche = entorno.funciones != nullptr ? &entorno.funciones->ciclo.noche : nullptr;
+  // Y que la de cada tramo de más del ciclo.
+  int pausa_tramos_s = -1;
+  if (entorno.funciones != nullptr && entorno.funciones->ciclo.cuantos_tramos > 0) {
+    const CicloDiaNoche& ciclo = entorno.funciones->ciclo;
+    pausa_tramos_s = ciclo.tramos[0].consignas.max_pausa_s;
+    for (int i = 1; i < ciclo.cuantos_tramos && i < MAX_TRAMOS_EXTRA; i++) {
+      pausa_tramos_s = std::min(pausa_tramos_s, ciclo.tramos[i].consignas.max_pausa_s);
+    }
+  }
   if (!combinar_ajustes(*entorno.ajustes, documento.as<JsonObjectConst>(), nuevos, errores,
-                        entorno.consignas, noche)) {
+                        entorno.consignas, noche, pausa_tramos_s)) {
     return respuesta_error(422, "ajuste_invalido",
                            "Hay ajustes que no valen; no se ha cambiado nada", errores);
   }

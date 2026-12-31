@@ -168,7 +168,7 @@ Ajustes ajustes_de_fabrica() {
 
 bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
                       std::vector<DetalleError>& errores, const Consignas* dia,
-                      const Consignas* noche) {
+                      const Consignas* noche, int pausa_tramos_s) {
   size_t antes = errores.size();
   Ajustes candidatos = actuales;
 
@@ -243,6 +243,11 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
                std::to_string(consignas->max_pausa_s) + ")"});
     }
   }
+  if (pausa_tramos_s >= 0 && candidatos.atomizadores_reposo_s >= pausa_tramos_s) {
+    errores.push_back({CAMPO_REPOSO,
+                       "debe ser menor que tiempos_maximos.pausa_s de las consignas de cada tramo "
+                       "del ciclo (" + std::to_string(pausa_tramos_s) + ")"});
+  }
   if (errores.size() != antes) return false;
   resultado = candidatos;
   return true;
@@ -254,6 +259,13 @@ int reposo_maximo_s(const Consignas& dia, const Consignas& noche) {
 
 bool ajustar_reposo_a_pausas(const Consignas& dia, const Consignas& noche, Ajustes& ajustes) {
   const int maximo = reposo_maximo_s(dia, noche);
+  if (ajustes.atomizadores_reposo_s <= maximo) return false;
+  ajustes.atomizadores_reposo_s = std::max(REPOSO_MINIMO_S, maximo);
+  return true;
+}
+
+bool ajustar_reposo_a_pausa(int pausa_minima_s, Ajustes& ajustes) {
+  const int maximo = pausa_minima_s - 1;
   if (ajustes.atomizadores_reposo_s <= maximo) return false;
   ajustes.atomizadores_reposo_s = std::max(REPOSO_MINIMO_S, maximo);
   return true;

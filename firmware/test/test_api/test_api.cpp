@@ -301,7 +301,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\",\"desacuerdo_clima\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\",\"desacuerdo_clima\",\"tramos\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -341,7 +341,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(54, lista.size());
+  TEST_ASSERT_EQUAL(55, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::TRAMOS, lista[54].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DESACUERDO_CLIMA, lista[53].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AIRE_EXTERIOR, lista[52].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CLIMA_2, lista[51].as<const char*>());
@@ -436,7 +437,7 @@ void test_estado_con_todo_en_orden() {
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
       "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null,\"origen\":null},"
-      "\"ciclo\":{\"activo\":false,\"tramo\":\"dia\",\"sin_hora\":false},"
+      "\"ciclo\":{\"activo\":false,\"tramo\":\"dia\",\"sin_hora\":false,\"extra\":null},"
       "\"humedad_objetivo\":{\"modo\":\"humedad\",\"objetivo_pct\":null,\"motivo\":\"sin_regular\",\"vpd_objetivo_kpa\":null,\"temperatura_c\":null},"
       "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"},"
       "\"autoajuste\":{\"activo\":false,\"ganancia_pct_s\":0,\"aprendida\":false,\"ciclos\":0,\"rafaga_s\":0}}";
@@ -484,7 +485,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
       "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null,\"origen\":null},"
-      "\"ciclo\":{\"activo\":false,\"tramo\":\"dia\",\"sin_hora\":false},"
+      "\"ciclo\":{\"activo\":false,\"tramo\":\"dia\",\"sin_hora\":false,\"extra\":null},"
       "\"humedad_objetivo\":{\"modo\":\"humedad\",\"objetivo_pct\":null,\"motivo\":\"sin_regular\",\"vpd_objetivo_kpa\":null,\"temperatura_c\":null},"
       "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"},"
       "\"autoajuste\":{\"activo\":false,\"ganancia_pct_s\":0,\"aprendida\":false,\"ciclos\":0,\"rafaga_s\":0}}";
@@ -675,9 +676,9 @@ void test_put_sin_content_type_json() {
 }
 
 void test_put_cuerpo_demasiado_grande() {
-  // 2048 bytes justos pasan el control de tamaño (y fallan luego por otro motivo).
-  std::string justo = "{\"humedad\":{\"objetivo_pct\":92}" + std::string(2048 - 31, ' ') + "}";
-  TEST_ASSERT_EQUAL(2048, justo.size());
+  // CUERPO_MAXIMO bytes justos pasan el control de tamaño.
+  std::string justo = "{\"humedad\":{\"objetivo_pct\":92}" + std::string(CUERPO_MAXIMO - 31, ' ') + "}";
+  TEST_ASSERT_EQUAL(CUERPO_MAXIMO, justo.size());
   TEST_ASSERT_EQUAL(200, put(justo).codigo);
   espera_error(put(justo + " "), 413, "cuerpo_demasiado_grande");
 
@@ -834,7 +835,7 @@ void test_put_ajustes_json_invalido_y_tipo() {
 }
 
 void test_put_ajustes_cuerpo_demasiado_grande() {
-  std::string grande = "{\"altitud_m\":100" + std::string(2048, ' ') + "}";
+  std::string grande = "{\"altitud_m\":100" + std::string(CUERPO_MAXIMO, ' ') + "}";
   espera_error(put_ajustes(grande), 413, "cuerpo_demasiado_grande");
   Peticion p;
   p.metodo = "PUT";
@@ -3332,7 +3333,7 @@ void test_composicion_crea_luz_recirculacion_y_bomba_solo_con_flotador() {
 }
 
 // Una composición completa (diez salidas con todos sus campos e ids de 16 letras, sensores e
-// I2C) cabe en el cuerpo de 2 KiB de cualquier PUT.
+// I2C) cabe de sobra en el cuerpo de cualquier PUT (2 KiB hasta el 0.50.0).
 void test_una_composicion_completa_cabe_en_el_cuerpo() {
   std::string cuerpo = "{\"salidas\":{";
   const char* const fijas[] = {"atomizador_a", "atomizador_b", "ventilador", "calentador"};
@@ -3354,7 +3355,7 @@ void test_una_composicion_completa_cabe_en_el_cuerpo() {
   cuerpo += "},\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},"
             "\"suelo_1\":{\"pin\":34},\"suelo_2\":{\"pin\":35}},"
             "\"i2c\":{\"sda\":21,\"scl\":22}}";
-  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
+  TEST_ASSERT_TRUE(cuerpo.size() <= 2048 * 3 / 4);
   Respuesta r = put_composicion(cuerpo, "Bearer clave-de-la-caja");
   TEST_ASSERT_EQUAL_MESSAGE(200, r.codigo, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(MAX_SALIDAS, composicion.cuantas);

@@ -321,7 +321,7 @@ void test_get_y_put_de_funciones() {
       "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
-      "\"pausa_s\":300}}},\"potencias\":{},\"luces\":{}}",
+      "\"pausa_s\":300}},\"tramos\":[]},\"potencias\":{},\"luces\":{}}",
       r.cuerpo.c_str());
   r = put_funciones("{\"luz\":{\"encender_min\":420}}");
   TEST_ASSERT_EQUAL(200, r.codigo);
@@ -749,7 +749,7 @@ void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
   }
   funciones_api.cuantas_potencias = MAX_EXTRAS;
   std::string cuerpo = serializar_funciones(f);
-  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
+  TEST_ASSERT_TRUE(cuerpo.size() <= 2048 * 3 / 4);
   Respuesta r = put_funciones(cuerpo);
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL(1, guardadas);
@@ -888,6 +888,369 @@ void test_ciclo_las_de_noche_se_guardan_para_un_firmware_anterior() {
   TEST_ASSERT_TRUE(mismas_consignas(f.ciclo.noche, leidas.ciclo.noche));
 }
 
+// --- Más de dos tramos al día (`ciclo.tramos`, capacidad `tramos`) ---
+
+// Día 08:00, noche 20:00 y dos tramos de más: 12:00 (HR 60 %) y 23:30 (HR 80 %).
+const char* const DOS_TRAMOS =
+    "{\"ciclo\":{\"activo\":true,\"tramos\":["
+    "{\"desde_min\":1410,\"consignas\":{\"humedad\":{\"objetivo_pct\":80}}},"
+    "{\"desde_min\":720,\"consignas\":{\"humedad\":{\"objetivo_pct\":60}}}]}}";
+
+void test_tramos_de_fabrica_no_hay_y_el_ciclo_es_el_de_siempre() {
+  Funciones f = funciones_de_fabrica();
+  TEST_ASSERT_EQUAL(0, f.ciclo.cuantos_tramos);
+  f.ciclo.activo = true;
+  for (int minuto = 0; minuto < MINUTOS_DIA; minuto += 7) {
+    TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(f.ciclo, true, minuto));
+  }
+  TEST_ASSERT_NOT_NULL(strstr(serializar_funciones(f).c_str(), "\"tramos\":[]"));
+  // Y en la NVS no hay nada que guardar aparte.
+  TEST_ASSERT_EQUAL_STRING("", serializar_tramos(f).c_str());
+  TEST_ASSERT_NULL(strstr(serializar_funciones_para_anterior(f).c_str(), "tramos"));
+}
+
+void test_tramos_put_los_ordena_y_rige_el_que_empezo_el_ultimo() {
+  Funciones f = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(DOS_TRAMOS, f, f, errores));
+  TEST_ASSERT_EQUAL(2, f.ciclo.cuantos_tramos);
+  // Ordenados por su hora, y con lo que no se dijo tomado de las consignas de día.
+  TEST_ASSERT_EQUAL(720, f.ciclo.tramos[0].desde_min);
+  TEST_ASSERT_EQUAL_DOUBLE(60, f.ciclo.tramos[0].consignas.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL(1410, f.ciclo.tramos[1].desde_min);
+  TEST_ASSERT_EQUAL_DOUBLE(80, f.ciclo.tramos[1].consignas.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(consignas.temperatura_objetivo_c,
+                           f.ciclo.tramos[1].consignas.temperatura_objetivo_c);
+  const CicloDiaNoche& c = f.ciclo;
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, 480));
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, 719));
+  TEST_ASSERT_EQUAL(0, tramo_extra_en_vigor(c, true, 720));
+  TEST_ASSERT_EQUAL(0, tramo_extra_en_vigor(c, true, 1199));
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, 1200));
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, 1409));
+  TEST_ASSERT_EQUAL(1, tramo_extra_en_vigor(c, true, 1410));
+  TEST_ASSERT_EQUAL(1, tramo_extra_en_vigor(c, true, 0));
+  TEST_ASSERT_EQUAL(1, tramo_extra_en_vigor(c, true, 479));
+  // El día y la noche de siempre dicen lo mismo que sin tramos: lo que entiende una web anterior.
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 720) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 0) == Tramo::Noche);
+  // Las consignas en vigor, por referencia.
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 600) == &consignas);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 800) == &c.tramos[0].consignas);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 1300) == &c.noche);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 100) == &c.tramos[1].consignas);
+  // Sin hora, con un minuto absurdo o con el ciclo apagado: las de día.
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, false, 800));
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, -1));
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(c, true, 1440));
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, false, 800) == &consignas);
+  f.ciclo.activo = false;
+  TEST_ASSERT_EQUAL(-1, tramo_extra_en_vigor(f.ciclo, true, 800));
+  // La lista se sustituye entera: una vacía los quita y deja el día y la noche como estaban.
+  TEST_ASSERT_TRUE(combinar("{\"ciclo\":{\"tramos\":[]}}", f, f, errores));
+  TEST_ASSERT_EQUAL(0, f.ciclo.cuantos_tramos);
+  Funciones sin = funciones_de_fabrica();
+  TEST_ASSERT_TRUE(sin == f);
+}
+
+void test_tramos_cada_uno_dura_al_menos_30_min_y_no_hay_mas_de_cuatro() {
+  Funciones f = funciones_de_fabrica();
+  Funciones r;
+  std::vector<DetalleError> errores;
+  // A 29 min del día (08:00), de la noche (20:00) o de otro tramo, también cruzando la medianoche.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":509}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":1171}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+  errores.clear();
+  TEST_ASSERT_FALSE(
+      combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":1430},{\"desde_min\":19}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.1.desde_min"));
+  TEST_ASSERT_FALSE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+  errores.clear();
+  // A 30 justos, vale.
+  TEST_ASSERT_TRUE(
+      combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":510},{\"desde_min\":1170},{\"desde_min\":1430},"
+               "{\"desde_min\":20}]}}",
+               f, r, errores));
+  TEST_ASSERT_EQUAL(4, r.ciclo.cuantos_tramos);
+  TEST_ASSERT_EQUAL(20, r.ciclo.tramos[0].desde_min);
+  TEST_ASSERT_EQUAL(1430, r.ciclo.tramos[3].desde_min);
+  // Un quinto no cabe: seis tramos al día con el día y la noche.
+  TEST_ASSERT_FALSE(
+      combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":60},{\"desde_min\":120},{\"desde_min\":180},"
+               "{\"desde_min\":240},{\"desde_min\":300}]}}",
+               f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos"));
+  errores.clear();
+  // Con tramos de más, el día y la noche tampoco pueden durar menos de 30 min; sin ellos, como
+  // siempre: basta con que sus horas sean distintas.
+  TEST_ASSERT_TRUE(combinar("{\"ciclo\":{\"noche_desde_min\":490}}", f, r, errores));
+  TEST_ASSERT_FALSE(
+      combinar("{\"ciclo\":{\"noche_desde_min\":490,\"tramos\":[{\"desde_min\":900}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche_desde_min"));
+  errores.clear();
+  // Y mover el día o la noche encima de un tramo que ya está tampoco vale.
+  TEST_ASSERT_TRUE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":900}]}}", f, f, errores));
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"dia_desde_min\":910}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+}
+
+void test_tramos_cada_uno_se_valida_entero_con_las_reglas_de_las_consignas() {
+  Funciones f = funciones_de_fabrica();
+  Funciones r;
+  std::vector<DetalleError> errores;
+  // Fuera de rango, con el índice del tramo tal como llegó.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720},{\"desde_min\":600,"
+                             "\"consignas\":{\"temperatura\":{\"objetivo_c\":35}}}]}}",
+                             f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.1.consignas.temperatura.objetivo_c"));
+  errores.clear();
+  // Un tiempo máximo por encima de su tope de siempre: ningún límite cambia en un tramo.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                             "{\"tiempos_maximos\":{\"atomizadores_s\":601}}}]}}",
+                             f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.consignas.tiempos_maximos.atomizadores_s"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                             "{\"tiempos_maximos\":{\"calentador_s\":1801}}}]}}",
+                             f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.consignas.tiempos_maximos.calentador_s"));
+  errores.clear();
+  // Una regla entre campos: el máximo de humedad, con su holgura sobre objetivo + banda.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                             "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":95}}}]}}",
+                             f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.consignas.humedad.maxima_pct"));
+  errores.clear();
+  // La ráfaga y el reposo son de la caja, y un campo de más no cuela.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                             "{\"humedad\":{\"rafaga_s\":20}}}]}}",
+                             f, r, errores));
+  errores.clear();
+  TEST_ASSERT_FALSE(
+      combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"nombre\":\"siesta\"}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.nombre"));
+  errores.clear();
+  // Sin hora de inicio, con una que no existe o sin ser una lista.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"consignas\":{}}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":[{\"desde_min\":1440}]}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.desde_min"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramos\":{\"desde_min\":720}}}", f, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos"));
+  errores.clear();
+  // La pausa de un tramo tampoco baja hasta el reposo de la niebla de la caja.
+  JsonDocument d;
+  deserializeJson(d, "{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                     "{\"tiempos_maximos\":{\"pausa_s\":90}}}]}}");
+  TEST_ASSERT_FALSE(combinar_funciones(f, d.as<JsonObjectConst>(), consignas, r, errores, 90));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramos.0.consignas.tiempos_maximos.pausa_s"));
+  errores.clear();
+  TEST_ASSERT_TRUE(combinar_funciones(f, d.as<JsonObjectConst>(), consignas, r, errores, 89));
+  TEST_ASSERT_EQUAL(90, r.ciclo.tramos[0].consignas.max_pausa_s);
+  TEST_ASSERT_EQUAL(90, pausa_minima_s(consignas, r.ciclo));
+}
+
+// Cuatro tramos de más con los valores más largos de cada campo.
+Funciones con_cuatro_tramos_largos() {
+  Funciones f = funciones_de_fabrica();
+  f.ciclo.activo = true;
+  f.ciclo.dia_desde_min = 1000;
+  f.ciclo.noche_desde_min = 1100;
+  Consignas n = consignas_de_fabrica();
+  n.humedad_objetivo_pct = 88.5;
+  n.humedad_banda_pct = 5.5;
+  n.humedad_maxima_pct = 98.5;
+  n.humedad_por_vpd = true;
+  n.humedad_vpd_objetivo_kpa = 1.25;
+  n.co2_maximo_ppm = 5000;
+  n.co2_minimo_ppm = 1200;
+  n.temperatura_objetivo_c = 26.9;
+  n.temperatura_banda_c = 4.9;
+  n.temperatura_maxima_c = 39.9;
+  n.renovacion_periodo_s = 86400;
+  n.renovacion_duracion_s = 600;
+  n.regula_renovacion = false;
+  n.max_atomizadores_s = 600;
+  n.max_ventilador_s = 3600;
+  n.max_calentador_s = 1800;
+  n.max_pausa_s = 1800;
+  f.ciclo.noche = n;
+  f.ciclo.cuantos_tramos = MAX_TRAMOS_EXTRA;
+  for (int i = 0; i < MAX_TRAMOS_EXTRA; i++) {
+    f.ciclo.tramos[i].desde_min = 1200 + 50 * i;
+    f.ciclo.tramos[i].consignas = n;
+    f.ciclo.tramos[i].consignas.temperatura_objetivo_c = 20.1 + i;
+  }
+  return f;
+}
+
+void test_tramos_nvs_en_su_clave_ida_y_vuelta() {
+  Funciones f = con_cuatro_tramos_largos();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(validar_funciones(f, nullptr, errores));
+  // Lo que se guarda: la clave de siempre sin los tramos y la suya con ellos.
+  const std::string de_siempre = serializar_funciones_para_anterior(f);
+  const std::string tramos = serializar_tramos(f);
+  TEST_ASSERT_NULL(strstr(de_siempre.c_str(), "tramos"));
+  // Una cadena de la NVS no pasa de 4000 bytes: los cuatro tramos más largos caben con holgura.
+  TEST_ASSERT_TRUE(tramos.size() <= 2600);
+  Funciones leida;
+  TEST_ASSERT_TRUE(leer_texto(de_siempre.c_str(), leida));
+  TEST_ASSERT_EQUAL(0, leida.ciclo.cuantos_tramos);
+  TEST_ASSERT_TRUE(aplicar_tramos(tramos, leida));
+  TEST_ASSERT_TRUE(aplicar_exactas(serializar_exactas(f.ciclo.noche), leida.ciclo.noche));
+  TEST_ASSERT_TRUE(leida == f);
+  // En el otro orden, igual: la huella es la del día y la noche de la clave de siempre.
+  TEST_ASSERT_TRUE(leer_texto(de_siempre.c_str(), leida));
+  TEST_ASSERT_TRUE(aplicar_exactas(serializar_exactas(f.ciclo.noche), leida.ciclo.noche));
+  TEST_ASSERT_TRUE(aplicar_tramos(tramos, leida));
+  TEST_ASSERT_TRUE(leida == f);
+  // Un texto roto, vacío o sin huella no toca nada.
+  TEST_ASSERT_TRUE(leer_texto(de_siempre.c_str(), leida));
+  TEST_ASSERT_FALSE(aplicar_tramos("", leida));
+  TEST_ASSERT_FALSE(aplicar_tramos("{\"tramos\":[{\"desde_min\":720}]}", leida));
+  TEST_ASSERT_FALSE(aplicar_tramos(tramos.substr(0, tramos.size() / 2), leida));
+  TEST_ASSERT_EQUAL(0, leida.ciclo.cuantos_tramos);
+}
+
+void test_tramos_volver_al_firmware_anterior_deja_un_dia_y_noche_valido() {
+  Funciones f = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(DOS_TRAMOS, f, f, errores));
+  f.ciclo.dia_desde_min = 420;
+  f.ciclo.noche.humedad_objetivo_pct = 70;
+  // Lo que lee un firmware anterior (el 0.50.0) en la clave `funciones`: su mismo formato, sin
+  // ningún campo que no conozca, con el ciclo activo y las horas y las de noche de siempre.
+  const std::string de_siempre = serializar_funciones_para_anterior(f);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, de_siempre) == DeserializationError::Ok);
+  JsonObjectConst ciclo = d["ciclo"];
+  TEST_ASSERT_EQUAL(4, ciclo.size());
+  TEST_ASSERT_TRUE(ciclo["activo"].as<bool>());
+  TEST_ASSERT_EQUAL(420, ciclo["dia_desde_min"].as<int>());
+  TEST_ASSERT_EQUAL(1200, ciclo["noche_desde_min"].as<int>());
+  TEST_ASSERT_EQUAL_DOUBLE(70, ciclo["noche"]["humedad"]["objetivo_pct"].as<double>());
+  // Leído sin la clave de los tramos (ese firmware no la lee) es un ciclo de día y noche que vale.
+  Funciones anterior;
+  TEST_ASSERT_TRUE(leer_texto(de_siempre.c_str(), anterior));
+  TEST_ASSERT_TRUE(validar_funciones(anterior, nullptr, errores));
+  TEST_ASSERT_TRUE(anterior.ciclo.activo);
+  TEST_ASSERT_EQUAL(0, anterior.ciclo.cuantos_tramos);
+  TEST_ASSERT_TRUE(tramo_en_vigor(anterior.ciclo, true, 800) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(anterior.ciclo, true, 100) == Tramo::Noche);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, anterior.ciclo, true, 800) == &consignas);
+  TEST_ASSERT_EQUAL_DOUBLE(70, consignas_en_vigor(consignas, anterior.ciclo, true, 100).humedad_objetivo_pct);
+
+  // De vuelta al firmware nuevo sin que el anterior tocara el ciclo: los tramos siguen ahí, aunque
+  // cambiara otra cosa (la luz).
+  const std::string tramos = serializar_tramos(f);
+  Funciones vuelta = anterior;
+  vuelta.luz.encender_min = 60;
+  TEST_ASSERT_TRUE(aplicar_tramos(tramos, vuelta));
+  TEST_ASSERT_EQUAL(2, vuelta.ciclo.cuantos_tramos);
+  TEST_ASSERT_EQUAL(60, vuelta.luz.encender_min);
+  // Si el anterior cambió el ciclo (una hora, las de noche o lo apagó), mandan su día y su noche:
+  // los tramos guardados ya no son de ese ciclo y no se aplican.
+  vuelta = anterior;
+  vuelta.ciclo.noche_desde_min = 1260;
+  TEST_ASSERT_FALSE(aplicar_tramos(tramos, vuelta));
+  TEST_ASSERT_EQUAL(0, vuelta.ciclo.cuantos_tramos);
+  vuelta = anterior;
+  vuelta.ciclo.noche.temperatura_objetivo_c = 15;
+  TEST_ASSERT_FALSE(aplicar_tramos(tramos, vuelta));
+  vuelta = anterior;
+  vuelta.ciclo.activo = false;
+  TEST_ASSERT_FALSE(aplicar_tramos(tramos, vuelta));
+  TEST_ASSERT_EQUAL(0, vuelta.ciclo.cuantos_tramos);
+}
+
+void test_tramos_el_put_del_ciclo_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
+  Funciones f = con_cuatro_tramos_largos();
+  consignas.max_ventilador_s = 3600;
+  // El grupo `ciclo` entero, que es lo que manda la web al poner un perfil con seis tramos.
+  JsonDocument completo;
+  deserializeJson(completo, serializar_funciones(f));
+  JsonDocument solo_ciclo;
+  solo_ciclo["ciclo"] = completo["ciclo"];
+  std::string cuerpo;
+  serializeJson(solo_ciclo, cuerpo);
+  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
+  Respuesta r = put_funciones(cuerpo);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, guardadas);
+  TEST_ASSERT_TRUE(funciones_api == f);
+  // Y lo que devuelve el GET, entero, también cabe de vuelta en un PUT.
+  TEST_ASSERT_TRUE(r.cuerpo.size() <= CUERPO_MAXIMO);
+  TEST_ASSERT_EQUAL(200, put_funciones(r.cuerpo).codigo);
+  TEST_ASSERT_EQUAL(1, guardadas);
+  // Un tramo que no vale da 422 y no guarda ni cambia nada.
+  r = put_funciones("{\"ciclo\":{\"tramos\":[{\"desde_min\":1110}]}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"ciclo.tramos.0.desde_min\""));
+  TEST_ASSERT_EQUAL(1, guardadas);
+  TEST_ASSERT_TRUE(funciones_api == f);
+}
+
+void test_tramos_el_estado_dice_cual_rige() {
+  Instantanea foto;
+  foto.ciclo_activo = true;
+  foto.ciclo_noche = true;
+  foto.ciclo_extra = 2;
+  foto.hora.poner(HORA_EPOCH_MINIMO_S + 3600, 60, CambioHora(), 0);
+  JsonDocument d;
+  deserializeJson(d, serializar_estado(foto));
+  // `tramo` sigue siendo día o noche, lo que entiende una web anterior; `extra`, el que rige.
+  TEST_ASSERT_EQUAL_STRING("noche", d["ciclo"]["tramo"].as<const char*>());
+  TEST_ASSERT_EQUAL(2, d["ciclo"]["extra"].as<int>());
+  foto.ciclo_extra = -1;
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_TRUE(d["ciclo"]["extra"].isNull());
+  TEST_ASSERT_TRUE(d["ciclo"].as<JsonObjectConst>()["extra"].is<JsonVariantConst>());
+  // Con el ciclo apagado o sin hora no rige ninguno.
+  foto.ciclo_extra = 1;
+  foto.ciclo_activo = false;
+  deserializeJson(d, serializar_estado(foto));
+  TEST_ASSERT_TRUE(d["ciclo"]["extra"].isNull());
+  Instantanea sin_hora;
+  sin_hora.ciclo_activo = true;
+  sin_hora.ciclo_extra = 1;
+  deserializeJson(d, serializar_estado(sin_hora));
+  TEST_ASSERT_TRUE(d["ciclo"]["extra"].isNull());
+  TEST_ASSERT_TRUE(d["ciclo"]["sin_hora"].as<bool>());
+}
+
+void test_tramos_el_reposo_de_la_caja_no_pasa_de_la_pausa_de_ningun_tramo() {
+  // Un tramo con la pausa en 120 s: el reposo de la niebla (un ajuste de la caja) no puede llegar a 120.
+  Ajustes ajustes = ajustes_de_fabrica();
+  entorno.ajustes = &ajustes;
+  TEST_ASSERT_EQUAL(200, put_funciones("{\"ciclo\":{\"tramos\":[{\"desde_min\":720,\"consignas\":"
+                                       "{\"tiempos_maximos\":{\"pausa_s\":120}}}]}}")
+                             .codigo);
+  JsonDocument d;
+  deserializeJson(d, "{\"atomizadores_reposo_s\":120}");
+  Ajustes nuevos;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_FALSE(combinar_ajustes(ajustes, d.as<JsonObjectConst>(), nuevos, errores, &consignas,
+                                     &funciones_api.ciclo.noche, 120));
+  TEST_ASSERT_TRUE(hay_error(errores, "atomizadores_reposo_s"));
+  errores.clear();
+  deserializeJson(d, "{\"atomizadores_reposo_s\":119}");
+  TEST_ASSERT_TRUE(combinar_ajustes(ajustes, d.as<JsonObjectConst>(), nuevos, errores, &consignas,
+                                    &funciones_api.ciclo.noche, 120));
+  // Al arrancar, un reposo que no cabe en la pausa de un tramo se recorta por debajo de ella.
+  TEST_ASSERT_EQUAL(120, pausa_minima_s(consignas, funciones_api.ciclo));
+  ajustes.atomizadores_reposo_s = 200;
+  TEST_ASSERT_TRUE(ajustar_reposo_a_pausa(pausa_minima_s(consignas, funciones_api.ciclo), ajustes));
+  TEST_ASSERT_EQUAL(119, ajustes.atomizadores_reposo_s);
+  TEST_ASSERT_FALSE(ajustar_reposo_a_pausa(pausa_minima_s(consignas, funciones_api.ciclo), ajustes));
+  entorno.ajustes = nullptr;
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
@@ -923,5 +1286,14 @@ int main(int, char**) {
   RUN_TEST(test_ciclo_la_rafaga_y_el_reposo_de_la_caja_valen_de_dia_y_de_noche);
   RUN_TEST(test_ciclo_el_reposo_no_pasa_de_la_pausa_de_las_consignas_en_vigor);
   RUN_TEST(test_ciclo_las_de_noche_se_guardan_para_un_firmware_anterior);
+  RUN_TEST(test_tramos_de_fabrica_no_hay_y_el_ciclo_es_el_de_siempre);
+  RUN_TEST(test_tramos_put_los_ordena_y_rige_el_que_empezo_el_ultimo);
+  RUN_TEST(test_tramos_cada_uno_dura_al_menos_30_min_y_no_hay_mas_de_cuatro);
+  RUN_TEST(test_tramos_cada_uno_se_valida_entero_con_las_reglas_de_las_consignas);
+  RUN_TEST(test_tramos_nvs_en_su_clave_ida_y_vuelta);
+  RUN_TEST(test_tramos_volver_al_firmware_anterior_deja_un_dia_y_noche_valido);
+  RUN_TEST(test_tramos_el_put_del_ciclo_mas_grande_cabe_en_el_cuerpo_y_se_guarda);
+  RUN_TEST(test_tramos_el_estado_dice_cual_rige);
+  RUN_TEST(test_tramos_el_reposo_de_la_caja_no_pasa_de_la_pausa_de_ningun_tramo);
   return UNITY_END();
 }

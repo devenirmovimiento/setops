@@ -791,6 +791,19 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   `/api/estado` dice el tramo en vigor (`ciclo`). Tests en `test_funciones` (grupo, validación,
   NVS, tamaño del cuerpo y estado) y `test_control` (cambio de tramo, medianoche, sin hora y
   salvaguardas).
+- **Más de dos tramos al día** (0.51.0, capacidad `tramos`): `CicloDiaNoche` lleva además hasta
+  4 `TramoExtra` (`ciclo.tramos`: hora de inicio y consignas completas), con 30 min como poco por
+  tramo. `tramo_extra_en_vigor()` dice cuál rige (el que empezó el último, o ninguno: día o noche) y
+  `consignas_en_vigor()` da sus consignas al lazo, que no cambia: ni tiempos máximos, ni pausas, ni
+  bloqueos miran el tramo. Cuánto ocupa: `Funciones` pasa de 688 a 1136 bytes (una copia global y
+  otra en las entradas del lazo; en la pila, `controlar()` sube a 1,8 KiB y el `PUT /api/funciones`
+  entero queda por debajo de lo que ya gasta una calibración). En la NVS van en su propia clave,
+  `tramos` (1,8 KiB como mucho, 59 entradas de 504), con la huella del día y la noche: `funciones`
+  no crece y un firmware anterior lee en ella un día y noche que vale. El cuerpo de una petición
+  pasa de 2 a 4 KiB (`CUERPO_MAXIMO`) para que quepa el grupo `ciclo` con sus seis consignas.
+  Tests en `test_funciones` (orden, 30 min, validación entera, NVS, vuelta al firmware anterior,
+  cuerpo y estado) y `test_control` (cuatro tramos, medianoche, cambios de hora, sin hora, y que
+  cambiar de tramo no reinicia tiempos máximos, pausas ni bloqueos).
 - **Cambiarla** pide siempre la contraseña de actualización y reinicia la placa.
 - **Volver a un firmware anterior** tras mover un pin o añadir salidas deja lo conectado en
   los pines nuevos sin control y usa otra vez los de fábrica: antes de una reversión, deja
