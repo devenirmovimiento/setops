@@ -4,14 +4,17 @@
 // lanzan: devuelven el resultado con un mensaje para la persona. Quien llama ha comprobado la
 // sesión y revalida sus páginas.
 
+import { abrirAclimatacion, brillosDeCaja, cicloEnLaWeb, haciaDonde, necesitaBrillos, perfilSuelto, soloDePerfil, textoValores } from "./aclimatacion";
+import { pasosDe, pasosDeAclimatacion, textoPaso, textoPlan, type OrigenAclimatacion, type PlanAclimatacion } from "./aclimatacion-pasos";
 import { MENSAJE_FALTA_ACEPTAR_CO2 } from "./api-estacion/co2";
-import { LAZOS, avisoSinVpd, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
+import { LAZOS, avisoSinVpd, cambioParaCaja, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "./api-estacion/pausa";
 import { CAPACIDADES, type Consignas, type ConsignasParciales, type DetalleError } from "./api-estacion/tipos";
-import { CAMPOS, CONMUTADORES, etiquetaDe, valorConUnidad } from "./consignas-formulario";
+import { CAMPOS, CONMUTADORES, etiquetaDe, mensajeDeDetalle, valorConUnidad } from "./consignas-formulario";
+import { db } from "./db";
 import { avisoIncompatible, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
-import { anotarCambioConsignas, anotarFinPausa, anotarPausa } from "./eventos";
+import { anotarCambioConsignas, anotarEvento, anotarFinPausa, anotarPausa } from "./eventos";
 import { prepararLuz, type ResultadoLuz } from "./luz-caja";
 import { prepararRiego, type ResultadoRiego } from "./riego-caja";
 import type { Perfil } from "./perfiles";
@@ -112,6 +115,105 @@ export async function aplicarConsignas(
     console.error(e);
     return no("No se han podido cambiar las consignas por un error de la web.");
   }
+}
+
+/** Por qué no se puede ir poco a poco en una caja con ciclo día y noche: los dos escribirían las mismas consignas. */
+export const MENSAJE_POCO_A_POCO_CON_CICLO =
+  "Esta caja alterna consignas de día y de noche: no se pueden cambiar poco a poco desde aquí. Hazlo con un perfil, en «Fases» de su cultivo, o déjalo en 0 días.";
+
+/**
+ * «Aplicar poco a poco» de unas consignas sueltas: pone ya el primer paso y deja abierta la
+ * aclimatación de la caja (src/lib/aclimatacion.ts) desde las consignas que tiene hasta esas con
+ * `cambio`. Lo que no va por pasos (la renovación, los tiempos máximos, las ráfagas, el CO₂ mínimo,
+ * el horario de luz y el riego del perfil cargado) cambia al empezar. Antes de escribir nada comprueba el final y todos
+ * los pasos. Mismos argumentos y reglas que `aplicarConsignas`, que es quien escribe.
+ */
+export async function aplicarPocoAPoco(
+  estacion: Estacion,
+  cambio: ConsignasParciales,
+  plan: PlanAclimatacion,
+  perfil: Perfil | null = null,
+  { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
+): Promise<ResultadoConsignas> {
+  const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return no(`No se ha cambiado nada: ${incompatible}.`);
+  const total = pasosDe(plan);
+  // Con un solo paso no hay nada que repartir.
+  if (total <= 1) return aplicarConsignas(estacion, cambio, perfil, { aceptaCo2 });
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  let origen: OrigenAclimatacion;
+  let destino: Perfil;
+  let primero: Perfil;
+  let pedido: ConsignasParciales;
+  try {
+    if (cicloEnLaWeb(estacion.id) || (await cliente.estado()).ciclo?.activo) return no(MENSAJE_POCO_A_POCO_CON_CICLO);
+    const actuales = await cliente.consignas();
+    const final = combinarYValidar(actuales, cambio);
+    if (!final.ok) return no("Hay consignas fuera de rango; no se ha cambiado nada.", final.detalles);
+    const luces = perfil?.luces && necesitaBrillos(estacion, perfil) ? perfil.luces : null;
+    origen = { dia: soloDePerfil(actuales), noche: null, luces: luces ? brillosDeCaja(await cliente.funciones()) : null };
+    destino = perfilSuelto({ consignas: soloDePerfil(final.consignas), luz: perfil?.luz ?? null, luces: origen.luces ? luces : null }, perfil);
+    const pasos = pasosDeAclimatacion(origen, destino, plan);
+    primero = pasos[0].perfil;
+    const igual = (p: Perfil) => JSON.stringify([p.consignas, p.luces]) === JSON.stringify([destino.consignas, destino.luces]);
+    if (igual(primero)) {
+      return no("Nada de lo que has cambiado va por pasos (solo la humedad, la temperatura, el CO₂ máximo y el brillo de las luces), o es tan poco que cabe en uno. No se ha cambiado nada: déjalo en 0 días para aplicarlo ya.");
+    }
+    // Lo que es de la caja (tiempos máximos, ráfagas, CO₂ mínimo) va entero desde el primer paso.
+    const conPaso = (p: Perfil): ConsignasParciales => {
+      const minimo = cambio.co2?.minimo_ppm;
+      const delPaso = cambioParaCaja(actuales, { ...p.consignas, co2: { ...p.consignas.co2, ...(minimo === undefined ? {} : { minimo_ppm: minimo }) } });
+      return Object.fromEntries(
+        Object.keys({ ...cambio, ...delPaso }).map((g) => [g, { ...cambio[g as keyof ConsignasParciales], ...delPaso[g as keyof ConsignasParciales] }]),
+      ) as ConsignasParciales;
+    };
+    for (const p of pasos) {
+      const r = combinarYValidar(actuales, conPaso(p.perfil));
+      if (!r.ok) {
+        return no(`No se puede ir poco a poco: el ${textoPaso(plan, p.paso)} no cumpliría las reglas de las consignas (${r.detalles.map(mensajeDeDetalle).join("; ")}). No se ha cambiado nada.`);
+      }
+    }
+    pedido = soloDistinto(actuales, conPaso(primero));
+  } catch (e) {
+    if (e instanceof ErrorEstacion) return no(`No se han podido cambiar las consignas: ${e.message}. La estación sigue con las que tenía.`);
+    console.error(e);
+    return no("No se han podido cambiar las consignas por un error de la web.");
+  }
+
+  const r = await aplicarConsignas(estacion, pedido, perfil && { ...perfil, luces: primero.luces ?? null }, { aceptaCo2 });
+  if (!r.ok) return r;
+  const ahora_s = Math.floor(Date.now() / 1000);
+  try {
+    const fila = abrirAclimatacion({ estacionId: estacion.id, cultivoId: null, destino, plan, origen, origenNombre: "", tramo: null, enPlaca: false }, ahora_s);
+    // El perfil que puso el último cambio de fase ya no es de donde parte la caja (`origenDeCaja`).
+    db().prepare("DELETE FROM ciclos WHERE estacion_id = ?").run(estacion.id);
+    anotarEvento(
+      estacion.id,
+      {
+        tipo: "aclimatacion_paso",
+        gravedad: "info",
+        mensaje: `Empieza la aclimatación ${haciaDonde(fila)}, ${textoPlan(plan)} (${textoPaso(plan, 1)}): de ${textoValores(origen.dia)} a ${textoValores(destino.consignas)}.`,
+        datos: { cultivo: null, perfil: destino.id, paso: 1, pasos: total, origen: "web" },
+      },
+      ahora_s,
+    );
+  } catch (e) {
+    console.error(e);
+    return no("El primer paso está puesto en la caja, pero no se ha podido guardar la aclimatación por un error de la web: la caja se queda en ese paso.");
+  }
+  return { ...r, mensaje: `Poco a poco, ${textoPlan(plan)}: puesto el primero. ${r.mensaje}` };
+}
+
+/** Los campos de `cambio` que no tienen ya ese valor: los demás no se escriben ni se dicen. */
+function soloDistinto(actuales: Consignas, cambio: ConsignasParciales): ConsignasParciales {
+  const tiene = actuales as unknown as Record<string, Record<string, unknown>>;
+  return Object.fromEntries(
+    Object.entries(cambio).flatMap(([grupo, campos]) => {
+      const distintos = Object.entries(campos ?? {}).filter(([campo, valor]) => tiene[grupo]?.[campo] !== valor);
+      return distintos.length > 0 ? [[grupo, Object.fromEntries(distintos)]] : [];
+    }),
+  ) as ConsignasParciales;
 }
 
 /**

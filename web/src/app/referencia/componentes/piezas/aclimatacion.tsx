@@ -35,7 +35,11 @@ const ACLIMATACION = (() => {
     saltando: false,
     en_placa: true,
   };
-  return { estado, manual: { ...estado, manual: true } };
+  return {
+    estado,
+    manual: { ...estado, manual: true },
+    suelta: { ...estado, cultivo_id: null, cultivo_nombre: "", origen_nombre: "", perfil: { ...perfil, id: "", nombre: "" } },
+  };
 })();
 
 export function CatalogoAclimatacion() {
@@ -55,6 +59,8 @@ export function CatalogoAclimatacion() {
       <Aclimatacion aclimatacion={ACLIMATACION.estado} zona={ZONA} ahora_s={AHORA_S} />
       <h3>Consignas cambiadas a mano</h3>
       <Aclimatacion aclimatacion={ACLIMATACION.manual} zona={ZONA} ahora_s={AHORA_S} conCultivo={false} />
+      <h3>De unas consignas sueltas, sin cultivo</h3>
+      <Aclimatacion aclimatacion={ACLIMATACION.suelta} zona={ZONA} ahora_s={AHORA_S} />
     </Pieza>
   );
 }

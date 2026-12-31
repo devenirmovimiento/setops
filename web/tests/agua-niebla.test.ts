@@ -366,7 +366,7 @@ describe("migración 78", () => {
       vieja.exec("INSERT INTO tareas (tipo, titulo, estacion_id, mantenimiento, creada_en) VALUES ('mantenimiento', 'Limpiar', 1, 'limpieza', 100)");
       vieja.exec("INSERT INTO especies (nombre, tipo) VALUES ('Menta', 'planta')");
       expect(() => vieja.exec("INSERT INTO mantenimientos (estacion_id, tipo, fecha) VALUES (1, 'limpieza_deposito', 200)")).toThrow();
-      expect(aplicarMigraciones(vieja)).toEqual([78]);
+      expect(aplicarMigraciones(vieja)).toEqual([78, 79]);
       expect(vieja.prepare("SELECT tipo, fecha, nota FROM mantenimientos").all()).toEqual([{ tipo: "contraste_humedad", fecha: 100, nota: "sal" }]);
       expect(vieja.prepare("SELECT titulo, mantenimiento FROM tareas").all()).toEqual([{ titulo: "Limpiar", mantenimiento: "limpieza" }]);
       vieja.exec("INSERT INTO mantenimientos (estacion_id, tipo, fecha) VALUES (1, 'limpieza_deposito', 200)");

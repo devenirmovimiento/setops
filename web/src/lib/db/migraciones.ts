@@ -2022,6 +2022,47 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especies ADD COLUMN agua_pocas_sales INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 79,
+    nombre: "aclimatación de consignas sueltas, sin cultivo ni perfil",
+    sql: `
+      -- «Aplicar poco a poco» desde el formulario de consignas de una estación: sin cultivo
+      -- (cultivo_id NULL) y con las consignas a las que va en destino, en JSON (las que se
+      -- escribieron, con las luces del perfil que se hubiera cargado). Con cultivo, destino es NULL
+      -- y va al perfil, como hasta ahora. SQLite no quita un NOT NULL: se rehace la tabla con las
+      -- mismas filas (nada la referencia).
+      CREATE TABLE aclimataciones_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE CASCADE,
+        perfil TEXT NOT NULL,
+        perfil_nombre TEXT NOT NULL,
+        destino TEXT,
+        origen TEXT NOT NULL,
+        origen_nombre TEXT NOT NULL DEFAULT '',
+        inicio INTEGER NOT NULL,
+        dias INTEGER NOT NULL CHECK (dias BETWEEN 1 AND 21),
+        cada_h INTEGER NOT NULL CHECK (cada_h IN (24, 12, 8, 6, 4)),
+        estado TEXT NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa', 'terminada', 'parada')),
+        paso INTEGER NOT NULL DEFAULT 0,
+        clave TEXT,
+        clave_manual TEXT,
+        clave_fallo TEXT,
+        fallo TEXT,
+        saltada_en INTEGER,
+        fin INTEGER,
+        fin_motivo TEXT NOT NULL DEFAULT '',
+        actualizada_en INTEGER NOT NULL,
+        CHECK ((cultivo_id IS NULL) = (destino IS NOT NULL))
+      );
+      INSERT INTO aclimataciones_nueva (id, estacion_id, cultivo_id, perfil, perfil_nombre, origen, origen_nombre, inicio, dias, cada_h, estado, paso, clave, clave_manual, clave_fallo, fallo, saltada_en, fin, fin_motivo, actualizada_en)
+        SELECT id, estacion_id, cultivo_id, perfil, perfil_nombre, origen, origen_nombre, inicio, dias, cada_h, estado, paso, clave, clave_manual, clave_fallo, fallo, saltada_en, fin, fin_motivo, actualizada_en FROM aclimataciones;
+      DROP TABLE aclimataciones;
+      ALTER TABLE aclimataciones_nueva RENAME TO aclimataciones;
+      CREATE UNIQUE INDEX aclimataciones_activa ON aclimataciones (estacion_id) WHERE estado = 'activa';
+      CREATE INDEX aclimataciones_cultivo ON aclimataciones (cultivo_id, inicio);
+    `,
+  },
 ];
 
 /**

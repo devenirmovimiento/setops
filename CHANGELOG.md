@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **«Aplicar poco a poco» también al cambiar las consignas de una estación**, sin cultivo ni perfil. El
+  formulario de consignas tiene «Aplicar poco a poco, en N días» (hasta 21, con un paso al día o cada pocas horas): la
+  caja pasa por pasos de las consignas que tiene a las escritas, con las mismas reglas que la aclimatación de un cultivo
+  (cambio a mano respetado hasta el paso siguiente, «Saltar al final», «Parar aquí», su barra en el calendario). El
+  primer paso se pone al aplicar; lo que no va por pasos cambia entonces. En una caja que alterna consignas de día y de
+  noche no se ofrece. Migración 79.
+
 - (web) **El agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales.** Los
   atomizadores echan al aire lo que haya en el agua del depósito, minerales y microbios, y eso lo respira quien abre la
   caja. Las cajas con atomizadores tienen un mantenimiento nuevo, «Limpieza del depósito», distinto de rellenarlo y de
