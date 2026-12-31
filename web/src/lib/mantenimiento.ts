@@ -608,6 +608,16 @@ export function ofreceRelleno(tipo: TipoMantenimiento, deposito_h: number | null
   return tipo === "limpieza_deposito" && deposito_h !== null;
 }
 
+/** Si al hacer esta tarea se ofrece apuntar también el relleno: es la de limpiar el depósito de una caja que lleva su cuenta. */
+export function tareaOfreceRelleno(
+  tarea: { estacion_id: number | null; mantenimiento: TipoMantenimiento | null },
+  db?: DatabaseSync,
+): boolean {
+  // Solo se mira la base por las de ese tipo.
+  if (tarea.mantenimiento !== "limpieza_deposito" || tarea.estacion_id === null) return false;
+  return ofreceRelleno(tarea.mantenimiento, duracionDeposito(tarea.estacion_id, db));
+}
+
 /**
  * `registrarMantenimiento` y, si se pide (`conRelleno`) y toca ofrecerlo (`ofreceRelleno`), también
  * el relleno del depósito, con su nota. `relleno` dice si se apuntó. `null` si la estación no existe.

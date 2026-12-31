@@ -18,8 +18,8 @@ import {
 import { ahoraSegundos, listarCultivos, ultimaOleada } from "@/lib/cultivos";
 import { avisoIncompatible, listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
 import { articuloCompra, listaDeCompra } from "@/lib/inventario";
-import { estacionesConDeposito } from "@/lib/mantenimiento";
-import { estacionesConLuz } from "@/lib/piezas-estacion";
+import { estacionesConDeposito, tareaOfreceRelleno } from "@/lib/mantenimiento";
+import { estacionesConLuz, piezasDeEstaciones } from "@/lib/piezas-estacion";
 import { nombreMedida } from "@/lib/medidas-cultivo";
 import { medidasPropias, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
@@ -288,7 +288,13 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
               <strong>{e.nombre}</strong>
               {otra}
             </p>
-            <MantenimientoRapido estacion={{ id: e.id, nombre: e.nombre }} tipos={mantenimientosRapidos(conDeposito.has(e.id))} />
+            <MantenimientoRapido
+              estacion={{ id: e.id, nombre: e.nombre }}
+              tipos={mantenimientosRapidos({
+                conDeposito: conDeposito.has(e.id),
+                conAtomizadores: piezasDeEstaciones([e.id]).get(e.id)!.atomizadores,
+              })}
+            />
           </>
         );
       }
@@ -318,6 +324,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
           vencida: urgencia(t, ahora_s, zona) === "vencida",
           deQue: t.cultivo_nombre ?? t.estacion_nombre,
           mantenimiento: t.mantenimiento !== null && t.estacion_id !== null,
+          conRelleno: tareaOfreceRelleno(t),
         }))}
       />
     );
