@@ -9,6 +9,7 @@
 
 import { CAPACIDADES, type Consignas, type EstadoEstacion, type FuncionesEstacion } from "./api-estacion/tipos";
 import { regula } from "./api-estacion/consignas";
+import { textoHumedad } from "./consignas-formulario";
 import { textoMinuto } from "./api-estacion/funciones";
 import type { Estacion } from "./estaciones";
 import { formatoFecha } from "./fechas";
@@ -66,7 +67,7 @@ function resumenConsignas({ consignas, estado }: DatosResumen): string {
   const co2 = llevaCo2(estado);
   if (!consignas) return `humedad,${co2 ? " CO₂," : ""} temperatura y tiempos máximos`;
   return [
-    regula(consignas, "humedad") ? `HR ${numero(consignas.humedad.objetivo_pct)} %` : "HR sin regular",
+    textoHumedad(consignas, false),
     ...(co2 ? [regula(consignas, "co2") ? `CO₂ ${numero(consignas.co2.maximo_ppm)} ppm` : "CO₂ sin límite"] : []),
     regula(consignas, "temperatura") ? `${numero(consignas.temperatura.objetivo_c)} °C` : "temperatura sin regular",
   ].join(" · ");

@@ -455,6 +455,20 @@ export function textosMaximo(consignas: Partial<Pick<Consignas, "humedad" | "tem
   return [magnitud === "humedad" ? `HR máx. ${formatearValor(maximo)} %` : `máx. ${formatearValor(maximo)} °C`];
 }
 
+/**
+ * La humedad de unas consignas en un resumen: «HR 75 ± 5 %» (sin la banda, «HR 75 %»), «HR sin
+ * regular» o, si se regula por VPD, «VPD 0,8 kPa (HR 75 % de reserva)»: la humedad guardada solo
+ * cuenta donde la caja no sabe regular por VPD. Con las consignas guardadas, no con las efectivas
+ * (`consignasEfectivas`), que llevan ahí la humedad equivalente.
+ */
+export function textoHumedad(consignas: Pick<ConsignasPerfil, "humedad">, conBanda = true): string {
+  if (!regula(consignas, "humedad")) return "HR sin regular";
+  const { objetivo_pct, banda_pct, vpd_objetivo_kpa } = consignas.humedad;
+  const hr = `HR ${formatearValor(objetivo_pct)}`;
+  if (porVpd(consignas) && vpd_objetivo_kpa != null) return `VPD ${formatearValor(vpd_objetivo_kpa)} kPa (${hr} % de reserva)`;
+  return conBanda ? `${hr} ± ${formatearValor(banda_pct)} %` : `${hr} %`;
+}
+
 /** Valor tal como se enseña en el resumen: número con coma, o el texto escrito si no lo es. */
 function textoDeValor(texto: string | undefined, c: CampoConsigna): string {
   const limpio = (texto ?? "").trim();

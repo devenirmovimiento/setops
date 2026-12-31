@@ -45,7 +45,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
-import { avisoSinVpd, cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
+import { avisoSinVpd, cambioParaCaja, combinarYValidar, sinVpd, tieneVpd } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, FuncionesEstacion } from "./api-estacion/tipos";
 import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import {
@@ -593,7 +593,7 @@ export class Planificador {
         cerrarAclimatacionPorCambio(estacion.id, momento, db);
       }
       fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
-      const pocoAPoco = plan ? `, poco a poco: ${textoPlan(plan)} (${textoPaso(plan, 1)}: ${textoValores(delPerfil as ConsignasPerfil)})` : "";
+      const pocoAPoco = plan ? `, poco a poco: ${textoPlan(plan)} (${textoPaso(plan, 1)}: ${textoValores(tieneVpd(actuales) ? (delPerfil as ConsignasPerfil) : sinVpd(delPerfil as ConsignasPerfil))})` : "";
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
       const conTramo = tramo ? `, con las consignas de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : "";
       anotar(

@@ -10,10 +10,11 @@ import { Aclimatacion } from "@/app/componentes/aclimatacion";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 import { alertasPendientes } from "@/lib/alertas";
+import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { conCo2, estacionConCo2 } from "@/lib/co2-historico";
 import { textoMedida } from "@/lib/cosecha";
 import { TIPOS_ANOTACION, paginaAnotaciones } from "@/lib/cultivos";
-import { buscarEstacion } from "@/lib/estaciones";
+import { buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
 import { enSuCajaDesde, resumenDli } from "@/lib/dli-datos";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
@@ -47,6 +48,8 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   // Lo último anotado: solo las tres más recientes, no todo el diario.
   const anotaciones = paginaAnotaciones(cultivo.id, { limite: 3 }).anotaciones;
   const caja = vivoCaja !== null;
+  const estacion = cicloCaja || aclimatacionCaja ? buscarEstacion(cultivo.estacion_id) : null;
+  const conVpd = estacion !== null && tieneCapacidad(estacion, CAPACIDADES.humedad_vpd);
   const historicoCaja = caja && vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? historicoEnCache(cultivo.estacion_id, "24h") : null;
   const alertasCaja = caja ? alertasPendientes(cultivo.estacion_id).filter((a) => a.regla !== "mantenimiento") : [];
   const ultimoDia = enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
@@ -125,8 +128,8 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             ) : (
               <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
             )}
-            {aclimatacionCaja ? <Aclimatacion aclimatacion={aclimatacionCaja} zona={zona} ahora_s={ahora_s} conCultivo={aclimatacionCaja.cultivo_id !== cultivo.id} /> : null}
-            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} /> : null}
+            {aclimatacionCaja ? <Aclimatacion aclimatacion={aclimatacionCaja} zona={zona} ahora_s={ahora_s} conCultivo={aclimatacionCaja.cultivo_id !== cultivo.id} conVpd={conVpd} /> : null}
+            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} conVpd={conVpd} /> : null}
           </Tarjeta>
           <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
             <h3>Fase</h3>

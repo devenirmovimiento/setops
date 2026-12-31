@@ -24,6 +24,7 @@ import {
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
 import { leerLamparas } from "@/lib/dli-datos";
+import { consignasPuestas } from "@/lib/recolector";
 import { resumenSeccion, type DatosResumenPlaca } from "@/lib/resumen-secciones";
 import { leerConsumo } from "@/lib/actividad-datos";
 import { listarCambios } from "@/lib/composicion";
@@ -155,7 +156,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     resumenSeccion(s as IdSeccionEstacion, {
       estacion,
       estado: ctx.vivo.estado,
-      consignas: ctx.consignas,
+      // Las guardadas: con VPD, `ctx.consignas` lleva la humedad equivalente de ahora.
+      consignas: consignasPuestas(ctx.vivo),
       funciones: ctx.vivo.funciones ?? null,
       calladas: ctx.calladas.length,
       loPide,

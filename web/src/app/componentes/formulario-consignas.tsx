@@ -27,6 +27,7 @@ import {
   esDePerfil,
   mensajeDeDetalle,
   rutaNoRegular,
+  textoHumedad,
   textoRango,
   textosMaximo,
   validarFormulario,
@@ -155,7 +156,7 @@ const GRUPO_SALVAGUARDAS = "tiempos_maximos";
 function resumenPerfil(c: ConsignasPerfil): string {
   const n = (v: number) => String(v).replace(".", ",");
   return [
-    regula(c, "humedad") ? `HR ${n(c.humedad.objetivo_pct)} ± ${n(c.humedad.banda_pct)} %` : "HR sin regular",
+    textoHumedad(c),
     ...textosMaximo(c, "humedad"),
     regula(c, "co2") ? `CO₂ máx. ${c.co2.maximo_ppm} ppm` : "CO₂ sin límite",
     regula(c, "temperatura") ? `${n(c.temperatura.objetivo_c)} ± ${n(c.temperatura.banda_c)} °C` : "temperatura sin regular",
