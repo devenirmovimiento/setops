@@ -368,6 +368,9 @@ describe("modo demo", () => {
     ]) {
       const contexto = await navegador!.newContext({ locale: "es-ES", viewport });
       const p = await contexto.newPage();
+      // Se mide en varios pasos: sin esto, si entre dos entra o sale una alerta de las cajas simuladas,
+      // el refresco en vivo repinta la cola a mitad. auto-refresco.tsx no refresca si esto no contesta.
+      await p.route("**/manifest.webmanifest", (r) => r.abort());
       await p.goto(`${e.url}/inicio`);
       // Lo que tapa la navegación fija de abajo del móvil no se ve.
       const alto = await p.evaluate(() => {
