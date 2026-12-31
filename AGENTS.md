@@ -29,6 +29,9 @@
   vuelve sola a su horario; vale en pausa y fuera de servicio, con la contraseña de actualización, solo en
   RAM, y sin saltarse el corte por temperatura ni el SHT45 caído en la que `calienta`. La luz se apaga por encima de `luz.corte_c`, con
   35 °C de tope fijo, y la declarada `calienta`, también con el SHT45 caído: ese corte solo apaga.
+  La recirculación (función `recirculacion`) puede ir siempre encendida con `recirculacion.continua`,
+  `false` de fábrica (aprobado por el usuario el 2026-12-30): es la única función sin tiempo máximo ni
+  pausa en automático, porque ni calienta ni moja. No extiendas esa excepción a ninguna otra salida.
   El riego (función `riego`, límites aprobados por el usuario el 2026-12-23) da dosis de 120 s como
   mucho, con 10 min de pausa como poco y 20 min de bomba al día como mucho, pruebas incluidas; se
   bloquea hasta que una persona lo quite, con la contraseña de actualización, si dos riegos seguidos

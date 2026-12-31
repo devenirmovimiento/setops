@@ -219,6 +219,7 @@ para que la web no tenga que deducirlo de `version`:
 | `clima_2` | Segundo sensor de temperatura y humedad, opcional (desde el 0.48.0; dentro de la caja, **solo informativo**): `sensores.clima_2` en `/api/composicion` (`instalado`, `modelo` y `sitio`), su grupo en `GET /api/estado` y su ficha en `GET /api/placa` (los dos, solo si está declarado), el fallo `{"sensor": "clima_2", …}`, las columnas `clima_2_temperatura_c` y `clima_2_humedad_pct` de `GET /api/historial` y su corrección de calibración en `/api/ajustes` (`correccion_humedad_2_pct` y `correccion_temperatura_2_c`). La capacidad dice que el firmware lo conoce, no que la caja lo lleve. No entra en `control.*`, no sustituye al sensor principal y, por sí sola, no cambia la decisión de ninguna salida, esté bien, caído o diga otra cosa que el principal (con `aire_exterior`, el declarado fuera de la caja sí quita una ventilación, y con `desacuerdo_clima`, el de dentro quita encendidos a la niebla y al calor: filas siguientes). Sin ella `sensores.clima_2` responde `422` |
 | `aire_exterior` | No ventilar por un máximo cuando el aire de fuera no lo bajaría (desde el 0.49.0): con `sensores.clima_2` declarado con `sitio: "exterior"` y dando lecturas, la extracción por `humedad_alta` o `temperatura_alta` no enciende si fuera el aire no es más seco (en humedad absoluta) o más fresco. El motivo `exterior_no_ayuda` en las salidas de extracción y el grupo `aire_exterior` de `GET /api/estado` (ver «Aire de fuera» en `GET /api/consignas`). **Solo quita encendidos por un máximo**: el CO₂, la renovación y todo lo demás siguen igual, y sin ese sensor, con él caído o con su lectura vieja la caja hace lo de siempre. Sin ella, el sensor de fuera solo informa |
 | `desacuerdo_clima` | Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden (desde el 0.50.0): con `sensores.clima_2` declarado con `sitio: "caja"` y dando lecturas, si la humedad (o la temperatura) de los dos discrepa de forma sostenida, los atomizadores (o los calentadores) solo encienden si el principal lo pide como siempre **y** el segundo está por debajo del objetivo. El motivo `sensores_en_desacuerdo` en esas salidas y el grupo `desacuerdo_clima` de `GET /api/estado` (ver «Sensores de clima en desacuerdo» en las salvaguardas). **Solo quita encendidos**: el segundo no enciende nada ni sustituye al principal, la ventilación, el frío, el deshumidificador, el CO₂, el riego, el modo manual y la prueba de salidas no lo miran, y sin ese sensor, con él caído o con su lectura vieja la caja hace lo de siempre. Sin ella, el segundo sensor de la caja solo informa |
+| `recirculacion_continua` | Recirculación siempre encendida (desde el 0.51.0): `recirculacion.continua` en `GET` y `PUT /api/funciones` y el motivo `continua` en las salidas de esa función. Sin ella el campo no sale y responde `422`: solo va por ciclos, con el tiempo máximo y la pausa del ventilador |
 
 Reglas:
 
@@ -543,6 +544,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
 | `recirculacion` | encendido | Recirculación en su ciclo periódico (`recirculacion` de `/api/funciones`). Solo con la capacidad `recirculacion` |
 | `niebla` | encendido | Recirculación mientras nebuliza algún atomizador (`con_niebla`). Si coincide con el ciclo periódico, el motivo es `recirculacion` |
+| `continua` | encendido | Recirculación siempre encendida (`recirculacion.continua`). Manda sobre `recirculacion`, `niebla`, `humedad_alta` y `temperatura_alta`; `encendido_s` sigue subiendo días enteros. Solo con la capacidad `recirculacion_continua` |
 | `rellenando` | encendido | Bomba de rellenado llenando el depósito. Solo con la capacidad `rellenado` |
 | `exterior_no_ayuda` | apagado | Ventilador (y los añadidos de `extraccion`): la humedad o la temperatura pasan de su máximo y solo se ventilaría por eso, pero el sensor de fuera dice que ese aire no la bajaría: no es más seco en humedad absoluta, o no es más fresco (ver «Aire de fuera»; las cifras, en el grupo `aire_exterior`). Sin `bloqueo_restante_s`: vuelve a ventilar en cuanto el aire de fuera ayude. Con el CO₂ alto o en una renovación el ventilador enciende igual, con su motivo. Por detrás de `pausa`, `fuera_de_servicio`, `sin_efecto`, `tiempo_maximo` y `prueba`. Solo con la capacidad `aire_exterior` |
 | `sensores_en_desacuerdo` | apagado | Atomizadores y calentador (y los añadidos de `humedad` y `calor`): el principal pide encender, pero los dos sensores de clima de la caja llevan un rato sin coincidir en esa variable y el segundo no lo pide (ver «Sensores de clima en desacuerdo»; las cifras, en el grupo `desacuerdo_clima`). Sin `bloqueo_restante_s` ni `sin_efecto`: enciende en cuanto el segundo baje del objetivo o los dos vuelvan a coincidir. Por detrás de `pausa`, `fuera_de_servicio`, `sin_agua`, `sin_efecto`, `tiempo_maximo`, `prueba`, `sin_regular` y `fallo_sensor`, y por delante de `reposo`. Solo con la capacidad `desacuerdo_clima` |
@@ -892,6 +894,14 @@ desactivar desde la API:
   niebla pidan más. Desde el 0.33.0 también acompaña al ventilador cuando enciende por un máximo
   de humedad o temperatura. Si se regula por PWM (capacidad `luz_regulable`), gira a su potencia
   de `potencias`. Su prueba, 10 s.
+  - **Siempre encendida** (`recirculacion.continua`, desde el 0.51.0, capacidad
+    `recirculacion_continua`): no para, a su potencia si se regula, con el motivo `continua`. Es la
+    única función sin tiempo máximo ni pausa de seguridad en automático, y solo con este modo puesto:
+    mover el aire de dentro ni calienta ni moja. La extracción y todas las demás salidas siguen con los
+    suyos. Se apaga igual en pausa de mantenimiento, fuera de servicio y al actualizar el firmware, y la
+    prueba de otra salida no la toca. Al arrancar la placa enciende en el primer ciclo del lazo, como
+    el ciclo periódico. Al ponerla se olvida la pausa de seguridad que tuviera; al quitarla decide de
+    nuevo, sin contar lo que llevaba, y empieza por un ciclo.
 - **Modo manual** (`PUT /api/manual`, desde el 0.22.0, capacidad `manual`): una persona
   enciende o apaga a mano una de las cuatro salidas de siempre y la salida se queda así
   hasta que la devuelva a `auto`. **Encendida a mano no tiene tiempo máximo**: es una
@@ -2303,7 +2313,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 ```json
 {
   "luz": { "encender_min": 480, "apagar_min": 1200, "brillo_pct": 100, "rampa_min": 0, "corte_c": 35, "apagada": false },
-  "recirculacion": { "periodo_s": 1800, "duracion_s": 120, "con_niebla": true },
+  "recirculacion": { "periodo_s": 1800, "duracion_s": 120, "con_niebla": true, "continua": false },
   "rellenado": { "max_s": 30, "pausa_s": 1800, "rellenados_dia_max": 4 },
   "ciclo": {
     "activo": false,
@@ -2344,6 +2354,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `recirculacion.periodo_s` | 60–86400 | 1800 | Cada cuánto empieza un ciclo |
 | `recirculacion.duracion_s` | 5–3600 | 120 | Lo que dura. Menor que `periodo_s` y no mayor que `tiempos_maximos.ventilador_s` de las consignas en el momento del `PUT` (si luego se baja esa consigna, el tiempo máximo la corta igual) |
 | `recirculacion.con_niebla` | booleano | `true` | También mientras nebuliza algún atomizador (motivo `niebla`) |
+| `recirculacion.continua` | booleano | `false` | Con `true` la recirculación está **siempre encendida**, sin tiempo máximo ni pausa (ver «Recirculación» en las salvaguardas). Los otros tres se conservan, se siguen validando y vuelven a contar con `false`: son los que sigue un firmware anterior al 0.51.0 si se vuelve a él, que ignora este campo; lo que ese guarde lo deja en `false`. Solo con `recirculacion_continua` |
 | `rellenado.max_s` | 5–300 | 30 | Lo más que dura un llenado; agotarlo sin que el flotador diga agua bloquea la bomba |
 | `rellenado.pausa_s` | 60–86400 | 1800 | Espera mínima entre el final de un llenado y el siguiente |
 | `rellenado.rellenados_dia_max` | 1–48 | 4 | Llenados en 24 h; el siguiente bloquea la bomba |

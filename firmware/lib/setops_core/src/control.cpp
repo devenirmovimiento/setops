@@ -1247,7 +1247,10 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
 // y, con `con_niebla`, mientras nebuliza algún atomizador; también mientras se extrae por un máximo
 // de humedad o temperatura (`motivo_maximo`, o nullptr si no). No depende de ningún sensor. Apagada
 // en pausa y fuera de servicio; el ciclo que quedó a medias se hace entero al terminar, como la
-// renovación. Lleva el tiempo máximo y la pausa del ventilador.
+// renovación. Lleva el tiempo máximo y la pausa del ventilador, salvo con `continua`: entonces está
+// siempre encendida, sin ninguno de los dos (excepción aprobada solo para esta función: ni calienta
+// ni moja), y solo la paran la pausa, el fuera de servicio y su propia prueba, que sí cuenta el
+// tiempo máximo. Al quitarla empieza por un ciclo.
 void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
                                         const Consignas& consignas, const char* motivo_parada,
                                         bool atomizando, const char* motivo_maximo) {
@@ -1256,6 +1259,7 @@ void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
   const ParamRecirculacion& param = entradas.funciones.recirculacion;
   const uint32_t maximo = segundos(consignas.max_ventilador_s);
   const uint32_t pausa = segundos(consignas.max_pausa_s);
+  if (param.continua) hubo_recirculacion_ = false;
   bool en_ciclo =
       hubo_recirculacion_ && ahora - recirculacion_desde_s_ < segundos(param.duracion_s);
   const bool toca = !hubo_recirculacion_ ||
@@ -1279,6 +1283,12 @@ void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
     GuardaTiempo& guarda = guarda_extras_[i];
     const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
     const bool en_prueba = mando != Mando::Lazo;
+    if (param.continua && !en_prueba) {
+      guarda.manual(!en_pausa, ahora);
+      salidas_.extras[i].estado = foto(guarda, ahora, en_pausa ? motivo_parada : motivo::CONTINUA);
+      salidas_.extras[i].potencia_pct = potencia_extra(i, entradas);
+      continue;
+    }
     const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : periodica || niebla || por_maximo;
     const bool encendida = guarda.actualizar(pedido, ahora, maximo, pausa);
     if (encendida && !en_prueba && periodica) recirculando = true;

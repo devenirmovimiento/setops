@@ -68,6 +68,17 @@ describe.skipIf(!navegador)("luz regulable y potencia de cada ventilador", () =>
     await potencias.locator('[data-resultado="bien"]').waitFor();
     expect(e.estaciones.caja1.sim.estacion.funciones.potencias).toEqual({ aire: 45 });
 
+    // La recirculación siempre encendida (capacidad `recirculacion_continua`), en su formulario.
+    const aire = p.locator('form[data-funcion="recirculacion"]');
+    await aire.locator("#recirculacion-continua").check();
+    await captura(p, "recirculacion-formulario-1280", 'form[data-funcion="recirculacion"]');
+    await aire.getByRole("button", { name: /Aplicar/ }).click();
+    await aire.locator('[data-resultado="bien"]').waitFor();
+    expect(e.estaciones.caja1.sim.estacion.funciones.recirculacion).toMatchObject({ continua: true, periodo_s: 1800, duracion_s: 120 });
+    const anterior = await abrir(`/estaciones/${e.estaciones.caja2.id}/configuracion`);
+    await anterior.locator('form[data-funcion="recirculacion"]').waitFor();
+    expect(await anterior.locator("#recirculacion-continua").count()).toBe(0);
+
     const movil = await abrir(`/estaciones/${id}/configuracion`, 390);
     // En pantallas estrechas la sección va plegada.
     await movil.evaluate(() => {
@@ -76,6 +87,7 @@ describe.skipIf(!navegador)("luz regulable y potencia de cada ventilador", () =>
     await movil.locator("#luz-brillo").waitFor({ timeout: 5_000 });
     await sinDesborde(movil);
     await captura(movil, "luz-formulario-390", 'form[data-funcion="luz"]');
+    await captura(movil, "recirculacion-formulario-390", 'form[data-funcion="recirculacion"]');
   });
 
   it("«Placa y composición» deja elegir el PWM y el foco que calienta, y el relé no se regula", async () => {

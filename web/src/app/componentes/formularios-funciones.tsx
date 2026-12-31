@@ -317,7 +317,10 @@ export function FormularioLuces({
   );
 }
 
-/** Recirculación del aire de dentro: cada cuánto, cuánto y si también mientras nebuliza. */
+/**
+ * Recirculación del aire de dentro: cada cuánto, cuánto y si también mientras nebuliza. Con la
+ * capacidad `recirculacion_continua`, también se puede dejar siempre encendida.
+ */
 export function FormularioRecirculacion({
   estacionId,
   funciones,
@@ -383,6 +386,21 @@ export function FormularioRecirculacion({
             onChange={(e) => f.setValores((x) => ({ ...x, con_niebla: e.target.checked }))}
           />
         </CampoCasilla>
+        {v.continua !== undefined ? (
+          <CampoCasilla
+            etiqueta="Siempre encendida"
+            ayuda={v.continua ? `${AYUDAS_FUNCIONES.continua} El ciclo de arriba se guarda para cuando la quites.` : AYUDAS_FUNCIONES.continua}
+            estado={v.continua !== f.valoresBase.continua ? "cambiado" : undefined}
+          >
+            <input
+              id="recirculacion-continua"
+              type="checkbox"
+              name="continua"
+              checked={v.continua}
+              onChange={(e) => f.setValores((x) => ({ ...x, continua: e.target.checked }))}
+            />
+          </CampoCasilla>
+        ) : null}
       </fieldset>
       <BarraAplicar
         enviando={f.enviando}

@@ -283,7 +283,7 @@ persona (2026-12-30), en [especies-delicadas.md](especies-delicadas.md).
 - [ ] Delicadas 17 — Firmware y web: dos bombas de riego por caja con el tope diario compartido (después de Riego 3)
 - [x] Delicadas 18 — Agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales
 - [x] Delicadas 19 — pH y conductividad del agua por especie y fase, con aviso si se salen
-- [ ] Delicadas 20 — Firmware y web: recirculación continua del aire interior
+- [x] Delicadas 20 — Firmware y web: recirculación continua del aire interior
 - [ ] Delicadas 21 — Firmware y web: más de dos tramos al día en las consignas
 
 ## Secciones y subsecciones
@@ -346,6 +346,7 @@ cmy82uv655p091qoxq97pfdr3 de Incubar.
 - [ ] Probar en banco el segundo sensor de clima (SHT31 en la 0x45 y BME280) y hacer la prueba de la sal (Delicadas 13)
 - [ ] Probar en banco el sensor exterior: que con fuera más húmedo en términos absolutos, o más caliente, no ventile por ese máximo, que lo haga al cambiar el aire y que con el sensor desenchufado ventile como antes (Delicadas 14)
 - [ ] Probar en banco el desacuerdo de los dos sensores de clima: que con uno separado a propósito la niebla y el calor solo enciendan si los dos lo piden, que vuelva sola al coincidir y que dos sensores sanos al 95 % no entren en desacuerdo (Delicadas 16)
+- [ ] Probar en banco la recirculación continua: 24 h sin parar ni calentarse, a su potencia más baja, y que se apague en pausa y fuera de servicio (Delicadas 20)
 - [ ] Calibrar las sondas de humedad del suelo, de pH y de conductividad
 
 ## Despliegue

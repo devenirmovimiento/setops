@@ -301,7 +301,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\",\"desacuerdo_clima\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\",\"desacuerdo_clima\",\"recirculacion_continua\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -341,7 +341,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(54, lista.size());
+  TEST_ASSERT_EQUAL(55, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RECIRCULACION_CONTINUA, lista[54].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DESACUERDO_CLIMA, lista[53].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AIRE_EXTERIOR, lista[52].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CLIMA_2, lista[51].as<const char*>());

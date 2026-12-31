@@ -286,7 +286,7 @@ Juntando las doce tablas, lo que una especie delicada pide y una gírgola no:
 | CO₂ alto a propósito | A medias | Se sube el máximo hasta 5 000 ppm y se alarga la renovación, pero no hay un mínimo que mantener sin dosificar, y el SCD40 solo garantiza su exactitud hasta 2 000 ppm (apartado 3) | `docs/api.md`, «Rangos válidos» |
 | Enriquecer con CO₂ | Cubierto | Con los límites fijos de `CLAUDE.md` | `docs/api.md`, «`GET /api/funciones`»; `docs/hardware.md`, «CO₂ para plantas» |
 | Renovar el aire | Cubierto | Renovación periódica y por CO₂ | `docs/api.md`, «`GET /api/consignas`» |
-| Aire en movimiento sin renovar | A medias | Recirculación por ciclos (periodo desde 60 s) y potencia del 30 al 100 %. No hay «siempre encendida» | `docs/api.md`, «`GET /api/funciones`» |
+| Aire en movimiento sin renovar | Cubierto | Recirculación por ciclos (periodo desde 60 s) o siempre encendida (firmware 0.51.0), y potencia del 30 al 100 % | `docs/api.md`, «`GET /api/funciones`» |
 | Saber si ventilar ayuda | No cubierto | La caja no mide el aire de fuera: si ventilar no baja la medida, deja de insistir 30 min | `docs/api.md`, «Máximos que ventilan» |
 | Regar una maceta | Cubierto | Por humedad del suelo o por horario | `docs/hardware.md`, «Riego con una bomba» |
 | Regar varias macetas distintas | No cubierto | Una bomba por caja. «Varias bombas o varios depósitos» sigue sin marcar en la hoja de ruta | `docs/roadmap.md`, «Composición de las estaciones» |
@@ -467,8 +467,8 @@ Al escribir la evaluación, estos puntos no tenían tarea. Con las decisiones de
 - **Deriva del sensor con humedad alta** (Delicadas 13, ya hecha). El desvío de +3 % tras 60 h por
   encima del 80 % afecta a todas las cajas de setas de hoy, no solo a las especies delicadas. Qué
   hace la caja cuando los dos sensores no coinciden es Delicadas 16.
-- **Recirculación continua** (Delicadas 20). Bastaría con admitir que la recirculación no pare; es un
-  cambio pequeño de firmware que no calienta ni moja. Prioridad baja.
+- **Recirculación continua** (Delicadas 20, ya hecha). La recirculación puede no parar; ni calienta ni
+  moja, y es la única función sin tiempo máximo.
 - **Varias bombas** (Delicadas 17): dos como mucho, con el tope diario repartido (apartado 5,
   decisión 3).
 - **Calor de fondo**, **frío por debajo de 8 °C**, **más de 30 °C**, **más de 20 h de luz** y

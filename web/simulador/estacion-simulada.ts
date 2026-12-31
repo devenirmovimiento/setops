@@ -143,6 +143,7 @@ import {
   MOTIVO_MINIMO_COMPRESOR,
   MOTIVO_TEMPERATURA_ALTA,
   MOTIVO_VENTILANDO,
+  MOTIVO_CONTINUA,
   MOTIVO_RECIRCULACION,
   MOTIVO_REGANDO,
   MOTIVO_RELLENANDO,
@@ -531,6 +532,12 @@ export interface OpcionesSimulador {
    * hacen `sinAireExterior` y los anteriores.
    */
   sinDesacuerdoClima?: boolean;
+  /**
+   * Imita un firmware anterior al 0.51.0: sin la capacidad `recirculacion_continua`, y
+   * `/api/funciones` no trae `recirculacion.continua` (un `PUT` con ella responde `422`). También lo
+   * hacen `sinDesacuerdoClima` y los anteriores.
+   */
+  sinRecirculacionContinua?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -749,6 +756,8 @@ interface Actuador {
   frenado?: boolean;
   /** Al ciclo en curso se le quitó un encendido por eso: su agotamiento no cuenta para `sin_efecto`. */
   dudoso?: boolean;
+  /** Venía de la recirculación continua: lo que llevaba encendida no cuenta para su tiempo máximo. */
+  continua?: boolean;
 }
 
 /** La variable que tiene que mover un actuador y cuánto, para saber si tiene efecto. */
@@ -1143,6 +1152,8 @@ export class EstacionSimulada {
   private readonly aireExterior = new AireExterior();
   /** Con dos sensores de clima en desacuerdo, nebuliza y calienta solo si los dos lo piden (capacidad `desacuerdo_clima`, firmware 0.50.0; opción `sinDesacuerdoClima`). */
   readonly conDesacuerdoClima: boolean;
+  /** Puede dejar la recirculación siempre encendida (capacidad `recirculacion_continua`, firmware 0.51.0; opción `sinRecirculacionContinua`). */
+  readonly conRecirculacionContinua: boolean;
   /** Lo comparado entre los dos sensores de clima de la caja en el último ciclo del lazo. */
   private readonly desacuerdoClima = new DesacuerdoClima();
   /** Lo que el segundo sensor de clima lee de más (o de menos) que el aire que mide (`desviarClima2`). */
@@ -1393,11 +1404,13 @@ export class EstacionSimulada {
     this.conClima2 = this.conHumedadVpd && !(opciones.sinClima2 ?? false);
     this.conAireExterior = this.conClima2 && !(opciones.sinAireExterior ?? false);
     this.conDesacuerdoClima = this.conAireExterior && !(opciones.sinDesacuerdoClima ?? false);
+    this.conRecirculacionContinua = this.conDesacuerdoClima && !(opciones.sinRecirculacionContinua ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (this.conLuzApagada) this.funciones.luz.apagada = false;
+    if (this.conRecirculacionContinua) this.funciones.recirculacion.continua = false;
     if (opciones.luzDeArranque) {
       const { encender_min, apagar_min, apagada, ...regulable } = { ...this.funciones.luz, ...opciones.luzDeArranque };
       this.funciones.luz = { encender_min, apagar_min, ...(this.conLuzRegulable ? regulable : {}), ...(this.conLuzApagada ? { apagada } : {}) };
@@ -2440,6 +2453,7 @@ export class EstacionSimulada {
         ...(this.conClima2 ? [CAPACIDADES.clima_2] : []),
         ...(this.conAireExterior ? [CAPACIDADES.aire_exterior] : []),
         ...(this.conDesacuerdoClima ? [CAPACIDADES.desacuerdo_clima] : []),
+        ...(this.conRecirculacionContinua ? [CAPACIDADES.recirculacion_continua] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -3799,9 +3813,11 @@ export class EstacionSimulada {
 
     // Recirculación: `duracion_s` cada `periodo_s` (la primera al arrancar) y, con `con_niebla`,
     // mientras nebuliza algún atomizador. Apagada en pausa y fuera de servicio; el ciclo cortado
-    // se hace entero al terminar. Lleva el tiempo máximo y la pausa del ventilador.
+    // se hace entero al terminar. Lleva el tiempo máximo y la pausa del ventilador, salvo con
+    // `continua`: siempre encendida, sin ninguno de los dos.
     const r = this.funciones.recirculacion;
     const c = this.consignasEnVigor().tiempos_maximos;
+    if (r.continua) this.recirculacionDesde_s = null;
     const desde = this.recirculacionDesde_s;
     let enCiclo = desde !== null && this.uptime_s - desde < r.duracion_s;
     const toca = desde === null || this.uptime_s - desde >= r.periodo_s;
@@ -3820,8 +3836,24 @@ export class EstacionSimulada {
       if (!e.a.instalado) continue;
       hay = true;
       const p = tramoPrueba(e.id);
+      if (e.a.continua && (p !== null || !r.continua)) {
+        // Al quitarla, o al probarla, decide desde apagada y con el tiempo a cero, como la placa.
+        e.a.continua = false;
+        e.a.encendido = false;
+        e.a.encendido_s = 0;
+        e.a.apagadoDesde_s = this.uptime_s;
+      }
       if (p !== null) {
         this.mandar(e.a, p, MOTIVO_PRUEBA, enParada ? parada! : MOTIVO_PRUEBA, c.ventilador_s, dt);
+        continue;
+      }
+      if (r.continua) {
+        e.a.bloqueo_restante_s = 0;
+        e.a.acumulado_s = 0;
+        e.a.encendido_s = !enParada && e.a.encendido ? e.a.encendido_s + dt : 0;
+        e.a.encendido = !enParada;
+        e.a.motivo = enParada ? parada! : MOTIVO_CONTINUA;
+        e.a.continua = true;
         continue;
       }
       const porMaximo = enParada ? null : this.motivoMaximo;

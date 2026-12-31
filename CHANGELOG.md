@@ -10,6 +10,17 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.51.0 y web) **Recirculación continua del aire interior.** El ventilador interior puede quedarse ahora
+  siempre encendido, en vez de ir por ciclos: un aire que se mueve despacio y sin parar reparte mejor la humedad y deja
+  menos hojas mojadas. Es `recirculacion.continua` en `/api/funciones`, `false` de fábrica, con el motivo `continua` y la
+  capacidad `recirculacion_continua`; gira a su potencia si se regula por PWM. Con este modo la recirculación va sin
+  tiempo máximo ni pausa de seguridad, y es la única: la extracción y todo lo demás siguen con los suyos. Se apaga
+  igual en la pausa, fuera de servicio y al actualizar. El ciclo que tenía se conserva: es lo que sigue al quitarla y lo
+  que sigue un firmware anterior si se vuelve a él. En la web, «Siempre encendida» en «Luz, aire y bomba», solo en las
+  cajas que la tienen, con lo que cuesta: gasto, ruido y un sustrato que se seca antes. Sus horas no dan ningún aviso. El
+  simulador hace lo mismo (`--sin-recirculacion-continua` para un firmware anterior). Sin probar en banco.
+  Tamaño: 1463824 bytes de 1966080 (74,5 %).
+
 - (web) **Aclimatar también el brillo de la luz común.** Un perfil propio puede llevar ahora el brillo de la luz de la
   caja (de 5 a 100 %; vacío, no lo toca), no solo el de cada luz de color. Se pone con el horario, o solo, al cambiar de
   fase, a mano o por lotes, en las cajas cuyo firmware regula la luz. Al aclimatar, ese brillo pasa por pasos del que

@@ -89,7 +89,8 @@ function resumenFunciones({ estacion, funciones, estado }: DatosResumen): string
   else if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}${funciones.luz.brillo_pct !== undefined && funciones.luz.brillo_pct < 100 ? ` al ${funciones.luz.brillo_pct} %` : ""}`);
   const propias = Object.values(funciones.luces ?? {}).filter(Boolean).length;
   if (luz && propias > 0) partes.push(propias === 1 ? "una luz con su propia programación" : `${propias} luces con su propia programación`);
-  if (aire) partes.push(`aire ${funciones.recirculacion.duracion_s} s cada ${numero(funciones.recirculacion.periodo_s / 60)} min`);
+  if (aire && funciones.recirculacion.continua) partes.push("aire siempre en marcha");
+  else if (aire) partes.push(`aire ${funciones.recirculacion.duracion_s} s cada ${numero(funciones.recirculacion.periodo_s / 60)} min`);
   if (bomba) {
     const n = funciones.rellenado.rellenados_dia_max;
     partes.push(`bomba hasta ${n} ${n === 1 ? "llenado" : "llenados"} al día`);
