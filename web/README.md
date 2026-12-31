@@ -1573,11 +1573,11 @@ tapaba campos, textos y botones:
 | Foto | un cultivo | Abre la cámara directamente (`capture="environment"` en `CampoFotos`) y guarda la foto en una nota del diario (`anotarEnDiario`), reducida en el navegador como siempre |
 | Cosecha | un cultivo | Peso (teclado decimal), en lo que no son setas también cantidad y unidad, y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
 | Medida | un cultivo | Lo que mide la planta o el bloque (`anotarEnDiario`): el número, con la última medida, su unidad y su ejemplar ya puestos; lo demás, plegado en «Cambiar qué se mide». Si ya se miden varias cosas en él, las otras son botones (`?como=<id de la medida>`) |
-| Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
+| Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento; la de limpiar el depósito lleva además «Y rellenado») |
 | Lista de la compra | — | Lo que está bajo su mínimo, marcable «en el carro», con «Comprado» por insumo (`comprar`) y compartir o copiar la lista |
 | Encender la luz | una caja | 15 minutos, todas o una por su nombre, y «Volver a su horario»: las luces a mano de «Ahora» (`cambiarLucesAMano`), con su contraseña, que se pide al pulsar si la web no la recuerda. Dice cuánto le queda a la que ya está a mano y, con alguna encendida y un cultivo en la caja, ofrece «Hacer una foto». Solo se ofrece si alguna caja lleva luces; se elige entre las que llevan, y con un firmware sin `luces_a_mano` dice que hay que actualizarlo |
 | Pausar la caja | una caja | La pausa de mantenimiento de siempre (`SeccionPausa` y `pausarCaja`): 10, 20 o 30 min, alargar y reanudar |
-| Rellené el depósito | una caja | «Hecho hoy» del mantenimiento (`marcarMantenimiento`); debajo, el filtro, los discos y la limpieza. Solo se ofrece si alguna caja tiene apuntado lo que aguanta su depósito, y el botón grande solo en esas |
+| Rellené el depósito | una caja | «Hecho hoy» del mantenimiento (`marcarMantenimiento`); debajo, vaciar y limpiar el depósito (en las cajas con atomizadores, y con un segundo botón que apunta también el relleno si la caja lleva su cuenta), el filtro, los discos y la limpieza. Solo se ofrece si alguna caja tiene apuntado lo que aguanta su depósito, y el botón grande solo en esas |
 
 Cada acción es una sola pantalla (`/rapido?accion=…`) con pocos campos, botones de al menos
 44 px (los grandes, 3,5rem) y, al terminar, una confirmación clara («Anotado en Bloque A.»,
@@ -3026,7 +3026,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Other Devices»), sin prometer que limpiar quite el riesgo. Para no apuntar dos cosas cuando coincide con
   el relleno, en una caja con el recordatorio del relleno puesto su «Hecho hoy» trae marcada la casilla
   «Apuntar también el relleno del depósito», y su aviso en «Ahora» y su alerta en el centro de alertas
-  tienen un segundo botón («Hecho hoy, y rellenado», «Apuntarlo, y rellenado»): `registrarConRelleno`
+  tienen un segundo botón («Hecho hoy, y rellenado», «Apuntarlo, y rellenado»), igual que su tarea (en
+  `/tareas`, en «Qué toca ahora» y en `/rapido`) y la acción «Rellené el depósito»: `registrarConRelleno`
   apunta entonces los dos, el relleno con la nota «Con la limpieza del depósito.».
   Debajo, en todas las cajas, la casilla **«Agua de pocas sales (destilada, de ósmosis o de lluvia)»**
   (`src/lib/agua-pocas-sales.ts`, columna `estaciones.agua_pocas_sales`): la declara la persona, sin marcar

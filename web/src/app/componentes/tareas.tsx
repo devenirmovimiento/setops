@@ -6,6 +6,7 @@ import { Fragment } from "react";
 import Link from "@/app/componentes/enlace";
 import { listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { tareaOfreceRelleno } from "@/lib/mantenimiento";
 import {
   TIPOS_TAREA,
   buscarTarea,
@@ -137,11 +138,16 @@ export function ListaTareas({
                 </p>
                 {!compacta && !hecha && t.mantenimiento !== null && t.estacion_id !== null ? (
                   // Hacer la tarea de un aviso ofrece apuntar el mantenimiento a la vez.
-                  <form action={completarConMantenimiento} className="tarea-mantenimiento">
+                  <form action={completarConMantenimiento} className="tarea-mantenimiento fila">
                     <input type="hidden" name="id" value={t.id} />
                     <Boton type="submit" variante="secundario" tamano="pequeno" data-hecha-y-apuntada>
                       Hecha y apuntar el mantenimiento
                     </Boton>
+                    {tareaOfreceRelleno(t) ? (
+                      <Boton type="submit" variante="secundario" tamano="pequeno" name="con_relleno" value="1" data-con-relleno>
+                        Hecha, y rellenado
+                      </Boton>
+                    ) : null}
                   </form>
                 ) : null}
                 {!compacta && !hecha && t.insumo_id !== null ? (

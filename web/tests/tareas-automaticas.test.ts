@@ -20,7 +20,7 @@ import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { cambiarFase } from "@/lib/flujo";
-import { UMBRALES_POR_DEFECTO, estadoMantenimiento, listarMantenimientos, registrarMantenimiento } from "@/lib/mantenimiento";
+import { UMBRALES_POR_DEFECTO, estadoMantenimiento, guardarDuracionDeposito, listarMantenimientos, registrarMantenimiento } from "@/lib/mantenimiento";
 import { entradasNav, insigniaTareas, ordenarNav } from "@/lib/navegacion";
 import { Planificador, listarProgramaciones } from "@/lib/programaciones";
 import {
@@ -377,6 +377,32 @@ describe("del mantenimiento a las tareas", () => {
     expect(renderToStaticMarkup(createElement(ListaTareas, { tareas: [normal], ahora_s: INICIO, zona: ZONA }))).not.toContain(
       "apuntar el mantenimiento",
     );
+  });
+
+  it("la de limpiar el depósito ofrece apuntar también el relleno, solo si la caja lleva su cuenta", async () => {
+    const crear = () => crearTareaDeMantenimiento(estacion.id, "limpieza_deposito", "Vaciar y limpiar el depósito", "", ZONA, INICIO, db)!.tarea;
+    const lista = (t: TareaConNombres) => renderToStaticMarkup(createElement(ListaTareas, { tareas: [t], ahora_s: INICIO, zona: ZONA }));
+    const hacer = async (t: TareaConNombres, conRelleno: boolean) => {
+      db.exec("DELETE FROM mantenimientos");
+      const datos = new FormData();
+      datos.set("id", String(t.id));
+      if (conRelleno) datos.set("con_relleno", "1");
+      await completarConMantenimiento(datos);
+      expect(tareaDeMantenimiento(estacion.id, "limpieza_deposito", db)).toBeNull();
+      return listarMantenimientos(estacion.id, 10, db).map((m) => m.tipo).sort();
+    };
+    let t = crear();
+    expect(lista(t)).not.toContain("con_relleno");
+    // Sin la cuenta del depósito, aunque se pida no se apunta.
+    expect(await hacer(t, true)).toEqual(["limpieza_deposito"]);
+
+    guardarDuracionDeposito(estacion.id, 36, db);
+    t = crear();
+    expect(lista(t)).toMatch(/<button (?=[^>]*name="con_relleno")(?=[^>]*value="1")[^>]*>Hecha, y rellenado</);
+    expect(await hacer(t, false)).toEqual(["limpieza_deposito"]);
+    expect(await hacer(crear(), true)).toEqual(["deposito", "limpieza_deposito"]);
+    // La de otro mantenimiento no lo ofrece.
+    expect(lista(crearTareaDeMantenimiento(estacion.id, "limpieza", "Limpiar la caja", "", ZONA, INICIO, db)!.tarea)).not.toContain("con_relleno");
   });
 
   it("el aviso de un mantenimiento vencido ofrece «Crear tarea» y, si ya la tiene, enlaza con ella", () => {

@@ -226,6 +226,14 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(cola.match(/<li[^>]*data-que-toca=/g)).toHaveLength(1);
     expect(cola).toContain("data-hecha-y-apuntada");
     expect(cola).not.toContain("toca cambiar el filtro");
+    expect(cola).not.toContain("con_relleno");
+  });
+
+  it("la tarea de limpiar el depósito ofrece apuntar también el relleno si la caja lleva su cuenta", async () => {
+    tarea("Vaciar y limpiar el depósito", inicioDelDia(ahora(), zonaHoraria()), { estacion: caja2, mantenimiento: "limpieza_deposito" });
+    expect(seccion(await pintar(), "que-toca")).not.toContain("con_relleno");
+    db.prepare("UPDATE estaciones SET deposito_horas = 40 WHERE id = ?").run(caja2);
+    expect(seccion(await pintar(), "que-toca")).toMatch(/<button (?=[^>]*name="con_relleno")[^>]*>Hecha, y rellenado</);
   });
 
   it("arriba, el resumen del día en una lista, con un enlace por línea; sin nada, una frase", async () => {

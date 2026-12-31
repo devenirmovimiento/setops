@@ -72,8 +72,15 @@ describe("acciones rápidas: lógica", () => {
     expect(accionesDisponibles(false, false).map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "medida", "tarea", "compra", "pausa"]);
     expect(accionesDisponibles(false, true).map((a) => a.id)).toContain("luz");
     expect(accionesDisponibles(true, false).map((a) => a.id)).toContain("deposito");
-    expect(mantenimientosRapidos(true)[0]).toEqual({ tipo: "deposito", texto: "Rellené el depósito" });
-    expect(mantenimientosRapidos(false).map((m) => m.tipo)).toEqual(["filtro", "discos", "limpieza"]);
+  });
+
+  it("los mantenimientos de un toque: la limpieza del depósito, solo con atomizadores, y con su relleno si se lleva la cuenta", () => {
+    const de = (conDeposito: boolean, conAtomizadores: boolean) => mantenimientosRapidos({ conDeposito, conAtomizadores });
+    expect(de(true, true)[0]).toEqual({ tipo: "deposito", texto: "Rellené el depósito" });
+    expect(de(true, true).map((m) => m.tipo)).toEqual(["deposito", "limpieza_deposito", "filtro", "discos", "limpieza"]);
+    expect(de(true, true).filter((m) => m.conRelleno).map((m) => m.tipo)).toEqual(["limpieza_deposito"]);
+    expect(de(false, true)[0]).toEqual({ tipo: "limpieza_deposito", texto: "Vacié y limpié el depósito" });
+    expect(de(false, false).map((m) => m.tipo)).toEqual(["filtro", "discos", "limpieza"]);
   });
 
   it("el contexto sale de la página: un cultivo (también desde su QR) o una caja", () => {
@@ -243,6 +250,14 @@ describe("página /rapido", () => {
     expect(html).toContain('value="filtro"');
     const sin = await pagina({ accion: "deposito", estacion: String(caja2.id) });
     expect(sin).not.toContain('value="deposito"');
+    // Vaciarlo y limpiarlo, en las dos; apuntar también el relleno, solo donde se lleva la cuenta.
+    expect(html).toMatch(/<button (?=[^>]*name="tipo")(?=[^>]*value="limpieza_deposito")[^>]*>Vacié y limpié el depósito<\/button>/);
+    expect(html).toMatch(/<button (?=[^>]*form="mantenimiento-con-relleno")(?=[^>]*name="con_relleno")(?=[^>]*value="1")[^>]*>Lo vacié, lo limpié y lo rellené<\/button>/);
+    const aparte = /<form [^>]*id="mantenimiento-con-relleno"[^>]*>([\s\S]*?)<\/form>/.exec(html)?.[1] ?? "";
+    expect(aparte).toContain('name="tipo" value="limpieza_deposito"');
+    expect(aparte).toContain(`name="estacion_id" value="${caja1.id}"`);
+    expect(sin).toContain('value="limpieza_deposito"');
+    expect(sin).not.toContain("con_relleno");
     // Sin ninguna caja con depósito, la acción no se ofrece: vuelve a la lista.
     guardarDuracionDeposito(caja1.id, null);
     expect(await pagina({ accion: "deposito" })).toContain("<h1>Acciones rápidas</h1>");
@@ -258,5 +273,10 @@ describe("página /rapido", () => {
     expect(html).toContain('data-urgencia="vencida"');
     expect(html).toContain('aria-label="Marcar hecha: Regar el bloque"');
     expect(html).not.toContain("Comprar sacos");
+    // La de limpiar el depósito ofrece apuntar el relleno, si la caja lleva su cuenta.
+    crearTarea({ tipo: "mantenimiento", titulo: "Limpiar el depósito", estacion_id: caja1.id, mantenimiento: "limpieza_deposito", vence: ahora }, zona, ahora);
+    expect(await pagina({ accion: "tarea" })).not.toContain("con_relleno");
+    guardarDuracionDeposito(caja1.id, 40);
+    expect((await pagina({ accion: "tarea" })).match(/name="con_relleno"/g)).toHaveLength(1);
   });
 });
