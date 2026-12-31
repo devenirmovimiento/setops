@@ -605,6 +605,204 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
       },
     ],
   }),
+  // --- Especies de clima delicado (src/lib/especies.ts, `ESPECIES_DELICADAS`): los días, de su ficha. ---
+  lineal({
+    id: "predefinida:cordyceps",
+    especie: "cordyceps",
+    nombre: "Cordyceps en frasco",
+    descripcion: "Cordyceps militaris en frascos de arroz: diez días a oscuras y, con el frasco colonizado, luz 12 h al día hasta que maduren, unas seis semanas.",
+    propia: false,
+    fases: [
+      { nombre: "Incubación a oscuras", clase: "arranque", perfil: "predefinido:cordyceps-incubacion", dias: 10, tareas: REVISAR_CONTAMINACION },
+      {
+        nombre: "Fructificación con luz",
+        clase: "produccion",
+        perfil: "predefinido:cordyceps",
+        dias: null,
+        tareas: [una("Comprobar que la luz llega a los frascos"), una("Revisar si salen primordios", 5), una("Revisar si están para cosechar", 35, 3)],
+      },
+    ],
+  }),
+  // Sigue el año: la vara se induce en otoño (AOS-P), cuatro o cinco semanas (LRW-P). El 1 de octubre
+  // y el 1 de mayo son criterio nuestro: se mueven con «Mover el calendario» o en una copia.
+  {
+    id: "predefinida:phalaenopsis",
+    especie: "phalaenopsis",
+    tipo: "coleccion",
+    nombre: "Phalaenopsis, el año entero",
+    descripcion: "Crece con calor hasta el otoño; el 1 de octubre, cinco semanas por debajo de 26 °C para que saque vara, y floración hasta mayo. Y vuelta a empezar.",
+    propia: false,
+    fases: [
+      { nombre: "Crecimiento", clase: "crecimiento", perfil: "predefinido:phalaenopsis-crecimiento", dias: null, tareas: tareasSugeridas("coleccion", "crecimiento") },
+      {
+        nombre: "Inducción de la vara",
+        clase: "crecimiento",
+        perfil: "predefinido:phalaenopsis-induccion",
+        dias: 35,
+        tareas: [una("Revisar si asoma la vara entre las hojas", 14, 7)],
+      },
+      {
+        nombre: "Vara y floración",
+        clase: "produccion",
+        perfil: "predefinido:phalaenopsis-floracion",
+        dias: null,
+        tareas: [...tareasSugeridas("coleccion", "produccion"), una("Revisar si hay plagas", 14, 14)],
+      },
+    ],
+    transiciones: [
+      { desde: 0, a: 1, condicion: "fecha", hito: null, fecha: { dia: 1, mes: 10 }, max_vueltas: null, nombre: "Otoño" },
+      { desde: 1, a: 2, condicion: "dias", hito: null, max_vueltas: null, nombre: "" },
+      { desde: 2, a: 0, condicion: "fecha", hito: null, fecha: { dia: 1, mes: 5 }, max_vueltas: null, nombre: "Otro año" },
+    ],
+  },
+  lineal({
+    id: "predefinida:masdevallia",
+    especie: "masdevallia",
+    tipo: "coleccion",
+    nombre: "Masdevallia, todo el año",
+    descripcion: "Una sola fase que no acaba: fresca de día, noches de 13 a 16 °C y el aire húmedo. No tiene reposo.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Todo el año",
+        clase: "crecimiento",
+        perfil: "predefinido:masdevallia",
+        dias: null,
+        tareas: [...tareasSugeridas("coleccion", "crecimiento"), una("Lavar la maceta con agua de pocas sales", 30, 30)],
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:nepenthes-altura",
+    especie: "nepenthes-altura",
+    tipo: "coleccion",
+    nombre: "Nepenthes de altura, todo el año",
+    descripcion: "Una sola fase que no acaba: días cálidos, noches unos 10 °C más frescas y mucha humedad. No tiene reposo.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Todo el año",
+        clase: "crecimiento",
+        perfil: "predefinido:nepenthes-altura",
+        dias: null,
+        tareas: [una("Regar por arriba con agua destilada o de lluvia", 0, 3), una("Revisar si hay plagas", 7, 14), una("Comprobar que la noche baja unos 10 °C", 1, 30)],
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:culantrillo",
+    especie: "culantrillo",
+    tipo: "coleccion",
+    nombre: "Culantrillo, todo el año",
+    descripcion: "Una sola fase que no acaba: templado, con el aire húmedo y luz suave.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Todo el año",
+        clase: "crecimiento",
+        perfil: "predefinido:adiantum",
+        dias: null,
+        tareas: [una("Regar si el primer par de centímetros de tierra está seco", 1, 3), una("Revisar si hay plagas", 7, 14), una("Abonar a media dosis, de primavera a verano", 14, 30)],
+      },
+    ],
+  }),
+  // El reposo va fuera de la caja (una ventana fría, a 2-10 °C y con luz): la caja no enfría por
+  // debajo de 8 °C. Del 1 de noviembre al 1 de marzo, cuatro meses: dentro de los tres a cinco de NCCE-D.
+  {
+    id: "predefinida:dionaea",
+    especie: "dionaea",
+    tipo: "coleccion",
+    nombre: "Venus atrapamoscas, con reposo invernal",
+    descripcion: "Luz fuerte 14 h al día de marzo a noviembre, y el reposo, del 1 de noviembre al 1 de marzo, fuera de la caja: en una ventana fría, a 2-10 °C.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Crecimiento",
+        clase: "crecimiento",
+        perfil: "predefinido:dionaea-crecimiento",
+        dias: null,
+        tareas: [una("Comprobar que el plato tiene agua de pocas sales", 0, 3), una("Quitar las trampas negras", 7, 14)],
+      },
+      {
+        // El perfil no se aplica: la fase va fuera. Lleva el de crecimiento porque una fase tiene que llevar uno.
+        nombre: "Reposo invernal, fuera de la caja",
+        clase: "reposo",
+        perfil: "predefinido:dionaea-crecimiento",
+        dias: null,
+        fuera: true,
+        tareas: [una("Comprobar que el sustrato sigue húmedo, sin encharcar", 7, 14), una("Comprobar que está entre 2 y 10 °C y con luz", 1, 30)],
+      },
+    ],
+    transiciones: [
+      { desde: 0, a: 1, condicion: "fecha", hito: null, fecha: { dia: 1, mes: 11 }, max_vueltas: null, nombre: "Reposo" },
+      { desde: 1, a: 0, condicion: "fecha", hito: null, fecha: { dia: 1, mes: 3 }, max_vueltas: null, nombre: "Primavera" },
+    ],
+  },
+  lineal({
+    id: "predefinida:cactus-semilla",
+    especie: "cactus-semilla",
+    tipo: "propagacion",
+    nombre: "Cactus de semilla",
+    descripcion: "Tres semanas tapados con plástico, a unos 25 °C de día y 20 de noche; cinco días levantando el plástico, y a crecer hasta repicarlos.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación tapada",
+        clase: "arranque",
+        perfil: "predefinido:cactus-germinacion",
+        dias: 21,
+        tareas: [una("Sembrar en superficie, regar por inmersión y tapar con plástico"), una("Revisar si han nacido y si hay moho", 7, 3)],
+      },
+      {
+        nombre: "Destapado",
+        clase: "crecimiento",
+        perfil: "predefinido:cactus-plantula",
+        dias: 5,
+        tareas: [una("Levantar el plástico por los lados, un poco más cada día", 0, 1), una("Quitar el plástico del todo", 4)],
+      },
+      {
+        nombre: "Plántulas para repicar",
+        clase: "produccion",
+        perfil: "predefinido:cactus-plantula",
+        dias: null,
+        tareas: [una("Regar con niebla fina, sin encharcar", 0, 2), una("Revisar si alguna se pudre por la base", 2, 3), una("Repicar las que pasen de 1 cm", 30, 30)],
+      },
+    ],
+  }),
+  // Diez días tapada, diez de destete y hasta los 30 del ensayo (DAV-V). El destete se aclimata: la
+  // web baja la humedad un paso al día, del 94 al 69 % (src/lib/aclimatacion.ts).
+  lineal({
+    id: "predefinida:in-vitro",
+    especie: "in-vitro",
+    tipo: "propagacion",
+    nombre: "Aclimatación de planta in vitro",
+    descripcion: "Diez días tapada, diez bajando la humedad un paso al día, y endurecida a 1,0 kPa hasta trasplantarla.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Tapada",
+        clase: "arranque",
+        perfil: "predefinido:in-vitro-tapada",
+        dias: 10,
+        tareas: [una("Plantar, regar y tapar bien"), una("Retirar las que se pudran", 2, 2)],
+      },
+      {
+        nombre: "Destete",
+        clase: "crecimiento",
+        perfil: "predefinido:in-vitro-destete",
+        dias: 10,
+        aclimatar_dias: 10,
+        tareas: [una("Abrir la tapa un poco más cada día", 0, 1), una("Mirar si se mustian: si pasa, cerrar y esperar", 0, 1)],
+      },
+      {
+        nombre: "Endurecida",
+        clase: "produccion",
+        perfil: "predefinido:in-vitro-endurecida",
+        dias: null,
+        tareas: [una("Quitar la tapa del todo"), una("Trasplantar las que tengan hoja nueva", 10, 7)],
+      },
+    ],
+  }),
 ];
 
 export class RecetaInvalida extends Error {

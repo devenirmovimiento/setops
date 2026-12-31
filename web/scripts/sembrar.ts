@@ -17,7 +17,7 @@
 //   `EstacionSimulada` segundo a segundo en este mismo proceso (sin HTTP), y los resúmenes
 //   por hora de `lecturas_hora`. Las cajas de plantas, menos: caja4, desde que empezó su cultivo,
 //   y caja3, una semana (`diasDeHistorico`).
-// - Siete cultivos (todo con nombre fijo «… de demostración»):
+// - Ocho cultivos (todo con nombre fijo «… de demostración»):
 //   - «Gírgola de demostración», cerrado en caja1 (agotado), con tres oleadas y el lote del
 //     proveedor del que viene;
 //   - «Shiitake de demostración», en curso en caja2 (el que manda en sus consignas), con
@@ -35,7 +35,11 @@
 //     (contaminado), división de la primera: genealogía y medias del tablero de rendimiento;
 //   - «Albahaca de demostración», en caja3, ya en cortes, y «Rabanito de demostración, dos
 //     bandejas», en caja4, recién destapado: con la receta de su especie, sus cambios de fase,
-//     las tareas hechas hasta hoy, su diario y fotos de hojas.
+//     las tareas hechas hasta hoy, su diario y fotos de hojas;
+//   - «Orquídea mariposa de demostración», una planta de colección que comparte caja3 con la
+//     albahaca sin mandar en sus consignas: con la receta de serie de la Phalaenopsis, que va por
+//     fecha (crecimiento, inducción de la vara en otoño y floración), y su diario de planta que
+//     no se cosecha.
 // - Fotos del diario: PNG generados aquí mismo; pequeños y con su miniatura, salvo uno grande
 //   y sin ella cuyos tamaños genera el servidor con sharp.
 // - Tareas de todos los tipos: manuales (vencida, para hoy, futura, hecha, una que se repite
@@ -77,7 +81,7 @@ import { NOMBRES_ESCENARIO_PLANTAS, esEscenarioPlantas, opcionesDeCultivo, perfi
 import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
 import { guardarLamparas } from "../src/lib/dli-datos";
 import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
-import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
+import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, sacarDeLaCaja, volverALaCaja, type NuevaAnotacion } from "../src/lib/cultivos";
 import { eliminarEstacion, guardarEstacion } from "../src/lib/estaciones";
 import { anotarCambioConsignas, anotarEvento } from "../src/lib/eventos";
 import { modeloDeEstacion } from "../src/lib/api-estacion/composicion";
@@ -179,6 +183,7 @@ export const CULTIVOS_DEMOSTRACION = {
   hijo: "División de la gírgola (demostración)",
   albahaca: "Albahaca de demostración",
   brotes: "Rabanito de demostración, dos bandejas",
+  orquidea: "Orquídea mariposa de demostración",
 } as const;
 
 /**
@@ -237,10 +242,11 @@ export interface ResultadoSembrado {
    * Cultivo cerrado (caja1) y en curso (caja2, el que manda); el de la receta con oleadas en
    * su 2.ª vuelta de fructificación (caja2, inoculado con el cerrado); la división del
    * cerrado (cerrada, en caja2), el del mismo lote de proveedor que el cerrado (cerrado, caja2) y
-   * los de plantas, en curso: la albahaca (caja3) y los brotes (caja4).
+   * los de plantas, en curso: la albahaca (caja3), los brotes (caja4) y la orquídea de colección
+   * (caja3, con la albahaca, que es la que manda).
    */
-  cultivos: { cerrado: number; enCurso: number; segundaVuelta: number; hijo: number; deLote: number; albahaca: number; brotes: number };
-  /** Anotaciones del diario de los siete cultivos, sin la que está en la papelera. */
+  cultivos: { cerrado: number; enCurso: number; segundaVuelta: number; hijo: number; deLote: number; albahaca: number; brotes: number; orquidea: number };
+  /** Anotaciones del diario de los ocho cultivos, sin la que está en la papelera. */
   anotaciones: number;
   fotos: number;
   /** Eventos de las cuatro estaciones. */
@@ -576,7 +582,8 @@ function planificarHasta(cultivoId: number, hasta: number, desde: number, zona: 
  * Lo que haría el planificador (src/lib/programaciones.ts) con los cambios de fase de un
  * cultivo que ya tocan: marcarlos aplicados, anotar la fase en el diario, crear las tareas de
  * la fase y programar el camino por días que sigue. Las consignas no hay que mandarlas: la caja
- * simulada ya las tiene, puestas por la propia siembra.
+ * simulada ya las tiene, puestas por la propia siembra. En una fase que se pasa fuera de la caja,
+ * el cultivo sale de ella, y al acabarla, vuelve.
  */
 export function aplicarFases(cultivoId: number, hasta: number, zona: string, db: DatabaseSync): void {
   for (;;) {
@@ -585,6 +592,16 @@ export function aplicarFases(cultivoId: number, hasta: number, zona: string, db:
       .get(cultivoId, hasta) as Programacion | undefined;
     if (!p) return;
     const cultivo = buscarCultivo(cultivoId, db)!;
+    if (p.fase !== null && Number(p.fuera) === 1) {
+      // Una fase que se pasa fuera de la caja: no hay perfil que aplicar, el cultivo sale de ella.
+      db.prepare("UPDATE programaciones SET estado = 'aplicada', detalle = ?, actualizada_en = ? WHERE id = ?").run("Fase fuera de la caja: no se aplica ningún perfil.", hasta, p.id);
+      sacarDeLaCaja(cultivo.id, Math.min(p.cuando, hasta), db);
+      anotar(cultivo.id, { tipo: "fase", texto: `${etiquetaFase(p.fase, p.vuelta)}: fuera de la caja (programado)`, ts: Math.max(p.cuando, cultivo.inicio) }, db);
+      tareasAlEntrarEnFase(p, zona, hasta, db);
+      continuarRecorrido(p, zona, hasta, db);
+      continue;
+    }
+    if (cultivo.fuera_desde !== null) volverALaCaja(cultivo.id, Math.min(p.cuando, hasta), db);
     const perfil = buscarPerfil(p.perfil, db)!;
     const fase = p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : "";
     let detalle = "";
@@ -735,6 +752,30 @@ const PLANTAS_DEMOSTRACION: Record<"caja3" | "caja4", CultivoDePlantas> = {
       { dia: 4, hora: 19, tipo: "nota", texto: "Ya verdes y de unos 4 cm. Riego por debajo.", foto: 3 },
     ],
   },
+};
+
+/**
+ * La planta de colección: una orquídea que lleva en la casa desde hace `ORQUIDEA_DIAS` días y
+ * comparte el armario de la albahaca. No se cosecha: su diario son notas, medidas e incidencias.
+ */
+const ORQUIDEA_DIAS = 200;
+const ORQUIDEA_DEMOSTRACION: CultivoDePlantas = {
+  datos: {
+    nombre: CULTIVOS_DEMOSTRACION.orquidea,
+    sustrato: "Corteza de pino y esfagno",
+    ejemplares: 1,
+    notas: "Planta de colección de ejemplo: no se cosecha ni se cierra al acabar un ciclo. Comparte el armario con la albahaca, que es la que manda en sus consignas.",
+    origen: { tipo: "lote", proveedor: "Vivero del Valle", referencia: "Comprada en flor, maceta de 12 cm", fecha: null },
+  },
+  tema: "hojas",
+  diario: [
+    { dia: 0, hora: 11, tipo: "nota", texto: "Llega en flor. A la balda de arriba, lejos del foco." },
+    { dia: 45, hora: 19, tipo: "nota", texto: "Se cae la última flor. Vara cortada por encima del segundo nudo.", etiquetas: ["poda"] },
+    { dia: 90, hora: 19, tipo: "nota", texto: "Raíz nueva con la punta verde y una hoja asomando.", etiquetas: ["riego"] },
+    { dia: 120, hora: 20, tipo: "incidencia", texto: "Cochinilla en la axila de una hoja: retirada con alcohol." },
+    { dia: 150, hora: 19, tipo: "medida", medida: "altura", valor: 14, ejemplar: "Hoja nueva" },
+    { dia: 190, hora: 19, tipo: "medida", medida: "altura", valor: 19, ejemplar: "Hoja nueva" },
+  ],
 };
 
 type EspecieDeSerie = (typeof ESPECIES)[number];
@@ -1489,6 +1530,9 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         ? [sembrarCultivoDePlantas(estaciones[i].id, especieDe(d.cultivo.especie), empezadoEn(d), dia(0), PLANTAS_DEMOSTRACION[d.nombre as "caja3" | "caja4"], fin, zona, dbt)]
         : [],
     );
+    // La planta de colección, en la caja de la albahaca: llegó después y no manda en sus consignas.
+    const caja3 = estaciones[demos.findIndex((d) => d.nombre === "caja3")];
+    const orquidea = sembrarCultivoDePlantas(caja3.id, especieDe("phalaenopsis"), elDia(-ORQUIDEA_DIAS, 9), dia(0), ORQUIDEA_DEMOSTRACION, fin, zona, dbt);
 
     // Reglas: dos con disparos en el histórico (cada uno con su tarea, ya hecha) y una en pausa.
     const desconexion = crearRegla(
@@ -1533,12 +1577,12 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       ...reglas,
     );
 
-    const cultivos = [cerrado.id, enCurso.id, segunda.id, deLote.id, hijo.id, albahaca, brotes];
+    const cultivos = [cerrado.id, enCurso.id, segunda.id, deLote.id, hijo.id, albahaca, brotes, orquidea];
     const cuantos = (sql: string, ...p: number[]) => Number((db.prepare(sql).get(...p) as { n: number }).n);
     const enCultivos = `(${cultivos.map(() => "?").join(", ")})`;
     resultado = {
       estaciones,
-      cultivos: { cerrado: cerrado.id, enCurso: enCurso.id, segundaVuelta: segunda.id, hijo: hijo.id, deLote: deLote.id, albahaca, brotes },
+      cultivos: { cerrado: cerrado.id, enCurso: enCurso.id, segundaVuelta: segunda.id, hijo: hijo.id, deLote: deLote.id, albahaca, brotes, orquidea },
       anotaciones: cuantos(`SELECT COUNT(*) AS n FROM anotaciones WHERE borrada_en IS NULL AND cultivo_id IN ${enCultivos}`, ...cultivos),
       fotos: cuantos(`SELECT COUNT(*) AS n FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE a.cultivo_id IN ${enCultivos}`, ...cultivos),
       eventos: cuantos(`SELECT COUNT(*) AS n FROM eventos WHERE estacion_id IN (${estaciones.map(() => "?").join(", ")})`, ...estaciones.map((e) => e.id)),
@@ -1622,14 +1666,14 @@ function sembrarGraficas(db: DatabaseSync, estaciones: ResultadoSembrado["estaci
 }
 
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]
-npm run sembrar -- --escenario muchas-cajas|armario-plantas|propagador|microgreens [--horas N]
+npm run sembrar -- --escenario muchas-cajas|armario-plantas|propagador|microgreens|terrario [--horas N]
 
 Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: cuatro
 estaciones (caja1, ampliada con un tercer atomizador, un ventilador interior, una tira LED y
 una bomba de rellenado, y caja2, de setas; caja3, un armario de albahaca, y caja4, unas bandejas
-de brotes) con sus lecturas por minuto y por hora de los últimos N días y algunos eventos; siete
+de brotes) con sus lecturas por minuto y por hora de los últimos N días y algunos eventos; ocho
 cultivos (uno con una receta de oleadas en su segunda vuelta, otros con su linaje o el lote de su
-proveedor, uno de plantas y uno de brotes) con su diario y fotos; tareas de todas las
+proveedor, uno de plantas, uno de brotes y una orquídea de colección) con su diario y fotos; tareas de todas las
 urgencias; inventario con un insumo bajo mínimos; reglas con disparos; mantenimiento, y
 algo en la papelera.
 
@@ -1644,9 +1688,9 @@ algo en la papelera.
              muchas (scripts/sembrar-muchas-cajas.ts), solo en una base vacía. Para verlas
              conectadas: npm run simulador -- --escenario muchas-cajas. Las dos cosas y la web,
              con su propia base: npm run muchas-cajas.
-  --escenario armario-plantas, propagador o microgreens
+  --escenario armario-plantas, propagador, microgreens o terrario
              Una sola caja de plantas con su cultivo (scripts/sembrar-plantas.ts), también solo en
-             una base vacía. Para verla conectada: npm run simulador -- --escenario con el mismo nombre.
+             una base vacía; el terrario, de plantas de colección, con otro en su reposo fuera de la caja. Para verla conectada: npm run simulador -- --escenario con el mismo nombre.
   --horas N  Con --escenario, horas de histórico de cada caja (por defecto 24).
 `;
 
@@ -1694,8 +1738,8 @@ async function principal(): Promise<number> {
     }
     const c = r.cultivos;
     console.log(
-      `  7 cultivos: cerrado /cultivos/${c.cerrado}, en curso /cultivos/${c.enCurso}, en su 2.ª vuelta /cultivos/${c.segundaVuelta}, ` +
-        `división /cultivos/${c.hijo}, del mismo lote /cultivos/${c.deLote}, albahaca /cultivos/${c.albahaca} y brotes /cultivos/${c.brotes}; ${r.anotaciones} anotaciones, ${r.fotos} fotos y ${r.eventos} eventos`,
+      `  8 cultivos: cerrado /cultivos/${c.cerrado}, en curso /cultivos/${c.enCurso}, en su 2.ª vuelta /cultivos/${c.segundaVuelta}, ` +
+        `división /cultivos/${c.hijo}, del mismo lote /cultivos/${c.deLote}, albahaca /cultivos/${c.albahaca}, brotes /cultivos/${c.brotes} y orquídea de colección /cultivos/${c.orquidea}; ${r.anotaciones} anotaciones, ${r.fotos} fotos y ${r.eventos} eventos`,
     );
     console.log(`  Receta «${r.receta.nombre}» (/recetas), ${r.insumos.ids.length} insumos (/inventario, uno bajo mínimos)`);
     console.log(

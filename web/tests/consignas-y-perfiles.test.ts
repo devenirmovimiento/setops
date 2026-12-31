@@ -13,6 +13,7 @@ import {
 } from "@/lib/consignas-formulario";
 import { abrirBaseDeDatos } from "@/lib/db";
 import {
+  PERFILES_DELICADAS,
   PERFILES_PREDEFINIDOS,
   PERFILES_VEGETALES,
   PerfilInvalido,
@@ -109,6 +110,7 @@ describe("perfiles de cultivo", () => {
       "Fructificación de reishi (Ganoderma)",
       "Fructificación de seta de chopo (Cyclocybe aegerita)",
       ...PERFILES_VEGETALES.map((p) => p.nombre),
+      ...PERFILES_DELICADAS.map((p) => p.nombre),
     ]);
     expect(new Set(PERFILES_PREDEFINIDOS.map((p) => p.id)).size).toBe(PERFILES_PREDEFINIDOS.length);
     expect(new Set(PERFILES_PREDEFINIDOS.map((p) => p.nombre)).size).toBe(PERFILES_PREDEFINIDOS.length);

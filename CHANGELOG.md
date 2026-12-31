@@ -23,6 +23,24 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   especies llevan la marca (versión 4 del archivo) y los archivos anteriores se importan igual. Ninguna especie de
   serie la pide todavía. Con la actualización, toda caja con atomizadores avisará de la limpieza a los 3 días de su
   alta o de inmediato si es más antigua: es lo que se busca.
+- (web) **Especies de clima delicado, de serie.** Ocho fichas nuevas en «Especies y recetas», cada una con su ideal de
+  día y de noche, lo que la daña, su luz diaria, sus perfiles, su receta y sus tareas: Cordyceps (*C. militaris*, la seta
+  que pide luz para fructificar), orquídea mariposa (*Phalaenopsis*, con la inducción de la vara en otoño por fecha),
+  *Masdevallia*, *Nepenthes* de altura, culantrillo (*Adiantum*), Venus atrapamoscas (crecimiento y, del 1 de noviembre
+  al 1 de marzo, reposo **fuera de la caja**: la caja no pide menos de 8 °C), cactus de semilla y planta que sale de in
+  vitro (diez días tapada, diez bajando la humedad un paso al día y endurecida por VPD). Solo llevan cifras abiertas y
+  comprobadas en su fuente, con su sigla en la ficha y la lista en `web/README.md`, «Fuentes de los valores de especies
+  delicadas»; lo que ninguna fuente dice se deja vacío y su lazo, apagado (la temperatura y la humedad de la Venus
+  atrapamoscas adulta, la humedad de los cactus, el CO₂ de todas). No vienen de serie el enoki, los helechos membranosos
+  ni el pepino injertado: la evaluación (`docs/especies-delicadas.md`) dice que la caja no los mantiene. Catorce perfiles
+  nuevos, en su sección de «Perfiles» («Predefinidos de clima delicado»), con la noche de la fuente ya activada; no
+  amplían ningún rango y en una caja cuyo firmware no regula por VPD la planta endurecida se regula por su humedad, con
+  aviso. El simulador trae el escenario `terrario` (un culantrillo dentro y una Venus atrapamoscas en reposo invernal
+  fuera de la caja; `npm run simulador -- --escenario terrario` y `npm run sembrar -- --escenario terrario`), y la
+  demo, una orquídea de colección en `caja3`, junto a la albahaca. La portada, el README y la guía de construcción
+  dicen para qué plantas de clima delicado sirve setops y a qué no llega. Una especie propia que ya se llamaba como una
+  de las nuevas sigue siendo la que se encuentra por ese nombre.
+
 - (firmware 0.50.0 y web) **Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden.**
   Una caja con segundo sensor de temperatura y humedad dentro (`sensores.clima_2`, sitio `caja`) compara ahora los dos:
   si se separan más de lo que admite la exactitud de los dos modelos juntos durante 10 minutos seguidos y hacia el mismo

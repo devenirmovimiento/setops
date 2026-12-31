@@ -28,7 +28,7 @@ import { textoFranjaAgua } from "@/lib/franja-agua";
 import { textoLucesPerfil } from "@/lib/luces-perfil";
 import { hayLucesDeColores } from "@/lib/luces-instaladas";
 import { textoUmbralRiego } from "@/lib/umbral-riego";
-import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import { PERFILES_DELICADAS, PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
   NOMBRE_ARCHIVO_PERFILES,
   RUTA_ARCHIVO_PERFILES,
@@ -63,6 +63,7 @@ const PANEL_NUEVO = "nuevo-perfil";
 const PANEL_EDITAR = "editar-perfil";
 const RUTA = "/perfiles";
 const TITULO_DE_PLANTAS = "Predefinidos de plantas";
+const TITULO_DE_DELICADAS = "Predefinidos de clima delicado";
 
 const SIN_USOS: UsosPerfil = { recetas: [], cultivos: [] };
 
@@ -295,6 +296,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
   const propios = perfiles.filter((p) => p.propio);
   const predefinidos = perfiles.filter((p) => !p.propio);
   const dePlantas = new Set(PERFILES_VEGETALES.map((p) => p.id));
+  const deDelicadas = new Set(PERFILES_DELICADAS.map((p) => p.id));
   const notaLuzApagada = hayCajaSinLuzApagada(listarEstaciones());
   const deColores = hayLucesDeColores();
   const panel = panelPedido(parametros);
@@ -383,7 +385,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
         >
           <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos de setas">
             {predefinidos
-              .filter((p) => !dePlantas.has(p.id))
+              .filter((p) => !dePlantas.has(p.id) && !deDelicadas.has(p.id))
               .map((p) => (
                 <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
               ))}
@@ -407,6 +409,28 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           <ul className="lista-limpia rejilla rejilla-ancha" aria-label={TITULO_DE_PLANTAS}>
             {predefinidos
               .filter((p) => dePlantas.has(p.id))
+              .map((p) => (
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
+              ))}
+          </ul>
+        </Seccion>
+      </SeccionPlegable>
+
+      <SeccionPlegable id="predefinidos-delicadas" titulo={TITULO_DE_DELICADAS} resumen={`${deDelicadas.size} perfiles`} soloEstrecho>
+        <Seccion
+          id="predefinidos-delicadas"
+          titulo={TITULO_DE_DELICADAS}
+          ayuda={
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              De orquídeas, carnívoras, un helecho, cactus de semilla, planta que sale del frasco y Cordyceps: cada cifra, con su fuente en la ficha de la
+              especie. La noche es la de la fuente y viene activada; lo que no tiene cifra no se regula. La caja no enfría: una noche fresca pide una
+              habitación que la dé o un aparato de frío.
+            </p>
+          }
+        >
+          <ul className="lista-limpia rejilla rejilla-ancha" aria-label={TITULO_DE_DELICADAS}>
+            {predefinidos
+              .filter((p) => deDelicadas.has(p.id))
               .map((p) => (
                 <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} notaLuzApagada={notaLuzApagada} deColores={deColores} />
               ))}

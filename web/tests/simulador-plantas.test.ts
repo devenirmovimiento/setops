@@ -156,6 +156,24 @@ describe("los escenarios de plantas", () => {
     expect([actuadores.atomizador_a.instalado, actuadores.ventilador.instalado, conScd40]).toEqual([false, false, false]);
   });
 
+  it("terrario: el culantrillo, con niebla y doce horas de luz suave, se queda cerca de su humedad y su temperatura", () => {
+    const opciones = opcionesDePlantas("terrario");
+    expect(perfilPorDias("predefinida:culantrillo", 120)).toBe("predefinido:adiantum");
+    expect(opciones.consignasDeArranque).toMatchObject({ humedad: { objetivo_pct: 65 }, temperatura: { objetivo_c: 20 } });
+    expect(opciones.consignasDeArranque!.humedad!.regular).not.toBe(false);
+    const { e, dia, noche } = unDia(opciones);
+    expect(dia.horas).toBeCloseTo(12, 1);
+    expect(e.actuadores.atomizador_a.instalado).toBe(true);
+    for (const m of [dia, noche]) {
+      expect(m.hr).toBeGreaterThan(55);
+      expect(m.hr).toBeLessThan(80);
+      expect(m.t).toBeGreaterThan(17);
+      expect(m.t).toBeLessThan(25);
+    }
+    // Una especie de colección, sin decir escenario, va en esa caja.
+    expect(opcionesDeCultivo({ especie: "culantrillo", dias: 10 })).toMatchObject({ luzDeArranque: { brillo_pct: 40 } });
+  });
+
   it("microgreens: a oscuras los tres primeros días y luego con luz, y al crecer transpiran más y hay que ventilar más", () => {
     const opciones = (dias: number) => opcionesDePlantas("microgreens", { especie: "microgreens", dias });
     expect(perfilPorDias("predefinida:microgreens", 1)).toBe("predefinido:brotes-oscuridad");
@@ -202,6 +220,28 @@ describe("la siembra de una caja de plantas", () => {
       expect(cultivo.tipo).not.toBe("seta");
       expect(cultivo.fin).toBeNull();
       expect(() => sembrarPlantas(db, escenario, { horas: 3, ahora_s })).toThrow(BaseOcupada);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("el terrario trae dos especies de clima delicado: el culantrillo dentro y la Venus atrapamoscas en su reposo invernal, fuera de la caja", () => {
+    const db = abrirBaseDeDatos(":memory:");
+    try {
+      const r = sembrarPlantas(db, "terrario", { horas: 3, ahora_s, zona: "Europe/Madrid" });
+      type Fila = { nombre: string; tipo: string; especie: string; receta: string; manda: number; fuera_desde: number | null; fin: number | null };
+      const leer = (id: number) => db.prepare("SELECT nombre, tipo, especie, receta, manda, fuera_desde, fin FROM cultivos WHERE id = ?").get(id) as unknown as Fila;
+      expect(leer(r.cultivo)).toMatchObject({ tipo: "coleccion", especie: "Adiantum", manda: 1, fuera_desde: null, fin: null });
+      expect(r.fuera).not.toBeNull();
+      const venus = leer(r.fuera!);
+      expect(venus).toMatchObject({ tipo: "coleccion", especie: "Dionaea muscipula", manda: 0, fin: null });
+      expect(venus.fuera_desde).toBe(ahora_s - 30 * 86_400);
+      const fases = db.prepare("SELECT fase, estado, fuera FROM programaciones WHERE cultivo_id = ? ORDER BY cuando, id").all(r.fuera!) as { fase: string; estado: string; fuera: number }[];
+      expect(fases[0]).toMatchObject({ fase: "Reposo invernal, fuera de la caja", estado: "aplicada", fuera: 1 });
+      // La vuelta a la caja ya está programada: el 1 de marzo.
+      expect(fases[1]).toMatchObject({ fase: "Crecimiento", estado: "pendiente", fuera: 0 });
+      // Los demás escenarios no llevan a nadie fuera.
+      expect(sembrarPlantas(abrirBaseDeDatos(":memory:"), "propagador", { horas: 1, ahora_s, zona: "Europe/Madrid" }).fuera).toBeNull();
     } finally {
       db.close();
     }

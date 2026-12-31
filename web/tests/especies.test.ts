@@ -21,7 +21,7 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
-const { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, buscarEspecie, especieDeReceta, necesitaHabitacionFresca, recetasPorEspecie, textoDeEspecie, textoRango, textoUltimaFase } =
+const { ESPECIES, ESPECIES_DELICADAS, TEMPERATURA_HABITACION_FRESCA_C, buscarEspecie, especieDeReceta, necesitaHabitacionFresca, recetasPorEspecie, textoDeEspecie, textoRango, textoUltimaFase } =
   await import("@/lib/especies");
 const { PERFILES_PREDEFINIDOS, PERFILES_VEGETALES, validarPerfil } = await import("@/lib/perfiles");
 const { CONSIGNAS_DE_FABRICA, combinarYValidar } = await import("@/lib/api-estacion/consignas");
@@ -35,9 +35,14 @@ const { FormularioCultivo } = await import("@/app/componentes/formularios-cultiv
 
 const SETAS = ESPECIES.filter((e) => e.tipo === "seta");
 const VEGETALES = ESPECIES.filter((e) => e.tipo !== "seta");
+// Las de clima delicado tienen fases propias (noche, reposo fuera de la caja, sin temperatura que
+// regular): lo suyo se comprueba en tests/especies-delicadas.test.ts.
+const DELICADAS = new Set(ESPECIES_DELICADAS.map((e) => e.clave));
+const CLASICAS = ESPECIES.filter((e) => !DELICADAS.has(e.clave));
+const VEGETALES_CLASICAS = VEGETALES.filter((e) => !DELICADAS.has(e.clave));
 
 describe("catálogo de especies", () => {
-  it("tiene nueve setas y las de brotes, plantas y propagación, con claves y nombres sin repetir", () => {
+  it("tiene diez setas y las de brotes, plantas, propagación y colección, con claves y nombres sin repetir", () => {
     expect(SETAS.map((e) => e.cientifico)).toEqual([
       "Pleurotus ostreatus",
       "Pleurotus pulmonarius",
@@ -48,6 +53,7 @@ describe("catálogo de especies", () => {
       "Hericium erinaceus",
       "Ganoderma lucidum",
       "Cyclocybe aegerita",
+      "Cordyceps militaris",
     ]);
     expect(VEGETALES.map((e) => `${e.tipo}: ${e.nombre}`)).toEqual([
       "brotes: Microgreens",
@@ -60,12 +66,19 @@ describe("catálogo de especies", () => {
       "planta: Guindilla",
       "propagacion: Esquejes con cúpula",
       "propagacion: Plantel de semillero",
+      "coleccion: Orquídea mariposa",
+      "coleccion: Masdevallia",
+      "coleccion: Nepenthes de altura",
+      "coleccion: Culantrillo",
+      "coleccion: Venus atrapamoscas",
+      "propagacion: Cactus de semilla",
+      "propagacion: Aclimatación de planta in vitro",
     ]);
     for (const campo of ["clave", "nombre", "receta"] as const) {
       expect(new Set(ESPECIES.map((e) => e[campo])).size, campo).toBe(ESPECIES.length);
     }
     // Las que valen para muchas especies no llevan científico: en el cultivo se guarda su nombre.
-    expect(ESPECIES.filter((e) => !e.cientifico).map((e) => e.clave)).toEqual(["microgreens", "esquejes", "semillero"]);
+    expect(ESPECIES.filter((e) => !e.cientifico).map((e) => e.clave)).toEqual(["microgreens", "esquejes", "semillero", "cactus-semilla", "in-vitro"]);
     expect(new Set(ESPECIES.map(textoDeEspecie)).size).toBe(ESPECIES.length);
     for (const e of ESPECIES) expect(buscarEspecie(textoDeEspecie(e))?.clave).toBe(e.clave);
     for (const e of ESPECIES) expect(e.clave).toMatch(/^[a-z0-9-]+$/);
@@ -74,7 +87,9 @@ describe("catálogo de especies", () => {
   it("las setas de serie, con incubación, primordios y fructificación", () => {
     for (const e of SETAS) {
       expect([e.tipo, e.propia, e.fases.map((f) => f.nombre)], e.clave).toEqual(["seta", false, ["Incubación", "Primordios", "Fructificación"]]);
-      expect(e.fases.map((f) => f.perfil), e.clave).toEqual(["predefinido:incubacion", null, `predefinido:${e.clave}`]);
+      // El Cordyceps incuba más fresco que las demás: lleva su perfil de incubación.
+      const incubacion = e.clave === "cordyceps" ? "predefinido:cordyceps-incubacion" : "predefinido:incubacion";
+      expect(e.fases.map((f) => f.perfil), e.clave).toEqual([incubacion, null, `predefinido:${e.clave}`]);
     }
   });
 
@@ -97,6 +112,9 @@ describe("catálogo de especies", () => {
         expect(r, `${e.nombre}: ${e.receta}`).toBeDefined();
         expect(() => validarReceta(r!, db), e.nombre).not.toThrow();
         expect([r!.especie, r!.tipo]).toEqual([e.clave, e.tipo]);
+      }
+      for (const e of CLASICAS) {
+        const r = RECETAS_PREDEFINIDAS.find((x) => x.id === e.receta);
         expect(r!.fases[0].perfil).toBe(e.fases[0].perfil);
         expect(r!.fases.at(-1)!.perfil).toBe(e.fases.at(-1)!.perfil);
         // La primera fase de la receta cae dentro de los días orientativos de la ficha.
@@ -112,7 +130,7 @@ describe("catálogo de especies", () => {
   });
 
   it("rangos coherentes, notas completas y la consigna de la última fase dentro de su rango", () => {
-    for (const e of ESPECIES) {
+    for (const e of CLASICAS) {
       for (const f of e.fases) {
         // Solo la última de un cultivo que no es de setas dura hasta el cierre.
         if (e.tipo !== "seta" && f === e.fases.at(-1)) expect(f.dias, e.nombre).toBeNull();
@@ -134,7 +152,7 @@ describe("catálogo de especies", () => {
   });
 
   it("brotes, plantas y propagación: cada fase de la receta es la de la ficha, con su perfil, sus días y su clima", () => {
-    for (const e of VEGETALES) {
+    for (const e of VEGETALES_CLASICAS) {
       const r = RECETAS_PREDEFINIDAS.find((x) => x.id === e.receta)!;
       expect(r.fases.map((f) => [f.nombre, f.perfil]), e.nombre).toEqual(e.fases.map((f) => [f.nombre, f.perfil]));
       expect([r.fases[0].clase, r.fases.at(-1)!.clase], e.nombre).toEqual(["arranque", "produccion"]);
@@ -196,6 +214,8 @@ describe("catálogo de especies", () => {
       "shiitake",
       "melena",
       "chopo",
+      // De noche: 13-15,5 °C, que la caja sola no da.
+      "masdevallia",
     ]);
   });
 
@@ -251,7 +271,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
     expect(plegadas.every((p) => p[2] === undefined)).toBe(true);
     // Agrupadas por tipo, en rejilla, y cada una dice plegada su dato clave.
     const grupos = html.split('data-grupo-especies="').slice(1);
-    expect(grupos.map((g) => g.split('"')[0])).toEqual(["seta", "planta", "brotes", "propagacion"]);
+    expect(grupos.map((g) => g.split('"')[0])).toEqual(["seta", "planta", "brotes", "propagacion", "coleccion"]);
     for (const g of grupos) {
       expect(g).toContain("data-rejilla-especies");
       const claves = [...g.matchAll(/<details [^>]*data-plegable="([^"]+)"/g)].map((m) => m[1]);
@@ -261,7 +281,9 @@ describe("página «Especies y recetas» (/recetas)", () => {
       const resumen = new RegExp(`data-plegable="${e.clave}"[^>]*><summary>([\\s\\S]*?)</summary>`).exec(html)?.[1].replace(/<[^>]+>|<!-- -->/g, "");
       expect(html, e.clave).toMatch(new RegExp(`data-plegable="${e.clave}"[^>]*><summary><h3[^>]*><span[^>]*><svg[^>]*data-ilustracion="${e.clave}"`));
       expect(resumen, e.clave).toMatch(/\d recetas?/);
-      expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad} · ${textoUltimaFase(e)}`);
+      // La que pasa su última fase fuera de la caja no tiene temperatura que decir.
+      const ultima = textoUltimaFase(e);
+      expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad}${ultima ? ` · ${ultima}` : ""}`);
     }
     for (const e of ESPECIES) {
       const s = seccion(html, e.clave);

@@ -38,7 +38,7 @@ const alta = () => p.locator('form[data-formulario-especie="alta"]');
 describe.skipIf(!navegador)("límites de una especie", () => {
   it("un crítico dentro del ideal no se guarda y el error sale en su campo; corregido, se guarda", { timeout: 60_000 }, async () => {
     await p.goto(`${e.url}/recetas?panel=nueva-especie`);
-    await alta().locator('input[name="nombre"]').fill("Orquídea mariposa");
+    await alta().locator('input[name="nombre"]').fill("Orquídea de casa");
     await alta().locator('select[name="tipo"]').selectOption("planta");
     await alta().locator('input[name="fase_0_nombre"]').fill("Inducción");
     await alta().locator('input[name="fase_0_t_min"]').fill("20");
@@ -123,11 +123,11 @@ describe.skipIf(!navegador)("límites de una especie", () => {
     await formulario.locator('input[name="temperatura.objetivo_c"]').fill("9,5");
     await formulario.locator('button[type="submit"]').click();
     await p.waitForURL(/\/perfiles#/, { timeout: 15_000 });
-    await p.getByText(/Ojo: sale del límite crítico de «Orquídea mariposa»/).first().waitFor({ timeout: 15_000 });
+    await p.getByText(/Ojo: sale del límite crítico de «Orquídea de casa»/).first().waitFor({ timeout: 15_000 });
     await p.goto(editar);
     const aviso = p.locator("[data-aviso-limite-especie]");
     await aviso.waitFor({ state: "visible" });
-    expect(await aviso.innerText()).toMatch(/«Orquídea mariposa», fase «Inducción»: la temperatura puede bajar a 8,5 °C \(consigna 9,5 ± 1 °C\) y su límite crítico mínimo es 10 °C/);
+    expect(await aviso.innerText()).toMatch(/«Orquídea de casa», fase «Inducción»: la temperatura puede bajar a 8,5 °C \(consigna 9,5 ± 1 °C\) y su límite crítico mínimo es 10 °C/);
     expect(await formulario.locator('input[name="temperatura.objetivo_c"]').inputValue()).toMatch(/^9[.,]5$/);
     // Y la ficha de la especie lo dice junto al perfil.
     await p.goto(`${e.url}/recetas?editar-especie=1#propia-1`);

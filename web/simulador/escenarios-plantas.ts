@@ -1,5 +1,5 @@
-// Las cajas de plantas del simulador: un armario con foco, un propagador con cúpula y unas
-// bandejas de microgreens. No son guiones de fallos (esos, en escenarios.ts), sino cajas ya
+// Las cajas de plantas del simulador: un armario con foco, un propagador con cúpula, unas
+// bandejas de microgreens y un terrario de plantas de colección. No son guiones de fallos (esos, en escenarios.ts), sino cajas ya
 // montadas: qué piezas llevan, qué crece dentro y con qué días, y las consignas y la luz de la
 // fase que les toca según la receta de serie de su especie.
 //
@@ -19,6 +19,7 @@ export const ESCENARIOS_DE_PLANTAS = {
   "armario-plantas": "armario de albahaca con un foco que calienta: calor y humedad altos de día, y el CO₂ por debajo del de fuera",
   propagador: "esquejes bajo una cúpula: sin atomizadores, ventilador ni sensor de CO₂, la humedad la guarda la tapa",
   microgreens: "bandejas de microgreens recién destapadas bajo una tira LED: crecen en pocos días y cada vez transpiran más",
+  terrario: "terrario de colección: un culantrillo con niebla y luz suave, y una Venus atrapamoscas que pasa el reposo invernal fuera de la caja",
 } as const;
 
 export type NombreEscenarioPlantas = keyof typeof ESCENARIOS_DE_PLANTAS;
@@ -39,9 +40,18 @@ interface CajaDePlantas {
   /** Brillo de la luz, si la placa la regula. */
   brillo_pct: number;
   opciones: Omit<OpcionesSimulador, "nombre">;
+  /** Otro cultivo de la caja que ahora está fuera de ella, en una fase de su receta que se pasa fuera. */
+  fuera?: CultivoFuera;
 }
 
-/** GPIO de la luz en las tres: libre en la placa de fábrica. */
+/** Un cultivo de la caja que está fuera de ella: su especie, los días que lleva y la fase (su posición en la receta) en la que está. */
+export interface CultivoFuera {
+  especie: string;
+  dias: number;
+  fase: number;
+}
+
+/** GPIO de la luz en todas: libre en la placa de fábrica. */
 const PIN_LUZ = 13;
 
 const COMUNES = { carga: "plantas", fisica: "realista", ambiente: "ciclo", sinAtomizadores: true, sensorLuz: true } as const;
@@ -76,6 +86,18 @@ const CAJAS: Record<NombreEscenarioPlantas, CajaDePlantas> = {
     brillo_pct: 100,
     opciones: { ...COMUNES, salidasExtra: [{ id: "luz", funcion: "luz", pin: PIN_LUZ, conmutador: "mosfet" }] },
   },
+  terrario: {
+    // Una planta de colección no se cosecha ni acaba: lleva meses y crece despacio.
+    especie: "culantrillo",
+    dias: 120,
+    crecimiento: { dias_mitad: 150, masa: 0.5 },
+    // Luz suave: el culantrillo es de sombra.
+    brillo_pct: 40,
+    // Con atomizadores: su perfil regula la humedad.
+    opciones: { ...COMUNES, sinAtomizadores: false, salidasExtra: [{ id: "luz", funcion: "luz", pin: PIN_LUZ, conmutador: "mosfet" }] },
+    // La carnívora entró en reposo (la segunda fase de su receta) hace un mes, y lo pasa en una ventana fría.
+    fuera: { especie: "dionaea", dias: 30, fase: 1 },
+  },
 };
 
 const POR_TIPO: Record<TipoCultivo, NombreEscenarioPlantas | null> = {
@@ -83,14 +105,18 @@ const POR_TIPO: Record<TipoCultivo, NombreEscenarioPlantas | null> = {
   planta: "armario-plantas",
   brotes: "microgreens",
   propagacion: "propagador",
-  // Aún no hay especies de colección de serie ni caja simulada para ellas.
-  coleccion: null,
+  coleccion: "terrario",
 };
 
 /** El cultivo de un escenario si no se dice otro. */
 export function cultivoDeEscenario(nombre: NombreEscenarioPlantas): { especie: string; dias: number } {
   const { especie, dias } = CAJAS[nombre];
   return { especie, dias };
+}
+
+/** El cultivo del escenario que está fuera de la caja, si lo hay. */
+export function cultivoFueraDeEscenario(nombre: NombreEscenarioPlantas): CultivoFuera | null {
+  return CAJAS[nombre].fuera ?? null;
 }
 
 /** El id del perfil de la fase en que está, por días, un cultivo con esa receta de serie. */

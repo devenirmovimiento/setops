@@ -319,6 +319,112 @@ const DIBUJOS = {
       </>
     ),
   },
+  // Cordyceps (Cordyceps militaris): el bote con su grano y las mazas finas que salen de él.
+  cordyceps: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M12 22V40a3 3 0 0 0 3 3H33a3 3 0 0 0 3-3V22" />
+        <path d="M10 22H38" />
+        <path d="M12 34H36" />
+        <path d="M18 34C18 24 16 16 15 9a2 2 0 0 1 4 0C20 16 21 24 21 34" />
+        <path d="M25 34C25 22 25 12 24.5 6a2 2 0 0 1 4 0C29 12 28.5 22 28.5 34" />
+        <path d="M31 34C31 28 32 22 33 17a1.8 1.8 0 0 1 3.5 .5" />
+        <path className={D} d="M16 38h2M22 39h2M29 38h2M17 13h1M26.5 10h1M26.5 15h1" />
+      </>
+    ),
+  },
+  // Phalaenopsis: la vara arqueada con dos flores abiertas y las hojas anchas en la base.
+  phalaenopsis: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M22 40C22 26 24 14 38 8" />
+        <path d="M22 40C14 40 6 37 4 32C12 31 19 34 22 40ZM22 40C30 40 40 38 44 33C36 31 27 34 22 40Z" />
+        <path d="M30 20C26 17 26 12 30 11C31 14 31 17 30 20ZM30 20C34 22 38 20 38 16C35 15 32 17 30 20ZM30 20C28 24 23 24 22 20C25 18 28 18 30 20Z" />
+        <path d="M17 17C14 14 15 10 18 9C19 12 19 15 17 17ZM17 17C20 19 24 17 24 14C21 13 19 15 17 17ZM17 17C15 20 11 20 10 17C12 15 15 15 17 17Z" />
+        <path className={D} d="M38 8l3-1M41 7a1.5 1.5 0 1 0 .1 0M18 43h8" />
+      </>
+    ),
+  },
+  // Masdevallia: la flor triangular con sus tres colas largas sobre una hoja estrecha.
+  masdevallia: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 12L33 26H15Z" />
+        <path d="M24 12V3M33 26C37 30 40 36 41 43M15 26C11 30 8 36 7 43" />
+        <path d="M24 26V43" />
+        <path d="M24 43C19 40 18 34 20 29C23 32 24 37 24 43ZM24 43C29 40 30 34 28 29C25 32 24 37 24 43Z" />
+        <path className={D} d="M24 17V22M21 22H27" />
+      </>
+    ),
+  },
+  // Nepenthes de altura: la jarra colgando del zarcillo de su hoja, con la tapa abierta.
+  "nepenthes-altura": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M4 10C14 4 26 5 34 10C26 15 14 16 4 10Z" />
+        <path d="M34 10C42 12 43 20 36 22" />
+        <path d="M22 24C20 32 21 40 28 44C35 40 37 32 35 24" />
+        <path d="M22 24Q28.5 27 35 24Q28.5 21 22 24Z" />
+        <path d="M35 24C38 20 43 20 44 24C41 25 38 25 35 24Z" />
+        <path className={D} d="M4 10H30M26 30V39M30 30V40" />
+      </>
+    ),
+  },
+  // Culantrillo (Adiantum): tallos finos y arqueados con sus hojuelas en abanico.
+  culantrillo: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 43C24 30 20 20 9 14M24 43C24 30 28 18 40 11M24 43V22" />
+        <path d="M9 14l-4 1 1-5ZM15 18l-5 2 1-5ZM20 25l-5 2 1-5Z" />
+        <path d="M40 11l4 1-1-5ZM34 15l5 2-1-5ZM29 22l5 2-1-5Z" />
+        <path d="M24 22l-3-4h6ZM24 30l-3-3h6Z" />
+        <path className={D} d="M17 43H31" />
+      </>
+    ),
+  },
+  // Venus atrapamoscas (Dionaea muscipula): dos trampas abiertas con sus dientes.
+  dionaea: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 43C22 36 18 31 14 27M24 43C26 36 30 32 34 29" />
+        <path d="M14 27C7 26 4 19 6 12C12 14 15 20 14 27ZM14 27C19 23 20 16 17 10C12 13 12 20 14 27Z" />
+        <path d="M34 29C30 25 30 19 33 14C37 17 37 24 34 29ZM34 29C40 28 44 23 43 17C38 18 35 23 34 29Z" />
+        <path className={D} d="M6 12l-2-2M8 17l-3-1M10 22l-3 0M17 10l1-3M19 15l3-1M19 21l3 0M33 14l-1-3M43 17l2-2M41 22l3 0M31 19l-3-1" />
+        <path d="M17 43H31" />
+      </>
+    ),
+  },
+  // Cactus de semilla: una maceta con tres plántulas redondas y sus espinas.
+  "cactus-semilla": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M8 30H40L37 43H11Z" />
+        <path d="M11 30a5 6 0 0 1 10 0M19 30a6 9 0 0 1 12 0M29 30a4.5 5 0 0 1 9 0" />
+        <path className={D} d="M25 21V30M16 24V30M33.5 25V30M25 21l-2-3M25 21l2-3M25 21V17M16 24l-2-2M16 24l2-2M33.5 25l-2-2M33.5 25l2-2M14 35h20" />
+      </>
+    ),
+  },
+  // Plantas salidas de in vitro: el frasco de cultivo con su tapa y la plantita dentro.
+  "in-vitro": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M17 5H31V11H17Z" />
+        <path d="M18 11C18 16 11 17 11 25V40a3 3 0 0 0 3 3H34a3 3 0 0 0 3-3V25C37 17 30 16 30 11" />
+        <path d="M11 35H37" />
+        <path d="M24 35V22" />
+        <path d="M24 27C19 27 17 24 17 21C21 21 24 23 24 27ZM24 24C24 20 27 18 31 18C31 22 28 24 24 24Z" />
+        <path className={D} d="M19 8H29M21 35c-1 2-2 4-3 5M24 35V41M27 35c1 2 2 4 3 5" />
+      </>
+    ),
+  },
   // La caja de fructificación: el frente con su ventana y una seta dentro, el ventilador al
   // lado y las patas.
   caja: {
