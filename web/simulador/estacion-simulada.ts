@@ -70,6 +70,7 @@ import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirLuces, repartirPotencias } from "./luz-regulable";
 import { BAJADA_MINIMA, VigilanteMaximo } from "./maximos-clima";
 import { AireExterior } from "./aire-exterior";
+import { DesacuerdoClima } from "./desacuerdo-clima";
 
 /** Constante de tiempo del suavizado de la temperatura con la que se traduce el VPD (`VPD_SUAVIZADO_S` del firmware). */
 export const VPD_SUAVIZADO_S = 300;
@@ -136,6 +137,7 @@ import {
   MOTIVO_FUERA_DE_HORARIO,
   MOTIVO_HORARIO,
   MOTIVO_EXTERIOR_NO_AYUDA,
+  MOTIVO_SENSORES_EN_DESACUERDO,
   MOTIVO_HUMEDAD_ALTA,
   MOTIVO_NIEBLA,
   MOTIVO_MINIMO_COMPRESOR,
@@ -209,6 +211,7 @@ import {
   aplicarEscenario,
   esEscenarioDeCo2,
   esEscenarioDeExterior,
+  esEscenarioDeDeriva,
   esEscenarioDeRiego,
   type NombreEscenario,
 } from "./escenarios";
@@ -521,6 +524,13 @@ export interface OpcionesSimulador {
    * grupo `aire_exterior`. También lo hacen `sinClima2` y los anteriores.
    */
   sinAireExterior?: boolean;
+  /**
+   * Imita un firmware anterior al 0.50.0: sin la capacidad `desacuerdo_clima`. Con el segundo sensor
+   * dentro de la caja solo informa: aunque no coincida con el principal, la niebla y el calor
+   * deciden solo con el principal, y `/api/estado` no trae el grupo `desacuerdo_clima`. También lo
+   * hacen `sinAireExterior` y los anteriores.
+   */
+  sinDesacuerdoClima?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -735,6 +745,10 @@ interface Actuador {
   bloqueoLargo: boolean;
   /** `uptime_s` del primer bloqueo largo; `null` si tiene efecto. */
   sinEfectoDesde_s: number | null;
+  /** El principal lo pide y está frenado porque los dos sensores de clima no coinciden (`desacuerdo_clima`). */
+  frenado?: boolean;
+  /** Al ciclo en curso se le quitó un encendido por eso: su agotamiento no cuenta para `sin_efecto`. */
+  dudoso?: boolean;
 }
 
 /** La variable que tiene que mover un actuador y cuánto, para saber si tiene efecto. */
@@ -791,6 +805,7 @@ function conEfecto(a: Actuador): void {
   a.ciclosSinEfecto = 0;
   a.referencia = null;
   a.sinEfectoDesde_s = null;
+  a.dudoso = false;
 }
 
 /** Como el firmware (`deposito.h`): segundos seguidos sin agua para apagar y con agua para volver. */
@@ -1126,6 +1141,10 @@ export class EstacionSimulada {
   readonly conAireExterior: boolean;
   /** Lo comparado con el aire de fuera en el último ciclo del lazo. */
   private readonly aireExterior = new AireExterior();
+  /** Con dos sensores de clima en desacuerdo, nebuliza y calienta solo si los dos lo piden (capacidad `desacuerdo_clima`, firmware 0.50.0; opción `sinDesacuerdoClima`). */
+  readonly conDesacuerdoClima: boolean;
+  /** Lo comparado entre los dos sensores de clima de la caja en el último ciclo del lazo. */
+  private readonly desacuerdoClima = new DesacuerdoClima();
   /** Lo que el segundo sensor de clima lee de más (o de menos) que el aire que mide (`desviarClima2`). */
   private desvioClima2 = { humedad_pct: 0, temperatura_c: 0 };
   /** Desde cuándo no contesta el segundo sensor de clima (`soltarClima2`); `null`, contesta. */
@@ -1373,6 +1392,7 @@ export class EstacionSimulada {
     this.conHumedadVpd = this.conLucesAMano && !(opciones.sinHumedadVpd ?? false);
     this.conClima2 = this.conHumedadVpd && !(opciones.sinClima2 ?? false);
     this.conAireExterior = this.conClima2 && !(opciones.sinAireExterior ?? false);
+    this.conDesacuerdoClima = this.conAireExterior && !(opciones.sinDesacuerdoClima ?? false);
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -1494,10 +1514,14 @@ export class EstacionSimulada {
         this.consignas.temperatura.maxima_c ??= MAXIMOS_DE_EXTERIOR.temperatura_c;
         this.exterior = { ...AIRE_FRESCO_Y_SECO };
       }
+      // El del sensor que deriva: el segundo sensor dentro de la caja.
+      const deDeriva = this.conClima2 && esEscenarioDeDeriva(this.escenario);
       const conExterior: typeof opciones =
         deExterior && !opciones.clima2
           ? { ...opciones, clima2: { modelo: opciones.sensorClima === "bme280" ? "sht31" : "bme280", sitio: "exterior" } }
-          : opciones;
+          : deDeriva && !opciones.clima2
+            ? { ...opciones, clima2: { modelo: opciones.sensorClima === "sht31" ? "bme280" : "sht31", sitio: "caja" } }
+            : opciones;
       const deEscenario = deRiego
         ? COMPOSICION_DE_RIEGO.salidasExtra
         : deSecado
@@ -2415,6 +2439,7 @@ export class EstacionSimulada {
         ...(this.conHumedadVpd ? [CAPACIDADES.humedad_vpd] : []),
         ...(this.conClima2 ? [CAPACIDADES.clima_2] : []),
         ...(this.conAireExterior ? [CAPACIDADES.aire_exterior] : []),
+        ...(this.conDesacuerdoClima ? [CAPACIDADES.desacuerdo_clima] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -2463,6 +2488,17 @@ export class EstacionSimulada {
    */
   private aireDeFuera(): { temperatura_c: number; humedad_pct: number } | null {
     if (!this.conAireExterior || this.clima2EnPines()?.sitio !== "exterior") return null;
+    const medido = this.clima2Medido();
+    return medido ? this.clima2Corregido(medido) : null;
+  }
+
+  /**
+   * El aire de la caja medido por segunda vez, para el lazo: la lectura corregida del segundo sensor
+   * si está declarado dentro de la caja y contesta; `null` si no (o en un firmware sin la capacidad
+   * `desacuerdo_clima`).
+   */
+  private segundoDeLaCaja(): { temperatura_c: number; humedad_pct: number } | null {
+    if (!this.conDesacuerdoClima || this.clima2EnPines()?.sitio !== "caja") return null;
     const medido = this.clima2Medido();
     return medido ? this.clima2Corregido(medido) : null;
   }
@@ -2585,6 +2621,7 @@ export class EstacionSimulada {
     this.maximoHumedad.reiniciar();
     this.maximoTemperatura.reiniciar();
     this.aireExterior.olvidar();
+    this.desacuerdoClima.olvidar();
     this.pideNiebla = this.enRafaga = this.enReposo = false;
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
@@ -3256,6 +3293,8 @@ export class EstacionSimulada {
     pausaSeguridad_s = this.consignasEnVigor().tiempos_maximos.pausa_s,
   ) {
     if (!a.instalado) return;
+    // Solo sigue «frenado» mientras lo apague el desacuerdo de los sensores.
+    if (motivoOff !== MOTIVO_SENSORES_EN_DESACUERDO) a.frenado = false;
     if (a.bloqueo_restante_s > 0) {
       a.bloqueo_restante_s = Math.max(0, a.bloqueo_restante_s - dt);
       a.encendido = false;
@@ -3281,7 +3320,11 @@ export class EstacionSimulada {
         a.motivo = "tiempo_maximo";
         a.bloqueo_restante_s = pausaSeguridad_s;
         if (!efecto) return;
-        if (efecto.valor - (a.referencia ?? efecto.valor) >= efecto.subidaMinima) {
+        if (a.dudoso) {
+          // Un ciclo con un encendido quitado por el desacuerdo de los sensores no demuestra nada.
+          a.dudoso = false;
+          a.referencia = null;
+        } else if (efecto.valor - (a.referencia ?? efecto.valor) >= efecto.subidaMinima) {
           conEfecto(a);
         } else if (++a.ciclosSinEfecto >= CICLOS_SIN_EFECTO) {
           a.bloqueoLargo = true;
@@ -4119,6 +4162,25 @@ export class EstacionSimulada {
     this.aireExterior.comparar(sht ? lectura : null, this.aireDeFuera());
     const fueraNoSeca = this.aireExterior.noSeca;
     const fueraNoEnfria = this.aireExterior.noEnfria;
+    // Los dos sensores de clima de la caja (capacidad `desacuerdo_clima`): cada variable por su lado.
+    // Solo lo miran la niebla y el calor del lazo, más abajo; sin lectura de los dos, como siempre.
+    const segundoEnCaja = this.segundoDeLaCaja();
+    this.desacuerdoClima.comparar(
+      sht ? lectura : null,
+      segundoEnCaja,
+      { principal: this.modeloClima(), segundo: this.clima2EnPines()?.modelo ?? "sht31" },
+      this.uptime_s,
+    );
+    if (parada !== null) this.desacuerdoClima.olvidarPeticiones();
+    /** Apaga una salida que el principal pide porque el segundo no la pide: ni «en consigna» ni cuenta para `sin_efecto`. */
+    const frenar = (a: Actuador, maximo_s: number) => {
+      this.mandar(a, false, "", MOTIVO_SENSORES_EN_DESACUERDO, maximo_s, dt);
+      if (a.instalado && a.motivo === MOTIVO_SENSORES_EN_DESACUERDO) {
+        a.frenado = true;
+        a.dudoso = true;
+        a.referencia = null;
+      }
+    };
     const secado = this.secadoMontado();
     const reparto = secado
       ? repartirHumedad({
@@ -4224,13 +4286,17 @@ export class EstacionSimulada {
     } else {
       this.aprendido.cancelar();
     }
+    // Donde deja de pedir niebla el principal, y con él el segundo sensor.
+    const apagadoNiebla_pct = c.humedad.objetivo_pct + (autoajuste ? 0 : c.humedad.banda_pct);
+    let frenaNiebla = false;
     if (!conRafagas) {
       this.pideNiebla = this.enRafaga = this.enReposo = false;
     } else {
       if (this.enReposo && this.uptime_s - this.rafagaDesde_s >= reposo_s) this.enReposo = false;
       if (!this.enReposo) {
         this.pideNiebla = hrBaja || (this.pideNiebla && !hrAlta);
-        if (!this.pideNiebla) {
+        frenaNiebla = this.desacuerdoClima.frenarNiebla(this.pideNiebla, c.humedad.objetivo_pct, apagadoNiebla_pct);
+        if (!this.pideNiebla || frenaNiebla) {
           this.enRafaga = false;
         } else if (!this.enRafaga) {
           this.enRafaga = true;
@@ -4272,6 +4338,8 @@ export class EstacionSimulada {
         if (this.enReposo) {
           // Sigue faltando humedad: ni es «en consigna» ni dice nada del efecto.
           this.mandar(a, false, "", MOTIVO_REPOSO, c.tiempos_maximos.atomizadores_s, dt);
+        } else if (frenaNiebla) {
+          frenar(a, c.tiempos_maximos.atomizadores_s);
         } else {
           this.mandar(a, this.pideNiebla, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, efecto);
         }
@@ -4279,7 +4347,12 @@ export class EstacionSimulada {
       }
       const bajo = hrBaja;
       const alto = hrAlta;
-      const quiere = bajo || (a.encendido && !alto);
+      // Frenado sigue pidiendo: al dejar de frenar enciende aunque ya esté dentro de la banda.
+      const quiere = bajo || ((a.encendido || a.frenado === true) && !alto);
+      if (this.desacuerdoClima.frenarNiebla(quiere, c.humedad.objetivo_pct, apagadoNiebla_pct)) {
+        frenar(a, c.tiempos_maximos.atomizadores_s);
+        continue;
+      }
       this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, {
         valor: lectura.humedad_pct,
         subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT,
@@ -4302,7 +4375,11 @@ export class EstacionSimulada {
       } else {
         const bajo = !this.maximoTemperatura.alta && lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
         const alto = this.maximoTemperatura.alta || lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
-        const quiere = !esperaAlFrio && (bajo || (a.encendido && !alto));
+        const quiere = !esperaAlFrio && (bajo || ((a.encendido || a.frenado === true) && !alto));
+        if (this.desacuerdoClima.frenarCalor(quiere, c.temperatura.objetivo_c, c.temperatura.objetivo_c + c.temperatura.banda_c)) {
+          frenar(a, c.tiempos_maximos.calentador_s);
+          continue;
+        }
         this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
           valor: lectura.temperatura_c,
           subidaMinima: SUBIDA_MINIMA_TEMPERATURA_C,
@@ -4773,6 +4850,8 @@ export class EstacionSimulada {
       ...(this.conHumedadVpd ? { humedad_objetivo: this.humedadObjetivo() } : {}),
       // Solo con el segundo sensor declarado fuera de la caja, como el firmware.
       ...(this.conAireExterior && segundo?.sitio === "exterior" ? { aire_exterior: this.aireExterior.json() } : {}),
+      // Y este, solo con el segundo dentro de la caja.
+      ...(this.conDesacuerdoClima && segundo?.sitio === "caja" ? { desacuerdo_clima: this.desacuerdoClima.json() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
       // Detrás del modo manual, como en el firmware.
       ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),

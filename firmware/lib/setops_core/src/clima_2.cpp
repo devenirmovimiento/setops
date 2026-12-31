@@ -38,4 +38,12 @@ bool SensorClima2::aire_exterior(const CorreccionSht45& correccion, uint32_t aho
   return true;
 }
 
+bool SensorClima2::aire_de_la_caja(const CorreccionSht45& correccion, uint32_t ahora_s,
+                                   LecturaSht45& aire) const {
+  if (!declarado_.instalado || declarado_.sitio != SitioClima::Caja) return false;
+  if (!seguimiento_.ok(ahora_s)) return false;
+  aire = corregir_sht45(lectura_, correccion);
+  return true;
+}
+
 }  // namespace setops

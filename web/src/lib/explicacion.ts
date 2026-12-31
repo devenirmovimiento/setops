@@ -18,6 +18,7 @@ import {
   MOTIVO_CO2_BAJO,
   MOTIVO_EXTERIOR_NO_AYUDA,
   MOTIVO_LECTURA_DUDOSA,
+  MOTIVO_SENSORES_EN_DESACUERDO,
   MOTIVO_MINIMO_COMPRESOR,
   MOTIVO_SIN_EXTRACCION,
   MOTIVO_SIN_LUZ,
@@ -104,6 +105,12 @@ export interface ContextoExplicacion {
    */
   aireExterior?: EstadoAireExterior;
   temperaturaExterior_c?: number | null;
+  /**
+   * Lo que mide el segundo sensor de clima dentro de la caja, si la caja frena con él (grupo
+   * `desacuerdo_clima`, capacidad `desacuerdo_clima`): con ello la frase de `sensores_en_desacuerdo`
+   * cita las dos lecturas.
+   */
+  segundoEnCaja?: { humedad_pct: number | null; temperatura_c: number | null };
   /** La caja lleva deshumidificador, o aparato de frío, montado: es quien baja ese máximo si ventilar no ayuda. */
   conSecado?: boolean;
   conFrio?: boolean;
@@ -138,7 +145,7 @@ function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
   estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> &
-    Partial<Pick<EstadoEstacion, "actuadores" | "luces_a_mano" | "aire_exterior">>,
+    Partial<Pick<EstadoEstacion, "actuadores" | "luces_a_mano" | "aire_exterior" | "desacuerdo_clima">>,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -165,6 +172,9 @@ export function contextoDe(
       : {}),
     ...(estado.aire_exterior
       ? { aireExterior: estado.aire_exterior, temperaturaExterior_c: estado.sensores.clima_2?.ok ? estado.sensores.clima_2.temperatura_c : null }
+      : {}),
+    ...(estado.desacuerdo_clima && estado.sensores.clima_2?.ok
+      ? { segundoEnCaja: { humedad_pct: estado.sensores.clima_2.humedad_pct, temperatura_c: estado.sensores.clima_2.temperatura_c } }
       : {}),
     ...(Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "secado" && a.instalado) ? { conSecado: true } : {}),
     ...(Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "frio" && a.instalado) ? { conFrio: true } : {}),
@@ -328,6 +338,30 @@ function fueraNoAyuda(ctx: ContextoExplicacion): Explicacion {
   const quien = porHumedad && porTemperatura ? "el deshumidificador y el aparato de frío" : porHumedad ? "el deshumidificador" : "el aparato de frío";
   const cola = atendida ? `. De bajarla se encarga ${quien}` : ". Ventilar no la bajaría, y la caja no tiene con qué más bajarla";
   return { frase: `Sin ventilar ${partes.join("; ni ")}${cola}`, tono: atendida ? "normal" : "alerta" };
+}
+
+/**
+ * Un atomizador o un calentador que el principal pide y no enciende porque los dos sensores de clima
+ * de la caja no coinciden y el segundo no lo pide (`sensores_en_desacuerdo`, docs/api.md, «Sensores
+ * de clima en desacuerdo»): con las dos lecturas, si vienen, y lo que hay que hacer.
+ */
+function frenadoPorDesacuerdo(c: string, ctx: ContextoExplicacion): Explicacion {
+  const calor = c === "calentador";
+  const principal = calor ? ctx.control.temperatura_c : ctx.control.humedad_pct;
+  const segundo = calor ? (ctx.segundoEnCaja?.temperatura_c ?? null) : (ctx.segundoEnCaja?.humedad_pct ?? null);
+  const unidad = calor ? "°C" : "%";
+  const que = calor ? "calor" : "niebla";
+  const pide = calor ? "lo pide" : "la pide";
+  const lecturas =
+    principal === null || segundo === null
+      ? `El principal pide ${que} y el segundo no`
+      : `El principal mide ${n(principal)} ${unidad} y pide ${que}; el segundo mide ${n(segundo)} ${unidad} y no ${pide}`;
+  const regla = calor ? "solo calienta si los dos dicen que hace frío" : "solo nebuliza si los dos dicen que falta humedad";
+  const hacer = calor ? "Mira que estén juntos y lejos del calentador, y contrástalos con un termómetro de confianza" : "Contrasta los dos con la prueba de la sal";
+  return {
+    frase: `Frenado: los dos sensores de clima no coinciden. ${lecturas}. Uno de los dos miente y la caja no sabe cuál: mientras no coincidan ${regla}. ${hacer}`,
+    tono: "alerta",
+  };
 }
 
 /** «; también ventila si pasa del 97 % o de 26 °C», o nada sin máximos. */
@@ -814,6 +848,8 @@ export function motivoBreve(
       return "temperatura alta";
     case MOTIVO_EXTERIOR_NO_AYUDA:
       return "el aire de fuera no ayuda";
+    case MOTIVO_SENSORES_EN_DESACUERDO:
+      return "sensores en desacuerdo";
     case "tiempo_maximo":
       return "tiempo máximo";
     case "sin_efecto":
@@ -949,6 +985,9 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
 
     case MOTIVO_EXTERIOR_NO_AYUDA:
       return fueraNoAyuda(ctx);
+
+    case MOTIVO_SENSORES_EN_DESACUERDO:
+      return frenadoPorDesacuerdo(c, ctx);
 
     case "tiempo_maximo": {
       const maximo = c === "secado" || c === "frio" ? (ctx.funciones?.[c]?.max_s ?? null) : maximoDe(c, ctx.consignas);

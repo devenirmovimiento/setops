@@ -89,9 +89,14 @@ EstadoActuador decidir_manual(GuardaTiempo& guarda, const VigilanteEfecto& efect
 // solo cambia el motivo del reposo (`sin_regular`, también si el sensor falla).
 // `sobre_techo` (solo las salidas de calor) es el techo de temperatura del manual y de la
 // prueba (TEMPERATURA_TECHO_MANUAL_C): apaga lo que pide la persona, nunca lo del lazo.
+// `frenado` (desacuerdo.h): los dos sensores de clima no coinciden en esta variable y el segundo no
+// pide. Otro apagado más, solo para lo que pide el lazo (ni la prueba ni el manual lo miran): sigue
+// haciendo falta según el principal (`pide`), así que no es «en consigna», y el ciclo en curso deja
+// de contar para `sin_efecto` (VigilanteEfecto::dudoso()).
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
                                   bool regula, bool pide, const char* motivo_parada, bool en_reposo,
-                                  bool sin_agua, bool sobre_techo, Mando mando, double valor,
+                                  bool sin_agua, bool sobre_techo, bool frenado, Mando mando,
+                                  double valor,
                                   double subida_minima, uint32_t ahora_s, uint32_t maximo_s,
                                   uint32_t pausa_s) {
   const bool en_pausa = motivo_parada != nullptr;
@@ -103,7 +108,8 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
   bool en_prueba = mando != Mando::Lazo;
   const bool prueba_sobre_techo = mando == Mando::PruebaEncendida && sobre_techo;
   bool pedido = !sin_agua && (en_prueba ? mando == Mando::PruebaEncendida && !sobre_techo
-                                        : sensor_ok && pide && !en_pausa && !en_reposo);
+                                        : sensor_ok && pide && !en_pausa && !en_reposo &&
+                                              !frenado);
   bool encendido = guarda.actualizar(pedido && permitido, ahora_s, maximo_s, pausa_s);
   if (en_prueba) {
     // Nada que apuntar en el vigilante.
@@ -112,6 +118,8 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
   } else if (!estaba_bloqueado && guarda.bloqueado()) {
     // Solo se agota el máximo con el actuador pedido, es decir, con el sensor bien.
     efecto.agotado(valor, ahora_s, subida_minima);
+  } else if (sensor_ok && pide && frenado && !en_pausa) {
+    efecto.dudoso();
   } else if (sensor_ok && !pide && !en_pausa) {
     efecto.en_consigna();
   }
@@ -124,6 +132,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
                        : en_prueba          ? motivo::PRUEBA
                        : !regula            ? motivo::SIN_REGULAR
                        : !sensor_ok         ? motivo::FALLO_SENSOR
+                       : pide && frenado    ? motivo::SENSORES_EN_DESACUERDO
                        : pide && en_reposo  ? motivo::REPOSO
                                             : motivo::EN_CONSIGNA;
   EstadoActuador estado = foto(guarda, ahora_s, motivo);
@@ -295,6 +304,12 @@ void VigilanteEfecto::encendido(double valor) {
 }
 
 void VigilanteEfecto::agotado(double valor, uint32_t ahora_s, double subida_minima) {
+  if (dudoso_) {
+    // Un ciclo con un encendido quitado por el desacuerdo de los sensores no demuestra nada.
+    dudoso_ = false;
+    hay_referencia_ = false;
+    return;
+  }
   if (hay_referencia_ && valor - referencia_ >= subida_minima) {
     reiniciar();
     return;
@@ -310,6 +325,11 @@ void VigilanteEfecto::agotado(double valor, uint32_t ahora_s, double subida_mini
 
 void VigilanteEfecto::en_consigna() {
   if (!bloqueado_) reiniciar();
+}
+
+void VigilanteEfecto::dudoso() {
+  dudoso_ = true;
+  hay_referencia_ = false;
 }
 
 void VigilanteEfecto::reiniciar() { *this = VigilanteEfecto(); }
@@ -376,6 +396,7 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.temperatura_maxima = salidas.temperatura_maxima;
   foto.humedad_objetivo = salidas.humedad_objetivo;
   foto.aire_exterior = salidas.aire_exterior;
+  foto.desacuerdo_clima = salidas.desacuerdo_clima;
 }
 
 LazoControl::LazoControl() {
@@ -589,17 +610,79 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // el frío.
   if (mide_clima && !bajo_suelo_frio_ && frio_en_minimo(ahora)) pide_calor_ = false;
 
+  // Los dos sensores de clima de la caja (desacuerdo.h). Con lectura válida de los dos se compara
+  // cada variable por su lado; en desacuerdo sostenido, lo que la sube solo enciende si además el
+  // segundo está por debajo del objetivo (el mismo del principal, también en modo `vpd`), y se
+  // apaga en cuanto el segundo llega al punto de apagado. Solo quita encendidos a lo que pide el
+  // lazo: `pide_humedad_` y `pide_calor_` siguen siendo los del principal. Sin el segundo, o sin el
+  // principal, no hay comparación: lo de siempre.
+  EstadoDesacuerdo desacuerdo;
+  desacuerdo.hay = entradas.segundo_ok && entradas.sht45_ok;
+  if (desacuerdo.hay) {
+    const double umbral_humedad =
+        desacuerdo::umbral_humedad_pct(entradas.modelo_clima, entradas.segundo_modelo,
+                                       entradas.humedad_pct, entradas.segundo_humedad_pct);
+    const double umbral_temperatura =
+        desacuerdo::umbral_temperatura_c(entradas.modelo_clima, entradas.segundo_modelo);
+    desacuerdo_humedad_.comparar(entradas.humedad_pct, entradas.segundo_humedad_pct,
+                                 umbral_humedad, desacuerdo::HISTERESIS_HUMEDAD_PCT, ahora);
+    desacuerdo_temperatura_.comparar(entradas.temperatura_c, entradas.segundo_temperatura_c,
+                                     umbral_temperatura, desacuerdo::HISTERESIS_TEMPERATURA_C,
+                                     ahora);
+    desacuerdo.humedad.diferencia =
+        static_cast<float>(entradas.segundo_humedad_pct - entradas.humedad_pct);
+    desacuerdo.humedad.umbral = static_cast<float>(umbral_humedad);
+    desacuerdo.temperatura.diferencia =
+        static_cast<float>(entradas.segundo_temperatura_c - entradas.temperatura_c);
+    desacuerdo.temperatura.umbral = static_cast<float>(umbral_temperatura);
+  } else {
+    desacuerdo_humedad_.olvidar();
+    desacuerdo_temperatura_.olvidar();
+  }
+  if (desacuerdo.hay && !en_pausa) {
+    // Como el principal: entre dos ráfagas la humedad no se mira, y con el autoajuste el punto de
+    // apagado es el objetivo.
+    if (!hay_humedad) {
+      segundo_pide_humedad_.olvidar();
+    } else if (!rafagas_.en_reposo()) {
+      segundo_pide_humedad_.mirar(entradas.segundo_humedad_pct, consignas.humedad_objetivo_pct,
+                                  autoajuste ? consignas.humedad_objetivo_pct
+                                             : consignas.humedad_objetivo_pct +
+                                                   consignas.humedad_banda_pct);
+    }
+    if (consignas.regula_temperatura) {
+      segundo_pide_calor_.mirar(entradas.segundo_temperatura_c, consignas.temperatura_objetivo_c,
+                                consignas.temperatura_objetivo_c + consignas.temperatura_banda_c);
+    } else {
+      segundo_pide_calor_.olvidar();
+    }
+  } else {
+    segundo_pide_humedad_.olvidar();
+    segundo_pide_calor_.olvidar();
+  }
+  desacuerdo.humedad.en_desacuerdo = desacuerdo_humedad_.en_desacuerdo();
+  desacuerdo.temperatura.en_desacuerdo = desacuerdo_temperatura_.en_desacuerdo();
+  const bool frena_humedad =
+      desacuerdo.humedad.en_desacuerdo && pide_humedad_ && !segundo_pide_humedad_.pide();
+  const bool frena_calor =
+      desacuerdo.temperatura.en_desacuerdo && pide_calor_ && !segundo_pide_calor_.pide();
+  desacuerdo.humedad.frena = frena_humedad;
+  desacuerdo.temperatura.frena = frena_calor;
+  salidas_.desacuerdo_clima = desacuerdo;
+  // Lo que se pide a la niebla en este ciclo: nunca más que lo que pide el principal.
+  const bool pide_niebla = pide_humedad_ && !frena_humedad;
+
   // Con el autoajuste, la duración de cada ráfaga se calcula al empezarla.
   uint32_t rafaga_ahora = rafaga;
   if (con_ajuste) {
-    if (pide_humedad_ && !rafagas_.en_rafaga() && !rafagas_.en_reposo()) {
+    if (pide_niebla && !rafagas_.en_rafaga() && !rafagas_.en_reposo()) {
       rafaga_ahora = autoajuste_.empezar(entradas.humedad_pct, consignas.humedad_objetivo_pct,
                                          rafaga, ahora);
     } else if (autoajuste_.rafaga_s() > 0) {
       rafaga_ahora = std::min(rafaga, autoajuste_.rafaga_s());
     }
   }
-  rafagas_.decidir(pide_humedad_, ahora, rafaga_ahora, reposo);
+  rafagas_.decidir(pide_niebla, ahora, rafaga_ahora, reposo);
   const bool en_reposo = rafagas_.en_reposo();
 
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
@@ -614,7 +697,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     salidas_.atomizador_a = decidir_por_sensor(
         guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok,
         consignas.regula_humedad, pide_humedad_,
-        motivo_parada, en_reposo, entradas.sin_agua, false,
+        motivo_parada, en_reposo, entradas.sin_agua, false, frena_humedad,
         mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
         SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   } else {
@@ -624,7 +707,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     salidas_.atomizador_b = decidir_por_sensor(
         guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok,
         consignas.regula_humedad, pide_humedad_,
-        motivo_parada, en_reposo, entradas.sin_agua, false,
+        motivo_parada, en_reposo, entradas.sin_agua, false, frena_humedad,
         mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
         SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   } else {
@@ -643,7 +726,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     extra.estado = decidir_por_sensor(
         guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok,
         consignas.regula_humedad, pide_humedad_, motivo_parada,
-        en_reposo, entradas.sin_agua, false, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        en_reposo, entradas.sin_agua, false, frena_humedad,
+        mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
     atomizando = atomizando || extra.estado.encendido;
   }
@@ -663,7 +747,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     salidas_.calentador = decidir_por_sensor(
         guarda_calentador_, efecto_calentador_, entradas.sht45_ok,
         consignas.regula_temperatura, pide_calor_, motivo_parada,
-        false, false, sobre_techo, mando_de(entradas, Actuador::Calentador),
+        false, false, sobre_techo, frena_calor, mando_de(entradas, Actuador::Calentador),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
@@ -682,7 +766,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     salidas_.extras[i].estado = decidir_por_sensor(
         guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok,
         consignas.regula_temperatura, pide_calor_, motivo_parada,
-        false, false, sobre_techo, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        false, false, sobre_techo, frena_calor,
+        mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
     calentando = calentando || salidas_.extras[i].estado.encendido;

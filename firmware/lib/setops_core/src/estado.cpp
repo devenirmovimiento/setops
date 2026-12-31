@@ -801,6 +801,31 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
       exterior["ventilar_enfria"] = nullptr;
     }
   }
+  if (estado.clima_2.instalado && estado.clima_2.sitio == SitioClima::Caja) {
+    // Lo que el lazo comparó en su último ciclo entre los dos sensores de la caja. Sin comparación
+    // (uno de los dos sin lecturas) todo va a null: la caja decide solo con el principal.
+    JsonObject grupo = destino["desacuerdo_clima"].to<JsonObject>();
+    const EstadoDesacuerdo& d = estado.desacuerdo_clima;
+    grupo["ok"] = d.hay;
+    const auto variable = [&](const char* nombre, const char* unidad, const DesacuerdoVariable& v) {
+      JsonObject o = grupo[nombre].to<JsonObject>();
+      const std::string diferencia = std::string("diferencia_") + unidad;
+      const std::string umbral = std::string("umbral_") + unidad;
+      if (d.hay) {
+        o["en_desacuerdo"] = v.en_desacuerdo;
+        o[diferencia] = std::round(static_cast<double>(v.diferencia) * 10.0) / 10.0;
+        o[umbral] = std::round(static_cast<double>(v.umbral) * 10.0) / 10.0;
+        o["frena"] = v.frena;
+      } else {
+        o["en_desacuerdo"] = nullptr;
+        o[diferencia] = nullptr;
+        o[umbral] = nullptr;
+        o["frena"] = nullptr;
+      }
+    };
+    variable("humedad", "pct", d.humedad);
+    variable("temperatura", "c", d.temperatura);
+  }
   manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
   JsonObject autoajuste = destino["autoajuste"].to<JsonObject>();
   autoajuste["activo"] = estado.autoajuste_activo;
