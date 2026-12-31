@@ -10,20 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+## Web 0.42.0 — 2026-12-31
+
 - (web) **«Aplicar poco a poco» también al cambiar las consignas de una estación**, sin cultivo ni perfil. El
   formulario de consignas tiene «Aplicar poco a poco, en N días» (hasta 21, con un paso al día o cada pocas horas): la
   caja pasa por pasos de las consignas que tiene a las escritas, con las mismas reglas que la aclimatación de un cultivo
   (cambio a mano respetado hasta el paso siguiente, «Saltar al final», «Parar aquí», su barra en el calendario). El
   primer paso se pone al aplicar; lo que no va por pasos cambia entonces. En una caja que alterna consignas de día y de
   noche no se ofrece. Migración 80.
-
 - (web) **Aclimatar también el brillo de la luz común.** Un perfil propio puede llevar ahora el brillo de la luz de la
   caja (de 5 a 100 %; vacío, no lo toca), no solo el de cada luz de color. Se pone con el horario, o solo, al cambiar de
   fase, a mano o por lotes, en las cajas cuyo firmware regula la luz. Al aclimatar, ese brillo pasa por pasos del que
   tenía la caja (o su perfil anterior) al nuevo, igual que las luces de color: antes, en una caja con una sola luz
   regulable, no cambiaba. Los perfiles de serie no lo llevan y los que ya había siguen igual. El paquete de perfiles pasa
   a la versión 6; los anteriores se importan igual. Migración 79.
-
 - (web) **El agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales.** Los
   atomizadores echan al aire lo que haya en el agua del depósito, minerales y microbios, y eso lo respira quien abre la
   caja. Las cajas con atomizadores tienen un mantenimiento nuevo, «Limpieza del depósito», distinto de rellenarlo y de
@@ -37,7 +37,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   especies llevan la marca (versión 4 del archivo) y los archivos anteriores se importan igual. Ninguna especie de
   serie la pide todavía. Con la actualización, toda caja con atomizadores avisará de la limpieza a los 3 días de su
   alta o de inmediato si es más antigua: es lo que se busca.
-
 - (web) **pH y conductividad del agua por especie y fase.** Cada fase de una especie propia puede decir ahora qué agua
   pide: el pH y la conductividad (µS/cm) ideales, lo que la daña y cuánto aguanta fuera, con su fuente, como las demás
   variables. Van en el formulario de la especie (plegados, opcionales y sin JavaScript), en su ficha, en el
@@ -51,7 +50,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   en el diario, como una medida más («pH del agua», «Conductividad del agua»). **No dosifica ni corrige nada.** Las
   especies de serie no llevan ninguna cifra de agua: las fuentes abiertas dan sólidos disueltos en ppm, el pH del
   sustrato o lo que abona un cultivador, no el pH o la conductividad del depósito. Migración 77.
-
 - (web) **Especies de clima delicado, de serie.** Ocho fichas nuevas en «Especies y recetas», cada una con su ideal de
   día y de noche, lo que la daña, su luz diaria, sus perfiles, su receta y sus tareas: Cordyceps (*C. militaris*, la seta
   que pide luz para fructificar), orquídea mariposa (*Phalaenopsis*, con la inducción de la vara en otoño por fecha),
@@ -69,6 +67,34 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   demo, una orquídea de colección en `caja3`, junto a la albahaca. La portada, el README y la guía de construcción
   dicen para qué plantas de clima delicado sirve setops y a qué no llega. Una especie propia que ya se llamaba como una
   de las nuevas sigue siendo la que se encuentra por ese nombre.
+- (web) **Los resúmenes de un perfil por VPD dicen su VPD.** Donde ponía «HR 75 ± 5 %» pone ahora «VPD 0,8 kPa (HR 75 %
+  de reserva)»: en «Perfiles», las recetas, el ciclo día y noche, la aclimatación y sus eventos, y la línea del panel de
+  consignas, que con VPD enseñaba la humedad equivalente del momento. En una caja cuyo firmware no regula por VPD, su
+  ciclo y su aclimatación siguen diciendo la humedad, que es lo que se le pone.
+- (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
+  archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
+  los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.
+  «Importar especies» lo lee y, antes de guardar, dice qué se crea, qué ya tienes igual y qué choca, para guardarlo con
+  otro nombre u omitirlo; entra entero o no entra, y repetirlo no duplica nada. Los archivos sueltos de especies, perfiles
+  y recetas siguen valiendo. En el repositorio, la carpeta `especies/` lleva un ejemplo, el esquema del formato y cómo
+  proponer la tuya.
+- (web) **¿Puede esta caja con esta especie? Lo dice lo que la caja ha conseguido.** Al empezar un cultivo, «Dónde» ordena
+  las cajas por lo bien que encajan con la especie y dice de cada variable si «llega», va «justo», «no llega» o «no se
+  sabe», con el motivo: «sin aparato de frío no baja de la temperatura de la habitación: lo más frío que ha medido es
+  21 °C». Sale de lo que cada caja ha medido en los últimos 30 días y en el mismo mes de otros años, y de lo que no puede
+  por construcción (enfriar a 8 °C o menos, más del 98 % de humedad). Lo que nunca se le ha pedido es «no se sabe», no «no
+  llega», y con menos de 3 días de datos se dice. Si no llega, dice qué ayudaría, con enlace a la guía. La ficha de cada
+  especie lo enseña en «En tus cajas», con lo que ha medido cada una. Solo orienta: se puede elegir cualquiera con sitio.
+- (web) **Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo.** Si la especie de un cultivo dice su
+  rango ideal o su límite crítico, su Resumen enseña cuánto tiempo estuvo cada medida por debajo y por encima de cada
+  uno, y lo acumulado (2 h a 3 °C de más son 6 °C·h), siguiendo sus cajas y sus fases. Debajo, los peores episodios:
+  cuándo, cuánto duró, el valor peor, qué pasaba en la caja (un corte, un sensor caído, sin agua, un actuador sin
+  efecto, una pausa…) y el enlace a la gráfica de ese rato. El informe lo reparte por fases y la comparación lo pone
+  lado a lado. Lo que falta sale como «Sin datos», nunca como bien, y si ya solo quedan los resúmenes por hora se dice
+  que es aproximado. Además, al volver a ver una caja tras más de 30 minutos sin lecturas, la web anota en su registro
+  cuánto duró el corte, lo que recuperó del historial de la placa y el valor peor.
+
+## Firmware 0.50.0 — 2026-12-31
 
 - (firmware 0.50.0 y web) **Con dos sensores de clima que no coinciden, nebulizar y calentar solo si los dos lo piden.**
   Una caja con segundo sensor de temperatura y humedad dentro (`sensores.clima_2`, sitio `caja`) compara ahora los dos:
@@ -87,17 +113,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   junto al segundo sensor y en el atomizador o el calentador frenado. El simulador hace lo mismo que la placa y trae el
   escenario `sensor-deriva` (y `--sin-desacuerdo-clima` para un firmware anterior). Sin probar con dos sensores reales.
   Tamaño: 1463520 bytes de 1966080 (74,4 %).
-- (web) **Los resúmenes de un perfil por VPD dicen su VPD.** Donde ponía «HR 75 ± 5 %» pone ahora «VPD 0,8 kPa (HR 75 %
-  de reserva)»: en «Perfiles», las recetas, el ciclo día y noche, la aclimatación y sus eventos, y la línea del panel de
-  consignas, que con VPD enseñaba la humedad equivalente del momento. En una caja cuyo firmware no regula por VPD, su
-  ciclo y su aclimatación siguen diciendo la humedad, que es lo que se le pone.
-- (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
-  archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
-  los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.
-  «Importar especies» lo lee y, antes de guardar, dice qué se crea, qué ya tienes igual y qué choca, para guardarlo con
-  otro nombre u omitirlo; entra entero o no entra, y repetirlo no duplica nada. Los archivos sueltos de especies, perfiles
-  y recetas siguen valiendo. En el repositorio, la carpeta `especies/` lleva un ejemplo, el esquema del formato y cómo
-  proponer la tuya.
 - (firmware 0.49.0 y web) **No ventilar por un máximo cuando el aire de fuera lo empeora.** Con el segundo sensor de
   clima declarado fuera de la caja (`sensores.clima_2` con `sitio: "exterior"`) y dando lecturas, antes de extraer
   por `humedad_alta` la placa compara la humedad **absoluta** de dentro y de fuera (gramos de agua por metro cúbico,
@@ -114,13 +129,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   simulador decide igual y trae el escenario `exterior-variable`, con un aire de fuera que cambia, y
   `--sin-aire-exterior`. Sin probar todavía con sensores de verdad.
   Tamaño: 1460352 bytes de 1966080 (74,3 %).
-- (web) **¿Puede esta caja con esta especie? Lo dice lo que la caja ha conseguido.** Al empezar un cultivo, «Dónde» ordena
-  las cajas por lo bien que encajan con la especie y dice de cada variable si «llega», va «justo», «no llega» o «no se
-  sabe», con el motivo: «sin aparato de frío no baja de la temperatura de la habitación: lo más frío que ha medido es
-  21 °C». Sale de lo que cada caja ha medido en los últimos 30 días y en el mismo mes de otros años, y de lo que no puede
-  por construcción (enfriar a 8 °C o menos, más del 98 % de humedad). Lo que nunca se le ha pedido es «no se sabe», no «no
-  llega», y con menos de 3 días de datos se dice. Si no llega, dice qué ayudaría, con enlace a la guía. La ficha de cada
-  especie lo enseña en «En tus cajas», con lo que ha medido cada una. Solo orienta: se puede elegir cualquiera con sitio.
 - (firmware 0.48.0 y web) **Segundo sensor de clima, para ver que el principal miente.** Un segundo sensor de
   temperatura y humedad, opcional, en el mismo bus I²C: un SHT31 con ADDR a 3V3 (0x45) o un BME280 (0x76 o 0x77). Se
   declara en la composición (`sensores.clima_2`: `instalado`, `modelo` y `sitio`, `caja` o `exterior`; capacidad
@@ -140,14 +148,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   `--sin-clima-2`). La base se actualiza sola al arrancar. Sin probar todavía con sensores de verdad. Qué hacer cuando
   discrepan (seguir, avisar o parar) no se decide aquí: hoy solo avisa.
   Tamaño: 1458656 bytes de 1966080 (74,2 %).
-- (web) **Horas fuera de rango: cuánto estrés ha pasado cada cultivo y cuándo.** Si la especie de un cultivo dice su
-  rango ideal o su límite crítico, su Resumen enseña cuánto tiempo estuvo cada medida por debajo y por encima de cada
-  uno, y lo acumulado (2 h a 3 °C de más son 6 °C·h), siguiendo sus cajas y sus fases. Debajo, los peores episodios:
-  cuándo, cuánto duró, el valor peor, qué pasaba en la caja (un corte, un sensor caído, sin agua, un actuador sin
-  efecto, una pausa…) y el enlace a la gráfica de ese rato. El informe lo reparte por fases y la comparación lo pone
-  lado a lado. Lo que falta sale como «Sin datos», nunca como bien, y si ya solo quedan los resúmenes por hora se dice
-  que es aproximado. Además, al volver a ver una caja tras más de 30 minutos sin lecturas, la web anota en su registro
-  cuánto duró el corte, lo que recuperó del historial de la placa y el valor peor.
 
 ## Web 0.41.0 — 2026-12-30
 
