@@ -20,6 +20,7 @@ import {
   consignasIntermedias,
   diaDelPaso,
   leerPlan,
+  brilloComunIntermedio,
   lucesIntermedias,
   pasoEn,
   pasosDe,
@@ -121,6 +122,23 @@ describe("los escalones", () => {
     expect(lucesIntermedias(origen, null, 0.5)).toBeNull();
     const pasos = pasosDeAclimatacion(origenDe(ALTA, { luces: origen }), perfilDe(BAJA, { luces: destino }), { dias: 4, cada_h: 24 });
     expect(pasos.map((p) => p.perfil.luces!.azul)).toEqual([40, 60, 80, 100]);
+  });
+
+  it("el brillo de la luz común va por los mismos pasos, sin apagarla nunca", () => {
+    expect(brilloComunIntermedio(20, 100, 0.25)).toBe(40);
+    expect(brilloComunIntermedio(20, 100, 1)).toBe(100);
+    // Desde apagada empieza en el mínimo que regula la placa.
+    expect(brilloComunIntermedio(0, 40, 0.01)).toBe(5);
+    expect(brilloComunIntermedio(null, 60, 0.5)).toBe(60);
+    expect(brilloComunIntermedio(undefined, 60, 0.5)).toBe(60);
+    expect(brilloComunIntermedio(20, null, 0.5)).toBeNull();
+    const pasos = (mas: Partial<OrigenAclimatacion>, destino: Partial<Perfil>) =>
+      pasosDeAclimatacion(origenDe(ALTA, mas), perfilDe(BAJA, destino), { dias: 4, cada_h: 24 }).map((p) => p.perfil.luz_brillo_pct);
+    expect(pasos({ luz_brillo_pct: 20 }, { luz_brillo_pct: 100 })).toEqual([40, 60, 80, 100]);
+    expect(pasos({ luz_brillo_pct: 90 }, { luz_brillo_pct: 10 })).toEqual([70, 50, 30, 10]);
+    // Una aclimatación empezada antes de que los perfiles lo llevaran, y un perfil que no lo toca.
+    expect(pasos({}, { luz_brillo_pct: 60 })).toEqual([60, 60, 60, 60]);
+    expect(pasos({ luz_brillo_pct: 20 }, {})).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it("de noche parte de las consignas de noche que tenía, o de las de día si no tenía", () => {
@@ -538,6 +556,78 @@ describe("el brillo de las luces, con una caja de cuatro colores", () => {
     // La humedad, de la de fábrica de la caja (90 %) a 60 %.
     expect((await clienteDe(estacion, {}, db).consignas()).humedad.objetivo_pct).toBe(75);
     expect(aclimatacionDe(estacion.id, db)).toMatchObject({ origen_nombre: "" });
+  });
+});
+
+describe("el brillo de la luz común, con una caja de una sola luz sin tipo", () => {
+  let sim: SimuladorEnMarcha;
+  let db: DatabaseSync;
+  let estacion: Estacion;
+  let cultivoId: number;
+  let ahora: number;
+  let planificador: Planificador;
+  const luz = () => sim.estacion.funciones.luz;
+
+  async function montar(opciones: { sinLuzRegulable?: boolean } = {}) {
+    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, puerto: 0, salidasExtra: [{ id: "luz_1", funcion: "luz" as const, pin: 13 }], ...opciones });
+    db = abrirBaseDeDatos(":memory:");
+    estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
+    ahora = madridInvierno(2026, 12, 1, 10);
+    cultivoId = crearCultivo(estacion.id, { nombre: "In vitro", inicio: ahora }, db).id;
+    planificador = new Planificador({ db, ahora: () => ahora, zona: ZONA });
+  }
+  afterEach(async () => {
+    await sim.parar();
+    db.close();
+  });
+  const conBrillo = (nombre: string, c: ConsignasPerfil, brillo: number) => guardarPerfil(nombre, c, db, undefined, undefined, undefined, undefined, undefined, brillo).perfil;
+
+  it("sube por pasos del brillo del perfil anterior al del nuevo, sin tocar el horario", async () => {
+    await montar();
+    const horas = { encender_min: luz().encender_min, apagar_min: luz().apagar_min };
+    programar(cultivoId, { perfil: conBrillo("In vitro", ALTA, 20).id, cuando: ahora }, ahora, db);
+    await planificador.vuelta();
+    expect(luz().brillo_pct).toBe(20);
+    ahora += 3600;
+    const inicio = ahora;
+    programar(cultivoId, { perfil: conBrillo("Aclimatada", BAJA, 100).id, cuando: ahora, aclimatar: { dias: 4, cada_h: 24 } }, ahora, db);
+    const vistos = [];
+    for (let dia = 1; dia <= 4; dia++) {
+      ahora = inicio + (dia - 1) * DIA;
+      await planificador.vuelta();
+      vistos.push(luz().brillo_pct);
+    }
+    expect(vistos).toEqual([40, 60, 80, 100]);
+    expect(luz()).toMatchObject(horas);
+    expect(aclimatacionDe(estacion.id, db)).toBeNull();
+    expect(listarEventos(estacion.id, {}, db).eventos.find((e) => e.tipo === "funciones")!.mensaje).toBe(
+      "Las luces del perfil «Aclimatada»: luz al 100 % de brillo (antes, luz al 80 % de brillo)",
+    );
+  });
+
+  it("sin perfil anterior, parte del brillo que tiene la caja, y lo cambiado a mano se respeta hasta el paso siguiente", async () => {
+    await montar();
+    await clienteDe(estacion, {}, db).cambiarFunciones({ luz: { brillo_pct: 10 } });
+    const inicio = ahora;
+    programar(cultivoId, { perfil: conBrillo("Aclimatada", BAJA, 90).id, cuando: ahora, aclimatar: { dias: 2, cada_h: 24 } }, ahora, db);
+    await planificador.vuelta();
+    expect(luz().brillo_pct).toBe(50);
+    await clienteDe(estacion, {}, db).cambiarFunciones({ luz: { brillo_pct: 30 } });
+    ahora = inicio + 3600;
+    await planificador.vuelta();
+    expect(luz().brillo_pct).toBe(30);
+    ahora = inicio + DIA;
+    await planificador.vuelta();
+    expect(luz().brillo_pct).toBe(90);
+  });
+
+  it("con un firmware que no regula la luz, la humedad se aclimata igual y a la luz no se le manda nada", async () => {
+    await montar({ sinLuzRegulable: true });
+    const antes = structuredClone(luz());
+    programar(cultivoId, { perfil: conBrillo("Aclimatada", BAJA, 90).id, cuando: ahora, aclimatar: { dias: 2, cada_h: 24 } }, ahora, db);
+    expect((await planificador.vuelta()).aplicadas).toHaveLength(1);
+    expect(luz()).toEqual(antes);
+    expect((await clienteDe(estacion, {}, db).consignas()).humedad.objetivo_pct).toBe(75);
   });
 });
 

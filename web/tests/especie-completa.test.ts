@@ -54,6 +54,7 @@ function sembrar(db: DatabaseSync): string {
       consignas: consignas(22),
       noche: { activa: true, dia_desde: 480, noche_desde: 1200, consignas: consignas(17) },
       luz: { encender_min: 360, apagar_min: 1320 },
+      luz_brillo_pct: 70,
       riego_umbral_pct: 35,
       agua: { ph: { minimo: 5.5, maximo: 6.5 }, ec: { minimo: 1200, maximo: 1800 } },
       luces: { azul: 60, roja: 80, calida: 0, fria: 50, tramo: null },
@@ -156,7 +157,7 @@ describe("exportar", () => {
   it("lleva la especie, sus recetas con sus tareas y solo los perfiles propios que usan", () => {
     expect(paquete).toMatchObject({ formato: "setops-especie", version: 1, fuentes: "Un libro.\nY mi terraza.", especie: { nombre: "Hierbabuena" } });
     expect(paquete.perfiles.map((p) => p.nombre)).toEqual(["Menta de día", "Menta en reposo"]);
-    expect(paquete.perfiles[0]).toMatchObject({ riego_umbral_pct: 35, luz: { encender_min: 360 }, agua: { ph: { minimo: 5.5 } }, noche: { activa: true }, luces: { roja: 80 } });
+    expect(paquete.perfiles[0]).toMatchObject({ luz_brillo_pct: 70, riego_umbral_pct: 35, luz: { encender_min: 360 }, agua: { ph: { minimo: 5.5 } }, noche: { activa: true }, luces: { roja: 80 } });
     expect(paquete.recetas.map((r) => r.nombre)).toEqual(["Menta corta", "Menta todo el año"]);
     expect(paquete.recetas[1].fases.map((f) => [f.perfil, f.perfil_nombre])).toEqual([
       ["predefinido:germinacion-calida", "Germinación cálida (albahaca, guindilla)"],

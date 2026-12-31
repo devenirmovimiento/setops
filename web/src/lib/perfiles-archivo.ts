@@ -3,7 +3,7 @@
 // que usa un perfil propio (src/lib/recetas-archivo.ts los busca por su nombre).
 //
 // Exportar (`archivoDePerfiles`): `formato`, `version`, la fecha y, por perfil, nombre,
-// descripción, consignas, variante de noche, horario de luz, brillo de cada tipo de luz y umbral de riego. Sin ids: no valen en otra base. Lo descarga
+// descripción, consignas, variante de noche, horario de luz y su brillo, brillo de cada tipo de luz y umbral de riego. Sin ids: no valen en otra base. Lo descarga
 // `GET /perfiles/perfiles.json` (todos los propios, o los de `?perfil=<número>`, que se
 // puede repetir).
 //
@@ -27,6 +27,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { DetalleError } from "./api-estacion/tipos";
 import { CAMPOS, GRUPOS_PERFIL, mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
+import { validarBrilloLuz } from "./brillo-luz";
 import { db as dbCompartida } from "./db";
 import { mismoHorario, validarHorarioLuz, type HorarioLuz } from "./horario-luz";
 import {
@@ -57,13 +58,13 @@ import { validarUmbralRiego } from "./umbral-riego";
 export const FORMATO_ARCHIVO_PERFILES = "setops-perfiles";
 /**
  * Versión del formato con la que se exporta. La 2 añadió `luz` (src/lib/horario-luz.ts); la 3,
- * `riego_umbral_pct` (src/lib/umbral-riego.ts); la 4, `agua` (src/lib/franja-agua.ts), y la 5, `luces`
- * (src/lib/luces-perfil.ts); las anteriores se siguen leyendo, y sus perfiles
+ * `riego_umbral_pct` (src/lib/umbral-riego.ts); la 4, `agua` (src/lib/franja-agua.ts); la 5, `luces`
+ * (src/lib/luces-perfil.ts), y la 6, `luz_brillo_pct` (src/lib/brillo-luz.ts); las anteriores se siguen leyendo, y sus perfiles
  * entran sin lo que no traían. Uno de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_PERFILES = 5;
+export const VERSION_ARCHIVO_PERFILES = 6;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3, 4, 5];
+export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3, 4, 5, 6];
 /** Perfiles que caben en un paquete. */
 export const MAXIMO_PERFILES_ARCHIVO = 200;
 /** Tamaño máximo del archivo: un perfil con su noche ocupa menos de 1 KB. */
@@ -81,6 +82,8 @@ export interface PerfilArchivo {
   noche: VarianteNoche | null;
   /** `null`: no toca la luz. Si no, `"apagada"` o las horas, en minutos desde la medianoche. */
   luz: HorarioLuz | null;
+  /** `null`: no toca el brillo de la luz común. Si no, en %. */
+  luz_brillo_pct: number | null;
   /** `null`: no toca el riego. */
   riego_umbral_pct: number | null;
   /** `null`: sin franja de pH ni de EC. La EC, en µS/cm. */
@@ -122,7 +125,7 @@ function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   };
 }
 
-function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua" | "luces">): PerfilArchivo {
+function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche" | "luz" | "luz_brillo_pct" | "riego_umbral_pct" | "agua" | "luces">): PerfilArchivo {
   return {
     nombre: p.nombre,
     descripcion: p.descripcion,
@@ -136,6 +139,7 @@ function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" 
         }
       : null,
     luz: p.luz,
+    luz_brillo_pct: p.luz_brillo_pct ?? null,
     riego_umbral_pct: p.riego_umbral_pct ?? null,
     agua: p.agua ?? null,
     luces: p.luces ?? null,
@@ -283,7 +287,9 @@ function leerPerfil(crudo: unknown, i: number, version: number): PerfilArchivo {
   if (!agua.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(agua.detalles)}.`, agua.detalles);
   const luces = validarLucesPerfil(version >= 5 ? crudo.luces : null, luz.luz);
   if (!luces.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(luces.detalles)}.`, luces.detalles);
-  return { nombre, descripcion, consignas: dia.consignas, noche, luz: luz.luz, riego_umbral_pct: riego.umbral, agua: agua.franja, luces: luces.luces };
+  const brillo = validarBrilloLuz(version >= 6 ? crudo.luz_brillo_pct : null, luz.luz);
+  if (!brillo.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(brillo.detalles)}.`, brillo.detalles);
+  return { nombre, descripcion, consignas: dia.consignas, noche, luz: luz.luz, luz_brillo_pct: brillo.brillo, riego_umbral_pct: riego.umbral, agua: agua.franja, luces: luces.luces };
 }
 
 /**
@@ -353,8 +359,9 @@ function mismasConsignas(a: ConsignasPerfil, b: ConsignasPerfil): boolean {
 }
 
 /** ¿Tienen los mismos valores, la misma noche, la misma luz, el mismo riego, la misma franja del agua y la misma descripción? El nombre no cuenta. */
-function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua" | "luces">): boolean {
+function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz" | "luz_brillo_pct" | "riego_umbral_pct" | "agua" | "luces">): boolean {
   if (a.descripcion !== b.descripcion.trim() || !mismasConsignas(a.consignas, b.consignas) || !mismoHorario(a.luz, b.luz)) return false;
+  if (a.luz_brillo_pct !== (b.luz_brillo_pct ?? null)) return false;
   if (a.riego_umbral_pct !== (b.riego_umbral_pct ?? null) || !mismaFranja(a.agua, b.agua) || !mismasLuces(a.luces, b.luces)) return false;
   if (a.noche === null || b.noche === null) return a.noche === b.noche;
   return (
@@ -429,13 +436,14 @@ export function importarPerfiles(
   const decision = new Map(Object.entries(decisiones).map(([nombre, d]) => [minusculas(nombre), d]));
   return enTransaccion(db, () =>
     planDeImportacion(leidos, db).map((p, i): PerfilImportado => {
-      const { nombre, descripcion, consignas, noche, luz, riego_umbral_pct, agua, luces } = p.perfil;
+      const { nombre, descripcion, consignas, noche, luz, luz_brillo_pct, riego_umbral_pct, agua, luces } = p.perfil;
       const datos = (conNombre: string) => ({
         nombre: conNombre,
         descripcion,
         consignas,
         noche: noche ? { activa: noche.activa, dia_desde: noche.dia_desde_min, noche_desde: noche.noche_desde_min, consignas: noche.consignas } : null,
         luz,
+        luz_brillo_pct,
         riego_umbral_pct,
         agua,
         luces,

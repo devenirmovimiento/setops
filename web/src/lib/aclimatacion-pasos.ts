@@ -7,7 +7,7 @@
 //   son días naturales. El paso `k` de `n` pone el origen más `k/n` del camino, así que el primero
 //   ya se mueve y el último es el perfil tal cual.
 // - Se interpolan la humedad (objetivo, banda y máxima), la temperatura (objetivo, banda y
-//   máxima), el CO₂ máximo y el brillo de cada tipo de luz, de día y de noche. Lo demás es del
+//   máxima), el CO₂ máximo y el brillo de la luz común y de cada tipo de luz, de día y de noche. Lo demás es del
 //   perfil nuevo desde el primer paso: la renovación, los horarios, el riego y todo lo que es sí
 //   o no (si un lazo regula, si hay máximo, si una luz enciende).
 // - Cada valor se redondea al paso de su campo (docs/api.md) y después se recoloca lo justo para
@@ -39,6 +39,8 @@ export interface OrigenAclimatacion {
   noche: ConsignasPerfil | null;
   /** El brillo de cada tipo de luz, en % (0, apagada); `null` si no se sabe o la caja no las distingue. */
   luces: Record<TipoLuz, number> | null;
+  /** El brillo de la luz común, igual. Sin decir, en las aclimataciones empezadas antes de la migración 79. */
+  luz_brillo_pct?: number | null;
 }
 
 /**
@@ -168,6 +170,26 @@ export function consignasIntermedias(origen: ConsignasPerfil, destino: Consignas
 const [BRILLO_MINIMO, BRILLO_MAXIMO] = RANGOS_LUZ_REGULABLE.brillo_pct;
 
 /**
+ * El brillo de una luz a la fracción `f`, de `a` a `b` (0, apagada): sin bajar del mínimo que regula la
+ * placa, salvo para acabar apagada.
+ */
+function brilloIntermedio(a: number, b: number, f: number): number {
+  const v = Math.round(entre(a, b, f));
+  return v <= 0 ? 0 : v < BRILLO_MINIMO ? (b === 0 ? 0 : BRILLO_MINIMO) : Math.min(BRILLO_MAXIMO, v);
+}
+
+/**
+ * El brillo de la luz común a la fracción `f`; `null` si el perfil nuevo no lo dice (no lo toca).
+ * Sin brillo de partida, el del perfil nuevo.
+ */
+export function brilloComunIntermedio(origen: number | null | undefined, destino: number | null | undefined, f: number): number | null {
+  if (destino == null) return null;
+  if (origen == null || f >= 1) return destino;
+  // La luz común no se apaga por su brillo: aunque aún redondee a 0, va al mínimo.
+  return Math.max(BRILLO_MINIMO, brilloIntermedio(origen, destino, f));
+}
+
+/**
  * El brillo de cada tipo de luz a la fracción `f`. Una luz no baja del mínimo que regula la placa:
  * por debajo, queda en ese mínimo, o apagada si el perfil nuevo la apaga. Las horas son las del
  * perfil nuevo. Sin brillos de partida, los del perfil nuevo.
@@ -176,10 +198,7 @@ export function lucesIntermedias(origen: Record<TipoLuz, number> | null, destino
   if (!destino) return null;
   if (!origen || f >= 1) return structuredClone(destino);
   const luces = structuredClone(destino);
-  for (const tipo of TIPOS_LUZ) {
-    const v = Math.round(entre(origen[tipo] ?? 0, destino[tipo], f));
-    luces[tipo] = v <= 0 ? 0 : v < BRILLO_MINIMO ? (destino[tipo] === 0 ? 0 : BRILLO_MINIMO) : Math.min(BRILLO_MAXIMO, v);
-  }
+  for (const tipo of TIPOS_LUZ) luces[tipo] = brilloIntermedio(origen[tipo] ?? 0, destino[tipo], f);
   return luces;
 }
 
@@ -194,6 +213,7 @@ export function perfilDelPaso(origen: OrigenAclimatacion, destino: Perfil, paso:
     ...destino,
     consignas: consignasIntermedias(origen.dia, destino.consignas, f),
     noche: destino.noche ? { ...destino.noche, consignas: consignasIntermedias(origen.noche ?? origen.dia, destino.noche.consignas, f) } : null,
+    ...(destino.luz_brillo_pct != null ? { luz_brillo_pct: brilloComunIntermedio(origen.luz_brillo_pct, destino.luz_brillo_pct, f) } : {}),
     ...(destino.luces ? { luces: lucesIntermedias(origen.luces, destino.luces, f) } : {}),
   };
 }

@@ -136,6 +136,7 @@
         "encender_min": 480,
         "apagar_min": 1200
       },
+      "luz_brillo_pct": null,
       "riego_umbral_pct": null,
       "agua": null,
       "luces": null
@@ -192,6 +193,7 @@
         "encender_min": 480,
         "apagar_min": 1200
       },
+      "luz_brillo_pct": null,
       "riego_umbral_pct": null,
       "agua": null,
       "luces": null
@@ -248,6 +250,7 @@
         "encender_min": 480,
         "apagar_min": 1200
       },
+      "luz_brillo_pct": null,
       "riego_umbral_pct": null,
       "agua": null,
       "luces": null

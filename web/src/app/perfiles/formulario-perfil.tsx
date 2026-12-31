@@ -23,6 +23,7 @@ import {
 import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
 import { AYUDA_FRANJA_AGUA, CAMPOS_FRANJA } from "@/lib/franja-agua";
 import { CAJAS_SIN_LUZ_APAGADA, MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
+import { AYUDA_BRILLO_LUZ, CAMPO_BRILLO_LUZ } from "@/lib/brillo-luz";
 import { AYUDA_LUCES_PERFIL, CAMPOS_LUCES, campoLuz } from "@/lib/luces-perfil";
 import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "@/lib/tipos-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
@@ -239,11 +240,14 @@ export function FormularioPerfil({
             <Campo etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} error={error("luz.apagar_min")}>
               <input id={`${sufijo}-luz-apagar`} name="luz.apagar_min" type="time" step={60} defaultValue={v["luz.apagar_min"] ?? ""} />
             </Campo>
+            <Campo etiqueta="Brillo" unidad="%" ayuda={AYUDA_BRILLO_LUZ} error={error(CAMPO_BRILLO_LUZ)}>
+              <input id={`${sufijo}-luz-brillo`} name={CAMPO_BRILLO_LUZ} inputMode="numeric" autoComplete="off" defaultValue={v[CAMPO_BRILLO_LUZ] ?? ""} />
+            </Campo>
           </div>
         </fieldset>
 
         <fieldset data-grupo="luces">
-          <legend>Brillo de cada luz</legend>
+          <legend>Brillo de cada luz de color</legend>
           <p className="ayuda">{AYUDA_LUCES_PERFIL}</p>
           <div className="campos">
             {TIPOS_LUZ.map((t) => (

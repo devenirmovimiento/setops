@@ -4,6 +4,9 @@
 // fase, también los de una receta (src/lib/programaciones.ts).
 //
 // - Un perfil sin horario de luz no la toca: ni la lee.
+// - Con brillo para la luz común (src/lib/brillo-luz.ts), en una caja con la capacidad
+//   `luz_regulable`, se le pone con el horario o, si el perfil no lo lleva, solo el brillo. No
+//   enciende una luz apagada ni toca el de las que van por su cuenta.
 // - Con brillo para cada tipo de luz (src/lib/luces-perfil.ts), en una caja que los tenga y con la
 //   capacidad `luz_por_canal`, cada luz recibe el suyo. En las demás no se hace ni se dice nada.
 // - Si la caja no tiene salida de luz, no es un fallo: se dice y se sigue con las consignas.
@@ -13,9 +16,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion, type ClienteEstacion } from "./api-estacion/cliente";
-import { admiteLuzApagada, cambioDeFunciones, combinarFunciones, luzDeSalida } from "./api-estacion/funciones";
+import { admiteLuzApagada, cambioDeFunciones, combinarFunciones, luzDeSalida, tieneLuzRegulable } from "./api-estacion/funciones";
 import { salidasInstaladas } from "./api-estacion/salidas";
 import { CAPACIDADES, enMinuscula, type EstadoEstacion, type FuncionesEstacion, type FuncionesParciales } from "./api-estacion/tipos";
+import { textoBrilloLuz } from "./brillo-luz";
 import { tramoEn } from "./ciclo";
 import { duracion } from "./duracion";
 import { tieneCapacidad, type Estacion } from "./estaciones";
@@ -55,34 +59,40 @@ export interface PlanLuz {
  */
 export function cambioDeLuzDePerfil(
   actuales: FuncionesEstacion,
-  perfil: Pick<Perfil, "luz" | "luces">,
-): { cambio: FuncionesParciales | null; pedido: string; reparto: string } | null {
+  perfil: Pick<Perfil, "luz" | "luz_brillo_pct" | "luces">,
+): { cambio: FuncionesParciales | null; pedido: string; brillo: number | null; reparto: string } | null {
   const { luz } = perfil;
   const tipos = tiposDeLuces(Object.keys(actuales.luces ?? {}));
   const luces = tipos.length > 0 ? (perfil.luces ?? null) : null;
-  if (luz === null && !luces) return null;
-  const comun = luz === null ? null : cambioDeFunciones(actuales, { luz: luzParaPlaca(luz, admiteLuzApagada(actuales)) });
+  const brillo = tieneLuzRegulable(actuales) ? (perfil.luz_brillo_pct ?? null) : null;
+  if (luz === null && !luces && brillo === null) return null;
+  const comun = cambioDeFunciones(actuales, {
+    luz: { ...(luz === null ? {} : luzParaPlaca(luz, admiteLuzApagada(actuales))), ...(brillo === null ? {} : { brillo_pct: brillo }) },
+  });
   const propias = lucesDePerfil(actuales, { luz, luces }, { ...actuales.luz, ...comun?.luz });
   const reparto = luces ? textoLucesPerfil(luces, tipos) : "";
   return {
     cambio: comun || propias ? { ...comun, ...(propias ? { luces: propias } : {}) } : null,
-    pedido: [luz === null ? "" : textoHorarioLuz(luz), reparto].filter(Boolean).join("; "),
+    pedido: [luz === null ? "" : textoHorarioLuz(luz), brillo === null ? "" : textoBrilloLuz(brillo), reparto].filter(Boolean).join("; "),
+    brillo,
     reparto,
   };
 }
 
 /**
- * Lee cómo está la luz de la caja y prepara el horario del perfil y el brillo de cada tipo de luz,
+ * Lee cómo está la luz de la caja y prepara el horario del perfil, su brillo y el de cada tipo de luz,
  * sin escribir nada; `null` si el perfil no lleva ninguno que valga en esta caja. Lanza `ErrorEstacion` si la caja no responde.
  */
 export async function prepararLuz(
   estacion: Pick<Estacion, "id" | "capacidades">,
   cliente: ClienteEstacion,
-  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "luces">,
+  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "luz_brillo_pct" | "luces">,
 ): Promise<PlanLuz | null> {
   const { luz } = perfil;
-  // Sin horario, solo interesan las luces de colores: a una caja que no las programa por separado ni se le pregunta.
-  if (luz === null && (!perfil.luces || !tieneCapacidad(estacion, CAPACIDADES.luz_por_canal))) return null;
+  // Sin horario, solo interesan los brillos: a una caja que no los admite ni se le pregunta.
+  const conBrillo = perfil.luz_brillo_pct != null && tieneCapacidad(estacion, CAPACIDADES.luz_regulable);
+  const conColores = Boolean(perfil.luces) && tieneCapacidad(estacion, CAPACIDADES.luz_por_canal);
+  if (luz === null && !conBrillo && !conColores) return null;
   const listo = (r: ResultadoLuz): PlanLuz => ({ aplicar: async () => r });
   if (!tieneLuz(await cliente.estado())) {
     if (luz === null) return null;
@@ -91,7 +101,7 @@ export async function prepararLuz(
   const actuales = await cliente.funciones();
   const deLuz = cambioDeLuzDePerfil(actuales, perfil);
   if (!deLuz) return null;
-  const { cambio, pedido, reparto } = deLuz;
+  const { cambio, pedido, brillo, reparto } = deLuz;
   const deQue = luz === null ? "Las luces" : "Horario de luz";
   const rechazada = (motivo: string): ResultadoLuz => ({
     estado: "rechazada",
@@ -113,7 +123,7 @@ export async function prepararLuz(
         throw e;
       }
       try {
-        const antes = [luz === null ? "" : textoHorarioLuz(horarioDePlaca(actuales.luz)), reparto ? textoLucesDeCaja(actuales) : ""].filter(Boolean).join("; ");
+        const antes = [luz === null ? "" : textoHorarioLuz(horarioDePlaca(actuales.luz)), brillo === null ? "" : textoBrilloLuz(actuales.luz.brillo_pct!), reparto ? textoLucesDeCaja(actuales) : ""].filter(Boolean).join("; ");
         anotarEvento(
           estacion.id,
           {

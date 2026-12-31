@@ -547,6 +547,8 @@ export interface FaseResumen {
   perfil: string;
   /** El horario de luz de su perfil, si lleva. */
   luz: HorarioLuz | null;
+  /** El brillo de la luz común, si lo dice. */
+  luz_brillo_pct: number | null;
   /** El brillo de cada tipo de luz, si lo dice. */
   luces: LucesPerfil | null;
   /** Su umbral de riego, si lleva. */
@@ -597,7 +599,7 @@ export function resumenAsistente(
   manda: boolean,
   ahora_s: number,
   zona: string,
-  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "luces" | "riego_umbral_pct" | "agua">>)[],
+  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "luz_brillo_pct" | "luces" | "riego_umbral_pct" | "agua">>)[],
   faseInicial: number | null = null,
 ): ResumenAsistente {
   if (!receta || receta.fases.length === 0) {
@@ -614,6 +616,7 @@ export function resumenAsistente(
     dias: p.dias,
     perfil: nombrePerfil(receta.fases[p.nodo].perfil),
     luz: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luz ?? null,
+    luz_brillo_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luz_brillo_pct ?? null,
     luces: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luces ?? null,
     riego_umbral_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.riego_umbral_pct ?? null,
     agua: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.agua ?? null,

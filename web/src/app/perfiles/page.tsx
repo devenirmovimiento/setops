@@ -20,6 +20,7 @@ import { baseDeCaja, companeroDeCultivo, companeroNuevo, companerosPorCaja, conv
 import { ahoraSegundos } from "@/lib/cultivos";
 import { modoDemo } from "@/lib/demo";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { textoBrilloLuz } from "@/lib/brillo-luz";
 import { CAJAS_SIN_LUZ_APAGADA, NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
 import { catalogoEspecies } from "@/lib/especies-propias";
 import { avisosDePerfil } from "@/lib/limites-especie";
@@ -173,6 +174,11 @@ function FichaPerfil({ perfil, usos, notaLuzApagada, deColores }: { perfil: Perf
         <p className="meta" data-con-luz>
           <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
           {perfil.luz === "apagada" && notaLuzApagada ? ` (en ${CAJAS_SIN_LUZ_APAGADA}, ${NOTA_LUZ_APAGADA})` : ""}.
+        </p>
+      ) : null}
+      {perfil.luz_brillo_pct != null ? (
+        <p className="meta" data-con-brillo>
+          <strong>Con la {textoBrilloLuz(perfil.luz_brillo_pct)}</strong>, en una caja que la regule.
         </p>
       ) : null}
       {perfil.luces && (perfil.propio || deColores) ? (
