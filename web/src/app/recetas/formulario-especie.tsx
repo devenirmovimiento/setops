@@ -1,13 +1,15 @@
 "use client";
 
 // Alta y edición de una especie propia: nombre, científico, tipo, sus fases (las que haga falta,
-// con rangos orientativos y perfil sugerido) y notas; e «Importar especies» desde un archivo.
+// con rangos orientativos y perfil sugerido) y notas; e «Importar especies» desde un archivo,
+// que con el de una especie completa pide confirmar antes de guardar (especie-completa.tsx).
 // Funcionan sin JavaScript: son formularios con una acción de servidor, el de la especie trae unas
 // filas de fase en blanco (con JavaScript se añaden más) y tras un error vuelve con lo escrito y
 // con el error junto a su campo. Los límites de cada fase (ideal de noche, VPD, CO₂, luz diaria y críticos:
 // src/lib/limites-especie.ts) van plegados: son opcionales.
 
 import { useActionState, useState } from "react";
+import { Aviso } from "@/app/componentes/aviso";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { MensajeResultado } from "@/app/componentes/compartidos";
@@ -15,11 +17,13 @@ import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 import { guardar, importar, type EstadoEspecie } from "@/app/especies/acciones";
 import { conLimitesEscritos, type FaseEspecieEscrita, type ValoresEspecie } from "@/app/especies/valores";
 import { Plegable } from "@/app/componentes/plegable";
+import { TEXTO_SOLO_LECTURA } from "@/lib/demo";
 import { DIFICULTADES, LONGITUD_ESPECIE, MAXIMO_FASES_ESPECIE, RANGOS_ESPECIE } from "@/lib/especies";
 import { AGUANTE_MAXIMO_MIN, COLUMNAS_LIMITES, IDEALES_DE_LIMITES, LONGITUD_FUENTE, MAGNITUDES_LIMITE, columnaCritico, topesDe, topesDeIdeal } from "@/lib/limites-especie";
 import { definicion } from "@/lib/magnitudes";
 import { conRutaBase } from "@/lib/ruta-base";
 import { NOMBRES_TIPO, TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
+import { RevisionDeEspecie } from "./especie-completa";
 
 /** Filas de fase en blanco que se ofrecen tras las escritas. */
 const FILAS_DE_MAS = 3;
@@ -225,15 +229,28 @@ function Fase({
   );
 }
 
-export function ImportarEspecies({ maximoBytes }: { maximoBytes: number }) {
+export function ImportarEspecies({ maximoBytes, demo, volver }: { maximoBytes: number; demo: boolean; volver: string }) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoEspecie>(importar);
   const [problema, setProblema] = useState<string | null>(null);
+  if (resultado?.ok && resultado.revision) {
+    return (
+      <form {...accion} className="pila" data-confirmar-especie>
+        <RevisionDeEspecie {...resultado.revision} enviando={enviando} volver={volver} />
+      </form>
+    );
+  }
   return (
     <form {...accion} className="pila" data-importar-especies>
       <p className="meta">
-        El archivo especies.json que da «Descargar» en una especie propia, de esta web o de otra. Se guardan como tuyas; si
-        ya hay una con ese nombre y otros datos, como copia.
+        El archivo que da «Compartir» en una especie propia, de esta web o de otra: trae la especie, sus recetas y sus perfiles, y
+        antes de guardar verás qué pasará con cada cosa. También vale el especies.json que da «Descargar», solo con las especies: se
+        guardan como tuyas y, si ya hay una con ese nombre y otros datos, como copia.
       </p>
+      {demo ? (
+        <Aviso tono="info" como="p" data-importar-en-demo>
+          {TEXTO_SOLO_LECTURA} Aquí no se importan especies; compartirlas sí se puede.
+        </Aviso>
+      ) : null}
       <Campo etiqueta="Archivo de especies (.json)" error={problema ? <span role="alert">{problema}</span> : undefined}>
         <input
           id="importar-especies-archivo"
@@ -250,7 +267,7 @@ export function ImportarEspecies({ maximoBytes }: { maximoBytes: number }) {
       </Campo>
       <div className="fila">
         <Boton type="submit" ocupado={enviando} disabled={problema !== null}>
-          {enviando ? "Importando…" : "Importar"}
+          {enviando ? "Leyendo el archivo…" : "Importar"}
         </Boton>
       </div>
       <MensajeResultado resultado={resultado} enviando={enviando}>

@@ -305,7 +305,9 @@ export function leerArchivoPerfiles(texto: string): PerfilArchivo[] {
     throw new PerfilInvalido(
       esObjeto(crudo) && crudo.formato === "setops-receta"
         ? "El archivo es una receta, no un paquete de perfiles: impórtala en «Especies y recetas»."
-        : "El archivo no es un paquete de perfiles de SetOps: usa el que da «Exportar» en Perfiles.",
+        : esObjeto(crudo) && crudo.formato === "setops-especie"
+          ? "El archivo es una especie completa, que ya trae sus perfiles: impórtala en «Especies y recetas», en «Importar especies»."
+          : "El archivo no es un paquete de perfiles de SetOps: usa el que da «Exportar» en Perfiles.",
     );
   }
   const { version } = crudo;

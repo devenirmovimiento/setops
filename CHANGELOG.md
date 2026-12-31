@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
+  archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
+  los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.
+  «Importar especies» lo lee y, antes de guardar, dice qué se crea, qué ya tienes igual y qué choca, para guardarlo con
+  otro nombre u omitirlo; entra entero o no entra, y repetirlo no duplica nada. Los archivos sueltos de especies, perfiles
+  y recetas siguen valiendo. En el repositorio, la carpeta `especies/` lleva un ejemplo, el esquema del formato y cómo
+  proponer la tuya.
 - (firmware 0.49.0 y web) **No ventilar por un máximo cuando el aire de fuera lo empeora.** Con el segundo sensor de
   clima declarado fuera de la caja (`sensores.clima_2` con `sitio: "exterior"`) y dando lecturas, antes de extraer
   por `humedad_alta` la placa compara la humedad **absoluta** de dentro y de fuera (gramos de agua por metro cúbico,

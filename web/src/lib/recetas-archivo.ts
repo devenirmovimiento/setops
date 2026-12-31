@@ -161,15 +161,20 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
   };
 }
 
-/** Nombre del archivo descargado: `setops-receta-girgola-por-oleadas.json`. */
-export function nombreArchivoReceta(nombre: string): string {
-  const slug = nombre
+/** Un nombre como trozo del de un archivo: «Gírgola por oleadas» → `girgola-por-oleadas`; puede quedar vacío. */
+export function slugDeArchivo(nombre: string): string {
+  return nombre
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
+}
+
+/** Nombre del archivo descargado: `setops-receta-girgola-por-oleadas.json`. */
+export function nombreArchivoReceta(nombre: string): string {
+  const slug = slugDeArchivo(nombre);
   return `setops-receta${slug ? `-${slug}` : ""}.json`;
 }
 
@@ -260,7 +265,11 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     throw new RecetaInvalida("El archivo no es un JSON válido: ¿es una receta descargada de SetOps?");
   }
   if (!esObjeto(crudo) || crudo.formato !== FORMATO_ARCHIVO_RECETA) {
-    throw new RecetaInvalida("El archivo no es una receta de SetOps: usa el que da «Descargar» en Recetas.");
+    throw new RecetaInvalida(
+      esObjeto(crudo) && crudo.formato === "setops-especie"
+        ? "El archivo es una especie completa, no una receta suelta: impórtala en «Importar especies»."
+        : "El archivo no es una receta de SetOps: usa el que da «Descargar» en Recetas.",
+    );
   }
   if (typeof crudo.version !== "number" || !VERSIONES_LEIDAS_RECETA.includes(crudo.version)) {
     throw new RecetaInvalida(
