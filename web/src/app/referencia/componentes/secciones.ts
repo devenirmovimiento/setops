@@ -53,6 +53,7 @@ export const SECCIONES_CATALOGO = [
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
   { id: "luz-diaria", titulo: "Luz diaria (DLI)" },
+  { id: "agua-de-la-fase", titulo: "Agua que pide la fase" },
   { id: "ciclo", titulo: "Ciclo día y noche" },
   { id: "aclimatacion", titulo: "Aclimatación" },
   { id: "convivencia", titulo: "Compañeros de caja" },

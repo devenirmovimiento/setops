@@ -8,24 +8,25 @@
 // «Fructificación»); si no coincide, por el perfil que lleva, si solo una fase lo sugiere; y si la
 // especie tiene una sola fase, es esa. Si no se sabe en cuál está, no se vigila nada: los límites
 // de otra fase darían una alarma falsa. Con el mismo criterio, la luz diaria que piden
-// (`luzPedidaEnCaja`), que mira el aviso `dli_fuera`.
+// (`luzPedidaEnCaja`), que mira el aviso `dli_fuera`, y los límites del agua (`criticosDeAguaDeCaja`),
+// que mira el aviso `agua_critica` con lo que miden las sondas de pH y de conductividad.
 
 import type { DatabaseSync } from "node:sqlite";
 import { perfilActual } from "./asistente-cultivo";
 import type { Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEspecie, normalizarEspecie, type Especie, type FaseEspecie, type Rango } from "./especies";
-import { MAGNITUDES_LIMITE, topesDe, type Critico, type MagnitudLimite } from "./limites-especie";
+import { MAGNITUDES_AGUA, MAGNITUDES_LIMITE, esMagnitudAgua, topesDe, type Critico, type MagnitudAgua, type MagnitudCritica, type MagnitudLimite } from "./limites-especie";
 import { REGISTRO_MAGNITUDES } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
 import { faseDelCultivo } from "./recetas";
 import { zonaHoraria } from "./zona-horaria";
 
 /** El límite crítico de una magnitud para los cultivos de una caja que comparten especie y fase. */
-export interface CriticoDeCaja {
+export interface CriticoDeCaja<M extends MagnitudCritica = MagnitudLimite> {
   /** `<magnitud>:<especie>:<posición de la fase>`: la clave de su alerta. */
   clave: string;
-  magnitud: MagnitudLimite;
+  magnitud: M;
   critico: Critico;
   fase: string;
   cultivos: { id: number; nombre: string }[];
@@ -44,6 +45,19 @@ export function faseDeEspecie(fases: readonly Pick<FaseEspecie, "nombre" | "perf
 /** La especie de un cultivo por su texto: antes una de su tipo que otra que se llame igual. */
 export function especieDeCultivo(c: Pick<Cultivo, "especie" | "tipo">, catalogo: readonly Especie[]): Especie | null {
   return buscarEspecie(c.especie, catalogo.filter((e) => e.tipo === c.tipo)) ?? buscarEspecie(c.especie, catalogo);
+}
+
+/** La fase de su especie en la que está ahora un cultivo en curso, o `null` si no tiene especie conocida o no se sabe cuál es. */
+export function faseEnCursoDeCultivo(
+  c: Pick<Cultivo, "id" | "especie" | "tipo" | "inicio" | "receta">,
+  ahora_s: number,
+  catalogo: readonly Especie[],
+  db: DatabaseSync = dbCompartida(),
+): FaseEspecie | null {
+  const especie = c.especie ? especieDeCultivo(c, catalogo) : null;
+  if (!especie) return null;
+  const i = faseDeEspecie(especie.fases, faseDelCultivo(c, ahora_s, zonaHoraria(), db).nombre, perfilActual(c.id, ahora_s, db));
+  return i === null ? null : especie.fases[i];
 }
 
 /** Un cultivo de la caja con la fase de su especie en la que está. */
@@ -83,9 +97,33 @@ export function criticosDeCaja(
   catalogo: () => readonly Especie[],
   db: DatabaseSync = dbCompartida(),
 ): CriticoDeCaja[] {
-  const porClave = new Map<string, CriticoDeCaja>();
-  for (const { cultivo, clave: suya, fase } of fasesEnCaja(estacionId, ahora_s, catalogo, (f) => f.criticos !== undefined, db)) {
-    for (const magnitud of MAGNITUDES_LIMITE) {
+  return criticosDe(MAGNITUDES_LIMITE, estacionId, ahora_s, catalogo, db);
+}
+
+/**
+ * Lo mismo con el pH y la conductividad del agua: lo que daña a los cultivos que están dentro de la
+ * caja, en su fase. El agua es la del depósito de la caja, así que el que pasa una fase fuera no cuenta.
+ */
+export function criticosDeAguaDeCaja(
+  estacionId: number,
+  ahora_s: number,
+  catalogo: () => readonly Especie[],
+  db: DatabaseSync = dbCompartida(),
+): CriticoDeCaja<MagnitudAgua>[] {
+  return criticosDe(MAGNITUDES_AGUA, estacionId, ahora_s, catalogo, db);
+}
+
+function criticosDe<M extends MagnitudCritica>(
+  magnitudes: readonly M[],
+  estacionId: number,
+  ahora_s: number,
+  catalogo: () => readonly Especie[],
+  db: DatabaseSync,
+): CriticoDeCaja<M>[] {
+  const porClave = new Map<string, CriticoDeCaja<M>>();
+  const interesa = (f: FaseEspecie) => magnitudes.some((m) => f.criticos?.[m] !== undefined);
+  for (const { cultivo, clave: suya, fase } of fasesEnCaja(estacionId, ahora_s, catalogo, interesa, db)) {
+    for (const magnitud of magnitudes) {
       const critico = fase.criticos?.[magnitud];
       if (!critico || (critico.min === null && critico.max === null)) continue;
       const clave = `${magnitud}:${suya}`;
@@ -144,7 +182,7 @@ export function enSuFaseDesde(cultivos: readonly { id: number }[], ahora_s: numb
  * de esa magnitud, y como mucho un cuarto de lo que hay entre los dos límites (o hasta lo que puede
  * valer), para que siempre se pueda volver.
  */
-export function frenteAlCritico(m: MagnitudLimite, valor: number, c: Pick<Critico, "min" | "max">): "min" | "max" | "margen" | "dentro" {
+export function frenteAlCritico(m: MagnitudCritica, valor: number, c: Pick<Critico, "min" | "max">): "min" | "max" | "margen" | "dentro" {
   if (c.min !== null && valor < c.min) return "min";
   if (c.max !== null && valor > c.max) return "max";
   const topes = topesDe(m);
@@ -185,19 +223,22 @@ const HUECO_MAXIMO_S = 10 * 60;
  * mucho `atras_s` hacia atrás; `ahora_s` si no se sabe. Es para que reiniciar la web no empiece de
  * cero una espera de horas o de días. No pasa de `lecturasValenDesde`.
  */
-export function fueraDesdeSegunLecturas(estacionId: number, l: CriticoDeCaja, ahora_s: number, atras_s: number, db: DatabaseSync = dbCompartida()): number {
+export function fueraDesdeSegunLecturas(estacionId: number, l: CriticoDeCaja<MagnitudCritica>, ahora_s: number, atras_s: number, db: DatabaseSync = dbCompartida()): number {
   const lecturas = db
-    .prepare("SELECT ts, temperatura_c, humedad_pct, co2_ppm FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts DESC")
+    .prepare("SELECT ts, temperatura_c, humedad_pct, co2_ppm, ph, ec_us_cm FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts DESC")
     .iterate(estacionId, Math.max(ahora_s - atras_s, lecturasValenDesde(estacionId, l.cultivos, ahora_s, db)), ahora_s) as Iterable<{
     ts: number;
     temperatura_c: number | null;
     humedad_pct: number | null;
     co2_ppm: number | null;
+    ph: number | null;
+    ec_us_cm: number | null;
   }>;
+  const { magnitud } = l;
   let desde = ahora_s;
   let previa = ahora_s;
   for (const f of lecturas) {
-    const valor = medidasConLimite(f)[l.magnitud];
+    const valor = esMagnitudAgua(magnitud) ? (magnitud === "ph" ? f.ph : f.ec_us_cm) : medidasConLimite(f)[magnitud];
     if (valor === null) continue;
     if (previa - f.ts > HUECO_MAXIMO_S) break;
     previa = f.ts;

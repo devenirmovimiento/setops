@@ -4267,9 +4267,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **Exportar e importar** (`src/lib/especies-archivo.ts`): `GET /especies/especies.json` da las
   propias, o las de `?especie=<id>` (repetible), con sesión y como adjunto. Lleva
   `formato: "setops-especies"`, `version` y `especies`, sin ids; los perfiles predefinidos van
-  por id y los propios por nombre. La versión es la 3 si alguna fase lleva luz diaria u horas de
+  por id y los propios por nombre. La versión es la 4 si alguna fase dice algo del agua (pH o
+  conductividad), la 3 si lleva luz diaria u horas de
   luz, la 2 si lleva otros límites y la 1 si no lleva ninguno (así la lee también una web anterior);
-  se importan las tres. «Importar especies» (`?panel=importar-especies`) admite hasta
+  se importan las cuatro. «Importar especies» (`?panel=importar-especies`) admite hasta
   512 KB y 200 especies y es todo o nada: las que ya están igual se omiten, las que chocan de
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
@@ -4307,6 +4308,20 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ninguna caja; un cultivo en curso que pasa del crítico de su fase da la alerta grave
   `limite_critico` (tabla de «Alertas»). Tests en `tests/limites-especie.test.ts` y
   `tests/e2e/limites-especie.e2e.ts`.
+  **El agua** (`MAGNITUDES_AGUA`, migración 77): una fase puede decir además el pH y la conductividad
+  (µS/cm) del agua con la que se riega o en la que vive, con su ideal, su crítico y su aguante, como
+  las demás y con los topes de `magnitudes.ts`. No son clima: no entran en `MAGNITUDES_LIMITE`, así
+  que ni el encaje, ni los compañeros de caja, ni las horas fuera de rango, ni el aviso del perfil
+  las miran. Las de serie no llevan ninguna: no hay cifra abierta que valga para el depósito (las
+  fuentes dan sólidos disueltos en ppm, el pH del sustrato o lo que abona un cultivador). En una
+  caja con esa sonda **calibrada**, pasar del crítico el tiempo que aguanta da el aviso
+  `agua_critica` (tabla de «Alertas»), que no es grave a propósito: la sonda mide el depósito y no
+  la maceta, el agua cambia despacio y nada la corrige (`docs/especies-delicadas.md`, decisión 4).
+  «Cómo va» del cultivo enseña lo que pide su fase y lo que mide la sonda
+  (`src/lib/agua-especie.ts`, `agua-de-la-fase.tsx`); con la sonda sin calibrar dice que hay que
+  calibrarla y no la compara, y sin sonda ofrece apuntar la medida hecha a mano en el diario, como
+  una medida con nombre propio («pH del agua», «Conductividad del agua»: `?panel=anotar&anotar=medida&medida=ph`).
+  Tests en `tests/agua-especie.test.ts`.
   **Tus resultados** (`src/lib/resultados-especie.ts`): la ficha de una especie con cultivos
   cerrados los lista (los 5 mejores) con su duración, el clima medio de cada fase, lo cosechado o
   lo que creció lo medido, el motivo y la valoración del cierre, y el enlace para crear una receta
@@ -4939,7 +4954,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`, `clima_discrepa`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`, `limite_cerca`,
-  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `dli_fuera`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `riego_tope` y `co2_tope`.
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `dli_fuera`, `suelo_seco`, `agua_fuera`, `agua_sin_calibrar`, `agua_critica`, `riego_tope` y `co2_tope`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado`, `co2_bloqueado`, `co2_peligroso`, `limite_critico`, `clima_en_desacuerdo` ni `reinicio` (graves),
   `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz, el segundo sensor de clima, las sondas de humedad del suelo, las de pH y conductividad del agua, el deshumidificador que no baja la humedad y el aparato de frío que no baja la temperatura, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
@@ -4993,6 +5008,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano o, si la caja tiene el riego encendido, mirar por qué no ha regado. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
 | Agua fuera de su franja (`agua_fuera`, clave `ph` o `ec`) | el pH o la conductividad del agua lleva 30 min fuera de la franja del perfil de la fase en curso; dice hacia dónde y que la caja no la corrige. Gravedad «aviso». Sin franja, no salta; con la sonda en fallo o sin calibrar no hay veredicto | vuelve a entrar en la franja con 0,1 de pH o 50 µS/cm de margen; también si el perfil deja de tener franja, la caja deja de llevar la sonda o queda fuera de servicio | `SETOPS_ALERTA_AGUA_MIN` (30) |
 | Sonda del agua sin calibrar (`agua_sin_calibrar`, clave `ph` o `ec`) | la sonda dice que tiene 0 puntos de calibración durante 60 min. Gravedad «aviso» | se calibra, o la caja deja de llevarla | `SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN` (60) |
+| Agua fuera del límite crítico de la especie (`agua_critica`, clave `<ph o ec>:<especie>:<fase>`) | el pH o la conductividad pasan del crítico (mínimo o máximo) de la fase en curso de algún cultivo que está dentro de la caja, mande o no, durante los minutos que esa fase aguanta, o 60 si no lo dice. Dice el cultivo, lo que se mide y el límite, y que la caja no la corrige. Gravedad **«aviso»**, no grave como `limite_critico`: la sonda mide el agua del depósito y no la de la maceta, el agua cambia despacio, se corrige a mano y una sonda de pH deriva; así se puede callar en una caja. Solo con la sonda montada, sin fallo y calibrada: en fallo, o sin saber aún sus puntos, no hay veredicto (ni salta ni se resuelve, y ese rato no cuenta ni borra la espera); sin calibrar no avisa (lo dice `agua_sin_calibrar`). No depende de la franja del perfil. Al arrancar la web la espera se recupera de las lecturas guardadas, y en pausa se queda como estaba | vuelve dentro con 0,1 de pH o 50 µS/cm de margen; también si la caja deja de llevar la sonda, se queda sin calibrar, queda fuera de servicio, o el cultivo cambia de fase, sale de la caja o se cierra | `SETOPS_ALERTA_AGUA_CRITICA_MIN` (60; `no` la apaga también en las fases que dicen cuánto aguantan) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
 | Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec`, `contraste_humedad` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |

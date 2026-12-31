@@ -7,7 +7,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
-import { avisosDePerfil, filasDeLimites } from "@/lib/limites-especie";
+import { avisosDePerfil, filasDeLimites, pideAgua } from "@/lib/limites-especie";
 import { extrasDePerfil } from "@/lib/umbral-riego";
 import type { Perfil } from "@/lib/perfiles";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
@@ -241,6 +241,13 @@ export function FichaEspecie({
             «La daña» es el límite crítico de la especie, no la consigna de la caja; «aguanta», el tiempo que tolera fuera de él.
             Lo que no se sabe va con una raya. Si un cultivo en curso en esa fase pasa del crítico ese tiempo, salta una alerta grave.
           </p>
+          {conLimites.some(({ fase }) => pideAgua(fase)) ? (
+            <p className="meta" data-agua-especie>
+              El pH y la conductividad son los del agua con la que se riega o en la que vive. La caja no la corrige, y solo la
+              vigila si lleva esa sonda y está calibrada: entonces, pasar del crítico da un aviso, no una alerta grave, porque la
+              sonda mide el depósito y no la maceta. Sin sonda, mídela a mano y apúntala en el diario del cultivo como una medida.
+            </p>
+          ) : null}
           {conLimites.some(({ fase }) => fase.fuente) ? (
             <p className="meta" data-fuente-limites>
               {conLimites.flatMap(({ fase }) => (fase.fuente ? [`Fuente de ${fase.nombre.toLowerCase()}: ${fase.fuente}`] : [])).join(" · ")}
