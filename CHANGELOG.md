@@ -20,6 +20,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   `GET /api/estado`; el día y la noche siguen con el mismo formato, y una caja sin tramos de más se comporta y se
   configura igual que antes. En la NVS van en su propia clave (`tramos`, 1,8 KiB como mucho): al volver a un firmware
   anterior queda un día y noche que vale. El cuerpo de una petición pasa de 2 a 4 KiB para que quepa el ciclo entero.
+  En la web, un perfil propio puede llevar esos tramos («Más tramos al día» en su formulario), el día se ve en una barra
+  de 24 h con su lista de horas, y las gráficas, las alertas de consigna, el tiempo en consigna y la aclimatación usan el
+  tramo en vigor. Una caja con un firmware anterior recibe solo el día y la noche del perfil, y la web lo dice. Quien no
+  use más de dos tramos no nota ningún cambio. El paquete de perfiles pasa a la versión 7 solo si alguno lleva tramos; el
+  simulador los imita (`--sin-tramos` para una caja sin ellos). Migraciones 80 y 81.
   Tamaño: 1473808 bytes de 1966080 (75,0 %).
 
 - (web) **Aclimatar también el brillo de la luz común.** Un perfil propio puede llevar ahora el brillo de la luz de la
