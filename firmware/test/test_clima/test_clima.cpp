@@ -564,6 +564,16 @@ struct PlacaDoble {
       e.scd40_ok = true;
       e.co2_ppm = 600;
       e.calentador_instalado = true;
+      // Como src/main.cpp: el segundo, dentro de la caja y con lectura válida, llega al lazo solo
+      // para frenar (desacuerdo.h).
+      LecturaSht45 segunda;
+      e.segundo_ok = clima_2.aire_de_la_caja(CorreccionSht45(), ahora, segunda);
+      if (e.segundo_ok) {
+        e.segundo_temperatura_c = segunda.temperatura_c;
+        e.segundo_humedad_pct = segunda.humedad_pct;
+      }
+      e.modelo_clima = lector.modelo();
+      e.segundo_modelo = clima_2.modelo();
       const SalidasControl& s = lazo.actualizar(e, consignas);
       for (const EstadoActuador* a :
            {&s.atomizador_a, &s.atomizador_b, &s.ventilador, &s.calentador}) {
@@ -794,8 +804,81 @@ void test_el_aire_de_fuera_solo_vale_con_lectura_valida_y_reciente() {
   TEST_ASSERT_FALSE(ninguno.aire_exterior(correccion, 10, aire));
 }
 
-// Lo que pide la tarea: con el segundo sensor bien, caído, discrepante, saturado o corrupto, el
-// lazo decide en cada ciclo exactamente lo mismo que sin él.
+// El aire de la caja medido por segunda vez, para el lazo (desacuerdo.h): solo el declarado dentro
+// de la caja, con lectura válida y reciente, y ya corregida. Caído, saturado, viejo, fuera de la
+// caja o sin declarar, no hay: el lazo decide como sin él.
+void test_la_segunda_lectura_de_la_caja_solo_vale_valida_y_reciente() {
+  BusDoble bus = con_dos(ModeloClima::Sht45, ModeloClima::Sht31);
+  bus.segundo.temperatura = 22.0;
+  bus.segundo.humedad = 70.0;
+  CorreccionSht45 correccion;
+  correccion.humedad_pct = -2.0;
+  correccion.temperatura_c = 0.5;
+  LecturaSht45 aire;
+  aire.temperatura_c = -99;
+
+  SensorClima2 dentro(declarado(ModeloClima::Sht31, SitioClima::Caja), 0);
+  uint32_t t = 0;
+  const auto hasta = [&](uint32_t hasta_s) {
+    for (; t <= hasta_s; t++) dentro.atender(bus, true, t * 1000, t);
+  };
+  TEST_ASSERT_FALSE(dentro.aire_de_la_caja(correccion, 0, aire));
+  TEST_ASSERT_EQUAL_DOUBLE(-99, aire.temperatura_c);
+  hasta(10);
+  TEST_ASSERT_TRUE(dentro.aire_de_la_caja(correccion, 10, aire));
+  TEST_ASSERT_EQUAL_DOUBLE(22.5, aire.temperatura_c);
+  TEST_ASSERT_EQUAL_DOUBLE(68.0, aire.humedad_pct);
+  // Caído.
+  bus.segundo.conectado = false;
+  hasta(30);
+  TEST_ASSERT_FALSE(dentro.aire_de_la_caja(correccion, 30, aire));
+  bus.segundo.conectado = true;
+  hasta(40);
+  TEST_ASSERT_TRUE(dentro.aire_de_la_caja(correccion, 40, aire));
+  // Saturado (un minuto clavado en el 100 %).
+  bus.segundo.humedad = 100.0;
+  hasta(110);
+  TEST_ASSERT_FALSE(dentro.aire_de_la_caja(correccion, 110, aire));
+  bus.segundo.humedad = 70.0;
+  hasta(120);
+  TEST_ASSERT_TRUE(dentro.aire_de_la_caja(correccion, 120, aire));
+  // Vieja: nadie lo atiende y la lectura caduca sola.
+  TEST_ASSERT_TRUE(dentro.aire_de_la_caja(correccion, 120 + EDAD_MAXIMA_S, aire));
+  TEST_ASSERT_FALSE(dentro.aire_de_la_caja(correccion, 121 + EDAD_MAXIMA_S, aire));
+
+  // Fuera de la caja, o sin declarar, nunca: mide otro aire.
+  SensorClima2 fuera(declarado(ModeloClima::Sht31, SitioClima::Exterior), 0);
+  for (uint32_t i = 0; i <= 10; i++) fuera.atender(bus, true, i * 1000, i);
+  TEST_ASSERT_TRUE(fuera.seguimiento().ok(10));
+  TEST_ASSERT_FALSE(fuera.aire_de_la_caja(correccion, 10, aire));
+  SensorClima2 ninguno;
+  TEST_ASSERT_FALSE(ninguno.aire_de_la_caja(correccion, 10, aire));
+}
+
+// Cada ciclo de `traza` enciende, como mucho, lo que encendía `base`: una línea por ciclo y, en
+// cada una, el primer carácter de cada salida dice si está encendida.
+bool solo_quita_encendidos(const std::string& base, const std::string& traza) {
+  size_t a = 0, b = 0;
+  while (a < base.size() && b < traza.size()) {
+    const size_t fin_a = base.find('\n', a);
+    const size_t fin_b = traza.find('\n', b);
+    if (fin_a == std::string::npos || fin_b == std::string::npos) return false;
+    size_t ia = a, ib = b;
+    for (int salida = 0; salida < 4; salida++) {
+      if (traza[ib] == '1' && base[ia] != '1') return false;
+      ia = base.find(';', ia) + 1;
+      ib = traza.find(';', ib) + 1;
+      if (ia > fin_a || ib > fin_b) return false;
+    }
+    a = fin_a + 1;
+    b = fin_b + 1;
+  }
+  return a == base.size() && b == traza.size();
+}
+
+// Con el segundo sensor de acuerdo con el principal, caído, saturado o corrupto, el lazo decide
+// en cada ciclo exactamente lo mismo que sin él. Discrepante dentro de la caja, lo único que hace
+// es quitar encendidos (desacuerdo.h, test_desacuerdo); discrepante fuera de la caja, nada.
 void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
   const std::string base = sin_segundo();
   // La media hora hace de todo: si no, comparar no probaría nada.
@@ -806,6 +889,11 @@ void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
 
   for (ModeloClima m : {ModeloClima::Sht31, ModeloClima::Bme280}) {
     const char* nombre = nombre_modelo_clima(m);
+    // El BME280 simulado da siempre la lectura de su ejemplo de Bosch: no puede seguir al
+    // principal, así que con él «de acuerdo» es, como mucho, quitar encendidos.
+    const auto igual = [&](const std::string& traza) {
+      return m == ModeloClima::Bme280 ? solo_quita_encendidos(base, traza) : base == traza;
+    };
     {
       PlacaDoble placa(ModeloClima::Sht45, declarado(m));
       const std::string traza = media_hora(placa, [](PlacaDoble& p, int) {
@@ -814,7 +902,7 @@ void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
         p.bus.segundo.temperatura = p.bus.principal.temperatura;
       });
       TEST_ASSERT_TRUE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
-      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+      TEST_ASSERT_TRUE_MESSAGE(igual(traza), nombre);
     }
     {
       PlacaDoble placa(ModeloClima::Sht45, declarado(m));
@@ -823,16 +911,24 @@ void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
       TEST_ASSERT_FALSE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
       TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
     }
-    {
+    for (SitioClima sitio : {SitioClima::Caja, SitioClima::Exterior}) {
       // Discrepante: dice lo contrario que el principal en humedad y en temperatura.
-      PlacaDoble placa(ModeloClima::Sht45, declarado(m));
+      PlacaDoble placa(ModeloClima::Sht45, declarado(m, sitio));
       const std::string traza = media_hora(placa, [](PlacaDoble& p, int) {
         p.bus.segundo.humedad = p.bus.principal.humedad > 90.0 ? 40.0 : 99.0;
         p.bus.segundo.temperatura = p.bus.principal.temperatura > 21.0 ? 5.0 : 38.0;
         p.bus.segundo.bruta_h = p.bus.principal.humedad > 90.0 ? 20000 : 36000;
       });
       TEST_ASSERT_TRUE_MESSAGE(placa.clima_2.seguimiento().ok(placa.ahora - 2), nombre);
-      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+      if (sitio == SitioClima::Exterior) {
+        // Fuera mide otro aire: no se compara con el principal.
+        TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+      } else {
+        // Dentro, tras diez minutos sin coincidir frena el calentador, y nada enciende de más.
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(traza.c_str(), motivo::SENSORES_EN_DESACUERDO), nombre);
+        TEST_ASSERT_NULL_MESSAGE(strstr(base.c_str(), motivo::SENSORES_EN_DESACUERDO), nombre);
+        TEST_ASSERT_TRUE_MESSAGE(solo_quita_encendidos(base, traza), nombre);
+      }
     }
     {
       // Saturado, luego corrupto, luego se cae a medias y vuelve.
@@ -844,7 +940,7 @@ void test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el() {
         p.bus.segundo.conectado = tramo != 3;
         p.bus.segundo.sin_corriente = tramo == 4;
       });
-      TEST_ASSERT_TRUE_MESSAGE(base == traza, nombre);
+      TEST_ASSERT_TRUE_MESSAGE(igual(traza), nombre);
     }
     {
       // Con el bus dado por averiado para el segundo, tampoco.
@@ -894,6 +990,7 @@ int main() {
   RUN_TEST(test_el_segundo_se_cae_se_satura_y_vuelve);
   RUN_TEST(test_el_segundo_no_toca_un_bus_averiado_ni_si_no_esta_declarado);
   RUN_TEST(test_el_aire_de_fuera_solo_vale_con_lectura_valida_y_reciente);
+  RUN_TEST(test_la_segunda_lectura_de_la_caja_solo_vale_valida_y_reciente);
   RUN_TEST(test_el_lazo_decide_igual_con_el_segundo_sensor_o_sin_el);
   RUN_TEST(test_el_segundo_tampoco_cambia_nada_con_otro_principal);
   return UNITY_END();
