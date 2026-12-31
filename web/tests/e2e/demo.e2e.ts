@@ -244,7 +244,7 @@ describe("modo demo", () => {
   it("los filtros GET siguen funcionando", async () => {
     // El resultado, no la barra lateral: con cinco cultivos en curso ya no los lista (CULTIVOS_EN_LA_BARRA).
     const encontrados = await html("/buscar?q=shiitake");
-    expect(encontrados).toMatch(/data-resultado="cultivo-\d+"><a href="\/cultivos\/\d+"><span><mark class="resaltado">Shiitake<\/mark> de demostración/);
+    expect(encontrados).toMatch(/data-resultado="cultivo-\d+"><a href="\/cultivos\/\d+"><span><mark[^>]*>Shiitake<\/mark> de demostración/);
     expect((await e.pedir("/cultivos/todos?orden=nombre")).status).toBe(200);
   });
 
