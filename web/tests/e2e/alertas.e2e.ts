@@ -41,6 +41,8 @@ beforeAll(async () => {
       alerta.run(caja, "mantenimiento", "limpieza", "toca limpiar la caja", "Limpieza de la caja: 60 días desde el alta", ahora_s - 86_400, ahora_s - 86_400, ahora_s - 86_400)
         .lastInsertRowid,
     );
+    // El depósito, vaciado y limpiado hace una hora: si no, a los 60 días del alta el motor daría también ese aviso.
+    db.prepare("INSERT INTO mantenimientos (estacion_id, tipo, fecha) VALUES (?, 'limpieza_deposito', ?)").run(caja, ahora_s - 3600);
   });
   contexto = (await navegador?.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", javaScriptEnabled: false })) ?? null;
 });
