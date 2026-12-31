@@ -189,6 +189,10 @@ constexpr const char* CLIMA_2 = "clima_2";
 // `exterior`): el motivo `exterior_no_ayuda` en las salidas de extracción y el grupo `aire_exterior`
 // de GET /api/estado
 constexpr const char* AIRE_EXTERIOR = "aire_exterior";
+// Con `sensores.clima_2` de sitio `caja` y los dos sensores en desacuerdo sostenido, los
+// atomizadores y los calentadores solo encienden si los dos lo piden: el motivo
+// `sensores_en_desacuerdo` y el grupo `desacuerdo_clima` de GET /api/estado
+constexpr const char* DESACUERDO_CLIMA = "desacuerdo_clima";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -240,7 +244,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::LUCES_A_MANO,
                                              capacidad::HUMEDAD_VPD,
                                              capacidad::CLIMA_2,
-                                             capacidad::AIRE_EXTERIOR};
+                                             capacidad::AIRE_EXTERIOR,
+                                             capacidad::DESACUERDO_CLIMA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

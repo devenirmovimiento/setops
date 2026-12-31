@@ -254,6 +254,17 @@ void controlar(uint32_t ahora_ms) {
     entradas.exterior_temperatura_c = aire_de_fuera.temperatura_c;
     entradas.exterior_humedad_pct = aire_de_fuera.humedad_pct;
   }
+  // Y si lo lleva dentro de la caja: solo sirve para no nebulizar ni calentar cuando los dos
+  // sensores no coinciden y el segundo no lo pide (desacuerdo.h).
+  setops::LecturaSht45 segunda_de_la_caja;
+  entradas.segundo_ok = bus_sensores::sensor_clima_2().aire_de_la_caja(
+      setops::correccion_clima_2(ajustes), entradas.ahora_s, segunda_de_la_caja);
+  if (entradas.segundo_ok) {
+    entradas.segundo_temperatura_c = segunda_de_la_caja.temperatura_c;
+    entradas.segundo_humedad_pct = segunda_de_la_caja.humedad_pct;
+  }
+  entradas.modelo_clima = salidas::composicion().modelo_clima;
+  entradas.segundo_modelo = bus_sensores::sensor_clima_2().modelo();
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
   // La bomba de rellenado que empieza a llenar o se bloquea lo deja guardado antes de que
   // salidas::aplicar() lo lleve al pin: un reinicio a medio llenado la encuentra bloqueada.

@@ -301,7 +301,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\",\"luz_apagada\",\"luz_por_canal\",\"recuperacion_red\",\"luces_a_mano\",\"humedad_vpd\",\"clima_2\",\"aire_exterior\",\"desacuerdo_clima\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -341,7 +341,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(53, lista.size());
+  TEST_ASSERT_EQUAL(54, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::DESACUERDO_CLIMA, lista[53].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::AIRE_EXTERIOR, lista[52].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CLIMA_2, lista[51].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HUMEDAD_VPD, lista[50].as<const char*>());
@@ -1914,6 +1915,47 @@ void test_estado_con_el_aire_exterior() {
       "\"aire_exterior\":{\"ok\":false,\"humedad_absoluta_g_m3\":null,"
       "\"interior_humedad_absoluta_g_m3\":null,\"ventilar_seca\":null,"
       "\"ventilar_enfria\":null}"));
+}
+
+// El grupo `desacuerdo_clima`: solo con el segundo sensor declarado dentro de la caja, con lo que
+// comparó el lazo.
+void test_estado_con_el_desacuerdo_de_los_sensores_de_clima() {
+  TEST_ASSERT_NULL(std::strstr(pedir("GET", "/api/estado").cuerpo.c_str(), "desacuerdo_clima"));
+  foto.clima_2.instalado = true;
+  foto.clima_2.modelo = ModeloClima::Sht31;
+  foto.clima_2.sitio = SitioClima::Exterior;
+  // Fuera de la caja mide otro aire: no hay grupo.
+  TEST_ASSERT_NULL(std::strstr(pedir("GET", "/api/estado").cuerpo.c_str(), "desacuerdo_clima"));
+
+  foto.clima_2.sitio = SitioClima::Caja;
+  foto.desacuerdo_clima.hay = true;
+  foto.desacuerdo_clima.humedad.en_desacuerdo = true;
+  foto.desacuerdo_clima.humedad.diferencia = 8.24f;
+  foto.desacuerdo_clima.humedad.umbral = 4.5;
+  foto.desacuerdo_clima.humedad.frena = true;
+  foto.desacuerdo_clima.temperatura.diferencia = -0.31f;
+  foto.desacuerdo_clima.temperatura.umbral = 1.0;
+  foto.atomizador_a.motivo = motivo::SENSORES_EN_DESACUERDO;
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"desacuerdo_clima\":{\"ok\":true,"
+      "\"humedad\":{\"en_desacuerdo\":true,\"diferencia_pct\":8.2,\"umbral_pct\":4.5,"
+      "\"frena\":true},"
+      "\"temperatura\":{\"en_desacuerdo\":false,\"diferencia_c\":-0.3,\"umbral_c\":1,"
+      "\"frena\":false}}"));
+  TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(), "\"motivo\":\"sensores_en_desacuerdo\""));
+
+  // Sin comparación (uno de los dos sin lecturas): todo a null.
+  foto.desacuerdo_clima = EstadoDesacuerdo();
+  r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"desacuerdo_clima\":{\"ok\":false,"
+      "\"humedad\":{\"en_desacuerdo\":null,\"diferencia_pct\":null,\"umbral_pct\":null,"
+      "\"frena\":null},"
+      "\"temperatura\":{\"en_desacuerdo\":null,\"diferencia_c\":null,\"umbral_c\":null,"
+      "\"frena\":null}}"));
 }
 
 // GET /api/historial lleva sus dos columnas solo en la caja que lo declara.
@@ -3987,6 +4029,7 @@ int main(int, char**) {
   RUN_TEST(test_estado_con_el_sensor_de_luz);
   RUN_TEST(test_estado_con_el_segundo_sensor_de_clima);
   RUN_TEST(test_estado_con_el_aire_exterior);
+  RUN_TEST(test_estado_con_el_desacuerdo_de_los_sensores_de_clima);
   RUN_TEST(test_historial_con_el_segundo_sensor_de_clima);
   RUN_TEST(test_estado_con_las_sondas_de_suelo);
   RUN_TEST(test_calibrar_las_sondas_de_suelo);

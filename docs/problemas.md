@@ -182,6 +182,28 @@ Origen: [firmware/README.md](../firmware/README.md) («Qué hace con los sensore
 [hardware.md](hardware.md) («Lo que falta o hay que comprobar») y
 [web/README.md](../web/README.md) («Panel e histórico»).
 
+## Los sensores de clima están en desacuerdo
+
+**Síntoma.** Alerta grave «sensores en desacuerdo en la humedad» (o «en la temperatura»), con las
+dos lecturas; en
+«Ahora», los atomizadores o el calentador apagados con el motivo «sensores en desacuerdo»; en
+`/api/estado`, `desacuerdo_clima.humedad.en_desacuerdo` o `desacuerdo_clima.temperatura.en_desacuerdo`
+a `true` (firmware 0.50.0 o posterior, con el segundo sensor declarado dentro de la caja).
+
+**Qué hace la caja mientras tanto.** Sigue regulando con el principal, pero la niebla (si discrepa
+la humedad) o el calor (si discrepa la temperatura) solo encienden cuando los dos sensores lo
+piden, y se apagan en cuanto uno de los dos da por alcanzado el objetivo. Si el segundo lee más que
+el principal, la caja nebuliza o calienta menos de lo que pediría el principal solo; si lee menos,
+no cambia nada. Ventilación, frío, deshumidificador, CO₂ y riego van como siempre. No se bloquea
+nada ni hay que rearmar nada: en cuanto vuelven a coincidir un par de minutos, sigue como antes.
+
+**Qué hacer.** Uno de los dos miente y la caja no sabe cuál. Mira si alguno tiene gotas o le da la
+niebla de lleno y sécalo; comprueba que están juntos y a la misma altura; y contrasta los dos con
+la prueba de la sal (`docs/hardware.md`, «Contrastar el sensor de humedad»): el que se aparte se
+corrige en **Placa y composición** o se cambia. Si el que miente es el segundo y no lo vas a
+arreglar ya, quítalo de la composición: la caja vuelve a regular solo con el principal. La prueba
+de una salida y el modo manual no se frenan.
+
 ## El segundo sensor de clima no responde
 
 **Síntoma.** Aviso de fallo del segundo sensor de temperatura y humedad; en `/api/estado`,

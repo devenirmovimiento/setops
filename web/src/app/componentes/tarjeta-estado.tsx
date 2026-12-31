@@ -224,6 +224,7 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
  * (`sensores.clima_2`). La caja regula con el principal. Dentro de la caja dice además cuánto se
  * separa del principal, que es para lo que está; fuera, que es el aire de fuera y, si la caja lo
  * compara antes de ventilar por un máximo (`aire_exterior`), el agua que lleva y si ventilar serviría.
+ * Dentro, si la caja frena con él (`desacuerdo_clima`) y los dos no coinciden, lo dice con lo que frena.
  * Con el sensor caído, la raya de «sin dato»; sin sensor, nada.
  */
 export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
@@ -240,6 +241,15 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
     const d = Math.round((a - b) * 10) / 10;
     if (d === 0) return "igual que el principal";
     return `${Math.abs(d).toLocaleString("es-ES", { maximumFractionDigits: 1 })} ${unidad} ${d > 0 ? "más" : "menos"} que el principal`;
+  };
+  // Dentro de la caja, si los dos llevan un rato sin coincidir y la caja frena con ello (capacidad
+  // `desacuerdo_clima`): qué deja de encender sin el visto bueno del segundo.
+  const desacuerdo = !fuera && estado.desacuerdo_clima?.ok ? estado.desacuerdo_clima : null;
+  const frenteYDesacuerdo = (clave: "humedad" | "temperatura", unidad: string) => {
+    const nota = frente(clave, unidad);
+    if (!desacuerdo?.[clave].en_desacuerdo) return nota;
+    const regla = clave === "humedad" ? "la niebla solo enciende si los dos la piden" : "el calor solo enciende si los dos lo piden";
+    return `${nota ? `${nota}: ` : ""}en desacuerdo, ${regla}`;
   };
   const de = (clave: "humedad_2" | "temperatura_2") => REGISTRO_MAGNITUDES[clave];
   // Fuera de la caja, lo que la caja compara antes de ventilar por un máximo (capacidad
@@ -264,7 +274,7 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
         unidad={de("humedad_2").unidad}
         decimales={de("humedad_2").decimales}
         tamano="compacta"
-        nota={notaAgua ?? frente("humedad", "puntos")}
+        nota={notaAgua ?? frenteYDesacuerdo("humedad", "puntos")}
         textoSinDatos="sensor sin lectura"
       />
       <Medida
@@ -274,7 +284,7 @@ export function MedidaClima2({ estado }: { estado: EstadoEstacion }) {
         unidad={de("temperatura_2").unidad}
         decimales={de("temperatura_2").decimales}
         tamano="compacta"
-        nota={notaFresco ?? frente("temperatura", "°C")}
+        nota={notaFresco ?? frenteYDesacuerdo("temperatura", "°C")}
         textoSinDatos="sensor sin lectura"
       />
     </GrupoMedidas>
