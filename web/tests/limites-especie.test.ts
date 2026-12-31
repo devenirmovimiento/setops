@@ -228,7 +228,7 @@ describe("archivo", () => {
     expect(() => importarEspecies(con({ criticos: [] }), db)).toThrow(/«criticos»/);
     expect(() => importarEspecies(con({ vpd: { min: 1 } }), db)).toThrow(/«vpd».*mínimo y un máximo/);
     expect(() => importarEspecies(con({ criticos: { temperatura: { min: 22 } } }), db)).toThrow(/queda dentro/);
-    expect(() => importarEspecies(JSON.stringify({ ...archivo, version: 4 }), db)).toThrow(/otra versión/);
+    expect(() => importarEspecies(JSON.stringify({ ...archivo, version: 5 }), db)).toThrow(/otra versión/);
     expect(listarEspeciesPropias(db)).toEqual([]);
   });
 });

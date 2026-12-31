@@ -10,6 +10,19 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales.** Los
+  atomizadores echan al aire lo que haya en el agua del depósito, minerales y microbios, y eso lo respira quien abre la
+  caja. Las cajas con atomizadores tienen un mantenimiento nuevo, «Limpieza del depósito», distinto de rellenarlo y de
+  limpiar la caja: avisa cada 3 días (el plazo de limpieza que la EPA da para un humidificador doméstico; se cambia o se
+  apaga con `SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS`), con su alerta, su «Hecho hoy», su tarea y su sitio en el
+  calendario, y explica plegado por qué importa y cómo se limpia, solo con lo que dicen la EPA y los CDC y sin prometer
+  que limpiar quite el riesgo. Al apuntarla ofrece apuntar también el relleno, para no hacerlo dos veces. Cada caja
+  tiene la casilla «Agua de pocas sales (destilada, de ósmosis o de lluvia)», que declara la persona («no se sabe» de
+  fábrica), y una especie propia puede marcar que la pide: al elegir caja, al empezar o trasladar un cultivo suyo a una
+  caja que no la declara, y en la página del cultivo mientras siga ahí, se avisa sin impedirlo. Exportar e importar
+  especies llevan la marca (versión 4 del archivo) y los archivos anteriores se importan igual. Ninguna especie de
+  serie la pide todavía. Con la actualización, toda caja con atomizadores avisará de la limpieza a los 3 días de su
+  alta o de inmediato si es más antigua: es lo que se busca.
 - (web) **Compartir una especie completa en un solo archivo.** «Compartir», en la ficha de una especie propia, da un
   archivo con la especie, sus recetas con sus tareas y los perfiles tuyos que usan, con sitio para decir de dónde salen
   los valores. Antes de descargarlo enseña todo lo que lleva: no van tus cajas, cultivos, inventario, red ni fotos.

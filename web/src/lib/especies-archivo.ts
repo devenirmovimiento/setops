@@ -7,14 +7,14 @@
 // formulario, con el nombre de cada perfil sugerido (el id de uno propio no vale en otra base).
 // La versión 2 añade a cada fase sus límites (src/lib/limites-especie.ts): `temperatura_noche`,
 // `vpd`, `co2`, `criticos` y `fuente`, todos opcionales; la 3, la luz diaria y las horas de luz (`dli`
-// y `horas_luz`). Un archivo dice ser de la versión más baja que tiene todo lo que lleva: así lo lee
+// y `horas_luz`); la 4, que la especie pide agua de pocas sales (`notas.aguaPocasSales`). Un archivo dice ser de la versión más baja que tiene todo lo que lleva: así lo lee
 // también una web anterior que lo entienda, y a la que no le dice que se actualice en vez de perder
 // los límites sin avisar.
 // Lo descarga `GET /especies/especies.json` (todas las propias, o las de `?especie=<número>`,
 // que se puede repetir).
 //
 // Importar (`importarEspecies`): el archivo viene de fuera, así que no se da nada por bueno:
-// tamaño, JSON, formato y versión (de la 1 a la 3); después se copian solo los campos conocidos, con su tipo, y
+// tamaño, JSON, formato y versión (de la 1 a la 4); después se copian solo los campos conocidos, con su tipo, y
 // cada especie pasa por la misma validación que una escrita a mano (`guardarEspecie`). O se
 // guardan todas o ninguna. Una que ya está con el mismo contenido se omite; si el nombre está
 // cogido por otra distinta (también de serie), entra como «… (copia)».
@@ -42,8 +42,10 @@ import { TIPOS_CULTIVO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_ESPECIES = "setops-especies";
-/** Versión del formato con la luz diaria por fase. Se leen esta y las anteriores; un archivo de otra no se importa. */
-export const VERSION_ARCHIVO_ESPECIES = 3;
+/** Versión del formato con el agua de pocas sales. Se leen esta y las anteriores; un archivo de otra no se importa. */
+export const VERSION_ARCHIVO_ESPECIES = 4;
+/** La de los archivos con la luz diaria por fase y sin el agua de pocas sales. */
+export const VERSION_ARCHIVO_ESPECIES_SIN_AGUA = 3;
 /** La de los archivos con límites y sin luz diaria. */
 export const VERSION_ARCHIVO_ESPECIES_SIN_LUZ = 2;
 /** La de los archivos sin límites: la que entiende también una web anterior a ellos. */
@@ -74,16 +76,17 @@ export interface EspecieArchivo {
 
 export interface ArchivoEspecies {
   formato: typeof FORMATO_ARCHIVO_ESPECIES;
-  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_LUZ | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
+  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_AGUA | typeof VERSION_ARCHIVO_ESPECIES_SIN_LUZ | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
   especies: EspecieArchivo[];
 }
 
 /** Las versiones que se leen. */
-const VERSIONES: readonly unknown[] = [VERSION_ARCHIVO_ESPECIES, VERSION_ARCHIVO_ESPECIES_SIN_LUZ, VERSION_ARCHIVO_ESPECIES_SIN_LIMITES];
+const VERSIONES: readonly unknown[] = [VERSION_ARCHIVO_ESPECIES, VERSION_ARCHIVO_ESPECIES_SIN_AGUA, VERSION_ARCHIVO_ESPECIES_SIN_LUZ, VERSION_ARCHIVO_ESPECIES_SIN_LIMITES];
 
 function versionPara(especies: readonly Especie[]): ArchivoEspecies["version"] {
+  if (especies.some((e) => e.notas.aguaPocasSales)) return VERSION_ARCHIVO_ESPECIES;
   const fases = especies.flatMap((e) => e.fases);
-  if (fases.some((f) => f.dli || f.horas_luz)) return VERSION_ARCHIVO_ESPECIES;
+  if (fases.some((f) => f.dli || f.horas_luz)) return VERSION_ARCHIVO_ESPECIES_SIN_AGUA;
   return fases.some(tieneLimites) ? VERSION_ARCHIVO_ESPECIES_SIN_LUZ : VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
 }
 
@@ -145,6 +148,14 @@ function rango(o: Objeto, campo: string, donde: string): Rango | null {
     throw new EspecieInvalida(`En el archivo, «${campo}» de ${donde} tiene que llevar un mínimo y un máximo.`);
   }
   return { min: v.min, max: v.max };
+}
+
+/** Sí, no o nada (que es no); otra cosa no vale. */
+function casilla(o: Objeto, campo: string, donde: string): boolean {
+  const v = o[campo];
+  if (v === undefined || v === null) return false;
+  if (typeof v !== "boolean") throw new EspecieInvalida(`En el archivo, «${campo}» de ${donde} tiene que ser verdadero o falso.`);
+  return v;
 }
 
 /** Un número o nada; otra cosa no vale. */
@@ -226,6 +237,8 @@ export function leerArchivoEspecies(contenido: string, db: DatabaseSync = dbComp
         co2Alto: texto(notas, "co2Alto", donde),
         luz: texto(notas, "luz", donde),
         otras: texto(notas, "otras", donde),
+        // Un archivo anterior a la versión 4 no la trae: entra sin pedirla.
+        ...(casilla(notas, "aguaPocasSales", donde) ? { aguaPocasSales: true } : {}),
       },
       fases: fases.map((f: unknown, j) => {
         const cual = `la fase ${j + 1} de ${donde}`;
@@ -265,7 +278,7 @@ export function contenidoEspecie(e: DatosEspecie): string {
   return JSON.stringify([
     e.cientifico ?? "",
     e.tipo,
-    [n.dificultad ?? null, n.co2Alto ?? "", n.luz ?? "", n.otras ?? ""],
+    [n.dificultad ?? null, n.co2Alto ?? "", n.luz ?? "", n.otras ?? "", n.aguaPocasSales === true],
     (e.fases ?? []).map((f) => [f.nombre, f.perfil, ...[f.dias, f.temperatura, f.humedad].map((r) => r && [r.min, r.max]), limitesAColumnas(f), f.fuente ?? ""]),
   ]);
 }

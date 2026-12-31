@@ -610,6 +610,7 @@ histórico») y [api.md](api.md) («`GET /api/placa`», «Caídas de la WiFi»).
 | Tarea | Cuándo | Cómo |
 |---|---|---|
 | Rellenar el depósito de agua | Sin plazo fijado en los documentos; siempre que salga `sin_efecto` | Con la caja en pausa (**«Pausar la caja»**) |
+| Vaciar y limpiar el depósito de la niebla | Cada **3 días** como recordatorio de fábrica: es el plazo de limpieza que la EPA da para un humidificador doméstico (que pide además vaciarlo a diario; los CDC, vaciarlo y limpiarlo a diario) | Con la caja en pausa. Vaciarlo del todo, frotar con un cepillo lo que toca el agua, el producto que diga el fabricante de los atomizadores (si no dice nada, agua oxigenada al 3 %), aclarar con varios cambios de agua del grifo y rellenar con agua limpia. Reduce el riesgo de respirar lo que crece en el agua, no lo quita. El porqué y los pasos, en «Mantenimiento» → «Limpieza del depósito» → «Por qué y cómo» |
 | Limpiar los discos de los atomizadores | Sin plazo fijado en los documentos | Con la caja en pausa. No los hagas funcionar en seco: se dañan |
 | Cambiar el filtro HEPA | Sin plazo fijado en los documentos | Hay un filtro de repuesto en la [lista de materiales](hardware.md#lista-de-materiales-para-dos-cajas) |
 | Calibrar el CO₂ | Unas **dos veces al año** o entre cultivos; además, al estrenar el sensor o la caja, al cambiar la altitud y si marca raro | Al aire libre (pasos en [hardware.md](hardware.md), «Calibrar») |
@@ -620,7 +621,7 @@ La web lleva la cuenta de cada tarea en la subsección **«Mantenimiento»** de 
 estación: pulsa **«Hecho hoy»** al hacerla y avisa cuando vuelve a tocar,
 por horas de atomizador o de ventilador o por días. Sus recordatorios por defecto (filtro
 500 h de ventilador, discos 3 000 h de atomizador, calibración del CO₂ 180 días, sondas del
-agua 60 días y limpieza 30 días) son un punto de partida, no una cifra medida; el del depósito lo pones tú con lo
+agua 60 días, limpieza de la caja 30 días y del depósito 3 días) son un punto de partida, no una cifra medida; el del depósito lo pones tú con lo
 que aguanta el de tu caja ([web/README.md](../web/README.md), «Mantenimiento»).
 
 La pausa apaga atomizadores, ventilador y calentador de 1 a 30 minutos y la caja vuelve

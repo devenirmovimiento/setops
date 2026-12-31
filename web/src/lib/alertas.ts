@@ -30,8 +30,8 @@
 // humedad, extracción y calor (`actividad_salidas`). Sin salidas añadidas, las consultas son
 // las de siempre.
 //
-// Mantenimiento (gravedad «aviso», clave el tipo): toca rellenar el depósito, cambiar el
-// filtro o los discos, calibrar el CO₂ o limpiar la caja (src/lib/mantenimiento.ts). Sale
+// Mantenimiento (gravedad «aviso», clave el tipo): toca rellenar el depósito o vaciarlo y
+// limpiarlo, cambiar el filtro o los discos, calibrar el CO₂ o limpiar la caja (src/lib/mantenimiento.ts). Sale
 // del uso guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no
 // responda, como mucho una vez por minuto, y se resuelve al apuntar el mantenimiento.
 //

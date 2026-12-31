@@ -2989,6 +2989,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Tarea (`tipo`) | Uso que cuenta | Recordatorio (variable) |
   |---|---|---|
   | Depósito de agua (`deposito`) | horas de atomizador desde el último relleno | el de cada caja: «Horas de atomizador que aguanta el depósito», en la misma sección (columna `deposito_horas` de `estaciones`); vacío = sin recordatorio |
+  | Limpieza del depósito (`limpieza_deposito`) | días desde la última vez que se vació y se limpió el depósito de la niebla, se haya nebulizado o no (el agua quieta es lo que se quiere evitar); solo en las cajas con atomizadores. No es rellenarlo (`deposito`) ni limpiar la caja (`limpieza`) | 3 días (`SETOPS_MANTENIMIENTO_LIMPIEZA_DEPOSITO_DIAS`): el plazo de limpieza que la EPA da para un humidificador doméstico, el más largo con una fuente detrás (los CDC piden vaciarlo y limpiarlo a diario: quien lo prefiera, pone 1) |
   | Filtro HEPA (`filtro`) | horas de ventilador desde el último cambio | 500 h (`SETOPS_MANTENIMIENTO_FILTRO_H`) |
   | Discos de los atomizadores (`discos`) | horas de atomizador desde el último cambio | 3 000 h (`SETOPS_MANTENIMIENTO_DISCOS_H`) |
   | Calibración del CO₂ (`calibracion_co2`) | días desde la última; cuenta también cada recalibración hecha desde «Instalación» (evento `calibracion_co2` de gravedad «info») | 180 días (`SETOPS_MANTENIMIENTO_CALIBRACION_DIAS`) |
@@ -3009,6 +3010,23 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Apuntarlo») y el motor de alertas da una alerta `mantenimiento` (ver «Alertas y
   notificaciones»). El panel guarda el cálculo un minuto por estación; apuntar un
   mantenimiento, cambiar el depósito o recalibrar el CO₂ lo rehace al momento.
+
+  **El agua de la niebla** (decisión 5 de [`docs/especies-delicadas.md`](../docs/especies-delicadas.md)).
+  Los atomizadores echan al aire lo que haya en el depósito, minerales y microbios, y eso lo respira quien
+  abre la caja. La tarjeta «Limpieza del depósito» lleva plegado «Por qué y cómo» (`ComoLimpiarElDeposito`),
+  solo con lo que dicen la EPA («Use and Care of Home Humidifiers») y los CDC («Controlling Legionella in
+  Other Devices»), sin prometer que limpiar quite el riesgo. Para no apuntar dos cosas cuando coincide con
+  el relleno, en una caja con el recordatorio del relleno puesto su «Hecho hoy» trae marcada la casilla
+  «Apuntar también el relleno del depósito», y su aviso en «Ahora» y su alerta en el centro de alertas
+  tienen un segundo botón («Hecho hoy, y rellenado», «Apuntarlo, y rellenado»): `registrarConRelleno`
+  apunta entonces los dos, el relleno con la nota «Con la limpieza del depósito.».
+  Debajo, en todas las cajas, la casilla **«Agua de pocas sales (destilada, de ósmosis o de lluvia)»**
+  (`src/lib/agua-pocas-sales.ts`, columna `estaciones.agua_pocas_sales`): la declara la persona, sin marcar
+  es «no se sabe» y la web no la mide. Una especie puede decir que la pide (casilla «Pide agua de pocas
+  sales» de su formulario, `notas.aguaPocasSales`; se ve en su ficha). Con un cultivo de una especie que la
+  pide en una caja que no la declara se avisa y nunca se impide: en el asistente, junto a cada caja y en el
+  resumen; al empezarlo y al trasladarlo, en el mensaje; y mientras siga ahí, en «Caja» de la página del
+  cultivo. Tests en `tests/agua-niebla.test.ts`.
 - **Actualizar el firmware** (sección «Firmware» del panel): muestra la versión instalada
   y permite subir un `.bin` (`setops-firmware-X.Y.Z.bin` o `.pio/build/esp32dev/firmware.bin`,
   no el `firmware-completo.bin`) con la contraseña de actualización de la caja. El
@@ -4199,9 +4217,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **Exportar e importar** (`src/lib/especies-archivo.ts`): `GET /especies/especies.json` da las
   propias, o las de `?especie=<id>` (repetible), con sesión y como adjunto. Lleva
   `formato: "setops-especies"`, `version` y `especies`, sin ids; los perfiles predefinidos van
-  por id y los propios por nombre. La versión es la 3 si alguna fase lleva luz diaria u horas de
+  por id y los propios por nombre. La versión es la 4 si alguna especie pide agua de pocas sales
+  (`notas.aguaPocasSales`), la 3 si alguna fase lleva luz diaria u horas de
   luz, la 2 si lleva otros límites y la 1 si no lleva ninguno (así la lee también una web anterior);
-  se importan las tres. «Importar especies» (`?panel=importar-especies`) admite hasta
+  se importan las cuatro, y un archivo anterior a la 4 entra sin pedir esa agua. «Importar especies» (`?panel=importar-especies`) admite hasta
   512 KB y 200 especies y es todo o nada: las que ya están igual se omiten, las que chocan de
   nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
   mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
@@ -4926,7 +4945,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Sonda del agua sin calibrar (`agua_sin_calibrar`, clave `ph` o `ec`) | la sonda dice que tiene 0 puntos de calibración durante 60 min. Gravedad «aviso» | se calibra, o la caja deja de llevarla | `SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN` (60) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
-| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec`, `contraste_humedad` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
+| Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `limpieza_deposito`, `filtro`, `discos`, `calibracion_co2`, `calibracion_ph`, `calibracion_ec`, `contraste_humedad` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS` (60), `SETOPS_MANTENIMIENTO_CONTRASTE_HUMEDAD_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
 | *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
 Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla en
@@ -6194,6 +6213,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/companeros.ts`, `src/lib/companeros-caja.ts`, `src/app/componentes/convivencia.tsx` | Compañeros de caja: el cruce de los rangos de sus especies, las consignas propuestas y el aviso antes de un cambio de fase que perjudica a otro |
 | `src/lib/encaje.ts`, `src/lib/encaje-cajas.ts`, `src/app/componentes/encaje-caja.tsx` | Si una caja puede con una especie, por lo que ha conseguido hasta ahora y lo que no puede por construcción |
 | `src/lib/mantenimiento.ts` | Mantenimiento de cada caja: tabla `mantenimientos`, horas de uso desde el último y recordatorios |
+| `src/lib/agua-pocas-sales.ts` | La casilla «Agua de pocas sales» de cada caja y el aviso de las especies que la piden |
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/latido.ts`, `src/app/sistema/estado-latido.tsx`, `src/lib/parada.ts` | Si es setops lo que se para: el latido saliente y su estado en Sistema, y el aviso al volver tras una parada |
 | `src/lib/centro-actividad.ts`, `src/lib/grupos-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |

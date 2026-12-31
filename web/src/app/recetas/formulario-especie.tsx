@@ -11,7 +11,7 @@
 import { useActionState, useState } from "react";
 import { Aviso } from "@/app/componentes/aviso";
 import { Boton } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { MensajeResultado } from "@/app/componentes/compartidos";
 import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 import { guardar, importar, type EstadoEspecie } from "@/app/especies/acciones";
@@ -103,6 +103,12 @@ export function FormularioEspecie({
       <Campo etiqueta="Notas">
         <textarea id={campo("notas")} name="notas" defaultValue={v.notas} maxLength={LONGITUD_ESPECIE.nota} rows={3} />
       </Campo>
+      <CampoCasilla
+        etiqueta="Pide agua de pocas sales (destilada, de ósmosis o de lluvia)"
+        ayuda="La niebla deja en las hojas las sales del agua. Al poner un cultivo suyo en una caja que no declara esa agua se avisa, sin impedirlo."
+      >
+        <input id={campo("agua")} type="checkbox" name="agua_pocas_sales" value="1" defaultChecked={v.agua_pocas_sales} />
+      </CampoCasilla>
       <div className="fila">
         <Boton type="submit" ocupado={enviando}>
           {enviando ? "Guardando…" : id === undefined ? "Guardar la especie" : "Guardar cambios"}

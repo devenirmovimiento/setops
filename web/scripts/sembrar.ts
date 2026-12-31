@@ -44,7 +44,8 @@
 // - Inventario: cinco insumos «(demostración)» con su alta, gastos ligados a los cultivos,
 //   una compra y el repuesto del filtro HEPA cambiado en caja1; el grano queda por debajo de
 //   su mínimo, con su tarea de compra (lista de la compra). La receta lleva su consumo.
-// - Mantenimiento: el filtro HEPA de caja1 cambiado y la duración de su depósito.
+// - Mantenimiento: el filtro HEPA de caja1 cambiado y la duración de su depósito; y el depósito
+//   de todas, vaciado y limpiado ayer.
 // - Alertas para el centro de alertas: de caja2, el corte y el fallo del SCD40, resueltos, y
 //   su depósito por rellenar, pospuesto hasta mañana; de caja1, su depósito por rellenar,
 //   activa y sin ver, como la daría el motor en su primera vuelta.
@@ -1442,6 +1443,10 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     // un aviso de limpieza de hace tres días, sin hacer.
     registrarMantenimiento(caja1.id, "filtro", "Filtro nuevo; el viejo estaba gris.", { db: dbt, ahora: tFiltro * 1000 });
     guardarDuracionDeposito(caja1.id, 4, db);
+    // El depósito de cada caja, vaciado y limpiado ayer: su recordatorio (cada 3 días) va por la mitad.
+    // Directo a la tabla, sin evento: el registro de la demostración no cuenta una limpieza por caja.
+    const limpiar = db.prepare("INSERT INTO mantenimientos (estacion_id, tipo, fecha, nota) VALUES (?, 'limpieza_deposito', ?, '')");
+    for (const e of estaciones) limpiar.run(e.id, fin - DIA_S);
     const mantenimiento = crearTareaDeMantenimiento(
       caja1.id,
       "limpieza",

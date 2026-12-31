@@ -1,7 +1,7 @@
 "use server";
 
 // Acciones de la sección «Mantenimiento» del panel de una estación: apuntar que una tarea
-// se ha hecho hoy, guardar lo que aguanta el depósito y crear la tarea de un aviso vencido.
+// se ha hecho hoy, guardar lo que aguanta el depósito y la casilla del agua de pocas sales, y crear la tarea de un aviso vencido.
 // No hablan con la placa: solo con la base de la web (src/lib/mantenimiento.ts).
 
 import { revalidatePath } from "next/cache";
@@ -11,10 +11,11 @@ import {
   esTipoMantenimiento,
   estadoMantenimiento,
   guardarDuracionDeposito,
-  registrarMantenimiento,
+  registrarConRelleno,
   textosVencido,
   validarDuracionDeposito,
 } from "@/lib/mantenimiento";
+import { guardarAguaPocasSales } from "@/lib/agua-pocas-sales";
 import { ExistenciasInsuficientes, InsumoInvalido, buscarInsumo, registrarMovimiento, textoCantidad } from "@/lib/inventario";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { crearTareaDeMantenimiento } from "@/lib/tareas";
@@ -50,9 +51,11 @@ export async function marcarMantenimiento(
   if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
   const tipo = datos.get("tipo");
   if (!esTipoMantenimiento(tipo)) return respuesta(false, "Ese mantenimiento no existe.");
+  let relleno = false;
   try {
-    const hecho = registrarMantenimiento(estacion.id, tipo, String(datos.get("nota") ?? ""));
+    const hecho = registrarConRelleno(estacion.id, tipo, String(datos.get("nota") ?? ""), datos.get("con_relleno") === "1");
     if (hecho === null) return respuesta(false, "Esa estación ya no está dada de alta.");
+    relleno = hecho.relleno;
   } catch (e) {
     console.error(`[setops] No se ha podido apuntar el mantenimiento: ${(e as Error).message}`);
     return respuesta(false, "No se ha apuntado nada por un error de la web.");
@@ -61,7 +64,7 @@ export async function marcarMantenimiento(
   const repuesto = descontarRepuesto(String(datos.get("repuesto") ?? ""), estacion.id, accion);
   revalidar();
   if (repuesto) revalidatePath("/inventario");
-  return respuesta(true, `Apuntado: ${accion}, hoy. El uso vuelve a contar desde ahora.${repuesto ? ` ${repuesto}` : ""}`);
+  return respuesta(true, `Apuntado: ${accion}${relleno ? " y rellenarlo" : ""}, hoy. El uso vuelve a contar desde ahora.${repuesto ? ` ${repuesto}` : ""}`);
 }
 
 /**
@@ -103,6 +106,26 @@ export async function guardarDeposito(
     validado.horas === null
       ? "Guardado: sin recordatorio del depósito."
       : `Guardado: avisa al llegar a ${validado.horas.toLocaleString("es-ES")} h de atomizador desde el último relleno.`,
+  );
+}
+
+/** Guarda la casilla «Agua de pocas sales» de esta caja: marcada, la declara; sin marcar, no se sabe. */
+export async function guardarAgua(
+  _previo: EstadoAccionMantenimiento | null,
+  datos: FormData,
+): Promise<EstadoAccionMantenimiento> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  const declara = datos.get("agua_pocas_sales") === "1";
+  if (!estacion || !guardarAguaPocasSales(estacion.id, declara)) return respuesta(false, "Esa estación ya no está dada de alta.");
+  revalidar();
+  revalidatePath("/cultivos", "layout");
+  return respuesta(
+    true,
+    declara
+      ? "Guardado: esta caja usa agua de pocas sales."
+      : "Guardado: no se sabe qué agua usa esta caja. Se avisará al poner en ella una especie que pida agua de pocas sales.",
   );
 }
 

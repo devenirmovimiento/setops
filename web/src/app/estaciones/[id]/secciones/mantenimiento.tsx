@@ -7,6 +7,7 @@ import { tieneCapacidad } from "@/lib/estaciones";
 import { actualizacionPara, firmwareDisponible } from "@/lib/firmware-disponible";
 import { consejoDe, entreParentesis, firmwareFallido } from "@/lib/firmware-fallido";
 import { franjaDeCaja } from "@/lib/franja-caja";
+import { declaraAguaPocasSales } from "@/lib/agua-pocas-sales";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { TAMANO_MAXIMO_FIRMWARE } from "@/lib/ota";
 import { enlaceRegistroErrores } from "@/lib/registro-errores";
@@ -156,6 +157,7 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "rieg
       estacionId={ctx.estacion.id}
       estado={ctx.mantenimiento}
       deposito_h={duracionDeposito(ctx.estacion.id)}
+      aguaPocasSales={declaraAguaPocasSales(ctx.estacion.id)}
       zona={ctx.zona}
       pospuestos={ctx.mantenimientoPospuesto}
     />

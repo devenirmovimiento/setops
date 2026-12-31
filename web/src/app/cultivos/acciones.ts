@@ -10,6 +10,7 @@ import { guardaLaEspecie } from "@/lib/asistente-cultivo";
 import { buscarEspecie } from "@/lib/especies";
 import { catalogoEspecies, guardarEspecie } from "@/lib/especies-propias";
 import { ponerAviso } from "@/lib/aviso-servidor";
+import { faltaAguaPocasSales, textoFaltaAgua } from "@/lib/agua-pocas-sales";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { redirect } from "next/navigation";
@@ -228,6 +229,20 @@ function companerosTras(estacionId: number): Convivencia | null {
   }
 }
 
+/**
+ * El aviso de que la especie del cultivo pide agua de pocas sales y su caja no la declara, o `null`.
+ * No impide nada; si no se puede mirar, tampoco.
+ */
+function avisoAgua(cultivo: Pick<Cultivo, "especie" | "tipo">, estacionId: number, caja: string): string | null {
+  try {
+    const especie = faltaAguaPocasSales(cultivo, estacionId);
+    return especie ? textoFaltaAgua(especie, caja) : null;
+  } catch (e) {
+    console.error(`[setops] No se ha podido mirar el agua que pide la especie: ${(e as Error).message}`);
+    return null;
+  }
+}
+
 /** El alta rápida: el formulario único de /cultivos. */
 export async function crear(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
@@ -239,7 +254,10 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
   }
   // El asistente lo dice antes de crear; aquí la caja se elige sin verlo. Corto: el porqué está en la caja.
   const juntos = companerosTras(cultivo.estacion_id);
+  // El aviso es una frase: si además pide agua de pocas sales, eso lo dice su página, a la que se va ahora.
+  const agua = juntos ? null : avisoAgua(cultivo, cultivo.estacion_id, buscarEstacion(cultivo.estacion_id)?.nombre ?? "la caja");
   if (juntos) await ponerAviso({ texto: `Comparte caja con otros cultivos. ${tituloConvivencia(juntos)}: el porqué, en «Cultivo» de la caja.` });
+  else if (agua) await ponerAviso({ texto: agua });
   redirect(`/cultivos/${cultivo.id}`);
 }
 
@@ -251,8 +269,12 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
 export async function crearConAsistente(datos: FormData): Promise<void> {
   await exigirSesion();
   let destino: string;
+  let agua: string | null = null;
   try {
-    destino = `/cultivos/${altaDesdeFormulario(datos, guardaLaEspecie((c) => texto(datos, c))).id}`;
+    const cultivo = altaDesdeFormulario(datos, guardaLaEspecie((c) => texto(datos, c)));
+    destino = `/cultivos/${cultivo.id}`;
+    // El asistente ya lo dijo al elegir la caja; aquí se recuerda, y la página del cultivo lo mantiene.
+    agua = avisoAgua(cultivo, cultivo.estacion_id, buscarEstacion(cultivo.estacion_id)?.nombre ?? "la caja");
   } catch (e) {
     const q = new URLSearchParams();
     for (const [clave, valor] of datos.entries()) {
@@ -263,6 +285,7 @@ export async function crearConAsistente(datos: FormData): Promise<void> {
     q.set("error", error(e, "No se pudo dar de alta el cultivo.").mensaje);
     destino = `/cultivos/nuevo?${q}`;
   }
+  if (agua) await ponerAviso({ texto: agua });
   redirect(destino);
 }
 
@@ -447,7 +470,8 @@ export async function mover(_previo: EstadoCultivo | null, datos: FormData): Pro
     revalidatePath(`/estaciones/${t.destino.id}`);
     revalidatePath("/");
     const juntos = companerosTras(t.destino.id);
-    const hecho = `Trasladado a «${t.destino.nombre}».${juntos ? ` ${tituloConvivencia(juntos)}. ${detalleConvivencia(juntos)}` : ""}`;
+    const agua = avisoAgua(t.cultivo, t.destino.id, t.destino.nombre);
+    const hecho = `Trasladado a «${t.destino.nombre}».${agua ? ` ${agua}` : ""}${juntos ? ` ${tituloConvivencia(juntos)}. ${detalleConvivencia(juntos)}` : ""}`;
     if (t.cultivo.manda !== 1) {
       return bien(`${hecho} Allí comparte caja y no manda: las consignas siguen siendo las del cultivo que ya estaba.`);
     }

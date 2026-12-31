@@ -66,6 +66,7 @@ function leerValores(datos: FormData): ValoresEspecie {
     co2_alto: texto(datos, "co2_alto"),
     luz: texto(datos, "luz"),
     notas: texto(datos, "notas"),
+    agua_pocas_sales: texto(datos, "agua_pocas_sales") === "1",
     fases: fases.slice(0, ultima + 1),
   };
 }
@@ -91,7 +92,7 @@ function aDatos(v: ValoresEspecie): DatosEspecie {
     nombre: v.nombre,
     cientifico: v.cientifico,
     tipo: v.tipo as TipoCultivo,
-    notas: { dificultad: (v.dificultad || null) as Dificultad | null, co2Alto: v.co2_alto, luz: v.luz, otras: v.notas },
+    notas: { dificultad: (v.dificultad || null) as Dificultad | null, co2Alto: v.co2_alto, luz: v.luz, otras: v.notas, aguaPocasSales: v.agua_pocas_sales },
     fases: v.fases
       .filter(escrita)
       .map((f) => ({

@@ -66,7 +66,7 @@ const nuevoMotor = (env: Record<string, string> = {}) =>
     db,
     ahora: () => reloj,
     env: { ...ENV, ...env },
-    mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null },
+    mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, contraste_humedad_dias: null, limpieza_dias: null, limpieza_deposito_dias: null },
     fetch: (async (entrada: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const canal = String(entrada).includes("ntfy") ? "ntfy" : String(entrada).includes("gancho") ? "webhook" : "telegram";
       if (rotos.has(canal)) return new Response("no", { status: 503 });

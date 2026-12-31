@@ -67,6 +67,12 @@ export interface NotasEspecie {
   dificultad: Dificultad | null;
   /** Lo demás que conviene saber. */
   otras?: string;
+  /**
+   * Pide agua de pocas sales (destilada, de ósmosis o de lluvia): la niebla deja en sus hojas las
+   * sales del agua. Si no la pide o no se sabe, la clave no está. Al ponerla en una caja que no
+   * la declara se avisa, sin impedirlo (src/lib/agua-pocas-sales.ts).
+   */
+  aguaPocasSales?: boolean;
 }
 
 export interface Especie {

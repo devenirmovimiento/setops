@@ -15,7 +15,7 @@ import { ahoraSegundos } from "@/lib/cultivos";
 import { db } from "@/lib/db";
 import { buscarEstacion } from "@/lib/estaciones";
 import { formatearFecha } from "@/lib/fechas";
-import { definicionDe, esTipoMantenimiento, registrarMantenimiento } from "@/lib/mantenimiento";
+import { definicionDe, esTipoMantenimiento, registrarConRelleno } from "@/lib/mantenimiento";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
@@ -83,7 +83,8 @@ export async function reanudar(datos: FormData): Promise<void> {
 
 /**
  * «Apuntarlo» de una alerta de mantenimiento: apunta el mantenimiento como hecho ahora, lo que
- * resuelve la alerta y da por hecha su tarea si la había (`registrarMantenimiento`).
+ * resuelve la alerta y da por hecha su tarea si la había (`registrarMantenimiento`). El botón
+ * «…y rellenado» de la limpieza del depósito (`con_relleno`) apunta también el relleno.
  */
 export async function apuntarMantenimiento(datos: FormData): Promise<void> {
   await exigirSesion();
@@ -91,8 +92,9 @@ export async function apuntarMantenimiento(datos: FormData): Promise<void> {
   const estacion = Number.isInteger(estacionId) ? buscarEstacion(estacionId) : null;
   const tipo = datos.get("tipo");
   if (!estacion || !esTipoMantenimiento(tipo)) return;
-  if (registrarMantenimiento(estacion.id, tipo, "") !== null) {
-    await ponerAviso({ texto: `Apuntado en ${estacion.nombre}: ${definicionDe(tipo).accion}, hoy.` });
+  const hecho = registrarConRelleno(estacion.id, tipo, "", datos.get("con_relleno") === "1");
+  if (hecho !== null) {
+    await ponerAviso({ texto: `Apuntado en ${estacion.nombre}: ${definicionDe(tipo).accion}${hecho.relleno ? " y rellenarlo" : ""}, hoy.` });
   }
   revalidar();
 }

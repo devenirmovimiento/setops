@@ -7,11 +7,13 @@
 
 import { tituloAlerta } from "@/lib/titulo-alerta";
 import Link from "./enlace";
-import { textoUso, textosVencido, vencidosSinPosponer, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { ofreceRelleno, textoUso, textosVencido, vencidosSinPosponer, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { ETIQUETA_AGUA_POCAS_SALES } from "@/lib/agua-pocas-sales";
 import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
 import { enlaceTarea, tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
-import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
+import { FormularioAguaPocasSales, FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
+import { Plegable } from "./plegable";
 import { Ayuda, Seccion } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso, ListaAvisos } from "./aviso";
@@ -144,7 +146,8 @@ function hastaCuando(hasta_s: number, zona: string): string {
  * Avisos de los mantenimientos vencidos. Con `estacionId`, cada uno se apunta ahí mismo
  * («Hecho hoy», un formulario que funciona sin JavaScript), se pasa a una tarea («Crear
  * tarea», o el enlace a la suya) o se apunta con nota o repuesto en la sección; sin él, solo
- * el enlace a la sección. Los de `pospuestos` (tipo → hasta cuándo, `mantenimientosPospuestos`)
+ * el enlace a la sección. La limpieza del depósito, en una caja con el recordatorio del relleno
+ * (`deposito_h`), lleva además «Hecho hoy, y rellenado», que apunta las dos cosas. Los de `pospuestos` (tipo → hasta cuándo, `mantenimientosPospuestos`)
  * no son aviso: una línea discreta dice hasta cuándo, con el enlace al centro de alertas.
  * Nada si no hay ninguno vencido.
  */
@@ -152,12 +155,15 @@ export function AvisosMantenimiento({
   estado,
   enlace,
   estacionId,
+  deposito_h = null,
   pospuestos = {},
   zona,
 }: {
   estado: EstadoMantenimiento[];
   enlace: string;
   estacionId?: number;
+  /** Lo que aguanta el depósito de la caja (`duracionDeposito`); sin él no se ofrece apuntar el relleno. */
+  deposito_h?: number | null;
   pospuestos?: Partial<Record<TipoMantenimiento, number>>;
   zona?: string;
 }) {
@@ -190,6 +196,11 @@ export function AvisosMantenimiento({
                         <Boton type="submit" tamano="pequeno" aria-label={`Hecho hoy: ${e.nombre}`}>
                           Hecho hoy
                         </Boton>
+                        {ofreceRelleno(e.tipo, deposito_h) ? (
+                          <Boton type="submit" variante="secundario" tamano="pequeno" name="con_relleno" value="1" data-con-relleno>
+                            Hecho hoy, y rellenado
+                          </Boton>
+                        ) : null}
                       </form>
                       <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
                       <Link href={enlace} className="meta" data-con-nota={e.tipo}>
@@ -215,16 +226,57 @@ export function AvisosMantenimiento({
   );
 }
 
+/**
+ * Por qué se vacía y se limpia el depósito de la niebla, y cómo. Solo lo que dicen las dos fuentes
+ * de la decisión 5 de docs/especies-delicadas.md: la EPA («Use and Care of Home Humidifiers») y los
+ * CDC («Controlling Legionella in Other Devices»). Ninguna promete que limpiar quite el riesgo.
+ */
+export function ComoLimpiarElDeposito() {
+  return (
+    <Plegable resumen="Por qué y cómo" data-como-limpiar-deposito>
+      <div className="pila hueco-3">
+        <p>
+          Los atomizadores echan al aire lo que haya en el agua: sus minerales (el polvo blanco que dejan) y los
+          microbios que crezcan en ella. En agua quieta crecen con facilidad, y la <i>Legionella</i>, sobre todo entre 25
+          y 45 °C. Esa niebla la respira quien abre la caja.
+        </p>
+        <ol>
+          <li>Vacía el depósito del todo.</li>
+          <li>Frota con un cepillo todo lo que toca el agua hasta quitar la cal, los posos y la película.</li>
+          <li>
+            Usa el producto que diga el fabricante de tu humidificador o tus atomizadores. Si no dice nada, agua
+            oxigenada al 3 % por todas las superficies que tocan el agua.
+          </li>
+          <li>Aclara con agua del grifo, cambiándola varias veces, para que el producto no acabe en la niebla.</li>
+          <li>Rellena con agua limpia. Con agua de pocos minerales, como la destilada, la niebla no los echa al aire.</li>
+        </ol>
+        <p>
+          Si la caja va a estar parada, límpialo y déjalo vacío y seco. Limpiar reduce el riesgo, no lo quita: si notas molestias
+          al respirar que relacionas con la caja, para la niebla y consulta a tu médico.
+        </p>
+        <p className="meta">
+          Según la EPA de EE. UU. («Use and Care of Home Humidifiers») y los CDC («Controlling Legionella in Other
+          Devices»), que hablan de humidificadores domésticos: la EPA pide vaciarlos a diario y limpiarlos cada tres
+          días (el plazo de fábrica de este recordatorio), y los CDC, vaciarlos y limpiarlos a diario.
+        </p>
+      </div>
+    </Plegable>
+  );
+}
+
 export function SeccionMantenimiento({
   estacionId,
   estado,
   deposito_h,
+  aguaPocasSales = false,
   zona,
   pospuestos = {},
 }: {
   estacionId: number;
   estado: EstadoMantenimiento[];
   deposito_h: number | null;
+  /** La caja declara que su agua es de pocas sales (`declaraAguaPocasSales`). */
+  aguaPocasSales?: boolean;
   zona: string;
   /** Tipo → hasta cuándo está pospuesta su alerta (`mantenimientosPospuestos`). */
   pospuestos?: Partial<Record<TipoMantenimiento, number>>;
@@ -247,7 +299,7 @@ export function SeccionMantenimiento({
         un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy». Lo vencido se puede pasar a una tarea
         («Crear tarea», una por aviso); «Hecho hoy» la da por hecha. Al cambiar el filtro o los discos se ofrece
         descontar el repuesto del <Link href="/inventario">inventario</Link>. Los recordatorios del filtro, los discos,
-        las calibraciones y la limpieza son comunes a todas las cajas y se cambian en la configuración del servidor (ver{" "}
+        las calibraciones y las limpiezas son comunes a todas las cajas y se cambian en la configuración del servidor (ver{" "}
         <Link href="/sistema#alertas">Sistema</Link>); el del depósito, aquí abajo.
         </Ayuda>
       }
@@ -272,7 +324,14 @@ export function SeccionMantenimiento({
                 </>
               ) : null}
             </p>
-            <FormularioHechoHoy estacionId={estacionId} tipo={e.tipo} nombre={e.nombre} repuestos={repuestosDe(e.tipo)} />
+            {e.tipo === "limpieza_deposito" ? <ComoLimpiarElDeposito /> : null}
+            <FormularioHechoHoy
+              estacionId={estacionId}
+              tipo={e.tipo}
+              nombre={e.nombre}
+              repuestos={repuestosDe(e.tipo)}
+              conRelleno={ofreceRelleno(e.tipo, deposito_h)}
+            />
             {e.vencido || tareas[e.tipo] !== undefined ? (
               <p className="meta">
                 <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
@@ -283,6 +342,7 @@ export function SeccionMantenimiento({
       </ul>
       {/* Sin atomizadores (`estadoMantenimiento` no da su fila), el depósito no pide nada. */}
       {estado.some((e) => e.tipo === "deposito") ? <FormularioDeposito estacionId={estacionId} horas={deposito_h} /> : null}
+      <FormularioAguaPocasSales estacionId={estacionId} declara={aguaPocasSales} etiqueta={ETIQUETA_AGUA_POCAS_SALES} />
     </Seccion>
   );
 }

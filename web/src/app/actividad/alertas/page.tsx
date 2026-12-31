@@ -36,6 +36,7 @@ import {
 import { ahoraSegundos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
 import { listarEstaciones } from "@/lib/estaciones";
+import { duracionDeposito, ofreceRelleno } from "@/lib/mantenimiento";
 import { PARAMETROS_FILTRO_CAJAS, hayFiltroCajas, leerFiltroCajas, pasaFiltroCajas, sinParametros } from "@/lib/filtro-cajas";
 import { SUBSECCIONES_ACTIVIDAD, tituloSubseccion } from "@/lib/secciones-web";
 import type { OpcionesTabla } from "@/lib/tabla";
@@ -127,6 +128,18 @@ function AccionesMantenimiento({ alerta }: { alerta: AlertaDelCentro }) {
         <Boton tamano="pequeno" aria-label={`Apuntarlo: ${tituloAlerta(alerta.titulo)} en ${alerta.estacion_nombre}, hecho hoy`} data-apuntar={alerta.id}>
           Apuntarlo
         </Boton>
+        {ofreceRelleno(tipo, tipo === "limpieza_deposito" ? duracionDeposito(alerta.estacion_id) : null) ? (
+          <Boton
+            variante="secundario"
+            tamano="pequeno"
+            name="con_relleno"
+            value="1"
+            aria-label={`Apuntarlo, y también el relleno del depósito, en ${alerta.estacion_nombre}, hechos hoy`}
+            data-apuntar-con-relleno={alerta.id}
+          >
+            Apuntarlo, y rellenado
+          </Boton>
+        ) : null}
       </form>
       {tarea ? (
         <Link href="/tareas" className="meta" data-tarea-de-alerta={tarea.id}>

@@ -109,6 +109,7 @@ export function resumenDeCompleta(r: EspecieImportada, predefinidos: readonly { 
       notas.co2Alto && `Con CO₂ alto: ${notas.co2Alto}`,
       notas.luz && `Luz: ${notas.luz}`,
       notas.otras && `Notas: ${notas.otras}`,
+      notas.aguaPocasSales && "Pide agua de pocas sales",
     ]),
     perfiles: r.perfiles.map((p) => pieza(p, lineasPerfil(p.datos))),
     recetas: r.recetas.map((x) => pieza(x, lineasReceta(x, perfiles))),

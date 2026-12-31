@@ -73,6 +73,7 @@ interface FilaEspecie {
   co2_alto: string;
   luz: string;
   notas: string;
+  agua_pocas_sales: number;
 }
 
 interface FilaFase {
@@ -125,6 +126,7 @@ function deFila(f: FilaEspecie, db: DatabaseSync): Especie {
       ...(f.co2_alto ? { co2Alto: f.co2_alto } : {}),
       ...(f.luz ? { luz: f.luz } : {}),
       ...(f.notas ? { otras: f.notas } : {}),
+      ...(Number(f.agua_pocas_sales) === 1 ? { aguaPocasSales: true } : {}),
     },
   };
 }
@@ -230,6 +232,7 @@ export function validarEspecie(
   const co2Alto = texto(n.co2Alto, LONGITUD_ESPECIE.nota, "La nota del CO₂ alto");
   const luz = texto(n.luz, LONGITUD_ESPECIE.nota, "La nota de la luz");
   const otras = texto(n.otras, LONGITUD_ESPECIE.nota, "Las notas");
+  const aguaPocasSales = n.aguaPocasSales === true;
   const crudas = datos.fases ?? [];
   if (crudas.length > MAXIMO_FASES_ESPECIE) throw new EspecieInvalida(`Una especie tiene como mucho ${MAXIMO_FASES_ESPECIE} fases.`);
   const perfiles = new Set(listarPerfiles(db).map((p) => p.id));
@@ -266,7 +269,7 @@ export function validarEspecie(
     cientifico,
     tipo: datos.tipo,
     fases,
-    notas: { dificultad, ...(co2Alto ? { co2Alto } : {}), ...(luz ? { luz } : {}), ...(otras ? { otras } : {}) },
+    notas: { dificultad, ...(co2Alto ? { co2Alto } : {}), ...(luz ? { luz } : {}), ...(otras ? { otras } : {}), ...(aguaPocasSales ? { aguaPocasSales } : {}) },
   };
 }
 
@@ -302,14 +305,14 @@ export function guardarEspecie(datos: DatosEspecie, id: number | null = null, db
         throw new EspecieInvalida(`No se puede cambiar el tipo: ${suyas}. Quítales antes la especie.`);
       }
     }
-    const valores = [e.nombre, e.cientifico, e.tipo, e.notas.dificultad, e.notas.co2Alto ?? "", e.notas.luz ?? "", e.notas.otras ?? ""];
+    const valores = [e.nombre, e.cientifico, e.tipo, e.notas.dificultad, e.notas.co2Alto ?? "", e.notas.luz ?? "", e.notas.otras ?? "", e.notas.aguaPocasSales ? 1 : 0];
     let suyo: number;
     if (id === null) {
-      const alta = db.prepare("INSERT INTO especies (nombre, cientifico, tipo, dificultad, co2_alto, luz, notas) VALUES (?, ?, ?, ?, ?, ?, ?)");
+      const alta = db.prepare("INSERT INTO especies (nombre, cientifico, tipo, dificultad, co2_alto, luz, notas, agua_pocas_sales) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
       suyo = Number(alta.run(...valores).lastInsertRowid);
     } else {
       suyo = id;
-      db.prepare("UPDATE especies SET nombre = ?, cientifico = ?, tipo = ?, dificultad = ?, co2_alto = ?, luz = ?, notas = ? WHERE id = ?").run(...valores, id);
+      db.prepare("UPDATE especies SET nombre = ?, cientifico = ?, tipo = ?, dificultad = ?, co2_alto = ?, luz = ?, notas = ?, agua_pocas_sales = ? WHERE id = ?").run(...valores, id);
       db.prepare("DELETE FROM especie_fases WHERE especie_id = ?").run(id);
     }
     const insertar = db.prepare(
