@@ -6,7 +6,7 @@ import type { EspecieImportada, Pieza } from "@/lib/especie-completa";
 import { textoRango, type FaseEspecie } from "@/lib/especies";
 import { textoCondicion, textoFecha } from "@/lib/grafo-receta";
 import { filasDeLimites } from "@/lib/limites-especie";
-import { textoHora } from "@/lib/perfiles";
+import { textoHora, textoTramosDeMas } from "@/lib/perfiles";
 import type { PerfilArchivo } from "@/lib/perfiles-archivo";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { nombreTipo } from "@/lib/tipo-cultivo";
@@ -66,7 +66,7 @@ function lineasPerfil(p: PerfilArchivo): string[] {
     p.descripcion,
     textoConsignas(p.consignas),
     n
-      ? `${n.activa ? "De noche" : "Noche guardada y desactivada"}, desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}: ${textoConsignas(n.consignas)}`
+      ? `${n.activa ? "De noche" : "Noche guardada y desactivada"}, desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}: ${textoConsignas(n.consignas)}${textoTramosDeMas(n)}`
       : "Sin variante de noche",
     extrasDePerfil(p),
   ];

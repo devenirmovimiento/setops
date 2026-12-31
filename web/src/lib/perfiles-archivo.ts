@@ -3,7 +3,7 @@
 // que usa un perfil propio (src/lib/recetas-archivo.ts los busca por su nombre).
 //
 // Exportar (`archivoDePerfiles`): `formato`, `version`, la fecha y, por perfil, nombre,
-// descripción, consignas, variante de noche, horario de luz y su brillo, brillo de cada tipo de luz y umbral de riego. Sin ids: no valen en otra base. Lo descarga
+// descripción, consignas, variante de noche (con sus tramos de más), horario de luz y su brillo, brillo de cada tipo de luz y umbral de riego. Sin ids: no valen en otra base. Lo descarga
 // `GET /perfiles/perfiles.json` (todos los propios, o los de `?perfil=<número>`, que se
 // puede repetir).
 //
@@ -38,6 +38,7 @@ import {
   actualizarPerfil,
   crearPerfil,
   enTransaccion,
+  entradaDeTramos,
   idPropioDe,
   listarPerfilesPropios,
   maximaHumedad,
@@ -47,6 +48,7 @@ import {
   nombreDeCopiaPerfil,
   validarPerfil,
   validarVarianteNoche,
+  type EntradaTramo,
   type Perfil,
   type VarianteNoche,
 } from "./perfiles";
@@ -60,11 +62,15 @@ export const FORMATO_ARCHIVO_PERFILES = "setops-perfiles";
  * Versión del formato con la que se exporta. La 2 añadió `luz` (src/lib/horario-luz.ts); la 3,
  * `riego_umbral_pct` (src/lib/umbral-riego.ts); la 4, `agua` (src/lib/franja-agua.ts); la 5, `luces`
  * (src/lib/luces-perfil.ts), y la 6, `luz_brillo_pct` (src/lib/brillo-luz.ts); las anteriores se siguen leyendo, y sus perfiles
- * entran sin lo que no traían. Uno de otra versión no se importa.
+ * entran sin lo que no traían. La 7 añadió `noche.tramos` (los tramos de más del día, src/lib/tramos.ts):
+ * solo se exporta con ella si algún perfil los lleva, para que una web anterior siga leyendo los
+ * paquetes que no los usan (`VERSION_ARCHIVO_SIN_TRAMOS`). Uno de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_PERFILES = 6;
+export const VERSION_ARCHIVO_PERFILES = 7;
+/** La versión con la que sale un paquete en el que ningún perfil lleva tramos de más. */
+export const VERSION_ARCHIVO_SIN_TRAMOS = 6;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3, 4, 5, 6];
+export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 /** Perfiles que caben en un paquete. */
 export const MAXIMO_PERFILES_ARCHIVO = 200;
 /** Tamaño máximo del archivo: un perfil con su noche ocupa menos de 1 KB. */
@@ -94,7 +100,7 @@ export interface PerfilArchivo {
 
 export interface ArchivoPerfiles {
   formato: typeof FORMATO_ARCHIVO_PERFILES;
-  version: typeof VERSION_ARCHIVO_PERFILES;
+  version: typeof VERSION_ARCHIVO_PERFILES | typeof VERSION_ARCHIVO_SIN_TRAMOS;
   /** Cuándo se exportó (ISO 8601, UTC). Informativa: al importar no se lee. */
   exportado_en: string;
   perfiles: PerfilArchivo[];
@@ -136,6 +142,9 @@ function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" 
           dia_desde_min: p.noche.dia_desde_min,
           noche_desde_min: p.noche.noche_desde_min,
           consignas: copiaConsignas(p.noche.consignas),
+          ...(p.noche.activa && p.noche.tramos && p.noche.tramos.length > 0
+            ? { tramos: p.noche.tramos.map((t) => ({ desde_min: t.desde_min, consignas: copiaConsignas(t.consignas) })) }
+            : {}),
         }
       : null,
     luz: p.luz,
@@ -150,7 +159,7 @@ function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" 
 export function archivoDePerfiles(perfiles: Perfil[], ahora: Date = new Date()): ArchivoPerfiles {
   return {
     formato: FORMATO_ARCHIVO_PERFILES,
-    version: VERSION_ARCHIVO_PERFILES,
+    version: perfiles.some((p) => p.noche?.activa && (p.noche.tramos?.length ?? 0) > 0) ? VERSION_ARCHIVO_PERFILES : VERSION_ARCHIVO_SIN_TRAMOS,
     exportado_en: ahora.toISOString(),
     perfiles: perfiles.map(perfilDeArchivo),
   };
@@ -238,6 +247,18 @@ function consignasCrudas(v: unknown, donde: string): unknown {
   return v;
 }
 
+/** Los tramos de más de la noche de un perfil del archivo, con la forma comprobada; si valen, lo dice `validarVarianteNoche`. */
+function tramosCrudos(v: unknown, donde: string): EntradaTramo[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new PerfilInvalido(`En el archivo, «noche.tramos» de ${donde} tiene que ser una lista.`);
+  return v.map((t, i) => {
+    if (!esObjeto(t) || typeof t.desde_min !== "number") {
+      throw new PerfilInvalido(`En el archivo, el tramo ${i + 1} de ${donde} tiene que llevar «desde_min», un número de minutos.`);
+    }
+    return { desde: t.desde_min, consignas: consignasCrudas(t.consignas, `el tramo ${i + 1} de ${donde}`) };
+  });
+}
+
 function leerPerfil(crudo: unknown, i: number, version: number): PerfilArchivo {
   if (!esObjeto(crudo)) throw new PerfilInvalido(`En el archivo, el perfil ${i + 1} no vale.`);
   if (typeof crudo.nombre !== "string") throw new PerfilInvalido(`En el archivo, el perfil ${i + 1} no tiene nombre.`);
@@ -274,6 +295,8 @@ function leerPerfil(crudo: unknown, i: number, version: number): PerfilArchivo {
       dia_desde: n.dia_desde_min as number,
       noche_desde: n.noche_desde_min as number,
       consignas: consignasCrudas(n.consignas, `la noche de ${donde}`),
+      // La versión 7 añadió los tramos de más: en una anterior, lo que traiga ese campo no se lee.
+      tramos: version >= 7 ? tramosCrudos(n.tramos, donde) : [],
     });
     if (!r.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(r.detalles)}.`, r.detalles);
     noche = r.noche;
@@ -358,6 +381,13 @@ function mismasConsignas(a: ConsignasPerfil, b: ConsignasPerfil): boolean {
   return JSON.stringify(copiaConsignas(a)) === JSON.stringify(copiaConsignas(b));
 }
 
+/** ¿Llevan los mismos tramos de más? Solo cuentan con la noche activa. */
+function mismosTramos(a: VarianteNoche, b: VarianteNoche): boolean {
+  const de = (n: VarianteNoche) => (n.activa ? (n.tramos ?? []) : []);
+  const [ta, tb] = [de(a), de(b)];
+  return ta.length === tb.length && ta.every((t, i) => t.desde_min === tb[i].desde_min && mismasConsignas(t.consignas, tb[i].consignas));
+}
+
 /** ¿Tienen los mismos valores, la misma noche, la misma luz, el mismo riego, la misma franja del agua y la misma descripción? El nombre no cuenta. */
 function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz" | "luz_brillo_pct" | "riego_umbral_pct" | "agua" | "luces">): boolean {
   if (a.descripcion !== b.descripcion.trim() || !mismasConsignas(a.consignas, b.consignas) || !mismoHorario(a.luz, b.luz)) return false;
@@ -368,7 +398,8 @@ function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consi
     a.noche.activa === b.noche.activa &&
     a.noche.dia_desde_min === b.noche.dia_desde_min &&
     a.noche.noche_desde_min === b.noche.noche_desde_min &&
-    mismasConsignas(a.noche.consignas, b.noche.consignas)
+    mismasConsignas(a.noche.consignas, b.noche.consignas) &&
+    mismosTramos(a.noche, b.noche)
   );
 }
 
@@ -441,7 +472,7 @@ export function importarPerfiles(
         nombre: conNombre,
         descripcion,
         consignas,
-        noche: noche ? { activa: noche.activa, dia_desde: noche.dia_desde_min, noche_desde: noche.noche_desde_min, consignas: noche.consignas } : null,
+        noche: noche ? { activa: noche.activa, dia_desde: noche.dia_desde_min, noche_desde: noche.noche_desde_min, consignas: noche.consignas, tramos: entradaDeTramos(noche) } : null,
         luz,
         luz_brillo_pct,
         riego_umbral_pct,

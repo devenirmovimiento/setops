@@ -2031,6 +2031,42 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN luz_brillo_pct INTEGER CHECK (luz_brillo_pct IS NULL OR luz_brillo_pct BETWEEN 5 AND 100);
     `,
   },
+  {
+    id: 80,
+    nombre: "tramos de más en los perfiles",
+    sql: `
+      -- Los tramos de más del ciclo de un perfil propio, además del día y la noche (src/lib/tramos.ts):
+      -- el JSON de la lista, cada uno con su desde_min y sus consignas. NULL: solo día y noche, como
+      -- todos los que ya había.
+      ALTER TABLE perfiles ADD COLUMN noche_tramos TEXT;
+    `,
+  },
+  {
+    id: 81,
+    nombre: "el tramo del ciclo de una caja puede ser uno de más",
+    sql: `
+      -- ciclos.tramo solo admitía 'dia' y 'noche' (migración 35). Con los tramos de más del ciclo
+      -- (src/lib/tramos.ts) puede ser también el id de uno de ellos, «t» y su minuto de inicio
+      -- ('t720' es el de las 12:00). SQLite no deja cambiar un CHECK: se rehace la tabla, con las
+      -- mismas columnas y claves, y se copian sus filas.
+      CREATE TABLE ciclos_nueva (
+        estacion_id INTEGER PRIMARY KEY REFERENCES estaciones(id) ON DELETE CASCADE,
+        cultivo_id INTEGER NOT NULL REFERENCES cultivos(id) ON DELETE CASCADE,
+        perfil TEXT NOT NULL,
+        perfil_nombre TEXT NOT NULL,
+        tramo TEXT CHECK (tramo IS NULL OR tramo IN ('dia', 'noche') OR tramo GLOB 't[0-9]*'),
+        tramo_inicio INTEGER,
+        manual_inicio INTEGER,
+        fallo TEXT,
+        fallo_inicio INTEGER,
+        actualizado_en INTEGER NOT NULL
+      );
+      INSERT INTO ciclos_nueva (estacion_id, cultivo_id, perfil, perfil_nombre, tramo, tramo_inicio, manual_inicio, fallo, fallo_inicio, actualizado_en)
+        SELECT estacion_id, cultivo_id, perfil, perfil_nombre, tramo, tramo_inicio, manual_inicio, fallo, fallo_inicio, actualizado_en FROM ciclos;
+      DROP TABLE ciclos;
+      ALTER TABLE ciclos_nueva RENAME TO ciclos;
+    `,
+  },
 ];
 
 /**

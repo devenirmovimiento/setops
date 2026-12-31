@@ -52,10 +52,13 @@ import {
   motivoParada,
   prepararPerfilEnPlaca,
   tramoDelPerfil,
-  NOMBRE_TRAMO,
+  deTramo,
+  empiezaTramo,
+  perfilParaCaja,
   type TramoEnVigor,
 } from "./ciclo";
 import { mensajeDeDetalle, textoHumedad, textosMaximo, type ConsignasPerfil } from "./consignas-formulario";
+import { idDeExtra } from "./tramos";
 import { buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
@@ -154,7 +157,14 @@ const brillosDePerfil = (p: Perfil): Record<TipoLuz, number> | null =>
   p.luces ? (Object.fromEntries(TIPOS_LUZ.map((t) => [t, p.luces![t]])) as Record<TipoLuz, number>) : null;
 
 function origenDePerfil(p: Perfil): OrigenAclimatacion {
-  return { dia: structuredClone(p.consignas), noche: conCiclo(p) ? structuredClone(p.noche.consignas) : null, luces: brillosDePerfil(p), luz_brillo_pct: p.luz_brillo_pct ?? null };
+  return {
+    dia: structuredClone(p.consignas),
+    noche: conCiclo(p) ? structuredClone(p.noche.consignas) : null,
+    luces: brillosDePerfil(p),
+    luz_brillo_pct: p.luz_brillo_pct ?? null,
+    // Con ciclo, a qué horas cambiaba: de ahí parten los tramos de más del perfil nuevo.
+    ...(conCiclo(p) ? { horas: { dia_desde_min: p.noche.dia_desde_min, noche_desde_min: p.noche.noche_desde_min }, tramos: structuredClone(p.noche.tramos ?? []) } : {}),
+  };
 }
 
 /**
@@ -178,12 +188,14 @@ export function origenDeCaja(
   if (enCurso && enCurso.cultivo_id === cultivoId && enCurso.paso > 0) {
     const destino = buscarPerfil(enCurso.perfil, db);
     if (destino) {
-      const p = perfilDelPaso(origenDe(enCurso), destino, enCurso.paso, pasosDe(planDe(enCurso)));
+      const p = perfilDelPaso(origenDe(enCurso), perfilParaCaja(buscarEstacion(estacionId, db), destino), enCurso.paso, pasosDe(planDe(enCurso)));
       return { origen: conBrillos(origenDePerfil(p)), nombre: `${enCurso.perfil_nombre} (a medio aclimatar)` };
     }
   }
   const ciclo = enCurso ? null : cicloDe(estacionId, db);
-  const anterior = ciclo && ciclo.cultivo_id === cultivoId ? buscarPerfil(ciclo.perfil, db) : null;
+  const guardado = ciclo && ciclo.cultivo_id === cultivoId ? buscarPerfil(ciclo.perfil, db) : null;
+  // Como lo seguía la caja: sin sus tramos de más si no tiene la capacidad `tramos`.
+  const anterior = guardado && perfilParaCaja(buscarEstacion(estacionId, db), guardado);
   if (anterior) return { origen: conBrillos(origenDePerfil(anterior)), nombre: anterior.nombre };
   return { origen: { dia: soloDePerfil(actuales), noche: null, luces: brillos, luz_brillo_pct: comun }, nombre: "" };
 }
@@ -377,7 +389,8 @@ export function estadoAclimatacion(
   const plan = planDe(f);
   const pasos = pasosDe(plan);
   const paso = pasoQueToca(f, ahora_s);
-  const hoy = perfilDelPaso(origenDe(f), perfil, paso, pasos);
+  // En una caja sin la capacidad `tramos`, el perfil sin sus tramos de más: solo su día y su noche.
+  const hoy = perfilDelPaso(origenDe(f), perfilParaCaja(estacion, perfil), paso, pasos);
   const tramo = tramoDelPerfil(hoy, ahora_s, zona);
   const enPlaca = cicloEnPlaca(estacion);
   const clave = claveDe(paso, tramo, enPlaca);
@@ -475,7 +488,8 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
       continue;
     }
     const paso = pasoQueToca(fila, ahora);
-    const perfil = perfilDelPaso(origenDe(fila), destino, paso, pasos);
+    // En una caja sin la capacidad `tramos`, sin los tramos de más del perfil: su día y su noche.
+    const perfil = perfilDelPaso(origenDe(fila), perfilParaCaja(estacion, destino), paso, pasos);
     const tramo = tramoDelPerfil(perfil, ahora, zona);
     const enPlaca = cicloEnPlaca(estacion);
     const clave = claveDe(paso, tramo, enPlaca);
@@ -530,7 +544,11 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
         const dia = await cliente.consignasDeDia();
         const ciclo = (await cliente.funciones()).ciclo;
         if (!ciclo) throw new Error("/api/funciones no trae el grupo ciclo");
-        const delTramo = tramo?.tramo === "noche" && ciclo.activo ? ciclo.noche : dia;
+        const delTramo = !tramo || !ciclo.activo || tramo.tramo === "dia"
+          ? dia
+          : tramo.tramo === "noche"
+            ? ciclo.noche
+            : (ciclo.tramos?.find((t) => idDeExtra(t.desde_min) === tramo.tramo)?.consignas ?? dia);
         if (puesto && !coinciden(delTramo, deseadas)) {
           manual();
           continue;
@@ -544,7 +562,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
         // El paso ya estaba puesto y lo que faltaba no era lo que está en vigor: arreglado sin más.
         if (puesto) continue;
         antes = delTramo;
-        nuevas = tramo?.tramo === "noche" && plan_.noche ? plan_.noche : plan_.dia;
+        nuevas = plan_.delTramo(tramo?.tramo);
         escrito = plan_.pendiente;
       } else {
         antes = await cliente.consignas();
@@ -603,8 +621,8 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
             tipo: "aclimatacion_paso",
             gravedad: avisoLuz ? "aviso" : "info",
             mensaje: ultimo
-              ? `Aclimatación terminada${tarde}: la caja ya tiene el perfil «${destino.nombre}» entero (${textoValores(enCaja)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}).${avisoLuz}`
-              : `Aclimatación al perfil «${destino.nombre}», ${textoPaso(plan, paso)}${tarde}: ${textoValores(enCaja)}${tramo ? `, de ${NOMBRE_TRAMO[tramo.tramo].toLowerCase()}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
+              ? `Aclimatación terminada${tarde}: la caja ya tiene el perfil «${destino.nombre}» entero (${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}).${avisoLuz}`
+              : `Aclimatación al perfil «${destino.nombre}», ${textoPaso(plan, paso)}${tarde}: ${textoValores(enCaja)}${tramo ? `, ${deTramo(tramo.tramo)}` : ""}${escrito ? "" : " (la caja ya tenía esas consignas)"}.${avisoLuz}`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, paso, pasos, ...(tramo ? { tramo: tramo.tramo } : {}), ...(ultimo ? { fin: true } : {}), ...cambiosDeConsignas(antes, nuevas) },
           },
           ahora,
@@ -616,7 +634,7 @@ export async function revisarAclimataciones(opciones: OpcionesAclimataciones): P
           {
             tipo: "ciclo_tramo",
             gravedad: "info",
-            mensaje: `Ciclo día y noche: ${tramo.tramo === "dia" ? "empieza el día" : "empieza la noche"} con el perfil «${destino.nombre}» a medio aclimatar (${textoPaso(plan, paso)}), hasta las ${horaDe(tramo.fin, zona)}${escrito ? "" : " (la caja ya tenía esas consignas)"}.`,
+            mensaje: `Ciclo día y noche: ${empiezaTramo(tramo.tramo)} con el perfil «${destino.nombre}» a medio aclimatar (${textoPaso(plan, paso)}), hasta las ${horaDe(tramo.fin, zona)}${escrito ? "" : " (la caja ya tenía esas consignas)"}.`,
             datos: { cultivo: fila.cultivo_id, perfil: destino.id, tramo: tramo.tramo, hasta: tramo.fin, paso, pasos, ...cambiosDeConsignas(antes, nuevas) },
           },
           ahora,

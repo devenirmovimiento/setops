@@ -18,7 +18,8 @@ import { HOLGURA_MAXIMO_HUMEDAD_PCT, HOLGURA_MAXIMO_TEMPERATURA_C, RANGOS, regul
 import { RANGOS_LUZ_REGULABLE } from "./api-estacion/funciones";
 import type { ConsignasPerfil } from "./consignas-formulario";
 import type { LucesPerfil } from "./luces-perfil";
-import type { Perfil } from "./perfiles";
+import type { Perfil, TramoPerfil } from "./perfiles";
+import { idDeExtra, tramoEnMinuto } from "./tramos";
 import { TIPOS_LUZ, type TipoLuz } from "./tipos-luz";
 
 /** Días que puede durar una aclimatación; 0 es sin ella. */
@@ -41,6 +42,28 @@ export interface OrigenAclimatacion {
   luces: Record<TipoLuz, number> | null;
   /** El brillo de la luz común, igual. Sin decir, en las aclimataciones empezadas antes de la migración 79. */
   luz_brillo_pct?: number | null;
+  /**
+   * A qué horas empezaban su día y su noche y sus tramos de más (src/lib/tramos.ts), si tenía ciclo:
+   * de ahí parte cada tramo de más del perfil nuevo. Sin decir (también en las aclimataciones
+   * empezadas antes de los tramos), esos parten de las de día.
+   */
+  horas?: { dia_desde_min: number; noche_desde_min: number } | null;
+  tramos?: TramoPerfil[] | null;
+}
+
+/**
+ * De qué consignas parte un tramo de más del perfil nuevo que empieza a `desde_min`: del tramo del
+ * origen que empezaba a esa misma hora o, si no lo había, de lo que regía entonces a esa hora.
+ */
+export function origenDelTramo(origen: OrigenAclimatacion, desde_min: number): ConsignasPerfil {
+  const tramos = origen.tramos ?? [];
+  const mismo = tramos.find((t) => t.desde_min === desde_min);
+  if (mismo) return mismo.consignas;
+  if (!origen.horas) return origen.dia;
+  const id = tramoEnMinuto({ ...origen.horas, tramos }, desde_min);
+  if (id === "dia") return origen.dia;
+  if (id === "noche") return origen.noche ?? origen.dia;
+  return tramos.find((t) => idDeExtra(t.desde_min) === id)?.consignas ?? origen.dia;
 }
 
 /**
@@ -212,7 +235,15 @@ export function perfilDelPaso(origen: OrigenAclimatacion, destino: Perfil, paso:
   return {
     ...destino,
     consignas: consignasIntermedias(origen.dia, destino.consignas, f),
-    noche: destino.noche ? { ...destino.noche, consignas: consignasIntermedias(origen.noche ?? origen.dia, destino.noche.consignas, f) } : null,
+    noche: destino.noche
+      ? {
+          ...destino.noche,
+          consignas: consignasIntermedias(origen.noche ?? origen.dia, destino.noche.consignas, f),
+          ...(destino.noche.tramos
+            ? { tramos: destino.noche.tramos.map((t) => ({ ...t, consignas: consignasIntermedias(origenDelTramo(origen, t.desde_min), t.consignas, f) })) }
+            : {}),
+        }
+      : null,
     ...(destino.luz_brillo_pct != null ? { luz_brillo_pct: brilloComunIntermedio(origen.luz_brillo_pct, destino.luz_brillo_pct, f) } : {}),
     ...(destino.luces ? { luces: lucesIntermedias(origen.luces, destino.luces, f) } : {}),
   };

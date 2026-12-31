@@ -56,8 +56,8 @@ const ponerHoraDeMadrid = (s: SimuladorEnMarcha, t_s: number) => s.estacion.relo
 const DIA_C = { humedad: { objetivo_pct: 90, banda_pct: 4 }, co2: { maximo_ppm: 900 }, temperatura: { objetivo_c: 20, banda_c: 1.5 }, renovacion: { periodo_s: 900, duracion_s: 60 } };
 const NOCHE_C = { humedad: { objetivo_pct: 92, banda_pct: 4 }, co2: { maximo_ppm: 1200 }, temperatura: { objetivo_c: 16, banda_c: 1.5 }, renovacion: { periodo_s: 1800, duracion_s: 60 } };
 
-/** El grupo `ciclo` de fábrica desde el 0.29.0: sin la ráfaga, que va en los ajustes de la caja. */
-const CICLO_0_29 = { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) };
+/** El grupo `ciclo` de fábrica de hoy: sin la ráfaga (0.29.0), que va en los ajustes de la caja, y sin tramos de más (0.51.0). */
+const CICLO_0_29 = { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche), tramos: [] };
 
 describe("tramoEn", () => {
   const horas = { dia_desde_min: 8 * 60, noche_desde_min: 20 * 60 };
@@ -530,10 +530,10 @@ describe("ciclo día y noche con el horario en la placa", () => {
     peticiones = [];
     // Nadie da vueltas: solo corre el reloj de la placa.
     soloLaPlaca(madridInvierno(2026, 12, 1, 19, 59));
-    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: false });
+    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: false, extra: null });
     expect(sim.estacion.consignasEnVigor().temperatura.objetivo_c).toBe(20);
     soloLaPlaca(madridInvierno(2026, 12, 1, 20));
-    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "noche", sin_hora: false });
+    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "noche", sin_hora: false, extra: null });
     expect(sim.estacion.consignasEnVigor()).toMatchObject(NOCHE_C);
     // El lazo regula con ellas: a 18 °C, por debajo de la banda de día y dentro de la de noche,
     // el calentador no enciende.
@@ -559,14 +559,14 @@ describe("ciclo día y noche con el horario en la placa", () => {
     expect(sim.estacion.estado().ciclo?.tramo).toBe("noche");
     // Un corte de luz: la placa arranca sin hora hasta que la web se la vuelva a poner.
     sim.estacion.reloj.olvidar();
-    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: true });
+    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: true, extra: null });
     expect(sim.estacion.consignasEnVigor()).toMatchObject(DIA_C);
     expect((await cliente().consignas()).temperatura.objetivo_c).toBe(20);
     sim.estacion.temperatura_c = 18;
     sim.estacion.paso(5);
     expect(sim.estacion.estado().actuadores.calentador.encendido).toBe(true);
     ponerHoraDeMadrid(sim, ahora);
-    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "noche", sin_hora: false });
+    expect(sim.estacion.estado().ciclo).toEqual({ activo: true, tramo: "noche", sin_hora: false, extra: null });
   });
 
   it("en los cambios de tramo la web no escribe nada: solo comprueba y apunta", async () => {
@@ -677,7 +677,7 @@ describe("ciclo día y noche con el horario en la placa", () => {
     await aplicarFase(shiitake);
     expect(sim.estacion.funciones.ciclo?.activo).toBe(false);
     expect(sim.estacion.consignasEnVigor()).toMatchObject(shiitake.consignas);
-    expect(sim.estacion.estado().ciclo).toEqual({ activo: false, tramo: "dia", sin_hora: false });
+    expect(sim.estacion.estado().ciclo).toEqual({ activo: false, tramo: "dia", sin_hora: false, extra: null });
     expect(estadoCiclo(estacion.id, ahora, ZONA, db)).toBeNull();
     // Y sigue así: nada lo vuelve a encender.
     await vuelta(madridInvierno(2026, 12, 2, 23));
@@ -846,11 +846,11 @@ describe("grupo ciclo de /api/funciones en el simulador y en el cliente", () => 
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`, { versionApi: 1 });
     expect((await cliente.info()).capacidades).toContain(CAPACIDADES.ciclo);
     expect((await cliente.funciones()).ciclo).toEqual(CICLO_0_29);
-    expect((await cliente.estado()).ciclo).toEqual({ activo: false, tramo: "dia", sin_hora: false });
+    expect((await cliente.estado()).ciclo).toEqual({ activo: false, tramo: "dia", sin_hora: false, extra: null });
     const f = await cliente.cambiarFunciones({ ciclo: { activo: true, noche_desde_min: 1260, noche: { temperatura: { objetivo_c: 17 } } } });
     expect(f.ciclo).toMatchObject({ activo: true, dia_desde_min: 480, noche_desde_min: 1260, noche: { temperatura: { objetivo_c: 17, banda_c: 1.5 }, co2: { maximo_ppm: 800 } } });
     // Activo y sin hora: de día, y lo dice.
-    expect((await cliente.estado()).ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: true });
+    expect((await cliente.estado()).ciclo).toEqual({ activo: true, tramo: "dia", sin_hora: true, extra: null });
     for (const [cambio, campo] of [
       [{ noche: { temperatura: { objetivo_c: 31 } } }, "ciclo.noche.temperatura.objetivo_c"],
       [{ noche: { humedad: { objetivo_pct: 96 } } }, "ciclo.noche.humedad"],

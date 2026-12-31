@@ -67,13 +67,15 @@ function entero(campo: string, valor: unknown, min: number, max: number, errores
 /**
  * Combina los dos campos con los actuales y valida, como `combinar_ajustes` del firmware: rangos
  * y la regla `atomizadores_reposo_s` < `tiempos_maximos.pausa_s` de las consignas de día y de las
- * de noche (las que no sean `null`), con el error en `atomizadores_reposo_s`.
+ * de noche (las que no sean `null`), con el error en `atomizadores_reposo_s`. `pausaTramos_s`, la
+ * pausa más corta de los tramos de más del ciclo (`null` si no hay): la misma regla con ella.
  */
 export function combinarRafagaCaja(
   actuales: RafagaCaja,
   cambio: Record<string, unknown>,
   dia: Consignas | null,
   noche: Consignas | null,
+  pausaTramos_s: number | null = null,
 ): { ok: true; rafaga: RafagaCaja } | { ok: false; detalles: DetalleError[] } {
   const errores: DetalleError[] = [];
   const nueva = { ...actuales };
@@ -96,6 +98,12 @@ export function combinarRafagaCaja(
         motivo: `debe ser menor que tiempos_maximos.pausa_s de las consignas de ${tramo} (${consignas.tiempos_maximos.pausa_s})`,
       });
     }
+  }
+  if (pausaTramos_s !== null && nueva.atomizadores_reposo_s >= pausaTramos_s) {
+    errores.push({
+      campo: CAMPO_REPOSO,
+      motivo: `debe ser menor que tiempos_maximos.pausa_s de las consignas de cada tramo del ciclo (${pausaTramos_s})`,
+    });
   }
   return errores.length > 0 ? { ok: false, detalles: errores } : { ok: true, rafaga: nueva };
 }

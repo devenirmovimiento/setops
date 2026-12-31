@@ -139,7 +139,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
               <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
             )}
             {aclimatacionCaja ? <Aclimatacion aclimatacion={aclimatacionCaja} zona={zona} ahora_s={ahora_s} conCultivo={aclimatacionCaja.cultivo_id !== cultivo.id} conVpd={conVpd} /> : null}
-            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} conVpd={conVpd} /> : null}
+            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} ahora_s={ahora_s} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} conVpd={conVpd} /> : null}
           </Tarjeta>
           <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
             <h3>Fase</h3>

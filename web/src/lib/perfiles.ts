@@ -21,6 +21,7 @@ import { validarLucesPerfil, type LucesPerfil } from "./luces-perfil";
 import { validarFranjaAgua, type FranjaAgua } from "./franja-agua";
 import { validarUmbralRiego } from "./umbral-riego";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "./perfiles-limites";
+import { MAX_TRAMOS_EXTRA, validarHorasTramos } from "./tramos";
 
 export interface Perfil {
   /** `predefinido:<clave>` o `propio:<id>`. */
@@ -838,12 +839,41 @@ export function textoHora(min: number): string {
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 }
 
+/**
+ * Lo que se añade al resumen de una noche que lleva tramos de más: «, y 2 tramos más (desde las
+ * 4:00 y las 14:00)». Sin ellos, o con la noche desactivada, nada: el texto de siempre.
+ */
+export function textoTramosDeMas(noche: { activa: boolean; tramos?: readonly { desde_min: number }[] } | null | undefined): string {
+  const tramos = noche?.activa ? (noche.tramos ?? []) : [];
+  if (tramos.length === 0) return "";
+  const horas = tramos.map((t) => `las ${textoHora(t.desde_min)}`);
+  const lista = horas.length === 1 ? horas[0] : `${horas.slice(0, -1).join(", ")} y ${horas[horas.length - 1]}`;
+  return `, y ${tramos.length === 1 ? "1 tramo más" : `${tramos.length} tramos más`} (desde ${lista})`;
+}
+
+/** «Con noche» o «Con noche y 2 tramos más»: la etiqueta corta de un perfil con la noche activada. */
+export function etiquetaConNoche(noche: { activa: boolean; tramos?: readonly unknown[] } | null | undefined): string {
+  const n = noche?.activa ? (noche.tramos?.length ?? 0) : 0;
+  return n === 0 ? "Con noche" : `Con noche y ${n === 1 ? "1 tramo más" : `${n} tramos más`}`;
+}
+
 /** Lo que llega del formulario para la variante de noche de un perfil. */
 export interface EntradaNoche {
   activa: boolean;
   /** «HH:MM» o minutos desde la medianoche. */
   dia_desde: string | number;
   noche_desde: string | number;
+  consignas: unknown;
+  /** Tramos de más del día (src/lib/tramos.ts): solo cuentan con la noche activa. */
+  tramos?: EntradaTramo[];
+}
+
+/** Lo que llega del formulario para un tramo de más: su hora de inicio y sus consignas. */
+export interface EntradaTramo {
+  /** «HH:MM» o minutos desde la medianoche. */
+  desde?: string | number;
+  /** O ya en minutos, como en un `TramoPerfil`: así la noche de un perfil vale tal cual de entrada. */
+  desde_min?: number;
   consignas: unknown;
 }
 
@@ -869,8 +899,39 @@ export function validarVarianteNoche(
   }
   const r = validarPerfil(entrada.consignas);
   if (!r.ok) detalles.push(...r.detalles.map((d) => ({ ...d, campo: `noche.${d.campo}` })));
+  // Los tramos de más solo existen con la noche activa: sin ella se descartan sin mirarlos.
+  const tramos: TramoPerfil[] = [];
+  if (entrada.activa && entrada.tramos && entrada.tramos.length > 0) {
+    if (entrada.tramos.length > MAX_TRAMOS_EXTRA) {
+      detalles.push({ campo: "noche.tramos", motivo: `como mucho ${MAX_TRAMOS_EXTRA} tramos además del día y la noche` });
+    } else {
+      const horas: number[] = [];
+      entrada.tramos.forEach((t, i) => {
+        const desde = minutosDe(t.desde ?? t.desde_min ?? "");
+        if (desde === null) detalles.push({ campo: `noche.tramos.${i}.desde`, motivo: "no es una hora válida" });
+        const rt = validarPerfil(t.consignas);
+        if (!rt.ok) detalles.push(...rt.detalles.map((d) => ({ ...d, campo: `noche.tramos.${i}.${d.campo}` })));
+        horas.push(desde ?? -1);
+        if (desde !== null && rt.ok) tramos.push({ desde_min: desde, consignas: rt.consignas });
+      });
+      if (dia !== null && noche !== null && horas.every((h) => h >= 0)) {
+        for (const e of validarHorasTramos({ dia_desde_min: dia, noche_desde_min: noche, tramos: horas.map((desde_min) => ({ desde_min })) })) {
+          detalles.push({ campo: e.indice === null ? "noche.tramos" : `noche.tramos.${e.indice}.desde`, motivo: e.motivo });
+        }
+      }
+    }
+  }
   if (detalles.length > 0 || !r.ok || dia === null || noche === null) return { ok: false, detalles };
-  return { ok: true, noche: { activa: entrada.activa, dia_desde_min: dia, noche_desde_min: noche, consignas: r.consignas } };
+  tramos.sort((a, b) => a.desde_min - b.desde_min);
+  return {
+    ok: true,
+    noche: { activa: entrada.activa, dia_desde_min: dia, noche_desde_min: noche, consignas: r.consignas, ...(tramos.length > 0 ? { tramos } : {}) },
+  };
+}
+
+/** Los tramos de más de un perfil como entrada de `validarVarianteNoche` (copiar un perfil, guardarlo otra vez). */
+export function entradaDeTramos(noche: Pick<VarianteNoche, "tramos"> | null | undefined): EntradaTramo[] {
+  return (noche?.tramos ?? []).map((t) => ({ desde: t.desde_min, consignas: t.consignas }));
 }
 
 interface FilaPerfil {
@@ -909,6 +970,8 @@ interface FilaPerfil {
   noche_regula_co2: number;
   noche_regula_t: number;
   noche_regula_renovacion: number;
+  /** JSON de los tramos de más (`TramoPerfil[]`); `NULL`, sin ellos. */
+  noche_tramos: string | null;
   luz_apagada: number;
   luz_encender_min: number | null;
   luz_apagar_min: number | null;
@@ -960,7 +1023,7 @@ function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
   ) {
     return null;
   }
-  return {
+  const noche: VarianteNoche = {
     activa: f.noche_activa === 1,
     dia_desde_min: f.noche_dia_desde_min,
     noche_desde_min: f.noche_desde_min,
@@ -982,6 +1045,27 @@ function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
       renovacion: { periodo_s: f.noche_renovacion_periodo_s, duracion_s: f.noche_renovacion_duracion_s, ...lazo(f.noche_regula_renovacion) },
     },
   };
+  const tramos = tramosDeFila(f, noche);
+  return tramos.length > 0 ? { ...noche, tramos } : noche;
+}
+
+/** Los tramos de más guardados; unos que no se entienden o ya no valen cuentan como si no los hubiera. */
+function tramosDeFila(f: FilaPerfil, noche: VarianteNoche): TramoPerfil[] {
+  if (!f.noche_tramos || !noche.activa) return [];
+  try {
+    const guardados: unknown = JSON.parse(f.noche_tramos);
+    if (!Array.isArray(guardados)) return [];
+    const r = validarVarianteNoche({
+      activa: true,
+      dia_desde: noche.dia_desde_min,
+      noche_desde: noche.noche_desde_min,
+      consignas: noche.consignas,
+      tramos: guardados.map((t) => ({ desde_min: Number((t as { desde_min?: unknown } | null)?.desde_min), consignas: (t as { consignas?: unknown } | null)?.consignas })),
+    });
+    return r.ok ? (r.noche.tramos ?? []) : [];
+  } catch {
+    return [];
+  }
 }
 
 function luzDeFila(f: FilaPerfil): HorarioLuz | null {
@@ -1193,7 +1277,8 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
             noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
             noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?,
             noche_hr_maxima_pct = ?, noche_t_maxima_c = ?, noche_hr_vpd_kpa = ?,
-            noche_regula_hr = ?, noche_regula_co2 = ?, noche_regula_t = ?, noche_regula_renovacion = ?
+            noche_regula_hr = ?, noche_regula_co2 = ?, noche_regula_t = ?, noche_regula_renovacion = ?,
+            noche_tramos = ?
       WHERE id = ?`,
   ).run(
     v?.activa ? 1 : 0,
@@ -1210,6 +1295,7 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
     v?.consignas.temperatura.maxima_c ?? null,
     vpdDePerfil(v?.consignas),
     ...valoresLazos(v?.consignas),
+    v?.activa && v.tramos && v.tramos.length > 0 ? JSON.stringify(v.tramos) : null,
     id,
   );
 }
@@ -1255,7 +1341,8 @@ function leerPropio(id: number, db: DatabaseSync): Perfil {
  * formulario de consignas de una estación. Si ya hay uno con ese nombre (sin distinguir
  * mayúsculas), lo sustituye. No deja usar el nombre de un predefinido. La variante de noche:
  * `undefined` deja la que tuviera, `null` la quita; desactivada se guarda igual si sus valores
- * valen. El horario de luz, su brillo, el de cada tipo, el umbral de riego y la franja del agua, igual: `undefined` deja el que tuviera. La descripción no se toca. Para crear o cambiar uno concreto (también su nombre), la
+ * valen; sin decir sus tramos de más (`tramos` sin definir), el perfil que se sustituye conserva los
+ * suyos si siguen valiendo. El horario de luz, su brillo, el de cada tipo, el umbral de riego y la franja del agua, igual: `undefined` deja el que tuviera. La descripción no se toca. Para crear o cambiar uno concreto (también su nombre), la
  * página «Perfiles» usa `crearPerfil` y `actualizarPerfil`.
  */
 export function guardarPerfil(
@@ -1270,8 +1357,14 @@ export function guardarPerfil(
   brillo?: number | null,
 ): { perfil: Perfil; nuevo: boolean } {
   const nombre = nombreValido(nombreEntrada);
-  const v = consignasValidas(consignas, noche, luz, riego, agua, luces, brillo);
   const existente = propioLlamado(nombre, db);
+  // Quien guarda no dice nada de los tramos de más (el formulario de una caja no los tiene): el
+  // perfil que se sustituye conserva los suyos si siguen valiendo con las horas nuevas.
+  if (noche && noche.activa && noche.tramos === undefined && existente) {
+    const suyos = entradaDeTramos(leerPropio(existente.id, db).noche);
+    if (suyos.length > 0 && validarVarianteNoche({ ...noche, tramos: suyos }).ok) noche = { ...noche, tramos: suyos };
+  }
+  const v = consignasValidas(consignas, noche, luz, riego, agua, luces, brillo);
   let id: number;
   if (existente) {
     escribirDia(existente.id, nombre, v.consignas, db);

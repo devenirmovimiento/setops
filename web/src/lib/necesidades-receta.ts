@@ -50,7 +50,7 @@ export function faltasDeCaja(
   const { clasesConLuz } = vocabulario(receta.tipo);
   const fases = receta.fases.map((f) => {
     const perfil = perfiles.find((p) => p.id === f.perfil);
-    const consignas: ConsignasPerfil[] = perfil ? [perfil.consignas, ...(perfil.noche?.activa ? [perfil.noche.consignas] : [])] : [];
+    const consignas: ConsignasPerfil[] = perfil ? [perfil.consignas, ...(perfil.noche?.activa ? [perfil.noche.consignas, ...(perfil.noche.tramos ?? []).map((t) => t.consignas)] : [])] : [];
     const pideLuz = perfil?.luz ? perfil.luz !== "apagada" : clasesConLuz.includes(f.clase);
     return { nombre: f.nombre, pideLuz, consignas };
   });

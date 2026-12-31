@@ -96,7 +96,7 @@ import {
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
 import { AutoajusteRafaga, REPOSO_AUTO_S } from "./autoajuste";
-import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, luzDeSalida, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
+import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, extraDeLaPlaca, FUNCIONES_DE_FABRICA, luzDentro, luzDeSalida, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { BombaRiego, RANGOS_RIEGO, RIEGO_DE_FABRICA, type EntradasRiego } from "../src/lib/api-estacion/riego";
@@ -531,6 +531,13 @@ export interface OpcionesSimulador {
    * hacen `sinAireExterior` y los anteriores.
    */
   sinDesacuerdoClima?: boolean;
+  /**
+   * Imita un firmware anterior al 0.51.0: sin la capacidad `tramos`. El ciclo solo distingue día y
+   * noche: `/api/funciones` no trae `ciclo.tramos` (un `PUT` con él responde `422`, campo
+   * desconocido), `/api/estado` no trae `ciclo.extra` y el cuerpo de una petición no pasa de
+   * 2 KiB. También lo hacen `sinDesacuerdoClima` y los anteriores.
+   */
+  sinTramos?: boolean;
   /** Hay una sonda de pH y otra de conductividad en el bus (capacidad `ph_ec`), ya calibradas. */
   sondasAgua?: boolean;
   /** Esas sondas, sin calibrar. */
@@ -1143,6 +1150,8 @@ export class EstacionSimulada {
   private readonly aireExterior = new AireExterior();
   /** Con dos sensores de clima en desacuerdo, nebuliza y calienta solo si los dos lo piden (capacidad `desacuerdo_clima`, firmware 0.50.0; opción `sinDesacuerdoClima`). */
   readonly conDesacuerdoClima: boolean;
+  /** Más de dos tramos al día en el ciclo de las consignas (capacidad `tramos`, firmware 0.51.0; opción `sinTramos`). */
+  readonly conTramos: boolean;
   /** Lo comparado entre los dos sensores de clima de la caja en el último ciclo del lazo. */
   private readonly desacuerdoClima = new DesacuerdoClima();
   /** Lo que el segundo sensor de clima lee de más (o de menos) que el aire que mide (`desviarClima2`). */
@@ -1393,6 +1402,8 @@ export class EstacionSimulada {
     this.conClima2 = this.conHumedadVpd && !(opciones.sinClima2 ?? false);
     this.conAireExterior = this.conClima2 && !(opciones.sinAireExterior ?? false);
     this.conDesacuerdoClima = this.conAireExterior && !(opciones.sinDesacuerdoClima ?? false);
+    this.conTramos = this.conDesacuerdoClima && !(opciones.sinTramos ?? false);
+    if (this.conTramos && this.funciones.ciclo) this.funciones.ciclo.tramos = [];
     this.agua = new AguaSimulada(this.conPhEc && (opciones.sondasAgua ?? false), !(opciones.aguaSinCalibrar ?? false));
     this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
@@ -2063,16 +2074,39 @@ export class EstacionSimulada {
     return tramoDeLaPlaca(this.funciones.ciclo, this.reloj.minutoDelDia(this.uptime_s));
   }
 
-  /** Las consignas con las que regula el lazo: las de noche del ciclo en su tramo, o las de día. */
+  /** El tramo de más del ciclo que rige (`tramo_extra_en_vigor` del firmware): su índice en `ciclo.tramos`, o `null`. */
+  extraEnVigor(): number | null {
+    return extraDeLaPlaca(this.funciones.ciclo, this.reloj.minutoDelDia(this.uptime_s));
+  }
+
+  /** Las consignas con las que regula el lazo: las del tramo de más que rija, las de noche del ciclo en su tramo, o las de día. */
   consignasEnVigor(): Consignas {
     const ciclo = this.funciones.ciclo;
+    const extra = this.extraEnVigor();
+    if (ciclo && extra !== null) return ciclo.tramos![extra].consignas;
     return ciclo && this.tramoEnVigor() === "noche" ? ciclo.noche : this.consignas;
   }
 
-  /** El grupo `ciclo` de `/api/estado`. */
-  cicloDelEstado(): { activo: boolean; tramo: "dia" | "noche"; sin_hora: boolean } {
+  /** El grupo `ciclo` de `/api/estado`; `extra`, solo con la capacidad `tramos`. */
+  cicloDelEstado(): { activo: boolean; tramo: "dia" | "noche"; sin_hora: boolean; extra?: number | null } {
     const activo = this.funciones.ciclo?.activo ?? false;
-    return { activo, tramo: this.tramoEnVigor(), sin_hora: activo && !this.reloj.valida() };
+    return {
+      activo,
+      tramo: this.tramoEnVigor(),
+      sin_hora: activo && !this.reloj.valida(),
+      ...(this.conTramos ? { extra: this.extraEnVigor() } : {}),
+    };
+  }
+
+  /** La pausa de seguridad más corta de los tramos de más del ciclo, o `null` si no hay ninguno. */
+  pausaDeLosTramos(): number | null {
+    const tramos = this.funciones.ciclo?.tramos ?? [];
+    return tramos.length > 0 ? Math.min(...tramos.map((t) => t.consignas.tiempos_maximos.pausa_s)) : null;
+  }
+
+  /** Lo que admite el cuerpo de una petición: 4 KiB desde el 0.51.0, 2 KiB antes. */
+  limiteCuerpo(): number {
+    return this.conTramos ? 4096 : 2048;
   }
 
   /**
@@ -2440,6 +2474,7 @@ export class EstacionSimulada {
         ...(this.conClima2 ? [CAPACIDADES.clima_2] : []),
         ...(this.conAireExterior ? [CAPACIDADES.aire_exterior] : []),
         ...(this.conDesacuerdoClima ? [CAPACIDADES.desacuerdo_clima] : []),
+        ...(this.conTramos ? [CAPACIDADES.tramos] : []),
       ],
       ...(this.conModelosSensor
         ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
@@ -4687,7 +4722,9 @@ export class EstacionSimulada {
     const valvula = this.co2Montado();
     const { ciclo } = this.funciones;
     const enriquece =
-      valvula !== undefined && (minimoCo2(this.consignas) !== null || (ciclo?.activo === true && minimoCo2(ciclo.noche) !== null));
+      valvula !== undefined &&
+      (minimoCo2(this.consignas) !== null ||
+        (ciclo?.activo === true && (minimoCo2(ciclo.noche) !== null || (ciclo.tramos ?? []).some((t) => minimoCo2(t.consignas) !== null))));
     if (this.conHora && !this.reloj.valida() && (conLuz || porHorario || enriquece)) {
       const mensaje = mensajeSinHora(conLuz, porHorario, enriquece);
       fallos.push({ sensor: ORIGEN_HORA, codigo: MOTIVO_SIN_HORA, mensaje, desde_s: 0 });
@@ -4898,7 +4935,6 @@ function error(
   enviar(res, http_, { error: { codigo, mensaje, detalles } }, cabeceras);
 }
 
-const LIMITE_CUERPO = 2048;
 
 /** Como `intentos.h` del firmware: fallos seguidos de `PUT /api/clave` antes del freno, y lo que dura. */
 export const INTENTOS_CLAVE_MAXIMOS = 5;
@@ -5269,20 +5305,22 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
     // Como `leer_objeto_json` en api.cpp: primero el tamaño (413) y luego el tipo (415).
     const esJson = (req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json");
     const longitudDeclarada = Number(req.headers["content-length"] ?? 0);
-    if (longitudDeclarada > LIMITE_CUERPO) {
+    const limiteCuerpo = estacion.limiteCuerpo();
+    const cuerpoGrande = `El cuerpo pasa de ${limiteCuerpo / 1024} KiB`;
+    if (longitudDeclarada > limiteCuerpo) {
       req.resume();
-      return error(res, 413, "cuerpo_demasiado_grande", "El cuerpo pasa de 2 KiB");
+      return error(res, 413, "cuerpo_demasiado_grande", cuerpoGrande);
     }
     const trozos: Buffer[] = [];
     let tamano = 0;
     let demasiado = false;
     req.on("data", (t: Buffer) => {
       tamano += t.length;
-      if (tamano > LIMITE_CUERPO) demasiado = true;
+      if (tamano > limiteCuerpo) demasiado = true;
       else trozos.push(t);
     });
     req.on("end", () => {
-      if (demasiado) return error(res, 413, "cuerpo_demasiado_grande", "El cuerpo pasa de 2 KiB");
+      if (demasiado) return error(res, 413, "cuerpo_demasiado_grande", cuerpoGrande);
       if (!esJson) return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
       let cuerpo: unknown;
       try {
@@ -5319,14 +5357,18 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return enviar(res, 200, estacion.hora());
       }
       if (ruta === "/api/funciones") {
-        const r = combinarFunciones(estacion.funciones, cuerpo, estacion.consignas.tiempos_maximos.ventilador_s);
+        const r = combinarFunciones(estacion.funciones, cuerpo, estacion.consignas.tiempos_maximos.ventilador_s, estacion.consignas);
         if (!r.ok) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", r.detalles);
-        // La pausa de noche no baja hasta el reposo de la niebla de la caja.
-        const noche = estacion.conRafagasCaja && r.funciones.ciclo ? r.funciones.ciclo.noche : null;
-        const pausa = noche
-          ? pausaAdmiteReposo(noche, estacion.rafagaCaja.atomizadores_reposo_s, "ciclo.noche.tiempos_maximos.pausa_s")
-          : null;
-        if (pausa) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", [pausa]);
+        // La pausa de noche, y la de cada tramo de más, no baja hasta el reposo de la niebla de la caja.
+        const ciclo = estacion.conRafagasCaja ? r.funciones.ciclo : undefined;
+        const reposo_s = estacion.rafagaCaja.atomizadores_reposo_s;
+        const pausas = ciclo
+          ? [
+              pausaAdmiteReposo(ciclo.noche, reposo_s, "ciclo.noche.tiempos_maximos.pausa_s"),
+              ...(ciclo.tramos ?? []).map((t, i) => pausaAdmiteReposo(t.consignas, reposo_s, `ciclo.tramos.${i}.consignas.tiempos_maximos.pausa_s`)),
+            ].filter((p) => p !== null)
+          : [];
+        if (pausas.length > 0) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", pausas);
         estacion.funciones = r.funciones;
         return enviar(res, 200, estacion.funciones);
       }
@@ -5589,6 +5631,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           rafaga,
           estacion.consignas,
           estacion.funciones.ciclo?.noche ?? null,
+          estacion.pausaDeLosTramos(),
         );
         if (!r.ok || !rr.ok) {
           const detalles = [...(r.ok ? [] : r.detalles), ...(rr.ok ? [] : rr.detalles)];

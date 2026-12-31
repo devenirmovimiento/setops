@@ -26,6 +26,7 @@ import { leerCamposLuz, type HorarioLuz } from "./horario-luz";
 import { CAMPOS_LUCES, campoLuz, leerCamposLuces, type LucesPerfil } from "./luces-perfil";
 import { DATOS_TIPO_LUZ, TIPOS_LUZ } from "./tipos-luz";
 import { CAMPOS_FRANJA, leerCamposFranja, type FranjaAgua } from "./franja-agua";
+import { MAX_TRAMOS_EXTRA } from "./tramos";
 import { CAMPO_UMBRAL_RIEGO, leerCampoUmbral } from "./umbral-riego";
 
 export type GrupoConsignas = keyof Consignas;
@@ -355,6 +356,47 @@ export function leerValores(
   return { cambio: cambio as ConsignasParciales, errores };
 }
 
+/** El nombre del campo de un tramo de más en el formulario de un perfil: `noche.tramos.<ranura>.<campo>`. */
+export function campoTramo(ranura: number, campo: string): string {
+  return `noche.tramos.${ranura}.${campo}`;
+}
+
+/**
+ * Los campos de los tramos de más de un perfil, como los lee `leerPerfilDeFormulario`: de cada
+ * uno, su hora («04:00») y sus consignas con sus casillas. Con `dePartida`, los cuatro huecos del
+ * formulario: los que sobran van sin hora (no se guardan) y con esas consignas, para quien ponga
+ * uno. Sin `dePartida`, solo los tramos que hay (los campos ocultos de «Guardar como perfil»).
+ */
+export function camposDeTramosDeMas(
+  tramos: readonly { desde_min: number; consignas: ConsignasPerfil }[] | null | undefined,
+  dePartida?: ConsignasPerfil,
+): Record<string, string> {
+  const lista = tramos ?? [];
+  const rutas = [...RUTAS_CASILLAS, ...CAMPOS.filter(esDePerfil).map((c) => c.ruta)];
+  const hora = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  const campos: Record<string, string> = {};
+  for (let n = 0; n < (dePartida ? MAX_TRAMOS_EXTRA : lista.length); n++) {
+    const consignas = lista[n]?.consignas ?? dePartida;
+    if (!consignas) continue;
+    const valores = valoresConLazos(consignas);
+    campos[campoTramo(n, "desde")] = lista[n] ? hora(lista[n].desde_min) : "";
+    for (const ruta of rutas) campos[campoTramo(n, ruta)] = valores[ruta] ?? "";
+  }
+  return campos;
+}
+
+/**
+ * Los errores de los tramos de más (`noche.tramos.<i>.…`, con `i` el puesto en la lista que se
+ * validó) con la ranura del formulario de la que salió cada uno, que es el nombre de su campo.
+ */
+export function erroresEnSuRanura(detalles: DetalleError[], ranuras: readonly number[]): DetalleError[] {
+  return detalles.map((d) => {
+    const m = /^noche\.tramos\.(\d+)\.(.+)$/.exec(d.campo);
+    const ranura = m ? ranuras[Number(m[1])] : undefined;
+    return m && ranura !== undefined ? { ...d, campo: campoTramo(ranura, m[2]) } : d;
+  });
+}
+
 /** Lo que se lee de un formulario de perfil: las consignas de día y la variante de noche. */
 export interface PerfilDelFormulario {
   consignas: ConsignasParciales;
@@ -362,7 +404,16 @@ export interface PerfilDelFormulario {
    * La noche tal como llega, para `validarVarianteNoche` (src/lib/perfiles.ts), o `null` si está
    * desactivada y a medio rellenar (entonces no se guarda).
    */
-  noche: { activa: boolean; dia_desde: string; noche_desde: string; consignas: ConsignasParciales } | null;
+  noche: {
+    activa: boolean;
+    dia_desde: string;
+    noche_desde: string;
+    consignas: ConsignasParciales;
+    /** Los tramos de más con hora; `undefined` si el formulario no trae sus campos (el de una estación). */
+    tramos?: { desde: string; consignas: ConsignasParciales }[];
+  } | null;
+  /** La ranura del formulario (0 a 3) de cada tramo de `noche.tramos`, para devolver sus errores a su campo. */
+  ranuras_tramos: number[];
   /** El horario de luz (`null`, no la toca), o `undefined` si el formulario no lo trae. */
   luz: HorarioLuz | null | undefined;
   /** El brillo de la luz común (`null`, no lo toca), o `undefined` si el formulario no lo trae. */
@@ -380,7 +431,8 @@ export interface PerfilDelFormulario {
 /**
  * Lee un formulario de perfil: los campos de un perfil por su ruta (`humedad.objetivo_pct`…), la
  * casilla `noche_activa` (valor `si`), las horas `noche.dia_desde` y `noche.noche_desde` y los
- * campos de noche con el prefijo `noche.`; y el horario de luz, en `luz_modo`, `luz.encender_min` y
+ * campos de noche con el prefijo `noche.`; los tramos de más, en `noche.tramos.<ranura>.desde` y
+ * sus consignas con ese mismo prefijo (`campoTramo`); y el horario de luz, en `luz_modo`, `luz.encender_min` y
  * `luz.apagar_min` (src/lib/horario-luz.ts); su brillo, en `luz.brillo_pct`
  * (src/lib/brillo-luz.ts); el brillo de cada tipo de luz, en `luces.*`
  * (src/lib/luces-perfil.ts); y el umbral de riego, en `riego_umbral_pct`
@@ -410,10 +462,26 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
   const activa = texto("noche_activa") === "si";
   const leidoNoche = leerValores(deNoche, GRUPOS_PERFIL, { soloPerfil: true });
   const erroresNoche = activa ? leidoNoche.errores.map((d) => ({ ...d, campo: `noche.${d.campo}` })) : [];
+  // Los tramos de más (`noche.tramos.<ranura>.desde` y sus consignas): la ranura sin hora se ignora.
+  const conTramos = datos.has(campoTramo(0, "desde"));
+  const tramos: { desde: string; consignas: ConsignasParciales }[] = [];
+  const ranuras: number[] = [];
+  for (let ranura = 0; conTramos && ranura < MAX_TRAMOS_EXTRA; ranura++) {
+    const desde = texto(campoTramo(ranura, "desde")).trim();
+    if (desde === "") continue;
+    const deTramo: ValoresFormulario = {};
+    for (const c of CAMPOS) if (esDePerfil(c)) deTramo[c.ruta] = texto(campoTramo(ranura, c.ruta));
+    for (const lazo of LAZOS) if (texto(campoTramo(ranura, rutaNoRegular(lazo))) === "si") deTramo[rutaNoRegular(lazo)] = "si";
+    if (texto(campoTramo(ranura, RUTA_POR_VPD)) === "si") deTramo[RUTA_POR_VPD] = "si";
+    const leidoTramo = leerValores(deTramo, GRUPOS_PERFIL, { soloPerfil: true });
+    if (activa) erroresNoche.push(...leidoTramo.errores.map((d) => ({ ...d, campo: campoTramo(ranura, d.campo) })));
+    tramos.push({ desde, consignas: leidoTramo.cambio });
+    ranuras.push(ranura);
+  }
   // Desactivada y a medio rellenar, la noche no se guarda; desactivada y completa, sí.
   const noche =
     activa || leidoNoche.errores.length === 0
-      ? { activa, dia_desde: texto("noche.dia_desde"), noche_desde: texto("noche.noche_desde"), consignas: leidoNoche.cambio }
+      ? { activa, dia_desde: texto("noche.dia_desde"), noche_desde: texto("noche.noche_desde"), consignas: leidoNoche.cambio, ...(conTramos ? { tramos } : {}) }
       : null;
   const luz = datos.has("luz_modo") ? leerCamposLuz(texto("luz_modo"), texto("luz.encender_min"), texto("luz.apagar_min")) : null;
   const brillo = datos.has(CAMPO_BRILLO_LUZ) ? leerCampoBrillo(texto(CAMPO_BRILLO_LUZ), luz?.ok ? luz.luz : null) : null;
@@ -423,6 +491,7 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
   return {
     consignas: leido.cambio,
     noche,
+    ranuras_tramos: ranuras,
     luz: luz?.ok ? luz.luz : undefined,
     luz_brillo_pct: brillo?.ok ? brillo.brillo : undefined,
     luces: luces?.ok ? luces.luces : undefined,
@@ -598,6 +667,13 @@ export function mensajeDeDetalle(d: DetalleError): string {
   if (d.campo === CAMPOS_FRANJA.ph.maximo) return `pH máximo: ${d.motivo}`;
   if (d.campo === CAMPOS_FRANJA.ec.minimo) return `Conductividad mínima: ${d.motivo}`;
   if (d.campo === CAMPOS_FRANJA.ec.maximo) return `Conductividad máxima: ${d.motivo}`;
+  // Los tramos de más de su ciclo (src/lib/tramos.ts).
+  if (d.campo === "noche.tramos") return `Más tramos al día: ${d.motivo}`;
+  const tramo = /^noche\.tramos\.(\d+)\.(.+)$/.exec(d.campo);
+  if (tramo) {
+    const cual = `Tramo ${Number(tramo[1]) + 1}`;
+    return tramo[2] === "desde" ? `${cual}, empieza: ${d.motivo}` : `${cual}, ${mensajeDeDetalle({ ...d, campo: tramo[2] })}`;
+  }
   if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
   // Un lazo apagado (el de un perfil) en una caja cuyo firmware lo regula siempre.
   if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {

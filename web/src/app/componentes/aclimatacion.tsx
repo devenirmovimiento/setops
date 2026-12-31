@@ -6,8 +6,9 @@
 import { momento, textoValores, type EstadoAclimatacion } from "@/lib/aclimatacion";
 import { AYUDA_WEB_PARADA, textoPaso, textoPlan } from "@/lib/aclimatacion-pasos";
 import { sinVpd } from "@/lib/api-estacion/consignas";
-import { NOMBRE_TRAMO, horaDe } from "@/lib/ciclo";
+import { deTramo, horaDe } from "@/lib/ciclo";
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
+import { idDeExtra } from "@/lib/tramos";
 import { extrasDePerfil } from "@/lib/umbral-riego";
 import { pararAclimatacionAhora, saltarAclimatacion, volverALaAclimatacionAhora } from "../estaciones/[id]/acciones";
 import { Aviso } from "./aviso";
@@ -46,7 +47,13 @@ export function Aclimatacion({
   conVpd?: boolean;
 }) {
   const enCaja = (c: ConsignasPerfil) => (conVpd ? c : sinVpd(c));
-  const noche = a.tramo?.tramo === "noche";
+  const vigente = a.tramo?.tramo ?? "dia";
+  // Los tramos de más que sigue la caja (los del paso de hoy), con lo que tendrán al final.
+  const deMas = (a.hoy.noche?.tramos ?? []).map((t) => ({
+    id: idDeExtra(t.desde_min),
+    hoy: t.consignas,
+    final: a.perfil.noche?.tramos?.find((f) => f.desde_min === t.desde_min)?.consignas ?? t.consignas,
+  }));
   const conNoche = a.tramo !== null && a.hoy.noche !== null && a.perfil.noche !== null;
   const luces = (p: EstadoAclimatacion["hoy"]) => extrasDePerfil({ luz_brillo_pct: p.luz_brillo_pct, luces: p.luces });
   const siguiente = a.siguiente_s === null ? null : momento(a.siguiente_s, ahora_s, zona);
@@ -99,10 +106,16 @@ export function Aclimatacion({
       <div className="juegos-ciclo">
         {conNoche ? (
           <>
-            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.dia.toLowerCase()}`} consignas={enCaja(a.hoy.consignas)} luces={luces(a.hoy)} vigente={!noche} />
-            <Juego titulo={`Hoy, de ${NOMBRE_TRAMO.noche.toLowerCase()}`} consignas={enCaja(a.hoy.noche!.consignas)} luces="" vigente={noche} />
+            <Juego titulo="Hoy, de día" consignas={enCaja(a.hoy.consignas)} luces={luces(a.hoy)} vigente={vigente === "dia"} />
+            <Juego titulo="Hoy, de noche" consignas={enCaja(a.hoy.noche!.consignas)} luces="" vigente={vigente === "noche"} />
+            {deMas.map((t) => (
+              <Juego key={`hoy-${t.id}`} titulo={`Hoy, ${deTramo(t.id)}`} consignas={enCaja(t.hoy)} luces="" vigente={vigente === t.id} />
+            ))}
             <Juego titulo="Al final, de día" consignas={enCaja(a.perfil.consignas)} luces={luces(a.perfil)} vigente={false} />
             <Juego titulo="Al final, de noche" consignas={enCaja(a.perfil.noche!.consignas)} luces="" vigente={false} />
+            {deMas.map((t) => (
+              <Juego key={`final-${t.id}`} titulo={`Al final, ${deTramo(t.id)}`} consignas={enCaja(t.final)} luces="" vigente={false} />
+            ))}
           </>
         ) : (
           <>

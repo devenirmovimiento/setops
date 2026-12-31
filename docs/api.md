@@ -2491,6 +2491,12 @@ son de ningún perfil) y lo apaga cuando el ciclo se acaba, dejando antes en `/a
 las que estaban en vigor. Lo que enseña y deja cambiar como «consignas» son las del tramo en
 vigor. Sin la capacidad sigue escribiendo las consignas de cada tramo, como antes.
 
+Con la capacidad `tramos`, los tramos de más del perfil van en el mismo `PUT` de este grupo, en
+`tramos`, cada uno con sus consignas enteras (lo que el perfil no dice, de las de día), y `[]` si el
+perfil no tiene ninguno; `ciclo.extra` le dice a la web cuál rige. A una caja sin esa capacidad la web
+le aplica solo el día y la noche del perfil, lo avisa en su panel («Esta caja solo distingue día y
+noche…») y no le manda el campo.
+
 ### `POST /api/rellenado/rearmar`
 
 Una persona ha mirado el depósito, el flotador y la bomba, y deja que la bomba de rellenado

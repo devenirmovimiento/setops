@@ -10,9 +10,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
-import { leerPerfilDeFormulario, mensajeDeDetalle } from "@/lib/consignas-formulario";
+import { erroresEnSuRanura, leerPerfilDeFormulario, mensajeDeDetalle } from "@/lib/consignas-formulario";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
-import { PerfilInvalido, actualizarPerfil, crearPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import { PerfilInvalido, actualizarPerfil, crearPerfil, textoHora, textoTramosDeMas, type Perfil } from "@/lib/perfiles";
 import {
   FORMATO_ARCHIVO_PERFILES,
   TAMANO_MAXIMO_ARCHIVO_PERFILES,
@@ -97,13 +97,15 @@ export async function guardarPerfilDePagina(_previo: EstadoPerfil | null, datos:
   const comoErrores = (detalles: { campo: string; motivo: string }[]) =>
     detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalle(d) }));
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", comoErrores(leido.errores));
+  // Los errores de un tramo de más vuelven con su sitio en la lista: al hueco del formulario del que salió.
+  const enSuHueco = (detalles: { campo: string; motivo: string }[]) => comoErrores(erroresEnSuRanura(detalles, leido.ranuras_tramos));
 
   let perfil: Perfil;
   try {
     const entrada = { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), consignas: leido.consignas, noche: leido.noche, luz: leido.luz, luz_brillo_pct: leido.luz_brillo_pct, luces: leido.luces, riego_umbral_pct: leido.riego_umbral_pct, agua: leido.agua };
     perfil = id === null ? crearPerfil(entrada) : actualizarPerfil(id, entrada);
   } catch (e) {
-    if (e instanceof PerfilInvalido) return fallo(e.message, comoErrores(e.detalles));
+    if (e instanceof PerfilInvalido) return fallo(e.message, enSuHueco(e.detalles));
     console.error(e);
     return fallo("No se ha podido guardar el perfil.");
   }
@@ -167,7 +169,7 @@ function textoNoche(p: PerfilArchivo): string | null {
   const n = p.noche;
   if (!n) return null;
   const horas = `desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}`;
-  return `${n.activa ? "De noche" : "Noche guardada y desactivada"}, ${horas}: ${textoConsignas(n.consignas)}`;
+  return `${n.activa ? "De noche" : "Noche guardada y desactivada"}, ${horas}: ${textoConsignas(n.consignas)}${textoTramosDeMas(n)}`;
 }
 
 const CUENTAS: Record<string, [string, string]> = {

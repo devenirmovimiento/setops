@@ -35,8 +35,6 @@ export function minutoDeExtra(id: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-export const esExtra = (id: string | null | undefined): boolean => typeof id === "string" && minutoDeExtra(id) !== null;
-
 const enElDia = (min: number): number => ((min % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
 
 /** Minutos entre dos inicios de tramo, por el camino corto del reloj. */
@@ -58,8 +56,9 @@ export function conTramosDeMas(horas: Pick<HorasCiclo, "tramos"> | null | undefi
 /** El mismo ciclo sin sus tramos de más: lo que sigue una caja que solo distingue día y noche. */
 export function soloDiaYNoche<T extends HorasCiclo>(horas: T): T {
   if (!conTramosDeMas(horas)) return horas;
-  const { tramos: _tramos, ...resto } = horas;
-  return resto as T;
+  const copia = { ...horas };
+  delete copia.tramos;
+  return copia;
 }
 
 export interface InicioTramo {
