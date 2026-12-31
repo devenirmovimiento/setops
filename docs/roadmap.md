@@ -261,8 +261,8 @@ mucho. Se bloquea tras 2 riegos seguidos sin efecto, y el flotador de bandeja es
 ## Especies delicadas
 
 Añadida el 2026-12-30: lo que falta para cualquier planta o seta que pida un cuidado fino del
-ambiente. La evaluación, con las fuentes de cada cifra, el orden recomendado y las decisiones que
-quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
+ambiente. La evaluación, con las fuentes de cada cifra, el orden recomendado y las decisiones de la
+persona (2026-12-30), en [especies-delicadas.md](especies-delicadas.md).
 
 - [x] Delicadas 1 — Evaluación: qué le falta a la web y a la caja para servir a cualquier especie de clima delicado
 - [x] Delicadas 2 — Límites por especie: rango ideal y límite crítico de cada variable en cada fase
@@ -279,6 +279,12 @@ quedan para la persona, en [especies-delicadas.md](especies-delicadas.md).
 - [x] Delicadas 13 — Firmware y web: segundo sensor de clima para detectar que el principal miente
 - [x] Delicadas 14 — Firmware y web: no ventilar por un máximo cuando el aire de fuera lo empeora
 - [ ] Delicadas 15 — Especies delicadas de serie: fichas, perfiles, recetas y simulador
+- [ ] Delicadas 16 — Firmware y web: con dos sensores que no coinciden, nebulizar y calentar solo si los dos lo piden
+- [ ] Delicadas 17 — Firmware y web: dos bombas de riego por caja con el tope diario compartido (después de Riego 3)
+- [ ] Delicadas 18 — Agua de la niebla: recordar vaciar y limpiar el depósito, y saber si es de pocas sales
+- [ ] Delicadas 19 — pH y conductividad del agua por especie y fase, con aviso si se salen
+- [ ] Delicadas 20 — Firmware y web: recirculación continua del aire interior
+- [ ] Delicadas 21 — Firmware y web: más de dos tramos al día en las consignas
 
 ## Secciones y subsecciones
 
@@ -360,4 +366,8 @@ Depende del servidor donde corra la web, no del código.
 | Internacionalización (i18n) | El proyecto es en español |
 | Cuentas de usuario y permisos | La web es local y de una sola persona: basta la contraseña de acceso |
 | Encender actuadores por reglas de la web | El control vive en la placa: las reglas solo crean tareas, avisan o anotan. A mano solo se enciende con la prueba de salidas (unos segundos) y, desde el 2026-12-09, con el modo manual de las cuatro salidas de siempre, con sus salvaguardas |
-| Dosificar pH o nutrientes automáticamente | Por ahora solo se mide |
+| Dosificar ácido, base o abono | Una sobredosis mata el cultivo en horas y no se deshace, y ninguna especie evaluada lo necesita (decidido el 2026-12-30) |
+| Frío por debajo de 8 °C | Se hielan el agua y los tubos, y la niebla condensa en todo (decidido el 2026-12-30) |
+| Consigna por encima de 30 °C | Calentaría una caja de plástico cerrada cerca del techo de 35 °C, y los rangos con fuente ya caben (decidido el 2026-12-30) |
+| Más de 20 h de luz al día | Una lámpara que no se apaga calienta sin descanso, y hay protocolos con menos horas (decidido el 2026-12-30) |
+| Calor de fondo regulado por la sonda del sustrato | Sería un lazo que calienta gobernado por una sonda que hoy solo informa (decidido el 2026-12-30) |
