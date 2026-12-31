@@ -16,6 +16,12 @@ describe("tituloAlerta", () => {
     expect(tituloAlerta("CO₂ alto")).toBe("CO₂ alto");
   });
 
+  it("«pH» no pasa a «PH»", () => {
+    expect(tituloAlerta("pH del agua fuera de su franja")).toBe("pH del agua fuera de su franja");
+    expect(tituloAlerta("pH")).toBe("pH");
+    expect(tituloAlerta("conductividad del agua fuera de su franja")).toBe("Conductividad del agua fuera de su franja");
+  });
+
   it("vacío, vacío; y lo que no es letra, igual", () => {
     expect(tituloAlerta("")).toBe("");
     expect(tituloAlerta("3 arranques en 24 h")).toBe("3 arranques en 24 h");
@@ -29,6 +35,7 @@ describe("sin mayúsculas puestas a mano sobre un título de alerta", () => {
     "src/app/actividad/alertas/page.tsx",
     "src/app/componentes/alertas.tsx",
     "src/app/componentes/seccion-mantenimiento.tsx",
+    "src/lib/avisos-agrupados.ts",
     "src/lib/centro-actividad.ts",
     "src/lib/pared.ts",
     "src/lib/que-toca.ts",
@@ -36,6 +43,6 @@ describe("sin mayúsculas puestas a mano sobre un título de alerta", () => {
   it.each(SITIOS)("%s", (ruta) => {
     const fuente = readFileSync(join(__dirname, "..", ruta), "utf8");
     expect(fuente).toContain("tituloAlerta(");
-    expect(fuente).not.toMatch(/titulo(\[0\]|\.charAt\(0\))\.to(Locale)?UpperCase\(/);
+    expect(fuente).not.toMatch(/(titulo|frase)(\[0\]|\.charAt\(0\))\.to(Locale)?UpperCase\(/);
   });
 });

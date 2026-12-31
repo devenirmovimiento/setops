@@ -13,8 +13,9 @@ import { posponerAlerta } from "@/lib/centro-alertas";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { guardarDireccionQr } from "@/lib/etiquetas";
+import { crearCultivoConReceta } from "@/lib/recetas";
 import { conexionDe, type EstadoVivo } from "@/lib/recolector";
-import { EstacionSimulada } from "../simulador/estacion-simulada";
+import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
 
 const MIN = 60_000;
 const HORA = 60 * MIN;
@@ -42,9 +43,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function crearCajas(cuantas: number) {
+function crearCajas(cuantas: number, opciones: Partial<OpcionesSimulador> = {}) {
   for (let i = 0; i < cuantas; i++) {
-    const sim = new EstacionSimulada({ nombre: `caja${i + 1}`, aleatorio: () => 0.5 });
+    const sim = new EstacionSimulada({ nombre: `caja${i + 1}`, aleatorio: () => 0.5, ...opciones });
     const estacion = guardarEstacion(sim.info(), `10.0.0.${i + 1}`, "manual", db).estacion;
     const vivo: EstadoVivo = {
       estacionId: estacion.id,
@@ -173,6 +174,19 @@ describe("ventana", () => {
     ]);
     // Sin dirección guardada en Sistema no hay enlace que valga: dice dónde está.
     expect(webhooks()[0].mensaje).toContain("Todas, en la web: Actividad › Alertas.");
+  });
+
+  it("un título que empieza por «pH» no sale como «PH»", async () => {
+    crearCajas(2, { sondasAgua: true });
+    const inicio = Math.floor(reloj / 1000) - 5 * 86_400;
+    for (const { estacion, sim } of cajas) {
+      for (let s = 0; s < 5; s++) sim.paso(1);
+      sim.agua.ph = 8;
+      crearCultivoConReceta(estacion.id, { nombre: "Lechugas", inicio }, "predefinida:lechuga", "Europe/Madrid", inicio, db);
+    }
+    const motor = nuevoMotor({ SETOPS_ALERTA_DESCONEXION_MIN: "60" });
+    await durante(motor, 40 * MIN, bien);
+    expect(webhooks().map((n) => n.titulo)).toContain("pH del agua fuera de su franja en 2 cajas: caja1 y caja2");
   });
 
   it("con «no», un mensaje por alerta y sin espera", async () => {
