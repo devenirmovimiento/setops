@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.42.0 — 2026-12-31
+
+- Sin cambios propios de la app: especies de clima delicado de serie, horas fuera de rango, si una caja puede con una
+  especie y el recordatorio de limpiar el depósito de la niebla.
+
 ## 0.41.0 — 2026-12-30
 
 - Opción nueva, **Dirección del latido**: setops hace una petición cada 2 minutos a Uptime Kuma, healthchecks u otro
