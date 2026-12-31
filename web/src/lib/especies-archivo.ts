@@ -7,14 +7,14 @@
 // formulario, con el nombre de cada perfil sugerido (el id de uno propio no vale en otra base).
 // La versión 2 añade a cada fase sus límites (src/lib/limites-especie.ts): `temperatura_noche`,
 // `vpd`, `co2`, `criticos` y `fuente`, todos opcionales; la 3, la luz diaria y las horas de luz (`dli`
-// y `horas_luz`). Un archivo dice ser de la versión más baja que tiene todo lo que lleva: así lo lee
+// y `horas_luz`); la 4, el agua (`ph`, `ec` y sus críticos, dentro de `criticos`). Un archivo dice ser de la versión más baja que tiene todo lo que lleva: así lo lee
 // también una web anterior que lo entienda, y a la que no le dice que se actualice en vez de perder
 // los límites sin avisar.
 // Lo descarga `GET /especies/especies.json` (todas las propias, o las de `?especie=<número>`,
 // que se puede repetir).
 //
 // Importar (`importarEspecies`): el archivo viene de fuera, así que no se da nada por bueno:
-// tamaño, JSON, formato y versión (de la 1 a la 3); después se copian solo los campos conocidos, con su tipo, y
+// tamaño, JSON, formato y versión (de la 1 a la 4); después se copian solo los campos conocidos, con su tipo, y
 // cada especie pasa por la misma validación que una escrita a mano (`guardarEspecie`). O se
 // guardan todas o ninguna. Una que ya está con el mismo contenido se omite; si el nombre está
 // cogido por otra distinta (también de serie), entra como «… (copia)».
@@ -36,14 +36,16 @@ import {
   validarEspecie,
   type DatosEspecie,
 } from "./especies-propias";
-import { IDEALES_DE_LIMITES, MAGNITUDES_LIMITE, limitesAColumnas, limitesDeColumnas, tieneLimites, type Critico, type LimitesFase } from "./limites-especie";
+import { IDEALES_DE_LIMITES, MAGNITUDES_CRITICAS, limitesAColumnas, limitesDeColumnas, pideAgua, tieneLimites, type Critico, type LimitesFase } from "./limites-especie";
 import { enTransaccion, listarPerfiles } from "./perfiles";
 import { TIPOS_CULTIVO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_ESPECIES = "setops-especies";
-/** Versión del formato con la luz diaria por fase. Se leen esta y las anteriores; un archivo de otra no se importa. */
-export const VERSION_ARCHIVO_ESPECIES = 3;
+/** Versión del formato con el pH y la conductividad del agua por fase. Se leen esta y las anteriores; un archivo de otra no se importa. */
+export const VERSION_ARCHIVO_ESPECIES = 4;
+/** La de los archivos con luz diaria y sin agua. */
+export const VERSION_ARCHIVO_ESPECIES_SIN_AGUA = 3;
 /** La de los archivos con límites y sin luz diaria. */
 export const VERSION_ARCHIVO_ESPECIES_SIN_LUZ = 2;
 /** La de los archivos sin límites: la que entiende también una web anterior a ellos. */
@@ -74,16 +76,17 @@ export interface EspecieArchivo {
 
 export interface ArchivoEspecies {
   formato: typeof FORMATO_ARCHIVO_ESPECIES;
-  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_LUZ | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
+  version: typeof VERSION_ARCHIVO_ESPECIES | typeof VERSION_ARCHIVO_ESPECIES_SIN_AGUA | typeof VERSION_ARCHIVO_ESPECIES_SIN_LUZ | typeof VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
   especies: EspecieArchivo[];
 }
 
 /** Las versiones que se leen. */
-const VERSIONES: readonly unknown[] = [VERSION_ARCHIVO_ESPECIES, VERSION_ARCHIVO_ESPECIES_SIN_LUZ, VERSION_ARCHIVO_ESPECIES_SIN_LIMITES];
+const VERSIONES: readonly unknown[] = [VERSION_ARCHIVO_ESPECIES, VERSION_ARCHIVO_ESPECIES_SIN_AGUA, VERSION_ARCHIVO_ESPECIES_SIN_LUZ, VERSION_ARCHIVO_ESPECIES_SIN_LIMITES];
 
 function versionPara(especies: readonly Especie[]): ArchivoEspecies["version"] {
   const fases = especies.flatMap((e) => e.fases);
-  if (fases.some((f) => f.dli || f.horas_luz)) return VERSION_ARCHIVO_ESPECIES;
+  if (fases.some(pideAgua)) return VERSION_ARCHIVO_ESPECIES;
+  if (fases.some((f) => f.dli || f.horas_luz)) return VERSION_ARCHIVO_ESPECIES_SIN_AGUA;
   return fases.some(tieneLimites) ? VERSION_ARCHIVO_ESPECIES_SIN_LUZ : VERSION_ARCHIVO_ESPECIES_SIN_LIMITES;
 }
 
@@ -164,7 +167,7 @@ function limites(f: Objeto, cual: string): LimitesFase {
   }
   const criticos = f.criticos ?? {};
   if (!esObjeto(criticos)) throw new EspecieInvalida(`En el archivo, «criticos» de ${cual} no vale.`);
-  for (const m of MAGNITUDES_LIMITE) {
+  for (const m of MAGNITUDES_CRITICAS) {
     const c = criticos[m];
     if (c === undefined || c === null) continue;
     const suyo = `el límite crítico de ${m} de ${cual}`;

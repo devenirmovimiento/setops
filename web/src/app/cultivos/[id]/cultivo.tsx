@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { cultivoConTotales } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
+import { medidaAManoPedida } from "@/lib/agua-especie";
 import { tieneConQueComparar } from "@/lib/estres-cultivo";
 import { medidasPropias, tieneMedidas, ultimasMedidas } from "@/lib/medidas-cultivo-datos";
 import { recolector } from "@/lib/recolector";
@@ -106,6 +107,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   // delante. `?anotar=cosecha` abre el formulario ya en «Cosecha».
   const desdeQr = parametros.desde === "qr" && pagina === "resumen";
   const anotarPedido = typeof parametros.anotar === "string" ? parametros.anotar : undefined;
+  // `?medida=ph` o `ec`: la medida del agua hecha a mano, ya elegida (componentes/agua-de-la-fase.tsx).
+  const medidaPedida = anotarPedido === "medida" ? medidaAManoPedida(parametros.medida) : null;
   const conQr = (cambio: Record<string, string>) =>
     `${rutaPaginaCultivo(cultivo.id, "resumen")}?${new URLSearchParams({ desde: "qr", panel: "anotar", ...cambio })}`;
 
@@ -204,6 +207,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             etiquetasUsadas={usadas}
             ultimasMedidas={ultimasMedidas(cultivo.id)}
             medidasPropias={medidasPropias()}
+            medidaPedida={medidaPedida ?? undefined}
           />
         </PanelDerecho>
       ) : null}

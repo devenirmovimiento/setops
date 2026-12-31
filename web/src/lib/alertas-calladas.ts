@@ -45,6 +45,7 @@ export const REGLAS_CALLABLES = {
   suelo_seco: "Suelo seco",
   agua_fuera: "pH o conductividad del agua fuera de su franja",
   agua_sin_calibrar: "Sonda de pH o de conductividad sin calibrar",
+  agua_critica: "pH o conductividad del agua fuera del límite crítico de un cultivo",
   riego_tope: "Riego en su tope diario",
   co2_tope: "CO₂ en su tope diario",
 } as const satisfies Partial<Record<ReglaAlerta, string>>;
