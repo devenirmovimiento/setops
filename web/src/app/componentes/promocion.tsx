@@ -52,7 +52,7 @@ const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: 
   {
     titulo: "Cultivos con su diario",
     texto:
-      "Setas, brotes, plantas o esquejes, cada lote con sus fases, fotos y cosechas; recetas que cambian solas las consignas de la caja, tareas, calendario e inventario.",
+      "Setas, brotes, plantas, esquejes o plantas de colección, cada uno con sus fases, fotos y cosechas; recetas que cambian solas las consignas de la caja, tareas, calendario e inventario.",
     ruta: "/cultivos",
     dibujo: "shiitake",
   },
@@ -179,8 +179,9 @@ export async function Promocion() {
         <h1>Cajas de cultivo de setas y plantas que se cuidan solas</h1>
         <p className="promocion-lema">
           Firmware para cajas con el clima controlado por un ESP32 y una web para seguirlas, en tu red y sin cuenta. De la
-          fructificación de una gírgola a una bandeja de brotes, unos esquejes o un armario de albahaca: clima en vivo,
-          histórico, cultivos, recetas y alertas. Libre, con licencia MIT.
+          fructificación de una gírgola a una bandeja de brotes, unos esquejes, un armario de albahaca o plantas de clima
+          delicado, como una orquídea o una carnívora con su reposo: clima en vivo, histórico, cultivos, recetas y alertas.
+          Libre, con licencia MIT.
         </p>
         <p className="fila hueco-2">
           <BotonEnlace nativo href={RUTA_PANEL_DEMO} data-ver-demo>

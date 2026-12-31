@@ -31,6 +31,7 @@ import { caminoEscalones } from "@/lib/grafica";
 import { buscarEstacion, clienteDe, guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import {
+  PERFILES_DELICADAS,
   PERFILES_PREDEFINIDOS,
   buscarPerfil,
   guardarPerfil,
@@ -152,7 +153,9 @@ describe("variante de noche del perfil", () => {
   it("los predefinidos traen una noche prudente desactivada, salvo los que no la quieren", () => {
     // A oscuras, germinando, enraizando o endureciendo, el mismo clima todo el día.
     const sinNoche = ["incubacion", "brotes-oscuridad", "germinacion-templada", "germinacion-calida", "esquejes-enraizado", "esquejes-endurecer", "esquejes-sin-cupula", "plantel-endurecer"];
-    for (const p of PERFILES_PREDEFINIDOS) {
+    // Las de clima delicado traen la noche de su fuente, ya activa, o ninguna (tests/especies-delicadas.test.ts).
+    const delicados = new Set(PERFILES_DELICADAS.map((p) => p.id));
+    for (const p of PERFILES_PREDEFINIDOS.filter((x) => !delicados.has(x.id))) {
       if (sinNoche.includes(p.id.replace("predefinido:", ""))) {
         expect(p.noche, p.id).toBeNull();
         continue;

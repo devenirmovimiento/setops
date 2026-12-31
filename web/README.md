@@ -603,8 +603,8 @@ exponer la web fuera de una red privada:
   borra y la siembra de nuevo con los datos de demostración (`sembrar`, ver «Probar la web
   con datos de ejemplo»).
 - **Estaciones simuladas dentro del proceso.** Arranca cuatro cajas simuladas (`caja1`, la
-  ampliada, y `caja2`, de setas; `caja3`, un armario de albahaca, y `caja4`, unas bandejas de
-  brotes) en `127.0.0.1`, desde `SETOPS_DEMO_PUERTO` (por defecto, de 8081 a 8084; `0`, cuatro
+  ampliada, y `caja2`, de setas; `caja3`, un armario de albahaca que comparte una orquídea de
+  colección, y `caja4`, unas bandejas de brotes) en `127.0.0.1`, desde `SETOPS_DEMO_PUERTO` (por defecto, de 8081 a 8084; `0`, cuatro
   puertos libres): salen conectadas y sus datos se mueven. El recolector, el
   planificador, el ciclo día y noche y la puesta en hora siguen encendidos (solo hablan con
   ellas).
@@ -4133,7 +4133,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dificultad). De serie hay nueve setas (gírgola, gírgola de verano, seta de cardo, gírgola
   rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo), cuatro de brotes
   (microgreens en general, rábano, guisante y girasol), cuatro plantas (lechuga, albahaca,
-  cilantro y guindilla) y dos de propagación (esquejes con cúpula y plantel de semillero).
+  cilantro y guindilla), dos de propagación (esquejes con cúpula y plantel de semillero) y ocho
+  de clima delicado (ver «Especies de clima delicado», más abajo).
   Sus datos están en código, en `src/lib/especies.ts`; los de las setas, sacados de la bibliografía que
   citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*), y los demás, de
   las guías de «Fuentes de los valores de plantas»: son
@@ -4185,6 +4186,73 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   que piden un firmware con lazos apagables y máximos (0.33.0 o posterior): uno anterior rechaza
   sus consignas. Una especie propia que ya se llamaba como una de estas sigue siendo la que se
   encuentra por ese nombre, y se puede seguir editando.
+  **Especies de clima delicado** (`ESPECIES_DELICADAS` en `src/lib/especies.ts`, `PERFILES_DELICADAS`
+  en `src/lib/perfiles.ts` y sus recetas en `src/lib/recetas.ts`; la evaluación de qué puede y qué
+  no puede la caja está en `docs/especies-delicadas.md`). Ocho, cada una con su ficha (ideal de día
+  y de noche, humedad, luz diaria y lo que la daña), sus perfiles, su receta y sus tareas:
+
+  | Especie | Tipo | Receta | Lo propio |
+  |---|---|---|---|
+  | Cordyceps (*C. militaris*) | seta | incubación a oscuras 10 días y fructificación | pide luz para fructificar (12 h) y no pasar de 24 °C; lleva su perfil de incubación, a 20 °C |
+  | Orquídea mariposa (*Phalaenopsis*) | colección | crecimiento, inducción de la vara el 1 de octubre (35 días a 24/20 °C) y floración hasta el 1 de mayo | día y noche distintos; críticos de 10 y 35 °C (28 °C con la vara joven) |
+  | *Masdevallia* | colección | una fase todo el año | noches de 14 °C: solo en una habitación fresca o con un aparato de frío |
+  | *Nepenthes* de altura | colección | una fase todo el año | noches de 16 °C y más humedad de noche |
+  | Culantrillo (*Adiantum*) | colección | una fase todo el año | humedad del 65 % y luz suave |
+  | Venus atrapamoscas (*Dionaea muscipula*) | colección | crecimiento y, del 1 de noviembre al 1 de marzo, reposo **fuera de la caja** | la caja solo da la luz (14 h) y mide: ni temperatura ni humedad tienen cifra con fuente; el reposo, a 2–10 °C, no es una consigna (la caja no pide menos de 8 °C) |
+  | Cactus de semilla | propagación | germinación tapada 21 días, destapado 5 y plántulas | 25 °C de día y 20 de noche, sin nebulizar |
+  | Planta que sale de in vitro | propagación | tapada 10 días, destete 10 días y endurecida | baja la humedad del 94 al 69 % un paso al día (`aclimatar_dias`) y acaba por VPD (1,0 kPa) |
+
+  Solo llevan cifras abiertas y comprobadas en su fuente; lo que ninguna dice se deja vacío en la
+  ficha o va como «criterio nuestro» (las 12 h de luz donde la fuente no fija fotoperiodo, el brillo
+  de cada color, los 3–7 días de destapado de los cactus), y el lazo sin cifra va apagado. No hay
+  cifra con fuente para: la temperatura y la humedad de la *Dionaea* adulta, los límites críticos de
+  las *Nepenthes*, la humedad del aire de los cactus, el CO₂ del Cordyceps, ni el pH o la
+  conductividad del agua de ninguna. Ningún perfil enriquece con CO₂ ni lo regula. No vienen de
+  serie, porque la evaluación dice que la caja no las mantiene: el enoki (pide 8–12 °C y poco CO₂ a
+  la vez), los helechos membranosos y el pepino injertado; tampoco la ultra-altura de *Nepenthes*.
+  La caja, por sí sola, calienta pero no enfría: la noche fresca de las orquídeas y las *Nepenthes*
+  solo se cumple en una habitación que la dé o con un aparato de frío, que arranca al pasar de la
+  temperatura máxima de la noche; «¿Puede esta caja con esta especie?» lo dice con lo que la caja
+  ha conseguido. En una caja cuyo firmware no regula por VPD (anterior al 0.47.0) la planta
+  endurecida se regula con su 69 % de humedad, y se avisa al aplicarlo; los perfiles con noche piden
+  el ciclo de día y noche (0.27.0), y todos, lazos apagables y máximos (0.33.0), como los de plantas
+  (`tests/especies-delicadas.test.ts`).
+  **Fuentes de los valores de especies delicadas.** Las siglas de las fichas (campo «fuente» de cada
+  fase) y de los comentarios de `perfiles.ts`. Todas abiertas y leídas en diciembre de 2026; las
+  marcadas «aficionados» son la experiencia de cultivadores, no un ensayo:
+
+  | Sigla | Fuente |
+  |---|---|
+  | AOS-P | American Orchid Society, [*Phalaenopsis Culture Sheet*](https://www.aos.org/orchids/culture-sheets/phalaenopsis.aspx): 24–29 °C de día, noches de más de 15,6, humedad del 50 al 80 % |
+  | LRW-P | Lopez, Runkle, Wang, Blanchard y Hsu, 2007, [*Growing the Best Phalaenopsis, Part 3*](https://secure.aos.org/media/Content-Images/PDFs/GrowingtheBestPhalsPart_3.pdf), *Orchids* 76(3): daño por frío bajo 10 °C, inducción a menos de 26 °C durante 4–5 semanas, 28 °C o más malogran la vara joven, luz de 200–300 µmol |
+  | AOS-L | Erik Runkle, 2008, [*Principles of Light*](https://aos.org/principles-of-light), *Orchids* 77(5): al menos 6 h de oscuridad |
+  | TL-D | Torres y Lopez, 2010, [*Measuring Daily Light Integral in a Greenhouse*, HO-238-W](https://www.extension.purdue.edu/extmedia/ho/ho-238-w.pdf), Purdue Extension: luz diaria de *Phalaenopsis* y de los helechos (*Adiantum*), de 4 a 10 mol·m⁻²·día⁻¹ |
+  | AOS-M | American Orchid Society, [hoja de cultivo de *Masdevallia*](https://ucanr.edu/media/253604) (alojada en UC ANR): noches de 13–15,5 °C, días de 18–24, no pasar de 26,5, humedad del 60 al 80 % |
+  | JL-M | John J. Leathers, 2007, [*Masdevallia coccinea*](https://secure.aos.org/media/Content-Images/PDFs/Masd_coccinea.pdf), *Orchids*: sin reposo, no sobrevive a una helada (aficionados) |
+  | ICPS-D | International Carnivorous Plant Society, [*Grow Dionaea muscipula*](https://species.carnivorousplants.org/Grow/Dionaea.php): 15 000–25 000 lux 14 h, agua de menos de 90 ppm, en interior el reposo no es imprescindible |
+  | NCSU-D | NC State Extension, Plant Toolbox, [*Dionaea muscipula*](https://plants.ces.ncsu.edu/plants/dionaea-muscipula/) |
+  | NCCE-D | N.C. Cooperative Extension, New Hanover County, 2026, [*Venus Flytrap Dormancy*](https://newhanover.ces.ncsu.edu/news/venus-flytrap-dormancy): reposo de al menos 10 semanas a 2–10 °C, de tres a cinco meses en la naturaleza |
+  | NYBG-D | New York Botanical Garden, [*Do you have advice on growing and caring for a Venus flytrap?*](https://libanswers.nybg.org/faq/222875): ventana fría, a unos 10 °C y con luz |
+  | NCSU-N | NC State Extension, Plant Toolbox, [*Nepenthes*](https://plants.ces.ncsu.edu/plants/nepenthes-spp/): 24–29 °C de día y noches de unos 16–17 |
+  | RICE-N | Barry Rice, 2018, [*The Carnivorous Plant FAQ: Nepenthes*](http://www.sarracenia.com/faq/faq5428.html): noches unos 10 °C más frescas, humedad del 60 % o más (web personal de un autor reconocido) |
+  | NECPS-N | Dave Schloat, New England Carnivorous Plant Society, [*Basic Cultivation of Highland Nepenthes*](https://www.necps.org/caresheets/highland-nepenthes): más humedad de noche que de día (aficionados) |
+  | NCSU-A | NC State Extension, Plant Toolbox, [*Adiantum tenerum*](https://plants.ces.ncsu.edu/plants/adiantum-tenerum/): 15,5–24 °C, humedad del 50 al 70 % |
+  | NYBG-A | New York Botanical Garden, [*Maidenhair fern (Adiantum ssp.)*](https://libguides.nybg.org/maidenhair): no menos de 10 °C, más del 60 % de humedad |
+  | RHS-A | Royal Horticultural Society, [*Adiantum raddianum*](https://www.rhs.org.uk/plants/20650/adiantum-raddianum/details): poco riego en invierno |
+  | UA-C | J. Kelly, 2009, [*How to Propagate Agaves and Cacti from Cuttings and Seed*, AZ1483](https://www.extension.arizona.edu/sites/default/files/2024-08/az1483.pdf), University of Arizona: noches de 18–21 °C, nacen en dos o tres semanas bajo plástico, que se quita a los pocos días |
+  | BAR-C | Barrios y otros, 2020, [*Seed traits and germination in the Cactaceae family*](https://scielo.org.mx/j/bs/a/f6JCXXqcPVT9zBbYVnndKZF/?lang=en), *Botanical Sciences* 98(3): óptimo de germinación de 20 a 30 °C |
+  | CU-D | Cornell University, [*Damping-off Disease*](https://greenhouse.cornell.edu/pests-diseases/disease-factsheets/damping-off-disease): el hongo del semillero |
+  | DAV-V | Davarzani y otros, 2026, [*Enhancing Acclimatization of Micropropagated Pistachio…*](https://www.mdpi.com/2223-7747/15/3/460), *Plants* 15(3):460: 25 °C, diez días tapadas, y de 0,2 a 1,0 kPa (del 94 al 69 %) en otros diez |
+  | ZD-V | Zein El Din y otros, 2020, [*Plants* 9(11):1440](https://pmc.ncbi.nlm.nih.gov/articles/PMC7693573): bajar la humedad y subir la luz gradualmente |
+  | JS-V | Jácome Sarchi y otros, 2026, [*Acclimatization of In Vitro Potato Plantlets*](https://www.mdpi.com/2311-7524/12/5/597), *Horticulturae* 12(5):597: más del 95 % de humedad en el frasco |
+  | PARK-C | H. J. Park, 2025, [*Influence of Culture Conditions on Bioactive Compounds in Cordyceps militaris*](https://pmc.ncbi.nlm.nih.gov/articles/PMC12523487), *Foods* 14(19):3408: micelio a oscuras a 19–21 °C; fructifica a 16–23 °C, con 70–95 % de humedad y 500–1000 lux 8–12 h; se frena a 27,5 °C |
+  | CHAO-C | Chao y otros, 2019, [*Enhanced Production of Fruiting Body… of Cordyceps militaris with LED Light*](https://jast.modares.ac.ir/article_16278_a3c1e64ad2997b7947556ba8806f6e56.pdf), *J. Agr. Sci. Tech.* 21(2): 7–10 días a oscuras a 20 °C, primordios a los 5–7 de darles luz, maduran en 32–40 |
+  | SUNG-C | Sung y otros, 2006, [*Mycobiology* 34(3):131](https://pmc.ncbi.nlm.nih.gov/articles/PMC3769561): 20 °C y 70–90 % de humedad |
+  | SHAO-C | Shao y otros, 2026, [*J. Fungi* 12(2):118](https://www.mdpi.com/2309-608X/12/2/118): a 25 °C, un 10,6 % menos de cosecha |
+
+  De `docs/especies-delicadas.md` no se han usado dos cifras que no se pudieron comprobar: el 80,9 %
+  de germinación de cactus a 20–30 °C que atribuye a Barrios (no aparece en el texto leído) y lo de
+  Rojas-Aréchiga y Vázquez-Yanes, que no se abrió.
   **Especies propias** (`src/lib/especies-propias.ts`, tablas `especies` y `especie_fases`): con
   la misma forma que las de serie (`Especie`) y juntas en el catálogo (`catalogoEspecies`), de
   cualquier tipo de cultivo. Llevan nombre (único, también frente a las de serie), nombre
@@ -5623,7 +5691,7 @@ npm run simulador -- --token               # las escrituras piden esa contraseñ
 npm run simulador -- --fuera-de-servicio   # la última estación arranca fuera de servicio
 npm run simulador -- --fisica realista --ambiente ciclo --velocidad 60   # un día de clima en 24 minutos
 npm run simulador -- --escenario wifi-inestable --semilla 7             # un fallo con guion, siempre igual
-npm run simulador -- --escenario armario-plantas --velocidad 60        # una caja de plantas; también propagador y microgreens
+npm run simulador -- --escenario armario-plantas --velocidad 60        # una caja de plantas; también propagador, microgreens y terrario
 npm run simulador -- --carga plantas --salida-extra luz_1:luz:13       # plantas en la caja de siempre, con una luz
 npm run simulador -- --estaciones 50       # hasta 50 a la vez: caja1 (8081) … caja50 (8130)
 npm run simulador -- --escenario muchas-cajas  # las 30 cajas de «Probar la web con muchas cajas», en 8101–8130
@@ -5755,8 +5823,8 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `botella-vacia` | Lo mismo con la botella vacía | Cinco pulsos sin que suba y se bloquea: alerta grave «válvula de CO₂ bloqueada», que se quita en «Mantenimiento» |
 | `fuga-co2` | Lo mismo, y a los 10 min la válvula deja de cerrar durante 5 min cada media hora | Pasa de 2000 ppm aunque ventile: alerta «demasiado CO₂: ventila la habitación» |
 
-Y tres cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
-ambiente en ciclo, un BH1750, sin atomizadores y con las consignas y el horario de luz de la fase en que
+Y cuatro cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
+ambiente en ciclo, un BH1750, sin atomizadores (menos el terrario) y con las consignas y el horario de luz de la fase en que
 va su cultivo según la receta de serie. Arrancan a la hora local, así que la luz sigue su horario también
 sin la web, y no guardan nada en `--datos`. Las demás opciones se suman o mandan sobre las suyas
 (`--dias-plantas`, `--ambiente`, `--sin-ventilador`…):
@@ -5766,9 +5834,11 @@ sin la web, y no guardan nada en `--datos`. Las demás opciones se suman o manda
 | `armario-plantas` | Albahaca de 35 días bajo un foco que calienta, al 70 % | De día, unos grados más y la humedad cerca de su máximo, con el ventilador bajándola, y el CO₂ por debajo del de fuera; de noche, al revés |
 | `propagador` | Esquejes de 6 días bajo una cúpula y una luz suave, sin ventilador ni SCD40 | La humedad, por encima del 80 % sin nebulizar |
 | `microgreens` | Bandejas de 4 días, recién destapadas, bajo una tira LED | Crecen en pocos días y el ventilador trabaja cada vez más. Con `--dias-plantas 1`, tapadas y a oscuras |
+| `terrario` | Dos especies de clima delicado: un culantrillo (*Adiantum*) de 120 días, con atomizadores y doce horas de luz suave, al 40 %, y una Venus atrapamoscas que pasa el reposo invernal fuera de la caja | La niebla sostiene la humedad cerca del 65 % a unos 20 °C. Sembrado, la carnívora sale en Cultivos como «fuera de la caja», con su vuelta programada para el 1 de marzo |
 
-`npm run sembrar -- --escenario armario-plantas` (o cualquiera de los otros dos) deja en una base vacía
-esa misma caja con su cultivo y su histórico. En la demostración y en «muchas cajas», una caja con un
+`npm run sembrar -- --escenario armario-plantas` (o cualquiera de los otros tres) deja en una base vacía
+esa misma caja con su cultivo y su histórico; el terrario, además, con el cultivo que está fuera de
+la caja, en la fase de reposo de su receta. En la demostración y en «muchas cajas», una caja con un
 cultivo de plantas toma sola el escenario de su tipo (`opcionesDeCultivo`): en la demostración, `caja3` y `caja4`.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
@@ -6114,7 +6184,9 @@ SETOPS_DB=datos/demo.db npm run dev
 Deja cuatro estaciones, con la MAC del simulador y sus direcciones (de `127.0.0.1:8081` a
 `:8084`): `caja1` y `caja2` (sin calentador), de setas; `caja3`, un armario de albahaca, y `caja4`,
 unas bandejas de microgreens de rabanito, las dos con su cultivo en curso, sus fases, su diario y sus
-fotos, y con el histórico justo (7 días la de albahaca, los de su cultivo la de brotes); las lecturas por minuto de los últimos `--dias`
+fotos (en `caja3` hay además una planta de colección, una orquídea mariposa con la receta de serie de
+la *Phalaenopsis*, que va por fecha: lleva 200 días, no se cosecha y no manda en las consignas, que
+son las de la albahaca), y con el histórico justo (7 días la de albahaca, los de su cultivo la de brotes); las lecturas por minuto de los últimos `--dias`
 días (por defecto 60, como mucho 400), generadas avanzando la estación simulada segundo a
 segundo dentro del propio script, sin HTTP; los resúmenes por hora de `lecturas_hora`; un
 cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaciones de los

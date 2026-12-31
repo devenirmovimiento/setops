@@ -23,6 +23,14 @@ añadiría un actuador está al final, en «Decisiones para la persona», sin im
   hay otra cosa.
 - Varias páginas se leyeron con un extractor que resume. Las cifras son las que devolvió como cita,
   pero **quien vaya a ponerlas en una ficha de serie debe abrir la fuente**.
+- **Las fichas de serie (Delicadas 15)** llevan solo lo que se volvió a abrir y se comprobó; la lista,
+  con sus siglas, está en `web/README.md`, «Fuentes de los valores de especies delicadas». De este
+  documento no pasaron a ninguna ficha: el 80,9 % de germinación de cactus a 20–30 °C atribuido a
+  [S2], que no aparece en el texto leído (sí su óptimo de 20–30 °C); [S1], que no se abrió, y lo de
+  [O3], [O5], [O7], [O10], [C2], [H4]–[H6], [S8]–[S13] y [M5]–[M9], que no se reabrieron porque sus
+  casos no van de serie o sus cifras no hacían falta. Dos matices al comprobar: [C1] dice que en
+  interior, con luz fuerte todo el año, el reposo de la *Dionaea* no es imprescindible ([C4] sí lo
+  pide), y [O9] da para *Masdevallia coccinea* una humedad del 40 al 70 %, por debajo del 60–80 % de [O8].
 - El **VPD entre paréntesis y con «calc.»** está calculado aquí con la fórmula de Tetens que usa la
   web (`web/src/lib/psicrometria.ts`, la misma de la FAO [G1]) a partir de la temperatura y la
   humedad de la fuente. No es un dato de la fuente.

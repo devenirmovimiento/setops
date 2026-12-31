@@ -12,7 +12,7 @@ import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { centroAlertas } from "@/lib/centro-alertas";
 import { anotar, cerrarCultivo, crearCultivo, sacarDeLaCaja } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
-import { ESPECIES, type FaseEspecie } from "@/lib/especies";
+import type { FaseEspecie } from "@/lib/especies";
 import { guardarEspecie } from "@/lib/especies-propias";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { anotarEvento } from "@/lib/eventos";
@@ -396,7 +396,6 @@ describe("piezas sueltas", () => {
     expect(faseDeEspecie(fases, "Inicio", null)).toBeNull();
     expect(faseDeEspecie(fases.slice(0, 1), "Inicio", null)).toBe(0);
     expect(faseDeEspecie([], "Inicio", null)).toBeNull();
-    expect(ESPECIES.every((e) => e.fases.every((f) => !f.criticos))).toBe(true);
   });
 
   it("el margen para volver cabe siempre entre los límites", () => {

@@ -31,7 +31,7 @@ export default async function Empezar() {
       <div className="empezar" data-empezar>
         <Seccion id="intro" titulo="Cómo empezar" tituloSoloLector className="empezar-texto">
           <p>
-            setops cuida cajas de cultivo con el clima controlado, de setas y de plantas. Para usarlo hacen falta dos cosas: al menos una caja con su placa y su firmware, y un sitio de tu red en el
+            setops cuida cajas de cultivo con el clima controlado, de setas y de plantas, también las de clima delicado (orquídeas, carnívoras, helechos). Para usarlo hacen falta dos cosas: al menos una caja con su placa y su firmware, y un sitio de tu red en el
             que corra la web para verla y ajustarla. Sin cuenta ni nube: todo se queda en tu casa.
           </p>
           <nav aria-label="Pasos para empezar">

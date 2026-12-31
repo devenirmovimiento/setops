@@ -11,6 +11,13 @@ alertas. Tantas cajas como quieras, todo en tu red y libre, con licencia MIT.
 | **Esquejes y plantel** | Propagador con cúpula | Calor, horas de luz y paso a paso hasta endurecer |
 | **Microgreens y brotes** | Bandejas bajo una tira LED | Aire contra el moho, luz por fase y aviso de siega |
 | **Plantas** (aromáticas, hoja, fruto) | Armario con luz y extracción | Fotoperiodo, máximos de calor y humedad, y riego opcional |
+| **Plantas de clima delicado** (orquídeas, carnívoras, helechos, cactus de semilla, planta que sale de in vitro) | El armario, con niebla si piden humedad y un aparato de frío si piden noches frescas | Día y noche distintos, fases por época del año, destete poco a poco y aviso de lo que las daña |
+
+Para las de clima delicado hay fichas de serie con sus fuentes, y también lo que la caja **no**
+alcanza: no enfría por debajo de 8 °C (el reposo invernal de una carnívora se pasa fuera de la caja,
+y el enoki no cabe), sin aparato de frío no baja de la temperatura de la habitación, y por encima
+del 95 % de humedad el sensor ya no distingue (helechos membranosos, injertos). El detalle, en
+[docs/especies-delicadas.md](docs/especies-delicadas.md).
 
 Cada caja lleva las piezas que haga falta y nada más: listas y esquemas de las cuatro, en la
 [guía de construcción](https://setops.devenirmovimiento.es/construir).

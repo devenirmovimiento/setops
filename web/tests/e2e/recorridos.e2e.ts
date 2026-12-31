@@ -136,7 +136,8 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     expect(pagina).not.toContain("data-rendimiento-vacio");
     expect(pagina).toContain("data-tabla-cultivos");
     expect(pagina).toContain(CULTIVOS_DEMOSTRACION.cerrado);
-    expect(pagina).toContain("Pleurotus ostreatus");
+    // La fila de su especie en la tabla por especie (la barra lateral ya no lista los cultivos: son cinco en curso).
+    expect(pagina).toMatch(/role="rowheader">Gírgola<\/th>/);
   });
 
   it("el informe de cierre del cultivo cerrado está completo: cosechas, eficiencia, clima y cronología", async () => {

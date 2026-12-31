@@ -183,7 +183,8 @@ describe("la especie de cada receta", () => {
       const id = vieja.prepare("INSERT INTO recetas (nombre, descripcion, tipo) VALUES (?, '', ?)").run(nombre, tipo).lastInsertRowid;
       perfiles.forEach((p, i) => vieja.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, perfil, dias) VALUES (?, ?, 'F', ?, NULL)").run(id, i, p));
     };
-    const setas = ESPECIES.filter((e) => e.tipo === "seta");
+    // Las setas que había cuando se escribió la migración: el Cordyceps llegó después, con su receta ya marcada.
+    const setas = ESPECIES.filter((e) => e.tipo === "seta" && e.clave !== "cordyceps");
     for (const e of setas) poner(`De ${e.clave}`, "seta", "predefinido:incubacion", e.fases.at(-1)!.perfil!);
     // Con dos, la primera del catálogo, aunque vaya después en la receta.
     poner("Mezcla", "seta", "predefinido:shiitake", "predefinido:cardo");

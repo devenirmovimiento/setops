@@ -518,8 +518,237 @@ export const PERFILES_VEGETALES: Perfil[] = [
   }),
 ];
 
+/**
+ * Lo que distingue a un perfil de especie delicada de los de `vegetal`: una noche de verdad (activa,
+ * con su temperatura y su máximo, que es lo que pone en marcha el aparato de frío), la banda de
+ * temperatura que haga falta y, si acaso, la humedad por VPD.
+ */
+function delicada(
+  p: Parameters<typeof vegetal>[0] & {
+    banda_c?: number;
+    /** `false`: la caja solo da la luz y mide; la temperatura es la de la habitación. */
+    regulaTemperatura?: false;
+    /** VPD objetivo (kPa): la humedad se regula por VPD donde la caja sepa; donde no, por `humedad.objetivo`. */
+    vpd?: number;
+    /** La noche, que empieza al apagar la luz. Lo que no dice es como de día. */
+    noche?: { objetivo: number; maxima: number; banda_c?: number; humedad?: number };
+  },
+): Perfil {
+  const perfil = vegetal(p);
+  const t = perfil.consignas.temperatura;
+  if (p.banda_c !== undefined) t.banda_c = p.banda_c;
+  if (p.regulaTemperatura === false) {
+    // Sin cifra con fuente tampoco hay máximo que ventile.
+    t.regular = false;
+    delete t.maxima_c;
+  }
+  if (p.vpd !== undefined) Object.assign(perfil.consignas.humedad, modoVpd(p.vpd));
+  if (p.noche && perfil.luz && perfil.luz !== "apagada") {
+    const consignas = structuredClone(perfil.consignas);
+    consignas.temperatura.objetivo_c = p.noche.objetivo;
+    consignas.temperatura.maxima_c = p.noche.maxima;
+    if (p.noche.banda_c !== undefined) consignas.temperatura.banda_c = p.noche.banda_c;
+    if (p.noche.humedad !== undefined) consignas.humedad.objetivo_pct = p.noche.humedad;
+    perfil.noche = { activa: true, dia_desde_min: perfil.luz.encender_min, noche_desde_min: perfil.luz.apagar_min, consignas };
+  }
+  return perfil;
+}
+
+/**
+ * Los de especies de clima delicado (docs/especies-delicadas.md): orquídeas, carnívoras, un helecho,
+ * cactus de semilla, planta que sale del frasco y una seta que pide luz. Cada cifra, con la sigla de su
+ * fuente (`web/README.md`, «Fuentes de los valores de especies delicadas»), abierta y comprobada; lo
+ * que ninguna dice va como «criterio nuestro» o con el lazo apagado, y entonces su objetivo es solo
+ * orientativo. No amplían ningún rango: caben en los de `docs/api.md`.
+ *
+ * La caja, por sí sola, calienta pero no enfría: una noche más fría que la habitación solo se cumple
+ * con un aparato de frío, que arranca al pasar de la temperatura máxima de la noche, o en una
+ * habitación fresca. Las horas de luz que ninguna fuente fija son 12, criterio nuestro, y el brillo
+ * de cada color, también: depende de la lámpara.
+ */
+export const PERFILES_DELICADAS: Perfil[] = [
+  // T: 24-29 °C de día y más de 15,6 de noche (AOS-P); en su hábitat, noches de 20-24 (LRW-P). Aguanta
+  // 32-35 unas horas al día (LRW-P): el máximo ventila antes. HR 50-80 % (AOS-P). Luz: al menos 6 h
+  // de oscuridad (AOS-L).
+  delicada({
+    clave: "phalaenopsis-crecimiento",
+    nombre: "Phalaenopsis, crecimiento",
+    descripcion: "Hojas y raíces: cálido de día y templado de noche, 50-80 % de humedad y luz moderada, 12 h. Ventila si pasa de 30 °C.",
+    humedad: { objetivo: 65, regular: true, maxima: 80 },
+    temperatura: { objetivo: 26, maxima: 30 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [40, 60, 60, 60],
+    noche: { objetivo: 20, maxima: 26 },
+  }),
+  // La vara se induce por debajo de 26 °C, sobre todo de día; el régimen clásico es 25 de día y 20 de
+  // noche, cuatro o cinco semanas (LRW-P). Con la banda de 1 °C el calentador para a 25.
+  delicada({
+    clave: "phalaenopsis-induccion",
+    nombre: "Phalaenopsis, inducción de la vara",
+    descripcion: "Para que saque vara: de día por debajo de 26 °C y 20 de noche, cuatro o cinco semanas. Ventila, o enfría si hay aparato, al pasar de 26 °C.",
+    humedad: { objetivo: 65, regular: true, maxima: 80 },
+    temperatura: { objetivo: 24, maxima: 26 },
+    banda_c: 1,
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [40, 60, 60, 60],
+    noche: { objetivo: 20, maxima: 24 },
+  }),
+  // Tras la inducción, 17-26 °C; con 28 o más y la vara joven salen keikis o se abortan las yemas (LRW-P).
+  delicada({
+    clave: "phalaenopsis-floracion",
+    nombre: "Phalaenopsis, vara y floración",
+    descripcion: "De la vara a la flor: entre 17 y 26 °C. Con 28 °C o más la vara joven da keikis o pierde las yemas: ventila al pasar de 26.",
+    humedad: { objetivo: 65, regular: true, maxima: 80 },
+    temperatura: { objetivo: 22, maxima: 26 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [40, 60, 60, 60],
+    noche: { objetivo: 19, maxima: 24 },
+  }),
+  // T: 18-24 °C de día y 13-16 de noche; evitar más de 26,7 (AOS-M). HR 60-80 % (AOS-M). Luz como
+  // la de Phalaenopsis (AOS-M).
+  delicada({
+    clave: "masdevallia",
+    nombre: "Masdevallia",
+    descripcion: "Bosque nuboso: fresca todo el año, con noches de 13 a 16 °C y 60-80 % de humedad. La noche pide un aparato de frío o una habitación fresca.",
+    humedad: { objetivo: 70, regular: true, maxima: 80 },
+    temperatura: { objetivo: 21, maxima: 25 },
+    renovacion: { cada_min: 20, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [40, 60, 60, 60],
+    noche: { objetivo: 14, maxima: 16, banda_c: 1 },
+  }),
+  // T: 24-29 °C de día y unos 16-17 de noche (NCSU-N); 25-30 y unos 10 menos de noche (RICE-N).
+  // HR: al menos 60 % y mejor cerca del 90 (RICE-N); días de 70 o más y noches de más de 80 (NECPS-N).
+  delicada({
+    clave: "nepenthes-altura",
+    nombre: "Nepenthes de altura",
+    descripcion: "Días cálidos y noches unos 10 °C más frescas, con mucha humedad, más aún de noche. La noche pide un aparato de frío o una habitación fresca.",
+    humedad: { objetivo: 75, regular: true },
+    temperatura: { objetivo: 26, maxima: 30 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [60, 80, 80, 80],
+    noche: { objetivo: 16, maxima: 18, banda_c: 1, humedad: 85 },
+  }),
+  // T: 15,6-24 °C (NCSU-A); nunca menos de 10 (NYBG-A). HR 50-70 % (NCSU-A), más del 60 (NYBG-A).
+  // Luz indirecta (NCSU-A, RHS-A).
+  delicada({
+    clave: "adiantum",
+    nombre: "Culantrillo (Adiantum)",
+    descripcion: "Templado, entre 16 y 24 °C, con el aire por encima del 60 % de humedad y luz suave, sin sol.",
+    humedad: { objetivo: 65, regular: true },
+    temperatura: { objetivo: 20, maxima: 24 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [20, 30, 30, 30],
+  }),
+  // Luz: 15 000-25 000 lux de LED blanco unas 14 h (ICPS-D). Temperatura de la planta adulta y cifra de
+  // humedad: ninguna fuente las da, así que no se regulan (los 22 °C son los 20-25 de las plántulas, ICPS-D).
+  delicada({
+    clave: "dionaea-crecimiento",
+    nombre: "Venus atrapamoscas, crecimiento",
+    descripcion: "Lo que la caja le da es luz: mucha, 14 h al día. No regula la temperatura ni la humedad: no hay cifras con fuente para la planta adulta.",
+    humedad: { objetivo: 70 },
+    temperatura: { objetivo: 22, maxima: 27 },
+    regulaTemperatura: false,
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 20],
+    luces: [80, 100, 100, 100],
+  }),
+  // T: óptimo de la mayoría entre 20 y 30 °C (BAR-C); noches de 18-21 (UA-C). Tapado con plástico, en
+  // sitio luminoso y sin sol directo (UA-C): no se nebuliza. Las 14 h son criterio nuestro.
+  delicada({
+    clave: "cactus-germinacion",
+    nombre: "Cactus de semilla, germinación tapada",
+    descripcion: "Semilla en superficie y tapada con plástico: unos 25 °C de día y 20 de noche, con luz suave. No nebuliza: la humedad la guarda el plástico.",
+    humedad: { objetivo: 80 },
+    temperatura: { objetivo: 25, maxima: 30 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: [7, 21],
+    luces: [30, 20, 30, 40],
+    noche: { objetivo: 20, maxima: 26 },
+  }),
+  // Nacidas, se baja la humedad levantando el plástico unos días y se quita (UA-C); el exceso de agua
+  // trae la podredumbre de las plántulas (UA-C, CU-D). Más aire y más luz, sin sol directo (UA-C).
+  delicada({
+    clave: "cactus-plantula",
+    nombre: "Cactus de semilla, plántulas",
+    descripcion: "Ya nacidas y sin plástico: la misma temperatura, más aire y algo más de luz. No nebuliza: el exceso de agua las pudre.",
+    humedad: { objetivo: 60 },
+    temperatura: { objetivo: 25, maxima: 30 },
+    renovacion: { cada_min: 20, duracion_s: 60 },
+    luz: [7, 21],
+    luces: [50, 40, 50, 60],
+    noche: { objetivo: 20, maxima: 26 },
+  }),
+  // 25 °C constantes y los 10 primeros días bien tapadas, a 0,2 kPa de VPD, que es un 94 % de humedad
+  // (DAV-V). Por debajo de 0,3 kPa el sensor no distingue (docs/especies-delicadas.md): va por humedad relativa.
+  delicada({
+    clave: "in-vitro-tapada",
+    nombre: "Planta in vitro, recién salida y tapada",
+    descripcion: "Recién salida del frasco no cierra los estomas: 25 °C, el aire al 94 % y luz suave, los diez primeros días.",
+    humedad: { objetivo: 94, banda: 3, regular: true },
+    temperatura: { objetivo: 25, maxima: 29 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: [7, 21],
+    luces: [20, 30, 30, 30],
+  }),
+  // De 0,2 a 1,0 kPa (del 94 al 69 % a 25 °C) poco a poco, en unos 10 días (DAV-V): la receta lo
+  // aclimata en ese tiempo. Por humedad relativa, que es lo que la aclimatación sabe bajar por pasos.
+  delicada({
+    clave: "in-vitro-destete",
+    nombre: "Planta in vitro, destete",
+    descripcion: "Bajar la humedad del 94 al 69 % sin prisa. En una receta se aclimata en diez días; aplicado a mano, cambia de golpe.",
+    humedad: { objetivo: 69, regular: true },
+    temperatura: { objetivo: 25, maxima: 29 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [7, 21],
+    luces: [30, 40, 40, 40],
+  }),
+  // 1,0 kPa de VPD, que a 25 °C es un 69 % de humedad (DAV-V). Por VPD donde la caja sepa (firmware
+  // 0.47.0); en las demás, por ese 69 %.
+  delicada({
+    clave: "in-vitro-endurecida",
+    nombre: "Planta in vitro, endurecida",
+    descripcion: "Ya destetada: 1,0 kPa de VPD (un 69 % de humedad a 25 °C) hasta trasplantarla. Una caja que no regule por VPD usa ese 69 %.",
+    humedad: { objetivo: 69, regular: true },
+    vpd: 1,
+    temperatura: { objetivo: 25, maxima: 29 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [7, 21],
+    luces: [40, 50, 50, 50],
+  }),
+  // Micelio a oscuras, a 19-21 °C (PARK-C); 20 °C y 60 % de humedad en el frasco cerrado (CHAO-C). Se
+  // frena a 27,5 °C y se para a 30 (PARK-C). No nebuliza: el frasco va cerrado.
+  delicada({
+    clave: "cordyceps-incubacion",
+    nombre: "Cordyceps, incubación a oscuras",
+    descripcion: "El micelio coloniza el frasco a oscuras y a 20 °C, de una a dos semanas. No nebuliza: el frasco va cerrado.",
+    humedad: { objetivo: 60 },
+    temperatura: { objetivo: 20, maxima: 24 },
+    banda_c: 1,
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: "apagada",
+  }),
+  // Fructifica a 16-23 °C con 70-95 % de humedad y 500-1000 lux, 8-12 h al día (PARK-C); a 25 °C rinde
+  // un 10,6 % menos y pierde color (SHAO-C): ventila al pasar de 24. Sin ciclos de luz no fructifica (PARK-C).
+  delicada({
+    clave: "cordyceps",
+    nombre: "Fructificación de Cordyceps (C. militaris)",
+    descripcion: "Necesita luz para fructificar: 12 h al día, poca, a unos 20 °C y con el aire húmedo. Con 25 °C rinde menos y pierde color.",
+    humedad: { objetivo: 85, regular: true },
+    temperatura: { objetivo: 20, maxima: 24 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [8, 20],
+    luces: [20, 20, 0, 30],
+  }),
+];
+
 /** Todos los de serie: los de setas primero. */
-export const PERFILES_PREDEFINIDOS: Perfil[] = [...PERFILES_SETAS, ...PERFILES_VEGETALES];
+export const PERFILES_PREDEFINIDOS: Perfil[] = [...PERFILES_SETAS, ...PERFILES_VEGETALES, ...PERFILES_DELICADAS];
 
 export { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE };
 
