@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { haceCuanto, type Alerta } from "./alertas";
 import type { Notificacion } from "./canales-alerta";
 import { leerDireccionQr } from "./etiquetas";
+import { tituloAlerta } from "./titulo-alerta";
 
 /** Lo que se avisa de una alerta. */
 export type TipoAviso = NonNullable<Alerta["aviso_pendiente"]>;
@@ -105,7 +106,7 @@ function unaPorCaja(filas: FilaPendiente[]): FilaPendiente[] {
 function tituloDeGrupo(tipo: TipoAviso, cajas: FilaPendiente[]): string {
   const { regla, titulo } = cajas[0];
   const frase = regla === "desconectada" ? `${cajas.length} cajas ${titulo}` : `${titulo} en ${cajas.length} cajas`;
-  const que = tipo === "resuelta" ? `Resuelto — ${frase}` : tipo === "recordatorio" ? `Sigue — ${frase}` : frase[0].toUpperCase() + frase.slice(1);
+  const que = tipo === "resuelta" ? `Resuelto — ${frase}` : tipo === "recordatorio" ? `Sigue — ${frase}` : tituloAlerta(frase);
   return `${que}: ${enumerar(cajas.map((f) => f.estacion_nombre))}`;
 }
 

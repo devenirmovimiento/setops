@@ -4951,10 +4951,11 @@ discreta, con el enlace al centro.
 **El título de una alerta** se guarda como lo escribe su regla, en minúscula («toca rellenar el
 depósito»), porque también va dentro de frases: lo que mandan los canales de aviso
 («caja1: toca rellenar el depósito») y la nota al callar una regla. Al pintarlo como título pasa
-por `tituloAlerta` (`src/lib/titulo-alerta.ts`), que le pone la mayúscula inicial, y sale igual
+por `tituloAlerta` (`src/lib/titulo-alerta.ts`), que le pone la mayúscula inicial (salvo a «pH», que
+no pasa a «PH»), y sale igual
 en el centro de alertas (activas, pospuestas y resueltas), en los avisos del panel, en
 «Mantenimiento», en «Qué toca ahora» y el estado de cada caja, en «Lo último» y `/actividad`
-y en la vista de pared. Ningún sitio la arregla por su cuenta.
+en la vista de pared y en el aviso que agrupa varias cajas. Ningún sitio la arregla por su cuenta.
 Debajo del título, el mensaje pasa por `detalleAlerta` (el mismo archivo), que le quita lo que
 repite del título y deja la cifra o el motivo («3 veces en 1 h: no consigue llegar a la
 consigna»). Por los canales, el CSV y la API sale entero, como se guarda. Si una regla nueva

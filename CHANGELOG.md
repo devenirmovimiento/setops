@@ -15,6 +15,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **La limpieza del depósito, también de un toque en el móvil y desde su tarea.** «Rellené el depósito», en las
   acciones rápidas, ofrece «Vacié y limpié el depósito» en las cajas con atomizadores. Ahí y al hacer la tarea de ese
   aviso, un segundo botón apunta también el relleno si la caja lleva la cuenta de su depósito.
+- (web) El título «pH del agua fuera de su franja» ya no sale como «PH del agua…», ni en la web ni en el aviso que
+  agrupa varias cajas.
 - (firmware 0.52.0 y web) **Más de dos tramos al día en las consignas.** El ciclo de las consignas ya no distingue solo
   día y noche: además de esos dos, admite hasta 4 tramos de más (seis momentos al día), cada uno con su hora de inicio y
   sus consignas completas, de 30 min como poco. Sirve para el destete de un injerto (abrir media hora, luego una, luego
