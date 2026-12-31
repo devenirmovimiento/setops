@@ -113,6 +113,33 @@ describe.skipIf(!navegador)("luz regulable y potencia de cada ventilador", () =>
     }
   });
 
+  it("un perfil lleva el brillo de la luz común: se escribe, se ve en su ficha y se aplica a la caja", async () => {
+    const p = await abrir("/perfiles?panel=nuevo-perfil");
+    const form = p.locator('form:has([name="luz.brillo_pct"])');
+    await form.locator('[name="nombre"]').fill("Luz tenue");
+    await form.locator('[name="luz.brillo_pct"]').fill("3");
+    await captura(p, "perfil-brillo-1280");
+    await form.locator('button[type="submit"]').click();
+    await expect.poll(() => form.textContent()).toContain("debe ser un número entero de 5 a 100, o vacío");
+    await form.locator('[name="luz.brillo_pct"]').fill("35");
+    await form.locator('button[type="submit"]').click();
+    await expect.poll(() => p.locator('[data-perfil="Luz tenue"] [data-con-brillo]').textContent()).toContain("luz al 35 % de brillo");
+    await captura(p, "perfil-brillo-ficha", '[data-perfil="Luz tenue"]');
+    await p.context().close();
+
+    const q = await abrir(`/estaciones/${e.estaciones.caja1.id}/configuracion`);
+    await q.locator("select#perfil").selectOption({ label: "Luz tenue" });
+    await expect.poll(() => q.locator("[data-brillo-pendiente]").textContent()).toContain("luz al 35 % de brillo");
+    await captura(q, "perfil-brillo-aplicar", "form:has(select#perfil)");
+    await q.locator("form:has(select#perfil)").first().getByRole("button", { name: /Aplicar/ }).click();
+    await expect.poll(() => e.estaciones.caja1.sim.estacion.funciones.luz.brillo_pct).toBe(35);
+    await q.context().close();
+
+    const movil = await abrir("/perfiles?panel=nuevo-perfil", 360);
+    await sinDesborde(movil);
+    await movil.context().close();
+  });
+
   it("con un firmware anterior no se ofrece nada de esto", async () => {
     const id = e.estaciones.caja2.id;
     const p = await abrir(`/estaciones/${id}/configuracion`);

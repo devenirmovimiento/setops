@@ -60,7 +60,6 @@ import {
 } from "./ciclo";
 import {
   abrirAclimatacion,
-  brillosDeCaja,
   cerrarAclimatacionPorCambio,
   necesitaBrillos,
   origenDeCaja,
@@ -535,8 +534,8 @@ export class Planificador {
       let partida: ReturnType<typeof origenDeCaja> | null = null;
       let puesto = perfil;
       if (plan) {
-        const brillos = necesitaBrillos(estacion, perfil) ? brillosDeCaja(await cliente.funciones()) : null;
-        partida = origenDeCaja(estacion.id, cultivo.id, actuales, brillos, ahora, db);
+        const funciones = necesitaBrillos(estacion, perfil) ? await cliente.funciones() : null;
+        partida = origenDeCaja(estacion.id, cultivo.id, actuales, funciones, ahora, db);
         puesto = perfilDelPaso(partida.origen, perfil, 1, pasosDe(plan));
       }
       const delPerfil: ConsignasParciales = consignasDelTramo(puesto, tramo?.tramo ?? "dia");

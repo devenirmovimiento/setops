@@ -2022,6 +2022,15 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE especies ADD COLUMN agua_pocas_sales INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 79,
+    nombre: "brillo de la luz común en los perfiles",
+    sql: `
+      -- El brillo (%) que un perfil propio pone a la luz común de la caja (src/lib/brillo-luz.ts,
+      -- luz.brillo_pct de la placa). NULL: no lo toca, como todos los que ya había.
+      ALTER TABLE perfiles ADD COLUMN luz_brillo_pct INTEGER CHECK (luz_brillo_pct IS NULL OR luz_brillo_pct BETWEEN 5 AND 100);
+    `,
+  },
 ];
 
 /**

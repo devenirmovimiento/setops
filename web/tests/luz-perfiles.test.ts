@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aplicarConsignas } from "@/lib/acciones-caja";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import { FUNCIONES_DE_FABRICA, LUZ_REGULABLE_DE_FABRICA, luzDentro } from "@/lib/api-estacion/funciones";
+import { leerCampoBrillo } from "@/lib/brillo-luz";
 import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
@@ -305,6 +306,38 @@ describe("a mano y por lotes", () => {
     await new ClienteEstacion(estacion.direccion, { versionApi: 1 }).cambiarFunciones({ luz: suyos });
     expect((await aplicarConsignas(estacion, {}, conLuz("Vegetativo", VEGETATIVO))).ok).toBe(true);
     expect(sim.estacion.funciones.luz).toEqual({ ...(VEGETATIVO as object), ...suyos, apagada: false });
+  });
+
+  it("con brillo en el perfil, lo pone con el horario o solo, y no enciende una luz apagada", async () => {
+    const { sim, estacion } = await caja(true);
+    const con = (nombre: string, luz: HorarioLuz | null, brillo: number) => guardarPerfil(nombre, CONSIGNAS, db, null, luz, null, null, null, brillo).perfil;
+    const previa = JSON.stringify(await preverLote({ accion: "perfil", perfil: con("Tenue", VEGETATIVO, 40) }, listarEstaciones(db)));
+    expect(previa).toMatch(/Brillo de la luz: 100 % → 40 %|Se pone también el brillo de su luz \(40 %\)/);
+    expect((await aplicarConsignas(estacion, {}, con("Tenue", VEGETATIVO, 40))).mensaje).toContain("Horario de luz: luz 18 h (06:00–00:00); luz al 40 % de brillo.");
+    expect(sim.estacion.funciones.luz).toEqual({ ...enLaPlaca(VEGETATIVO), brillo_pct: 40 });
+    await aplicarConsignas(estacion, {}, conLuz("Germinación", "apagada"));
+    expect((await aplicarConsignas(estacion, {}, con("Solo brillo", null, 70))).mensaje).toContain("Luces: luz al 70 % de brillo.");
+    expect(sim.estacion.funciones.luz).toMatchObject({ brillo_pct: 70, apagada: true });
+    expect((await aplicarConsignas(estacion, {}, con("Solo brillo", null, 70))).mensaje).toContain("Ya tenía sus luces así");
+  });
+
+  it("el brillo del perfil: sus límites, el formulario y el archivo", () => {
+    const con = (luz: HorarioLuz | null, brillo: number | null | undefined) => guardarPerfil("Mío", CONSIGNAS, db, null, luz, null, null, null, brillo).perfil;
+    for (const malo of [0, 4, 101, 50.5]) expect(() => con(null, malo)).toThrow(/fuera de rango/);
+    expect(con(null, 5).luz_brillo_pct).toBe(5);
+    // Sin decirlo, conserva el suyo; con la luz siempre apagada, no hay brillo que valga.
+    expect(con(null, undefined).luz_brillo_pct).toBe(5);
+    expect(con("apagada", 60).luz_brillo_pct).toBeNull();
+    expect(leerCampoBrillo(" ", null)).toEqual({ ok: true, brillo: null });
+    expect(leerCampoBrillo("60", null)).toEqual({ ok: true, brillo: 60 });
+    expect(leerCampoBrillo("mucho", null)).toMatchObject({ ok: false, detalles: [{ campo: "luz.brillo_pct" }] });
+    const archivo = archivoDePerfiles([con(VEGETATIVO, 60)]);
+    const otra = abrirBaseDeDatos(":memory:");
+    importarPerfiles(JSON.stringify({ ...archivo, version: 5 }), {}, otra);
+    expect(listarPerfiles(otra).find((p) => p.propio)!.luz_brillo_pct).toBeNull();
+    importarPerfiles(JSON.stringify(archivo), { mío: "sustituir" }, otra);
+    expect(listarPerfiles(otra).find((p) => p.propio)!.luz_brillo_pct).toBe(60);
+    otra.close();
   });
 
   it("en una caja sin luz cambia las consignas y lo dice", async () => {

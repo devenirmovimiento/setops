@@ -57,7 +57,7 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
-  perfil: (Pick<Perfil, "id" | "nombre" | "luz" | "luces" | "riego_umbral_pct"> & Partial<Pick<Perfil, "consignas">>) | null = null,
+  perfil: (Pick<Perfil, "id" | "nombre" | "luz" | "luz_brillo_pct" | "luces" | "riego_umbral_pct"> & Partial<Pick<Perfil, "consignas">>) | null = null,
   { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });

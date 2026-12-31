@@ -544,13 +544,14 @@ export interface PlanReceta {
 }
 
 /** Lo que el perfil nuevo copia del de base además de las consignas. */
-function extrasDeBase(base: Perfil | null): Pick<DatosPerfil, "noche" | "luz" | "riego_umbral_pct" | "agua" | "luces"> {
+function extrasDeBase(base: Perfil | null): Pick<DatosPerfil, "noche" | "luz" | "luz_brillo_pct" | "riego_umbral_pct" | "agua" | "luces"> {
   if (!base) return { noche: null };
   return {
     noche: base.noche
       ? { activa: base.noche.activa, dia_desde: base.noche.dia_desde_min, noche_desde: base.noche.noche_desde_min, consignas: base.noche.consignas }
       : null,
     luz: base.luz,
+    luz_brillo_pct: base.luz_brillo_pct ?? null,
     riego_umbral_pct: base.riego_umbral_pct ?? null,
     agua: base.agua ?? null,
     luces: base.luces ?? null,

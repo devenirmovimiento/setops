@@ -3,9 +3,11 @@
 // donde se controla el cultivo: el panel de inicio, la estación y la página de un cultivo.
 
 import { porVpd, textoMotivoObjetivo } from "@/lib/api-estacion/consignas";
+import { tieneLuzRegulable } from "@/lib/api-estacion/funciones";
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { tiposDeLuces } from "@/lib/luces-perfil";
+import { tieneLuz } from "@/lib/luz-caja";
 import { listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
@@ -39,6 +41,7 @@ export function SeccionConsignas({
   const objetivoVpd = guardadas && porVpd(guardadas) ? textoMotivoObjetivo(vivo?.estado?.humedad_objetivo) : null;
   // Solo las que se programan por separado (capacidad `luz_por_canal`).
   const tiposLuz = tiposDeLuces(Object.keys(vivo?.funciones?.luces ?? {}));
+  const luzRegulable = Boolean(vivo?.funciones && tieneLuzRegulable(vivo.funciones) && tieneLuz(vivo.estado));
   // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
   const sinEfecto = [
     ...(piezas.atomizadores ? [] : ["la de humedad (no lleva atomizadores)"]),
@@ -81,7 +84,7 @@ export function SeccionConsignas({
               {objetivoVpd}.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} />
+          <FormularioConsignas estacionId={estacion.id} consignas={guardadas ?? consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} tiposLuz={tiposLuz} luzRegulable={luzRegulable} />
         </>
       ) : (
         <NoDisponible>
