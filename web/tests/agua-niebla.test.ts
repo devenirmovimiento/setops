@@ -263,7 +263,7 @@ describe("agua de pocas sales", () => {
     expect(VERSION_ARCHIVO_ESPECIES).toBe(4);
     expect(archivo.especies[0].notas.aguaPocasSales).toBe(true);
     // Una que no la pide sigue saliendo con la versión de antes: la lee también una web anterior.
-    const sin = guardarEspecie({ ...DRACULA, nombre: "Masdevallia", notas: { dificultad: "media" as const } }, null, db);
+    const sin = guardarEspecie({ ...DRACULA, nombre: "Especie sin la marca", notas: { dificultad: "media" as const } }, null, db);
     expect(archivoDeEspecies([sin], db).version).toBe(1);
 
     const destino = abrirBaseDeDatos(":memory:");
