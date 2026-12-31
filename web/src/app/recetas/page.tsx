@@ -8,6 +8,7 @@ import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEs
 import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
 import { encajeDeCajas, ordenarPorEncaje } from "@/lib/encaje-cajas";
 import { listarEstaciones } from "@/lib/estaciones";
+import { modoDemo } from "@/lib/demo";
 import { equiposDeClima } from "@/lib/piezas-estacion";
 import { resultadosPorEspecie } from "@/lib/resultados-especie";
 import { proponerClase } from "@/lib/clase-fase";
@@ -46,7 +47,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EditorReceta } from "../componentes/editor-receta";
 import { FlujoReceta } from "../componentes/flujo-receta";
 import { FormularioReceta } from "../componentes/formulario-receta";
-import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
+import { EnlacePanel, PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
 import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar as borrarEspecie, duplicar as duplicarEspecie } from "../especies/acciones";
@@ -56,6 +57,7 @@ import { BarraFiltros } from "../componentes/barra-filtros";
 import { Campo } from "../componentes/campo";
 import { Chip } from "../componentes/chip";
 import { borrar, duplicar, moverCalendario, type ValoresReceta } from "./acciones";
+import { CompartirEspecie } from "./compartir-especie";
 import { FichaEspecie } from "./ficha-especie";
 import { FormularioEspecie, ImportarEspecies } from "./formulario-especie";
 import { ImportarReceta } from "./importar-receta";
@@ -277,6 +279,8 @@ const PANEL_IMPORTAR = "importar-receta";
 /** Los paneles derechos de las especies propias: el alta y la importación. */
 const PANEL_NUEVA_ESPECIE = "nueva-especie";
 const PANEL_IMPORTAR_ESPECIES = "importar-especies";
+/** Compartir una especie propia con todo lo suyo (`/recetas?panel=compartir-especie&especie=<clave>`). */
+const PANEL_COMPARTIR_ESPECIE = "compartir-especie";
 
 /** «Empezar un cultivo» con esta receta: el asistente de alta, con la especie y la receta ya puestas. */
 function enlaceEmpezar(receta: Receta, especie: Especie | null): string {
@@ -463,7 +467,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     );
   };
 
-  /** Al pie de la ficha de una especie: duplicarla y, si es propia, editarla, descargarla y borrarla. */
+  /** Al pie de la ficha de una especie: duplicarla y, si es propia, editarla, compartirla, descargarla y borrarla. */
   const accionesDeEspecie = (e: Especie) => {
     const id = idDeEspecie(e.clave);
     return (
@@ -482,6 +486,14 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           </form>
           {id !== null ? (
             <>
+              <EnlacePanel
+                ruta={ruta}
+                parametros={{ ...parametros, especie: e.clave }}
+                panel={PANEL_COMPARTIR_ESPECIE}
+                aria-label={`Compartir la especie «${e.nombre}» con sus recetas y sus perfiles`}
+              >
+                Compartir
+              </EnlacePanel>
               <BotonEnlace
                 nativo
                 href={rutaDescargaEspecies(e.clave)}
@@ -750,11 +762,22 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         <PanelDerecho
           id={PANEL_IMPORTAR_ESPECIES}
           titulo="Importar especies"
-          subtitulo="Desde el archivo que da «Descargar»"
+          subtitulo="Desde el archivo que da «Compartir» o «Descargar»"
           ruta={ruta}
           parametros={parametros}
         >
-          <ImportarEspecies maximoBytes={TAMANO_MAXIMO_ARCHIVO_ESPECIES} />
+          <ImportarEspecies maximoBytes={TAMANO_MAXIMO_ARCHIVO_ESPECIES} demo={modoDemo()} volver={enlacePanel(ruta, {}, PANEL_IMPORTAR_ESPECIES)} />
+        </PanelDerecho>
+      ) : null}
+      {panelPedido(parametros) === PANEL_COMPARTIR_ESPECIE ? (
+        <PanelDerecho
+          id={PANEL_COMPARTIR_ESPECIE}
+          titulo={`Compartir ${especieNueva ? `«${especieNueva.nombre}»` : "una especie"}`}
+          subtitulo="Con sus recetas y sus perfiles, en un solo archivo"
+          ruta={ruta}
+          parametros={{ ...parametros, especie: undefined }}
+        >
+          <CompartirEspecie clave={uno("especie") ?? ""} />
         </PanelDerecho>
       ) : null}
     </>

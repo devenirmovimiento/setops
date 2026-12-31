@@ -2,18 +2,29 @@
 
 // Acciones de las especies propias (src/lib/especies-propias.ts), desde «Especies y recetas»
 // (/recetas): alta y edición, duplicado (también de una de serie), borrado a la papelera e
-// importación desde un archivo JSON (src/lib/especies-archivo.ts).
+// importación desde un archivo JSON: de especies sueltas (src/lib/especies-archivo.ts) o de una
+// completa, con sus recetas y sus perfiles (src/lib/especie-completa.ts).
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { MAXIMO_FASES_ESPECIE, type Dificultad, type Rango } from "@/lib/especies";
+import {
+  PaqueteInvalido,
+  esEspecieCompleta,
+  importarEspecieCompleta,
+  revisarEspecieCompleta,
+  type DecisionPieza,
+  type EspecieImportada,
+} from "@/lib/especie-completa";
 import { TAMANO_MAXIMO_ARCHIVO_ESPECIES, importarEspecies } from "@/lib/especies-archivo";
 import { EspecieInvalida, duplicarEspecie, eliminarEspecie, guardarEspecie, idDeEspecie, type DatosEspecie } from "@/lib/especies-propias";
 import { COLUMNAS_LIMITES, limitesDeColumnas } from "@/lib/limites-especie";
+import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import type { TipoCultivo } from "@/lib/tipo-cultivo";
+import { resumenDeCompleta, type ResumenCompleta } from "./resumen-completa";
 import { CAMPOS_FASE, type FaseEspecieEscrita, type ValoresEspecie } from "./valores";
 
 export interface EstadoEspecie {
@@ -29,6 +40,11 @@ export interface EstadoEspecie {
   error?: string;
   /** Tras guardar o importar: a dónde ir a verla en /recetas. */
   ancla?: string;
+  /**
+   * Tras leer el archivo de una especie completa: qué trae y qué pasará con cada pieza, y el propio
+   * archivo (`contenido`), que vuelve en un campo oculto al confirmar.
+   */
+  revision?: { contenido: string; resumen: ResumenCompleta };
 }
 
 function texto(datos: FormData, campo: string): string {
@@ -145,9 +161,50 @@ export async function borrar(datos: FormData): Promise<void> {
   revalidar();
 }
 
-/** Importa las especies del archivo JSON del campo `archivo`. Si algo falla, no se guarda ninguna. */
+/** «1 receta», «3 recetas»; vacío si no hay ninguna. */
+const cuantas = (piezas: readonly { creada: boolean }[], una: string, varias: string): string => {
+  const n = piezas.filter((p) => p.creada).length;
+  return n === 0 ? "" : `${n} ${n === 1 ? una : varias}`;
+};
+
+/** El segundo paso de una especie completa: la vuelve a validar, la guarda entera o nada y va a verla. */
+function importarCompleta(datos: FormData): EspecieImportada {
+  const decision = (campo: string): DecisionPieza => (texto(datos, campo) === "omitir" ? "omitir" : "renombrar");
+  const deLista = (campo: string) =>
+    [...datos.keys()].reduce<DecisionPieza[]>((l, k) => {
+      const m = new RegExp(`^${campo}_(\\d{1,3})$`).exec(k);
+      if (m) l[Number(m[1])] = decision(k);
+      return l;
+    }, []);
+  return importarEspecieCompleta(texto(datos, "contenido"), { especie: decision("especie"), perfiles: deLista("perfil"), recetas: deLista("receta") });
+}
+
+/**
+ * Importa el archivo JSON del campo `archivo`. Uno de especies sueltas se guarda ya; el de una
+ * especie completa se revisa y devuelve qué pasará con cada pieza (`revision`), y se guarda al
+ * confirmar (campo `paso`, `importar`). Si algo falla, no se guarda nada.
+ */
 export async function importar(_previo: EstadoEspecie | null, datos: FormData): Promise<EstadoEspecie> {
   await exigirSesion();
+  if (texto(datos, "paso") === "importar") {
+    let hecho: EspecieImportada;
+    try {
+      hecho = importarCompleta(datos);
+    } catch (e) {
+      const mensaje = e instanceof PaqueteInvalido ? `No se ha importado nada. ${e.message}` : "No se pudo importar la especie; no se ha guardado nada.";
+      if (!(e instanceof PaqueteInvalido)) console.error(e);
+      return { ok: false, mensaje, marca: Date.now() };
+    }
+    const nuevas = [hecho.especie.creada ? "la especie" : "", cuantas(hecho.recetas, "receta", "recetas"), cuantas(hecho.perfiles, "perfil", "perfiles")].filter(Boolean);
+    await ponerAviso({
+      texto: nuevas.length === 0 ? `No había nada nuevo que importar de «${hecho.especie.nombre}».` : `«${hecho.especie.final.nombre}»: guardado ${nuevas.join(", ")}.`,
+    });
+    revalidar();
+    revalidatePath("/perfiles");
+    revalidatePath("/flujo");
+    revalidatePath("/estaciones/[id]", "page");
+    redirect(`/recetas#${hecho.especie.final.id}`);
+  }
   const archivo = datos.get("archivo");
   const mal = (mensaje: string): EstadoEspecie => ({ ok: false, mensaje, marca: Date.now() });
   if (!(archivo instanceof File) || archivo.size === 0) return mal("Elige el archivo .json de especies.");
@@ -155,7 +212,12 @@ export async function importar(_previo: EstadoEspecie | null, datos: FormData): 
     return mal(`El archivo es demasiado grande: como mucho, ${TAMANO_MAXIMO_ARCHIVO_ESPECIES / 1024} KB.`);
   }
   try {
-    const { creadas, omitidas, sinPerfil } = importarEspecies(await archivo.text());
+    const contenido = await archivo.text();
+    if (esEspecieCompleta(contenido)) {
+      const resumen = resumenDeCompleta(revisarEspecieCompleta(contenido), PERFILES_PREDEFINIDOS);
+      return { ok: true, mensaje: "", marca: Date.now(), revision: { contenido: JSON.stringify(JSON.parse(contenido.replace(/^\uFEFF/, ""))), resumen } };
+    }
+    const { creadas, omitidas, sinPerfil } = importarEspecies(contenido);
     revalidar();
     const frases = [
       creadas.length === 0
@@ -170,7 +232,7 @@ export async function importar(_previo: EstadoEspecie | null, datos: FormData): 
     ];
     return { ok: true, mensaje: frases.filter(Boolean).join(" "), marca: Date.now(), ancla: creadas[0]?.especie.clave };
   } catch (e) {
-    if (e instanceof EspecieInvalida) return mal(`No se ha importado nada. ${e.message}`);
+    if (e instanceof EspecieInvalida || e instanceof PaqueteInvalido) return mal(`No se ha importado nada. ${e.message}`);
     console.error(e);
     return mal("No se pudieron importar las especies.");
   }

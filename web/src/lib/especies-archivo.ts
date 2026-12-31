@@ -1,6 +1,7 @@
 // Las especies propias como archivo JSON, para compartirlas o llevarlas a otra instalación. El
 // mismo estilo que las recetas (src/lib/recetas-archivo.ts) y los perfiles
-// (src/lib/perfiles-archivo.ts).
+// (src/lib/perfiles-archivo.ts). Una especie con todo lo suyo en un solo archivo, en
+// src/lib/especie-completa.ts.
 //
 // Exportar (`archivoDeEspecies`): `formato`, `version` y, por especie, lo que se escribe en su
 // formulario, con el nombre de cada perfil sugerido (el id de uno propio no vale en otra base).
@@ -259,7 +260,7 @@ export interface ImportacionEspecies {
 }
 
 /** Lo que cuenta para decir que dos especies son la misma, sin el nombre. */
-function contenido(e: DatosEspecie): string {
+export function contenidoEspecie(e: DatosEspecie): string {
   const n = e.notas ?? {};
   return JSON.stringify([
     e.cientifico ?? "",
@@ -277,7 +278,7 @@ export function importarEspecies(textoArchivo: string, db: DatabaseSync = dbComp
     for (const { datos, sinPerfil } of leidas) {
       const limpia = validarEspecie(datos, db);
       const tocaya = especieConNombre(limpia.nombre, db);
-      if (tocaya?.propia && contenido(tocaya) === contenido(limpia)) {
+      if (tocaya?.propia && contenidoEspecie(tocaya) === contenidoEspecie(limpia)) {
         r.omitidas.push(tocaya.nombre);
         continue;
       }

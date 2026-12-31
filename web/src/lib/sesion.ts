@@ -124,6 +124,7 @@ export function respondeCon401(ruta: string, metodo: string): boolean {
     /^\/recetas\/[^/]+\/receta\.json$/.test(ruta) ||
     ruta === "/perfiles/perfiles.json" ||
     ruta === "/especies/especies.json" ||
+    ruta === "/especies/especie.json" ||
     ruta.startsWith("/cultivos/fotos/") ||
     ruta.startsWith("/cultivos/capturas/") ||
     ruta.startsWith("/cultivos/timelapses/") ||
