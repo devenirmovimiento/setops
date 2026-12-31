@@ -1,7 +1,8 @@
 // Aclimatación (src/lib/aclimatacion.ts) en un navegador de verdad contra la web compilada y
 // sin JavaScript: se programa un perfil con «Aplicar poco a poco» en la página de un cultivo, el
 // planificador pone el primer paso en la caja, la estación y el cultivo dicen «Aclimatando: día 1
-// de 6» con las consignas de hoy y las del final, y desde ahí se salta al final o se para. Con
+// de 6» con las consignas de hoy y las del final, y desde ahí se salta al final o se para. Y lo mismo
+// al cambiar las consignas de una estación sin cultivo. Con
 // `SETOPS_CAPTURAS=<carpeta>` deja capturas para mirarlas. Si no hay Chromium instalado, se salta.
 
 import { mkdirSync } from "node:fs";
@@ -32,7 +33,7 @@ const cultivos: Record<string, number> = {};
 beforeAll(async () => {
   if (!navegador) return;
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
-  e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }], (db, estaciones) => {
+  e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }, { nombre: "caja3" }], (db, estaciones) => {
     const ahora = Math.floor(Date.now() / 1000);
     const enraizado = guardarPerfil("Enraizado", consignas(90), db).perfil;
     endurecimiento = guardarPerfil("Endurecimiento", consignas(60), db).perfil.id;
@@ -49,8 +50,8 @@ afterAll(async () => {
   await navegador?.close();
 });
 
-async function abrir(ruta: string): Promise<Page> {
-  const contexto = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", javaScriptEnabled: false });
+async function abrir(ruta: string, { js = false, ancho = 1280 } = {}): Promise<Page> {
+  const contexto = await navegador!.newContext({ viewport: { width: ancho, height: 900 }, locale: "es-ES", javaScriptEnabled: js });
   const p = await contexto.newPage();
   await p.goto(`${e.url}${ruta}`);
   return p;
@@ -143,5 +144,33 @@ describe.skipIf(!navegador)("aclimatación, sin JavaScript", () => {
     expect(await p.locator("body").innerText()).toContain("parada desde la web en el día 1 de 6");
     await captura(p, "aclimatacion-parada");
     await p.context().close();
+  });
+
+  it("«Cambiar consignas» de una estación sin cultivo también va poco a poco", { timeout: 90_000 }, async () => {
+    const ruta = `/estaciones/${e.estaciones.caja3.id}/configuracion`;
+    const antes = humedad("caja3");
+    const p = await abrir(ruta);
+    const formulario = p.locator('form[data-formulario="aplicar"]').first();
+    await formulario.locator('input[name="humedad.objetivo_pct"]').fill(String(antes - 30));
+    await formulario.locator('input[name="aclimatar_dias"]').fill("6");
+    await captura(p, "aclimatacion-suelta-formulario");
+    await formulario.locator('[data-barra-aplicar] button[type="submit"]').click();
+    await expect.poll(() => humedad("caja3"), { timeout: 20_000 }).toBe(antes - 5);
+    await p.goto(`${e.url}/estaciones/${e.estaciones.caja3.id}`);
+    const bloque = p.locator("[data-aclimatacion]");
+    expect(await bloque.locator("[data-aclimatando]").innerText()).toBe("Aclimatando: día 1 de 6");
+    expect(await bloque.innerText()).toContain("Hacia las consignas elegidas en «Cambiar consignas», en 6 días, un paso al día.");
+    await captura(p, "aclimatacion-suelta-estacion");
+    await p.context().close();
+
+    // Con JavaScript, la barra dice lo que pasará antes de enviar; en el móvil, los campos caben.
+    const m = await abrir(ruta, { js: true, ancho: 390 });
+    const conJs = m.locator('form[data-formulario="aplicar"]').first();
+    await conJs.locator('input[name="humedad.objetivo_pct"]').fill(String(antes - 30));
+    await conJs.locator('input[name="aclimatar_dias"]').fill("4");
+    await expect.poll(() => conJs.locator("[data-estado-aplicar]").innerText()).toContain("Va poco a poco, en 4 días, un paso al día");
+    await conJs.locator("[data-poco-a-poco]").scrollIntoViewIfNeeded();
+    if (CAPTURAS) await m.screenshot({ path: path.join(CAPTURAS, "aclimatacion-suelta-movil.png") });
+    await m.context().close();
   });
 });
